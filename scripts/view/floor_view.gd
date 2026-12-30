@@ -190,7 +190,7 @@ func _draw() -> void:
 		var grow := 1.0 + 0.5 * maxf(0.0, 1.0 - q.t * 8.0)
 		var at: Vector2 = q.p + Vector2(0, -34.0 * (1.0 - pow(1.0 - minf(q.t, 1.0), 3)))
 		at.x = clampf(at.x, 50, 1220)
-		draw_string_outline(Look.head, at - Vector2(Look.head.get_string_size(q.s, 0, -1, int(q.size * grow)).x * 0.5, 0), q.s, 0, -1, int(q.size * grow), 6, Color(Look.INK, a))
+		draw_string_outline(Look.head, at - Vector2(Look.head.get_string_size(q.s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(q.size * grow)).x * 0.5, 0), q.s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(q.size * grow), 6, Color(Look.INK, a))
 		Look.text(self, Look.head, at, q.s, int(q.size * grow), Color(q.c, a), 1)
 
 func _draw_rooms() -> void:

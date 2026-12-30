@@ -31,6 +31,7 @@ var _press_at := Vector2.ZERO
 
 func _ready() -> void:
 	_rng.randomize()
+	_fit_window()
 	for k in Defs.TOOL_ORDER: stock[k] = 1
 	add_child(sound)
 	add_child(_world)
@@ -57,6 +58,17 @@ func _ready() -> void:
 	panels.speed_chosen.connect(_set_speed)
 	moves = Defs.moves_for(attempt, _rng)
 	_to_build()
+
+## On a high-density screen a 1280 by 720 window opens at half size, so grow it to match.
+func _fit_window() -> void:
+	if Engine.is_embedded_in_editor() or DisplayServer.get_name() == "headless": return
+	var density := DisplayServer.screen_get_scale()
+	if density <= 1.0: return
+	var room := DisplayServer.screen_get_usable_rect()
+	var want := Vector2(1280, 720) * density
+	want *= minf(1.0, minf(room.size.x / want.x, room.size.y * 0.94 / want.y))
+	get_window().size = Vector2i(want)
+	get_window().move_to_center()
 
 # --- Building ---------------------------------------------------------------
 
