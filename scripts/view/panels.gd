@@ -12,13 +12,14 @@ const CHIP := 40.0
 const MINI := Vector2(58, 36)
 const COLUMN := Rect2(5, 236, 238, 178)      # what's known about him, under his face
 const PURSE := 98.0               # as far down it as his money goes. The ten men have the rest
+const Clock := preload("res://scripts/view/life_clock.gd")
 const PLAY := Rect2(1000, 598, 256, 96)         # the button that opens the door
 const SLIP := Rect2(872, 110, 388, 592)         # the report
 
 var game: Node
 var cards: Array[ShopLine] = []
 var play_btn: Ticket
-var clock := LifeClock.new()
+var clock := Clock.new()
 var men := TenMen.new()
 var _men_strip := Control.new()   # only as long as the paper they're printed on
 var next_btn: Ticket
@@ -309,8 +310,8 @@ func _draw_news() -> void:
 	var w := 40.0
 	for line in lines: w = maxf(w, Look.wide(Look.hand, line, 20) + 40.0)
 	var y := -240.0 * pow(1.0 - _news_in, 2.0)
-	var mid := LifeClock.AT.x
-	y += LifeClock.AT.y + LifeClock.R + 28.0          # clear of his clock
+	var mid := Clock.AT.x
+	y += Clock.AT.y + Clock.R + 28.0          # clear of his clock
 	Look.slip(self, Rect2(mid - w * 0.5, y + 12, w, 16 + 26 * lines.size()), Look.INK, Look.PAPER_LIGHT, 4.0)
 	for i in lines.size(): Look.text(self, Look.hand, Vector2(mid, y + 40 + i * 26), lines[i], 20, Look.INK, 1)
 
