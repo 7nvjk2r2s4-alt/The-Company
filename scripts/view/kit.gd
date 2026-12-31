@@ -5,7 +5,7 @@ extends RefCounted
 ## There are three ways to print something, and each one means something:
 ##   print_pale    the building. Thin lines in the floor's own color.
 ##   print_heavy   anything that takes money. Near-black, with an outline.
-##   paint         the person, their things, and the money. The only solid color in the world.
+##   paint         him, his things, and the money. The only solid color in the world.
 
 const INK_SHADER := preload("res://shaders/ink.gdshader")
 const LINE_SHADER := preload("res://shaders/outline.gdshader")

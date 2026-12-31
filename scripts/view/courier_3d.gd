@@ -1,7 +1,7 @@
 class_name Courier3D
 extends Node3D
 ## The Courier. Modelled in Blender (tools/blender/lyle.py) as separate parts, and posed here.
-## The coins on their back are their health bar. Every year they spend here shows on them: hair, nose,
+## The coins on his back are his health bar. Every year he spends here shows on him: hair, nose,
 ## posture and step change with age, and the paint slowly turns into an engraving.
 
 const MODEL := preload("res://art/lyle.glb")

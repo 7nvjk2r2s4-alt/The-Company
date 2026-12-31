@@ -34,7 +34,7 @@ var _lifted := false              # what you're carrying came off the floor, so 
 var _their_pick := ""
 var _said := {}
 var _said_at := 0.0
-var e_stirs := false              # something happened that could change how this ends
+var _stirred := false              # something happened that could change how this ends
 
 const NOWHERE := Vector2i(-1, -1)
 const STIRS := ["room", "door", "moment", "choose", "slam", "scratch_over", "gift", "strike", "perk", "queue", "hustle_stopped"]
@@ -351,8 +351,8 @@ func _process(delta: float) -> void:
 			sim.step()
 			for e in sim.events: _on_event(e)
 			sim.events.clear()
-			if e_stirs: panels.men.stir()
-			e_stirs = false
+			if _stirred: panels.men.stir()
+			_stirred = false
 		_score(d)
 		if d > 0.35:
 			_heart -= dt
@@ -392,7 +392,7 @@ func _camera(dt: float, d: float) -> void:
 func jolt(n: float) -> void: _shake = maxf(_shake, n)
 
 func _on_event(e: Dictionary) -> void:
-	if e.type in STIRS: e_stirs = true
+	if e.type in STIRS: _stirred = true
 	match e.type:
 		"take":
 			view.take(e)

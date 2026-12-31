@@ -1,7 +1,7 @@
 class_name Sound
 extends Node
-## Everything you hear. The rule matches the picture: only the subject whistles. Everything else in
-## the score is the Company's band, and it gains a player with every room the subject gets through.
+## Everything you hear. The rule matches the picture: only he whistles. Everything else in
+## the score is the Company's band, and it gains a player with every room he gets through.
 ##
 ## The parts of the score run side by side for the whole game and only their levels change, so
 ## nothing ever starts late or out of step. tools/make_audio.py writes every file.
@@ -220,7 +220,7 @@ func scene(name: String) -> void:
 	_scene = name
 	if name == "letter": _solo_play("letter")
 
-## The last piece of the run: "held" to the end of a life, or "free" when they walk out.
+## The last piece of the run: "held" to the end of a life, or "free" when he walks out.
 func ending(free: bool) -> void:
 	_scene = "end"
 	_solo_play("ending_free" if free else "ending_held")
@@ -254,7 +254,7 @@ func _put(sound: String, volume: float, pitch: float) -> void:
 	_duck = maxf(_duck, OVER.get(sound, 0.0))
 	if STOPS.has(sound) and volume > -9.0: hush(STOPS[sound])
 
-## A coin leaving them. The pitch climbs while a chain lasts.
+## A coin leaving him. The pitch climbs while a chain lasts.
 func coin(chain: int) -> void:
 	play("coin", -7.0 + randf_range(-1.5, 0.5), 0.8 * _pace() * pow(2.0, CLIMB[mini(chain, CLIMB.size() - 1)] / 12.0))
 

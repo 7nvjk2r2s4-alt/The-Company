@@ -16,6 +16,7 @@ var _lines: Array[String] = []
 var _times: Array[float] = []     # milliseconds a frame, for the part being measured
 var _calls := 0
 var _gpu := 0.0
+var _cpu := 0.0                  # milliseconds spent telling the graphics card what to draw
 var _part_t := 0.0
 var _hitch := 0.0
 var _last := 0
@@ -89,6 +90,7 @@ func _process(_dt: float) -> void:
 	_times.append(ms)
 	_calls = maxi(_calls, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	_cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
 
 func _measure(part: String, seconds: float, warm_up := WARM_UP) -> void:
 	_start()
@@ -99,13 +101,14 @@ func _measure(part: String, seconds: float, warm_up := WARM_UP) -> void:
 	_times.sort()
 	var mean: float = _times.reduce(func(a, b): return a + b, 0.0) / _times.size()
 	var late := _times.filter(func(t): return t > 1000.0 / 60.0 + 0.5).size()
-	_lines.append("%-32s %6.1f ms  %5.0f fps   95%% under %6.1f   worst %6.1f   late %3d of %-5d  gpu %5.1f   draw calls %4d   settling in %6.1f" % [
-		part, mean, 1000.0 / mean, _times[int(_times.size() * 0.95)], _times[-1], late, _times.size(), _gpu / _times.size(), _calls, _hitch])
+	_lines.append("%-32s %6.1f ms  %5.0f fps   95%% under %6.1f   worst %6.1f   late %3d of %-5d  gpu %5.1f   asking it %5.1f   draw calls %4d   settling in %6.1f" % [
+		part, mean, 1000.0 / mean, _times[int(_times.size() * 0.95)], _times[-1], late, _times.size(), _gpu / _times.size(), _cpu / _times.size(), _calls, _hitch])
 
 func _start() -> void:
 	_times.clear()
 	_calls = 0
 	_gpu = 0.0
+	_cpu = 0.0
 	_part_t = 0.0
 
 func _write() -> void:
@@ -114,12 +117,12 @@ func _write() -> void:
 		"The Company, on this machine. %s" % Time.get_datetime_string_from_system(true, true),
 		"%s, %s, %s" % [OS.get_name(), OS.get_version(), OS.get_processor_name()],
 		"%s (%s), %s %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(), RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version()],
-		"Godot %s. Window %d x %d, screen %d x %d at %.1fx and %.0f Hz. %s. Vsync %s." % [
+		"Godot %s. Window %d x %d, screen %d x %d at %.1fx and %d Hz. %s. Vsync %s." % [
 			Engine.get_version_info().string, win.size.x, win.size.y, DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y,
-			DisplayServer.screen_get_scale(), DisplayServer.screen_get_refresh_rate(),
+			DisplayServer.screen_get_scale(), maxi(0, roundi(DisplayServer.screen_get_refresh_rate())),
 			"Inside the editor's Game tab" if Engine.is_embedded_in_editor() else "Its own window",
 			"off" if DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED else "still ON, so these stop at the screen's own rate"],
-		"\"Late\" is a frame that missed 60 a second. \"gpu\" is 0 where the driver won't say. \"Settling in\" is the worst frame of the first second.",
+		"\"Late\" is a frame that missed 60 a second. \"gpu\" is 0 where the driver won't say, and \"asking it\" is the time spent telling it what to draw. \"Settling in\" is the worst frame of the first second.",
 		""]
 	var words := "\n".join(PackedStringArray(head + _lines)) + "\n"
 	print(words)
