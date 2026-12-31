@@ -249,6 +249,15 @@ def queue(i):
     lay(x, .004, modes(1.6, [(2217, 1, .5), (2217 * 2.74, .5, .22), (2217 * 5.3, .25, .08)]), .55)
     lay(x, .55, ratchet([0, .05, .10, .16], 1050, .01), .55); lay(x, .72, iron(330, .3, .6), .6); lay(x, .72, thud(120, 60, .3), .8)
     return room(x, .4, .4)
+@sound("tongs", 3, .55)
+def tongs(i):
+    """Lazy tongs over the wall from next door: five riveted joints running out, and the jaws shutting on a coin."""
+    x = buf(.34)
+    out = [0, .016, .031, .044, .055, .064][:rng.integers(5, 7)]
+    lay(x, 0, ratchet([at * rng.uniform(.95, 1.05) for at in out], 1500 * rng.uniform(.95, 1.05), .005), .42)
+    lay(x, .085, iron(640 * rng.uniform(.96, 1.04), .16, .28), .8); lay(x, .085, wood(1100, .04, 3), .5)
+    lay(x, .092, coin_ring(2300 * rng.uniform(.95, 1.05), .16, .5), .22)
+    return room(x, .2, .12)
 @sound("closing_soon", 1, .6)
 def closing_soon(i):
     """Ten minutes, ladies and gentlemen. A brass hand bell, two swings of it, coming down the corridor."""
