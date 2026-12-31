@@ -204,12 +204,10 @@ static func says(trigger: String, age: int, pick: int, n := 0) -> String:
 static func coins(n: int) -> String: return "1 coin" if n == 1 else "%d coins" % n
 static func years(n: int) -> String: return "1 year" if n == 1 else "%d years" % n
 
-## Why he has more coins than last time, and why the Hold button has gone up.
-static func whip_line(run) -> String:
+## Why he has more coins than last time.
+static func whip_line(run: RunState) -> String:
 	if run.pity == 0: return ""
-	if run.pity <= Defs.WEARY_AFTER: return "There was a whip-round. He'll be back with %s more." % coins(run.whip_round())
-	var more: String = "Another whip-round, %s more." % coins(run.whip_round())
-	return more + (" The next Hold takes a year longer." if run.pity <= Defs.WEARY_AFTER + Defs.WEARY_MOST else "")
+	return ("There was a whip-round. He'll be back with %s more." if run.pity == 1 else "Another whip-round, %s more.") % coins(run.whip_round())
 
 static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var r: Dictionary = run.result
@@ -220,6 +218,9 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 		["hold", "broke"]:
 			head = "Held"
 			line = "He went broke in room %d of %d. You called it, so you're paid %s." % [sim.room + 1, Defs.ROOMS, coins(r.bounty)]
+			if run.pity > Defs.WEARY_AFTER:
+				line = "He went broke in room %d of %d again." % [sim.room + 1, Defs.ROOMS]
+				if run.pity <= Defs.WEARY_AFTER + Defs.WEARY_MOST: line += " The next Hold takes a year longer."
 		["hold", "short"]:
 			head = "Held at the gate"
 			line = "He got there with %s and it wasn't enough. You said he wouldn't get there, so there's no bonus." % coins(maxi(put, 0))
