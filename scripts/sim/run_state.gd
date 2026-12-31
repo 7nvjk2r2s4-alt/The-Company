@@ -108,7 +108,7 @@ func wage() -> int: return yours.get("sunk", 0) + Defs.pay_for((Defs.ROOMS - 1) 
 ## Put a year in the packet yourself. It costs more every time, all run.
 func stuff_cost() -> int: return roundi(Defs.STUFF_COST * pow(Defs.STUFF_RISE, stuffs) / 5.0) * 5
 ## The first time anybody plays, that comes a few attempts after Bait does.
-func may_stuff() -> bool: return calls().has("bait") and (Records.runs > 0 or attempt > 3)
+func may_stuff() -> bool: return calls().has("bait") and (Records.runs > 0 or attempt > 4)
 func can_stuff() -> bool: return may_stuff() and money >= stuff_cost()
 func stuff() -> bool:
 	if not can_stuff(): return false

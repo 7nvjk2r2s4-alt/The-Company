@@ -12,7 +12,7 @@ var rng := RandomNumberGenerator.new()
 var calls: Array = ["hold", "bait"]
 var care := 4
 var style := "mix"
-var quick := OS.get_environment("QUICK") != ""      # only who wins, in half the time
+var quick := OS.get_environment("QUICK") != ""      # nobody retires: every run goes to the top, and the age he gets out at says how hard it was
 const GATE_WORTH := 14.0          # what a whole gate's worth of attempts feels worth, in years
 const PACKET_WORTH := 0.5       # and what a year in the packet does
 
@@ -156,6 +156,7 @@ func _init() -> void:
 		best_seen = 0
 		var spent := 0.0
 		var run := RunState.new(rng.randi())
+		if quick: run.end_age = 999
 		if n > 0:
 			run.opening_draw()
 			take_best(run)

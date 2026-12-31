@@ -285,7 +285,7 @@ func calls() -> void:
 	for id in range(3): run.pity = 2
 	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "sent home often enough, somebody gives him something good")
 	check(not run.can_stuff(), "one new thing at a time: the button comes later")
-	run.attempt = 4
+	run.attempt = 5
 	var had := [run.money, run.packet, run.stuff_cost()]
 	check(run.stuff() and run.stuff() and run.packet == had[1] + 2 and run.stuff_cost() > had[2] and run.money < had[0], "you can put years in yourself, and the price goes up")
 	check(run.unstuff() and run.unstuff() and not run.unstuff() and run.money == had[0] and run.packet == had[1] and run.stuff_cost() == had[2], "and take them out again for the same money")

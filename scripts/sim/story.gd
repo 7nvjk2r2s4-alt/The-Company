@@ -399,9 +399,9 @@ static func _news(run: RunState) -> Array:
 	if not run.can_call("bait"): return []
 	if not Records.told.has("bait"): return ["bait", "New today: Bait. " + ("His packet hangs on the gate, and the nearer he gets to it, the more years it costs him." if run.packet > 0 else "The nearer he gets to paying the gate, the more years it costs him.")]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
-	if not Records.told.has("wages") and run.result.get("call") == "hold" and run.result.right: return ["wages", "He's paid by the room. The more rooms he gets through before he drops, the more goes in his packet."]
-	if not Records.told.has("staff") and run.in_gate > 0 and run.attempt > 2: return ["staff", "For every five coins you take, somebody who works here puts one in the gate. When it's full, he goes up."]
-	if not Records.told.has("stuff") and run.can_stuff() and run.attempt > 3: return ["stuff", "You can put a year in his packet yourself. It's worth it if the Bait works."]
+	if not Records.told.has("wages"): return ["wages", "He's paid by the room. The more rooms you let him through on a Hold, the more goes in his packet."]
+	if not Records.told.has("staff") and run.in_gate > 0: return ["staff", "For every five coins you take, somebody who works here puts one in the gate. When it's full, he goes up."]
+	if not Records.told.has("stuff") and run.can_stuff(): return ["stuff", "You can put a year in his packet yourself. It's worth it if the Bait works."]
 	if not Records.told.has("borrow") and run.packet >= 5: return ["borrow", "The more there is in his packet, the more he borrows to come and get it."]
 	return []
 
