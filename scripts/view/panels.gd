@@ -105,6 +105,7 @@ func _process(delta: float) -> void:
 		b.line = bet.line
 		b.only = on_offer.size() == 1
 	packet.advance(delta, build and on_offer.has("bait"), run)
+	if build: men.settle(delta, true)
 	if watch:
 		men.advance(delta, run, game.sim, game.sound)
 		card.advance(delta)
@@ -187,14 +188,12 @@ func _draw_him() -> void:
 	if game.phase == game.Phase.WATCH:
 		# While the picture moves behind it, his total sits on a strip of till roll hanging from the top.
 		# It rolls further out when there's something to count.
-		var foot := 102.0 + 76.0 * smoothstep(0.0, 1.0, men.open)
-		var strip := PackedVector2Array([Vector2(516, -4), Vector2(764, -4), Vector2(764, foot)])
-		for i in 24: strip.append(Vector2(764 - (i + 1) * 248.0 / 25.0, foot + (6 if i % 2 == 0 else 0)))
-		strip.append(Vector2(516, foot))
-		draw_colored_polygon(strip, Look.PAPER_LIGHT)
-		Look.outline(self, strip, Look.INK, 1.5)
-		if men.open > 0.95:
-			men.draw(self, Vector2(640, 142), game.sim.called)
+		_hang_strip(640.0, 102.0 + 76.0 * smoothstep(0.0, 1.0, men.open))
+		if men.open > 0.95: men.draw(self, Vector2(640, 142), game.sim.called)
+	elif game.phase == game.Phase.BUILD and men.open > 0.0:
+		# The practice runs get a strip of their own, next to what he's got and what the gate wants.
+		_hang_strip(970.0, 98.0 * smoothstep(0.0, 1.0, men.open))
+		if men.open > 0.95: men.draw(self, Vector2(970, 60), game.practice.call)
 	Look.coin(self, Vector2(_mid - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	_halo(Look.number, Vector2(_mid + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
@@ -203,9 +202,17 @@ func _draw_him() -> void:
 	if game.phase == game.Phase.BUILD and calls.bait.is_hovered():
 		# Leaning on Bait: do the sum for them.
 		var spare: int = run.coins("bait") * (2 if run.theirs.has("loophole") else 1) - more
-		caption = "%d short if nothing takes a coin" % -spare if spare < 0 else "%d to spare if nothing takes a coin" % spare
+		caption = "%d short at best" % -spare if spare < 0 else "%d to spare at best" % spare
 	if more > 0: _halo(Look.hand, Vector2(_mid, 92), caption, 19, Look.INK, 1)
 	_draw_till(1258.0)
+
+## A strip of till roll hanging from the top, torn off at `foot`.
+func _hang_strip(mid: float, foot: float) -> void:
+	var strip := PackedVector2Array([Vector2(mid - 124, -4), Vector2(mid + 124, -4), Vector2(mid + 124, foot)])
+	for i in 24: strip.append(Vector2(mid + 124 - (i + 1) * 248.0 / 25.0, foot + (6 if i % 2 == 0 else 0)))
+	strip.append(Vector2(mid - 124, foot))
+	draw_colored_polygon(strip, Look.PAPER_LIGHT)
+	Look.outline(self, strip, Look.INK, 1.5)
 
 ## Words straight on the picture, with a little bare paper left round them.
 func _halo(font: Font, at: Vector2, s: String, size: int, color: Color, align := 0) -> void:

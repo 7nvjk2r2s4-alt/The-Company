@@ -1,7 +1,8 @@
 class_name Practice
 extends RefCounted
 ## Ten practice runs of the attempt you are about to start, played on a spare thread while you build.
-## Each one leaves an X on the floor where he fell, by the gate if he came up short, or on the stairs.
+## Each one leaves an X on the floor where he fell, by the gate if he came up short, or on the stairs, and
+## sends one of the ten men to the same place on their line.
 
 const WAIT := 0.3                 # seconds of peace after a change before they start
 const EVERY := 0.09               # between one X and the next
@@ -25,7 +26,7 @@ func stop() -> void:
 	_batch += 1
 	_wait = -1.0
 
-func advance(dt: float, view: OverheadView, sound: Sound) -> void:
+func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 	if _wait >= 0.0:
 		_wait -= dt
 		if _wait < 0.0:
@@ -46,6 +47,7 @@ func advance(dt: float, view: OverheadView, sound: Sound) -> void:
 		_shown += 1
 		_gap = EVERY
 		view.mark(i, next)
+		men.take(i, next)
 		sound.play("ghost", -14.0)
 
 func _play(g: Ghosts, batch: int) -> void:

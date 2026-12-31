@@ -172,6 +172,7 @@ func _to_build() -> void:
 	sound.dept = run.dept
 	sound.tension = 0.0
 	sound.scene("build")
+	panels.men.start()
 	_changed()
 	var was: int = run.result.get("packet_was", run.packet)
 	panels.packet.open(was, run.result.get("wages", 0) if run.packet > was else 0)
@@ -349,7 +350,7 @@ func _process(delta: float) -> void:
 		view.start_coins = run.coins(_leaning())      # lean on Bait and he borrows against the years
 		if practice.call != _leaning(): practice.start(run, _leaning())
 		view.hang(_leaning() == "bait" and run.calls().has("bait"), run.packet, not run.letter().is_empty())
-		practice.advance(dt, view, sound)
+		practice.advance(dt, view, sound, panels.men)
 	view.advance(0.0 if held_up and phase == Phase.WATCH else dt, sim_dt)
 	_camera(dt, d)
 

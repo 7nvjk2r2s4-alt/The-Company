@@ -4,7 +4,8 @@ extends RefCounted
 ## it, and a step up for the ones who get away. Each is a practice run from exactly where he's standing,
 ## played on a spare thread, and again whenever something happens to him. Each stands where he'd stop, and
 ## keeps his own luck, so when one shuffles along it's because of what just happened. The red ones make
-## your call right, and on both calls you want them as near the next mark as you dare.
+## your call right, and on both calls you want them as near the next mark as you dare. While you build, they
+## stand for the practice runs (practice.gd).
 
 const FALL := 0.055               # between one man and the next
 const ROOMS_FROM := -114.0        # along the strip, from its middle
@@ -47,30 +48,37 @@ func advance(dt: float, run: RunState, sim: FloorSim, sound: Sound) -> void:
 		_lock.lock(); _found.clear(); _lock.unlock()
 		WorkerThreadPool.add_task(_play.bind(run.ghosts_from(sim), _batch), false, "ten men")
 	_gap -= dt
-	for m in _men: m.t += dt
 	_lock.lock()
 	var ready: Dictionary = _found[_shown][1] if _shown < _found.size() and _found[_shown][0] == _batch else {}
 	_lock.unlock()
 	if not ready.is_empty() and _gap <= 0.0:
-		var m := _men[_shown]
-		_shown += 1
-		var was: float = m.along
-		m.along = _along(ready.end, ready.x, ready.paid, ready.paid + ready.short)
-		if absf(m.along - was) > 0.1 or m.end != ready.end:
-			if m.end != "": sound.man(m.along > was, roundi(m.along * 10.0))
-			m.t = 0.0
+		var was: float = _men[_shown].along
+		if take(_shown, ready):
+			sound.man(_men[_shown].along > was, roundi(_men[_shown].along * 10.0))
 			_gap = FALL
-		m.end = ready.end
-		m.right = ready.right
-		m.out = ready
-		_stand()
-	for m in _men: m.at = (m.at as Vector2).lerp(m.to, 1.0 - exp(-dt * 9.0))
+		_shown += 1
+	settle(dt, not sim.over)
 	_walked = move_toward(_walked, _along("short" if sim.at_gate() else "broke", sim.x, sim.paid - sim.paid_before, sim.toll - sim.paid_before), dt * 0.5)
-	open = move_toward(open, 1.0 if not sim.over and _men.all(func(q): return q.end != "") else 0.0, dt * 4.0)
 	# The band leans in as the nearest of the red ones comes up to the mark he mustn't pass.
 	var mark := 0.5 if sim.called == "hold" else 1.0
 	var nearest: float = _men.reduce(func(best, m): return maxf(best, m.along) if m.right else best, 0.0)
 	sound.lean = open * clampf(1.0 - (mark - nearest) / 0.3, 0.0, 1.0)
+
+## Practice run `i` came out like this. True if it sent him somewhere new.
+func take(i: int, out: Dictionary) -> bool:
+	var m := _men[i]
+	var along := _along(out.end, out.x, out.paid, out.paid + out.short)
+	var moved: bool = absf(along - m.along) > 0.1 or m.end != out.end
+	if moved: m.t = 0.0
+	m.merge({"along": along, "end": out.end, "right": out.right, "out": out}, true)
+	_stand()
+	return moved
+
+func settle(dt: float, wanted: bool) -> void:
+	for m in _men:
+		m.t += dt
+		m.at = (m.at as Vector2).lerp(m.to, 1.0 - exp(-dt * 9.0))
+	open = move_toward(open, 1.0 if wanted and _men.all(func(q): return q.end != "") else 0.0, dt * 4.0)
 
 ## 0 at the front door, a half at the gate, 1 when it's full.
 static func _along(end: String, x: float, paid: float, wanted: float) -> float:
@@ -107,7 +115,7 @@ func _play(g: Ghosts, batch: int) -> void:
 		if batch == _batch: _found.append([batch, out])
 		_lock.unlock()
 
-## Drawn on the till roll, with `at` in the middle of the line they stand on.
+## Drawn on a strip of till roll, with `at` in the middle of the line they stand on.
 func draw(ci: CanvasItem, at: Vector2, call: String) -> void:
 	var sheet := Look.Sheet.new()
 	sheet.move = Transform2D(0.0, at)
