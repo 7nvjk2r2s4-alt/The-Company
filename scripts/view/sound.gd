@@ -33,6 +33,13 @@ const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4}
 const STAND_IN := {"press_1": "place", "press_2": "place", "press_3": "slam", "press_ready": "windup", "spoiled": "paper",
 	"note_slide": "paper", "lamp_click": "click", "lamp_dim": "click", "pen": "tick", "envelope_pin": "place", "letter_open": "paper",
 	"ghost": "tick", "year": "tick", "year_pop": "strike_broken", "step": "tick", "till": "pay", "gate_open": "door", "look": "click"}
+## The waltz one beat at a time, for the gate to play. Semitones above C; 100 more means the note
+## is being held over, and 99 is a rest.
+const TUNE := [
+	0, 0, 0, 9, 109, 7, 5, 105, 4, 2, 102, 102, 2, 2, 2, 10, 110, 9, 7, 107, 5, 4, 104, 99,
+	0, 0, 0, 12, 112, 9, 10, 110, 14, 13, 113, 10, 9, 109, 12, 10, 7, 4, 5, 105, 105, 99, 99, 99,
+	9, 109, 109, 5, 105, 2, 7, 107, 107, 10, 110, 7, 4, 5, 7, 10, 110, 110, 9, 109, 109, 7, 107, 4,
+	2, 2, 2, 9, 109, 7, 5, 105, 2, 1, 101, 5, 0, 100, 5, 9, 109, 7, 10, 7, 4, 7, 107, 99]
 const CLIMB := [0, 2, 4, 7, 9, 12, 14, 16]          # the coins ring in the same key as the waltz
 
 var whistle := 0.0
@@ -58,6 +65,8 @@ var _level: Array[float] = []
 var _scene := "title"
 var _hush := 0.0
 var _duck := 0.0
+var _coins_in := 0
+var _paying := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -92,6 +101,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_hush = maxf(0.0, _hush - delta)
 	_duck = maxf(0.0, _duck - delta)
+	_paying = maxf(0.0, _paying - delta)
 	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
 	_breathe(delta)
 	var want := _wanted()
@@ -125,9 +135,10 @@ func _pace() -> float: return 1.0 + 0.035 * floor_no if _scene in ["build", "wat
 
 func _wanted() -> Dictionary:
 	if _scene != "watch": return MIX.get(_scene, {})
+	if _paying > 0.0: return {"clock": 0.25 + 0.75 * tension}
 	var out := {"harmonium": 1.0 - 0.5 * tension, "clock": tension, "pizzicato": 1.0 - 0.6 * tension}
-	var joins := ["press", "winds", "full"]
-	for n in 3: out[joins[n]] = clampf(band - n, 0.0, 1.0) * (1.0 - 0.6 * tension)
+	var joins := {"press": 0.5, "winds": 1.2, "full": 1.9}
+	for part in joins: out[part] = clampf((band - joins[part]) * 5.0, 0.0, 1.0) * (1.0 - 0.6 * tension)
 	out["whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")] = whistle
 	return out
 
@@ -149,11 +160,14 @@ func ending(free: bool) -> void:
 func hush(seconds: float) -> void: _hush = maxf(_hush, seconds)
 
 func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
+	if sound == "pay":
+		pay(_coins_in + 1)
+		return
+	_put(sound, volume, pitch)
+
+func _put(sound: String, volume: float, pitch: float) -> void:
 	var s := _take(sound)
 	if s == null: return
-	if sound == "pay":                             # climbs with the gate, but only to notes in the tune
-		volume -= 4.0
-		pitch = _pace() * pow(2.0, CLIMB[clampi(int((pitch - 0.7) * 14.0), 0, CLIMB.size() - 1)] / 12.0 - 0.45)
 	var p := _voices[_next]
 	_next = (_next + 1) % _voices.size()
 	p.stream = s
@@ -166,6 +180,17 @@ func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
 ## A coin leaving them. The pitch climbs while a chain lasts.
 func coin(chain: int) -> void:
 	play("coin", -7.0 + randf_range(-1.5, 0.5), 0.8 * _pace() * pow(2.0, CLIMB[mini(chain, CLIMB.size() - 1)] / 12.0))
+
+## The nth coin in this floor's gate. The gate is a coin-operated music box: every coin plays the
+## next beat of the waltz, the band goes quiet for it, and it stops wherever his money does. The
+## coins stay in the gate, so next time it carries on from the same note.
+func pay(n: int) -> void:
+	_coins_in = n
+	_paying = 0.8
+	var beat: int = TUNE[(n - 1) % TUNE.size()]
+	var held := beat >= 100
+	if beat == 99: _put("tick", -12.0, 0.8)
+	else: _put("pay", (-16.0 if held else -7.0) + randf_range(-1.0, 0.5), _pace() * pow(2.0, (beat - 100 if held else beat) / 12.0))
 
 func step() -> void: play("step", -17.0 + randf_range(-2.0, 1.0), randf_range(0.95, 1.05) * (1.0 - 0.0022 * (age - 22)))
 

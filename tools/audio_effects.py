@@ -34,15 +34,15 @@ def coin(i):
     return room(x, .22)
 @sound("pay", 4, .6)
 def pay(i):
-    """A coin through a brass slot, and into the box with the others."""
-    x = buf(.42)
-    lay(x, 0, iron(1240 * rng.uniform(.98, 1.02), .12, .35), .5)
-    lay(x, 0, coin_ring(2794, .12, 1.2), .45)
-    lay(x, .012, band(scrape(.07, 3200, 190), 1500), .5)
-    lay(x, .10 + rng.uniform(0, .012), coin_ring(2093 * rng.uniform(.99, 1.01), .25, .8), .7)
-    lay(x, .10, wood(300, .1, 1.6), .5)
-    for k in range(3): lay(x, .125 + .03 * k + rng.uniform(0, .015), coin_ring(rng.uniform(2300, 4200), .12, .6), .22 / (k + 1))
-    return room(x, .3)
+    """A coin through the gate's brass slot, and it rings a note. Fed fast enough, the gate plays
+    the waltz: sound.gd pitches each coin to the next beat of the tune. Recorded at C."""
+    x = buf(.55)
+    lay(x, 0, iron(1240 * rng.uniform(.98, 1.02), .10, .3), .16)
+    lay(x, .004, celesta(84, .5, 1), 1.0); lay(x, .004, celesta(96, .4, .5), .4)
+    lay(x, .012, coin_ring(4186, .16, 1.1), .20)
+    lay(x, .055 + rng.uniform(0, .015), coin_ring(rng.choice([3136, 4186, 5274]), .14, .6), .10)
+    lay(x, .06, wood(300, .1, 1.8), .16)
+    return room(x, .3, .25)
 @sound("till", 1, .6)
 def till(i):
     """Drawer out, bell."""
