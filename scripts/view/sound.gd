@@ -151,6 +151,9 @@ func hush(seconds: float) -> void: _hush = maxf(_hush, seconds)
 func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
 	var s := _take(sound)
 	if s == null: return
+	if sound == "pay":                             # climbs with the gate, but only to notes in the tune
+		volume -= 4.0
+		pitch = _pace() * pow(2.0, CLIMB[clampi(int((pitch - 0.7) * 14.0), 0, CLIMB.size() - 1)] / 12.0 - 0.45)
 	var p := _voices[_next]
 	_next = (_next + 1) % _voices.size()
 	p.stream = s

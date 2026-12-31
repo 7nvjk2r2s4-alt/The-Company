@@ -277,10 +277,10 @@ def keep_note(i):
 @sound("press_ready", 1, .5)
 def press_ready(i):
     """The plate goes up on its chain. You wait."""
-    x = buf(.8)
-    lay(x, 0, ratchet(list(np.linspace(0, .5, 11)), 820, .012), .6)
-    lay(x, 0, scrape(.55, 380, 46), .35); lay(x, .56, iron(196, .2, .5), .6)
-    return big(x, .25, .4)
+    x = buf(.5)
+    lay(x, 0, ratchet(list(np.linspace(0, .33, 8)), 820, .012), .6)
+    lay(x, 0, scrape(.36, 380, 46), .3); lay(x, .37, iron(196, .12, .4), .6)
+    return room(x, .25, .1)
 @sound("press_1", 2, .8)
 def press_1(i): return big(np.pad(press_hit(1), (0, 4000)), .25, .7)
 @sound("press_2", 1, .9)
@@ -296,7 +296,7 @@ def press_3(i):
     lay(x, .05, ratchet([0, .04, .07, .13, .16, .24], 640, .014), .25)
     for m in (60, 72, 79, 84): lay(x, .02, celesta(m, 1.8), .30)
     return np.tanh(big(x, .4, 1.4) * .85)
-@sound("note_slide", 1, .45)
+@sound("note_slide", 1, .32)
 def note_slide(i):
     x = buf(.42)
     lay(x, 0, band(swish(.24, 1100, 7500, 1.0), 900), 1.0); lay(x, .22, wood(420, .08, 2), .35); lay(x, .2, paper(.1, .8), .25)
@@ -318,15 +318,16 @@ def lamp_dim(i):
     f = 120 * np.exp(-t * 2.4) + 20
     lay(x, .03, band(np.tanh(3 * np.sin(2 * np.pi * np.cumsum(f) / SR)), 60, 900) * np.exp(-t / .3), .35)
     return big(x, .4, 1.3)
-@sound("lamp_click", 1, .45)
+@sound("lamp_click", 1, .3)
 def lamp_click(i):
     x = buf(.2)
     lay(x, 0, wood(1450, .06, 2), .9); lay(x, .028, iron(2700, .06, .15), .4)
     return big(x, .35, 1.0)
 @sound("uv_hum", 1, .42)
 def uv_hum(i):
-    """The tube catches on the third try. Under it, very quietly: one, two, three."""
-    n = int(SR * 3.2)
+    """The tube catches on the third try. Under it, very quietly: one, two, three. The gold lands
+    3.55 seconds in, where the fourth beat would be (press.gd times its lamp to match)."""
+    n = int(SR * 3.6)
     t = np.arange(n) / SR
     lit = np.clip((t > .12) * (t < .17) + (t > .34) * (t < .43) + ramp(t - .62, .25) * (t > .62), 0, 1)
     lit = np.convolve(lit, np.ones(200) / 200, "same")
@@ -334,9 +335,9 @@ def uv_hum(i):
     x = band(hum, 90) * lit * .30 + band(noise(n), 5000, 11000) * lit * .05
     for at in (.12, .34, .62): lay(x, at, modes(.12, [(3400, 1, .02), (5100, .6, .014)]), .30)
     air = strings(77, 2.2, .9, 9) + strings(84, 2.2, .8, 7)
-    lay(x, .95, air * np.linspace(0, 1, len(air)) ** 1.6, .5)
-    for k, at in enumerate((1.05, 1.72, 2.39)): lay(x, at, celesta(84, 1.2, .5 + .2 * k), .5 + .16 * k); lay(x, at, celesta(72, 1.2, .5 + .2 * k), .3)
-    return big(x * np.clip((3.2 - t) / .06, 0, 1), .4, 1.2)
+    lay(x, 1.35, air * np.linspace(0, 1, len(air)) ** 1.6, .5)
+    for k, at in enumerate((1.57, 2.23, 2.89)): lay(x, at, celesta(84, 1.2, .5 + .2 * k), .5 + .16 * k); lay(x, at, celesta(72, 1.2, .5 + .2 * k), .3)
+    return big(x * np.clip((3.55 - t) / .05, 0, 1), .4, 1.2)
 
 # --- When it's good ------------------------------------------------------------------
 @sound("rare", 1, .55)
@@ -354,7 +355,7 @@ def epic(i):
     for k, m in enumerate((93, 89, 96, 101)): lay(x, .42 + k * .07, celesta(m, 1.8), .7 - .1 * k)
     lay(x, .42, tuba(41, .7, 1), .7); lay(x, .42, cymbal(1.8), .35)
     return big(x, .4, .8)
-@sound("legendary", 1, .97)
+@sound("legendary", 1, .78)
 def legendary(i):
     """The leap the tune has been promising, with the whole band on it. The third chord is the sad
     one from bar 12, so that it lands somewhere better when it comes home."""
