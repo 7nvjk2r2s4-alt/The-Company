@@ -77,8 +77,8 @@ static func edges(ink: Color, strength := 0.8) -> MeshInstance3D:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
-static func outline(form: int, hidden := Color.BLACK, width := 1.6, sewn := false) -> ShaderMaterial:
-	var key := [form, hidden, width, sewn]
+static func outline(form: int, hidden := Color.BLACK, width := 1.6, sewn := false, yields := false) -> ShaderMaterial:
+	var key := [form, hidden, width, sewn, yields]
 	if not _outlines.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = LINE_SHADER
@@ -86,6 +86,7 @@ static func outline(form: int, hidden := Color.BLACK, width := 1.6, sewn := fals
 		m.set_shader_parameter("hidden", hidden)
 		m.set_shader_parameter("width", width)
 		m.set_shader_parameter("sewn", sewn)
+		m.set_shader_parameter("yields", yields)
 		_outlines[key] = m
 	return _outlines[key]
 
@@ -303,7 +304,7 @@ static func stand(parent: Node, mesh: Mesh, pos: Vector3, m: ShaderMaterial, wid
 	node.mesh = mesh
 	node.position = pos
 	node.material_override = m
-	if width > 0.0: node.material_overlay = outline(BAKED, m.get_shader_parameter("hidden"), width, true)
+	if width > 0.0: node.material_overlay = outline(BAKED, m.get_shader_parameter("hidden"), width, true, m.get_shader_parameter("yields") == true)
 	parent.add_child(node)
 	return node
 

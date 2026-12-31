@@ -37,6 +37,7 @@ static func ink() -> ShaderMaterial: return Kit.sewn_ink(PackedColorArray([Look.
 static func build(root: Node3D, kind: String) -> Dictionary:
 	var m := ink()
 	var p := {"inks": [m]}
+	m.set_shader_parameter("yields", kind in ["paperwork", "subscription"])
 	match kind:
 		"subscription":
 			root.rotation.y = OverheadView.FACE_CAM

@@ -116,6 +116,7 @@ func _build() -> void:
 	for n in _joints: _bones.add_bone(n)      # his coins aren't one of them
 	_bones.add_child(_him)
 	_him.skeleton = ^".."
+	_skin.set_shader_parameter("rigged", true)
 	_him.material_override = _skin
 	_him.material_overlay = Kit.his_outline() if not seated else Kit.outline(Kit.ROUND, Color.BLACK, 1.3, true)
 	_him.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3.6, 3))

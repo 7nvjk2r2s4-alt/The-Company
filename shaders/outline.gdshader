@@ -8,9 +8,13 @@ uniform vec3 hidden : source_color = vec3(0.0);
 uniform float width = 1.6;                 // pixels, at 720 high
 uniform float push = 0.0;                  // metres further away, so it only shows round the outside of a group
 uniform int form = 0;                      // 0 = round shapes, 1 = boxes, 2 = upright cylinders, 3 = baked into the mesh
+uniform bool yields = false;               // cut away in front of him
 uniform bool sewn = false;                 // several pieces in one mesh, and some of them have no line
 
+varying vec3 place;
+
 void vertex() {
+	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 stretch = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	vec3 out_dir = NORMAL;
 	if (form == 1) out_dir = sign(VERTEX);
@@ -26,4 +30,7 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * seen;
 }
 
-void fragment() { ALBEDO = mix(gild(ink), mix(hidden * glowing(SCREEN_UV), GOLD_LEAF, gilt), blacklight); }
+void fragment() {
+	if (yields && in_the_way(INV_VIEW_MATRIX[3].xyz, place)) discard;
+	ALBEDO = mix(gild(ink), mix(hidden * glowing(SCREEN_UV), GOLD_LEAF, gilt), blacklight);
+}
