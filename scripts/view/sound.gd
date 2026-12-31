@@ -59,6 +59,7 @@ var band := 0.0
 var age := 22
 var tension := 0.0
 var lean := 0.0
+var rush := 1.0                   # how fast the attempt is playing. Four times as many coins needn't be louder
 var scratching := false           # everything holds its breath
 var floor_no := 0                 # a year goes faster upstairs, and so does the waltz
 var dept := -1                    # whose room you can hear: 0 to 4, or -1 for the floor's usual one
@@ -216,7 +217,7 @@ func _put(sound: String, volume: float, pitch: float) -> void:
 	var p := _voices[_next]
 	_next = (_next + 1) % _voices.size()
 	p.stream = s
-	p.volume_db = volume
+	p.volume_db = volume - (2.6 * log(rush) if _scene == "watch" else 0.0)
 	p.pitch_scale = pitch
 	p.play()
 	_duck = maxf(_duck, OVER.get(sound, 0.0))
