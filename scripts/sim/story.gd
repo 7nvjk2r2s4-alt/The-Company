@@ -127,6 +127,11 @@ const SAYS := {
 		["I'll just rest my eyes.", "Two minutes."],
 		["I'll just rest my eyes.", "Two minutes. Wake me if they come."],
 	],
+	"queue": [
+		["Hang on. Wasn't I just here?", "This is the front door."],
+		["This is where I came in.", "I had a ticket. What happened to my ticket?"],
+		["Back to the start, is it?", "I'll go round again, then."],
+	],
 	"gate": [
 		["How much?", "Do you take coins?"],
 		["It was less last time.", "I've got change somewhere."],

@@ -51,7 +51,9 @@ const ROOM_W := 312.0            # 52 to a metre
 const START_X := 64.0            # where the first room begins
 const DOOR_TIME := 2.8           # seconds to pry a door open
 const DOOR_LUCK := [0.6, 2.0]    # some days a door sticks
-const TOLL_INTERVAL := 0.2       # seconds per coin fed into the gate
+const PAY_FIRST := 0.24          # seconds before his first coin goes in the gate
+const PAY_FAST := 0.08           # and between coins once he's got going
+const PAY_LAST := [[12, 0.14], [9, 0.2], [6, 0.3], [3, 0.5]]      # with this many left to go, he slows to this
 
 # --- The subject -----------------------------------------------------------
 const WALK_SPEED := 66.0

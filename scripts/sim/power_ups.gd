@@ -34,6 +34,7 @@ const YOURS := {
 	"terms": {"rarity": LEGENDARY, "max": 1, "icon": "gate", "name": "Terms Have Changed", "text": "The first time he fills a floor's gate, it empties and asks for it all again."},
 	"everything": {"rarity": LEGENDARY, "max": 1, "icon": "subscription", "name": "Everything's a Subscription", "text": "Every trap you own also drains him like a Subscription."},
 	"global": {"rarity": LEGENDARY, "max": 1, "icon": "globe", "name": "Going Global", "text": "Every trap reaches every room.", "small": "At a third of its strength outside its own."},
+	"queue": {"rarity": LEGENDARY, "max": 1, "icon": "door", "name": "Back of the Queue", "text": "The first time he gets to the last room, it's the first room again."},
 	"time": {"rarity": LEGENDARY, "max": 1, "icon": "clock", "name": "Time Is Money", "text": "He loses a coin every second, wherever he is."},
 }
 

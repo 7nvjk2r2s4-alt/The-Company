@@ -194,6 +194,16 @@ func deal() -> Array[String]:
 	for id in hand: if not Records.seen.has(id): Records.seen.append(id)
 	return hand
 
+## Every run after your first starts at the press, so each one leans a different way from the off.
+## Three notes, at least one better than common. Empty on your first run.
+func opening_draw() -> Array[String]:
+	if Records.runs == 0: return []
+	deal()
+	if hand.all(func(id): return PowerUps.YOURS[id].rarity == PowerUps.COMMON):
+		var better := PowerUps.at_rarity(PowerUps.YOURS, yours, PowerUps.RARE, hand)
+		hand[rng.randi_range(0, 2)] = better[rng.randi_range(0, better.size() - 1)]
+	return hand
+
 func deal_theirs() -> Dictionary:
 	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, [], clampi(pity - 1, 0, PowerUps.EPIC))
 	return {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}

@@ -77,8 +77,10 @@ var live: Array[Dictionary] = []  # the tools that can matter in this room, so t
 var _held := {}                  # every power-up in play -> copies, both sides
 var _everything := false
 var _pay_t := 0.0
+var _fed := 0                    # coins he has put in this time
 var _year_shown := 0
 var _goodwill := false
+var _queued := false
 var _moment_done := false
 var _pocket := 0.0
 var _pace := 1.0                 # his walking speed for his age, and for what he's eaten
@@ -339,6 +341,9 @@ func _hustle() -> void:
 
 func _move_room() -> void:
 	var r := clampi(int((x - Defs.START_X) / Defs.ROOM_W), 0, Defs.ROOMS - 1)
+	if r == Defs.ROOMS - 1 and r > room and has("queue") > 0 and not _queued:
+		_back_of_the_queue()
+		return
 	if r > room:
 		room = r
 		room_time = 0.0
@@ -359,6 +364,28 @@ func _move_room() -> void:
 			_gifts.erase(cell)
 			_emit("gift", {"cell": cell, "n": Defs.GIFT_COINS})
 			_find(Defs.GIFT_COINS, "")
+
+## The door to the last room opens onto the first. Everything he hasn't met is still there, and so is everything he has.
+func _back_of_the_queue() -> void:
+	_queued = true
+	room = 0
+	room_time = 0.0
+	cell = 0
+	path = [0]
+	x = Defs.room_left(0) + 14.0
+	dash_t = 0.0
+	for i in doors.size(): doors[i] = 1.0 if has("master_key") > 0 else 0.0
+	for tool in tools:
+		tool.woke = -9
+		tool.following = false
+		if tool.state != "idle":
+			tool.state = "idle"
+			tool.second = false
+			tool.t = 0.9
+	_hits.clear()
+	_enter()
+	_plan_next()
+	_emit("queue")
 
 func _plan_next() -> void:
 	look_t = 0.0
@@ -533,8 +560,10 @@ func _pay() -> void:
 		return
 	if _year_shown == 0: _count_years()
 	_pay_t += STEP
-	if _pay_t < Defs.TOLL_INTERVAL: return
-	_pay_t -= Defs.TOLL_INTERVAL
+	var wait := pay_wait()
+	if _pay_t < wait: return
+	_pay_t -= wait
+	_fed += 1
 	coins -= 1
 	if called == "bait": postage += has("postage")
 	paid += 2 if has("loophole") > 0 else 1
@@ -549,6 +578,14 @@ func _pay() -> void:
 			return
 	_count_years()
 	if coins <= 0: _broke()
+
+## Seconds before his next coin goes in. He hurries once he's started, and the last few come slowly,
+## whether it's his pocket that's nearly empty or the gate that's nearly full.
+func pay_wait() -> float:
+	var left := mini(coins, ceili(short_by() / (2.0 if has("loophole") > 0 else 1.0)))
+	var slow_down := 0.0
+	for step_at in Defs.PAY_LAST: if left <= step_at[0]: slow_down = step_at[1]
+	return maxf(slow_down, lerpf(Defs.PAY_FIRST, Defs.PAY_FAST, minf(1.0, _fed / 20.0)))
 
 ## On a Bait the years climb while he pays.
 func _count_years() -> void:

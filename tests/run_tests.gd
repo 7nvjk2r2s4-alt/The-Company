@@ -57,6 +57,7 @@ func rules() -> void:
 		for t in x.tools: taken += t.taken
 		check(x.over and x.end != "", "every attempt ends (run %d)" % i)
 		check(x.path.size() <= 5 and x.path[0] == 0, "they walk one route (run %d)" % i)
+		if yours.has("queue"): check(x.path[-1] == 8 or x.end == "broke", "Back of the Queue still ends at the gate")
 		if not theirs.has("loophole") and not yours.has("terms"):
 			check(x.coins >= 0 and 100 + x.hustled + x.hustle_lost + x.found == x.coins + x.paid + taken, "no coin appears or vanishes (run %d)" % i)
 		check(x.t == y.t and x.coins == y.coins and x.paid == y.paid, "the same seed plays out the same way (run %d)" % i)
@@ -87,7 +88,7 @@ func power_ups() -> void:
 	# id -> [field, layout, 1 if it should go up or -1 if down, power-ups it needs beside it]
 	var cases := {
 		"sticky": ["earned", [], 1], "compound": ["earned", debt, 1], "bundle": ["earned", mix, 1], "renew": ["earned", sub, 1],
-		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "time": ["earned", [], 1],
+		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "queue": ["t", [], 1], "time": ["earned", [], 1],
 		"shoes": ["t", [], -1], "crowbar": ["t", [], -1], "master_key": ["t", [], -1], "credit": ["earned", debt, -1],
 		"branch": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "global": ["earned", [at("subscription", 6, 0), at("collector", 2, 0)], 1],
 		"reflexes": ["dodged", bills, 1], "limit": ["earned", sub, -1], "cash_back": ["found", sub, 1],
@@ -249,6 +250,13 @@ func calls() -> void:
 		if res.ok: check(PowerUps.YOURS[res.id].rarity == PowerUps.RARE and run.hand[0] == res.id and run.hand.size() == 3, "a better note takes its place")
 		else: check(res.id == "" and run.hand.size() == 2 and not run.hand.has(id), "a ruined note is gone")
 	check(absf(ok / float(tried) - Defs.PRESS_ODDS[0]) < 0.07, "a common comes out better %d%% of the time" % (100 * ok / tried))
+	Records.runs = 0
+	check(RunState.new(1).opening_draw().is_empty(), "your first run starts on the floor")
+	Records.runs = 1
+	for i in 40:
+		var cards := RunState.new(i).opening_draw()
+		check(cards.size() == 3 and cards.any(func(id): return PowerUps.YOURS[id].rarity > PowerUps.COMMON), "every later run opens with something better than common")
+	Records.runs = 0
 	run = RunState.new(1); run.money = 10; run.deal()
 	check(not run.can_reprint(run.hand[0]), "you can't press a note you can't pay for")
 
