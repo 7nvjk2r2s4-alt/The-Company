@@ -14,7 +14,10 @@ const SILENT := -60.0
 ## Every part of the score, and how loud it is when it's fully in. The files are written hot, so
 ## these are the mix. Measured, they land between -26 and -31 LUFS each.
 const PARTS := {"harmonium": -17.0, "pizzicato": -9.5, "press": -11.5, "winds": -19.0, "full": -11.5, "clock": -12.0,
-	"whistle_young": -19.0, "whistle_middle": -18.5, "whistle_old": -15.0}
+	"whistle_young": -19.0, "whistle_middle": -18.5, "whistle_old": -15.0,
+	"archive": -12.5, "servers": -13.0, "showroom": -10.5, "suite": -10.5}
+## Somebody from the department sits in with the band while he's on their floor. The Office sends nobody.
+const DESKS := ["", "archive", "servers", "showroom", "suite"]
 ## What plays outside an attempt, from 0 to 1. During one, the band and the whistle decide.
 const MIX := {
 	"title": {"harmonium": 1.0, "whistle_young": 0.9},
@@ -124,7 +127,7 @@ func _process(delta: float) -> void:
 ## The room tone fades out, changes floor while nobody can hear it, and fades back.
 func _breathe(delta: float) -> void:
 	var to := 0.0 if _hush > 0.0 else float({"build": 1.0, "watch": 1.0, "draft": 0.3}.get(_scene, 0.0))
-	var here := dept if dept >= 0 else floor_no
+	var here := _here()
 	if _air_floor != here:
 		if _air_level < 0.02:
 			var s := _open(MUSIC + "room_%d" % (here + 1))
@@ -139,12 +142,17 @@ func _breathe(delta: float) -> void:
 ## Every floor up plays 3.5% faster. The coins and the bells follow, so they stay in key.
 func _pace() -> float: return 1.0 + 0.035 * floor_no if _scene in ["build", "watch", "draft"] else 1.0
 
+func _here() -> int: return dept if dept >= 0 else floor_no
+
 func _wanted() -> Dictionary:
+	var desk: String = DESKS[clampi(_here(), 0, DESKS.size() - 1)]
+	if _scene == "build" and desk != "": return MIX.build.merged({desk: 0.8})
 	if _scene != "watch": return MIX.get(_scene, {})
 	if _paying > 0.0: return {"clock": 0.25 + 0.75 * tension}
 	var out := {"harmonium": 1.0 - 0.5 * tension, "clock": tension, "pizzicato": 1.0 - 0.6 * tension}
 	var joins := {"press": 0.5, "winds": 1.2, "full": 1.9}
 	for part in joins: out[part] = clampf((band - joins[part]) * 5.0, 0.0, 1.0) * (1.0 - 0.6 * tension)
+	if desk != "": out[desk] = 1.0 - tension
 	out["whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")] = whistle
 	return out
 
