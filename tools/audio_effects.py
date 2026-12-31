@@ -235,14 +235,6 @@ def nap(i):
         lay(x, at, band(noise(n), 250, 1300) * np.hanning(n), .35)
         lay(x, at + .62, lips([(.02, .55, 79, .5)], .7, .9, 93), .5)
     return room(x, .4, .3)
-@sound("whip", 1, .55)
-def whip_round(i):
-    """Everybody puts something in the tin."""
-    x = buf(2.2)
-    for k, at in enumerate((0, .21, .37, .66, .79, .88, 1.16, 1.33)):
-        lay(x, at, modes(.25, [(690, 1, .05), (1530, .6, .035), (2890, .3, .02)]), .32); lay(x, at, coin_ring(rng.choice([2794, 3136, 3492, 4186]), .25, .9), .5)
-    lay(x, 1.6, thud(130, 80, .15, .04), .5); lay(x, 1.6, wood(260, .12), .4)
-    return room(x, .35, .3)
 @sound("notice", 1, .45)
 def notice(i):
     x = buf(.7)
@@ -305,11 +297,6 @@ def retire(i):
     bell = modes(3.4, [(f, 1.0, 1.25), (f * 2.0, .62, .9), (f * 2.41, .34, .6), (f * 3.0, .3, .5), (f * 4.52, .18, .25), (f * 5.9, .1, .14), (f / 2, .5, 1.5)])
     lay(x, .58, bell, 1.0); lay(x, .58, wood(520, .05, 2), .35)
     return big(x, .35, .9)
-@sound("reel", 1, .3)
-def reel(i):
-    x = buf(.09)
-    lay(x, 0, press_feed(), .5); lay(x, 0, ratchet([0], 1500), .5)
-    return x
 @sound("place", 1, .65)
 def place(i):
     x = buf(.4)
@@ -427,15 +414,6 @@ def spoiled(i):
     lay(x, .1, scrape(.42, 700, 27), .8); lay(x, .12, tuba(41, .30, 1), .35); lay(x, .44, tuba(40, .42, 1), .38)
     lay(x, .62, paper(.42, 2.4, 700), 1.5); lay(x, 1.2, iron(300, .35, .6), .4); lay(x, 1.2, wood(150, .2), .5)
     return room(x, .35)
-@sound("lamp_dim", 1, .6)
-def lamp_dim(i):
-    """A big switch, and everything that was humming stops."""
-    x = buf(1.2)
-    lay(x, 0, iron(262, .3, .5), .9); lay(x, 0, thud(140, 55, .5, .12), 1.2); lay(x, .02, wood(180, .2), .6)
-    t = T(.9)
-    f = 120 * np.exp(-t * 2.4) + 20
-    lay(x, .03, band(np.tanh(3 * np.sin(2 * np.pi * np.cumsum(f) / SR)), 60, 900) * np.exp(-t / .3), .35)
-    return big(x, .4, 1.3)
 @sound("lamp_click", 1, .3)
 def lamp_click(i):
     x = buf(.2)
