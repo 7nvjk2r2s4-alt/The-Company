@@ -1,6 +1,5 @@
 shader_type canvas_item;
 // Shows the portrait inside an oval, on a ground of fine engraved lines, like the face on a note.
-global uniform float blacklight;
 uniform vec4 ink : source_color = vec4(0.18, 0.42, 0.32, 1.0);
 uniform vec4 paper : source_color = vec4(0.976, 0.953, 0.89, 1.0);
 uniform bool bare = false;      // just him, with no oval and no engraving

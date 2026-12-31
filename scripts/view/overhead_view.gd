@@ -28,7 +28,7 @@ var gate_paid := 0                # what is in the gate while building
 var start_coins := 52
 var time := 0.0
 var pinned := false               # his packet is on the gate, and any letter for him
-var _at_last := 0                # the age he'd be, once this Bait would keep him for good
+var _at_last := 0                 # the age he'd be, once this Bait would keep him for good
 var years_shown := 0              # the count over the gate during a Bait
 var vault := 0
 var chain := 0
@@ -40,7 +40,7 @@ var on_filled: Callable           # the last coin of a whip-round has filled the
 var _staff_in := 0
 var _open_up := false             # they filled it, so the bars go down
 var age := 22.0
-var nobody := false                # he has gone, and left something on the step for you
+var nobody := false               # he has gone, and left something on the step for you
 var read_letter := false          # he sits on the stairs with it, facing us
 var vault_at := Vector2(1128, 36) # where the vault counter sits on screen
 
@@ -101,10 +101,10 @@ var _climb := -1                  # which flight he's been sent up
 var _climb_t := 0.0
 var yours := {}                   # your power-ups, for the ones you can see working
 var reach: String:                # "branch" or "global", if your traps work outside their own rooms
-	get: return "global" if yours.has("global") else ("branch" if yours.has("branch") else "")
+	get: return "global" if yours.has("global") else ("branch" if yours.has("branch") or yours.has("franchise") else "")
 var _tongs := LongArm.new()
 var _showed_off := false          # every arm in the building has reached for him once, on his way in
-var carried := 0                 # what he still had after lunch
+var carried := 0                  # what he still had after lunch
 var _pick := {}                   # the door they just chose: {to, odds, t}
 
 func _ready() -> void:
@@ -383,7 +383,8 @@ func reset(new_sim: FloorSim) -> void:
 	_tongs.fold()
 	_tongs.golden = reach == "global"
 	_showed_off = false
-	dusk = false
+	dusk = false; closing = false
+	_sun.light_energy = 1.0
 
 func flash(id: int) -> void: if _props.has(id): _props[id].pulse = 1.0
 

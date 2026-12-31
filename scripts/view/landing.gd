@@ -38,7 +38,6 @@ func open(depts: Array) -> void:
 	_place(0.0)
 	queue_redraw()
 
-func arm_rect(i: int) -> Rect2: return _arms[i].get_global_rect()
 func ready_to_choose() -> bool: return visible and _pick < 0 and _t > 1.0
 
 func choose(i: int) -> void:

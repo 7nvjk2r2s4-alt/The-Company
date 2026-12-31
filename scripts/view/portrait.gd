@@ -20,7 +20,6 @@ var _cam := Camera3D.new()
 var _face := TextureRect.new()
 var _t := 0.0
 var _pop := 0.0
-var _stranger := false
 var until := Defs.END_AGE         # the age that fills the ring
 
 func _ready() -> void:
@@ -65,7 +64,6 @@ func _set_bare(yes: bool) -> void:
 
 ## Somebody else's face, for the title note.
 func as_stranger(yes: bool) -> void:
-	_stranger = yes
 	mood = "calm" if yes else ""
 	_him.set_disguise(yes)
 	if yes: jump(70)
