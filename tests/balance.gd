@@ -29,7 +29,7 @@ func worth(run: RunState, sim: FloorSim) -> float:
 	var v := float(sim.years_now()) + sim.earned() * coin
 	if sim.end == "broke" and sim.called == "hold": v += run.bounty() * coin
 	v -= run.postage(sim.called) * coin
-	if sim.escaped: v -= sim.coins * 0.03
+	if sim.escaped: v -= sim.coins * 0.015
 	if sim.escaped: v -= 1.0 if run.floor_no < 4 else 25.0
 	return v
 
@@ -61,7 +61,7 @@ func _init() -> void:
 	rng.seed = int(args[1]) if args.size() > 1 else 1
 	var care := int(args[2]) if args.size() > 2 else 4
 	if args.size() > 3 and args[3] != "mix": calls = [args[3]]
-	var tally := {"held": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0}
+	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0}
 	var ends := {"broke": 0, "short": 0, "through": 0}
 	for n in runs:
 		Records.held = 0
@@ -105,6 +105,7 @@ func _init() -> void:
 			tally.hold_right += int(call == "hold" and r.right)
 			tally.taken += sim.earned(); tally.had += sim.start_coins
 			tally.secs += sim.t
+			tally.long += int(sim.t > 75.0)
 			tally.attempts += 1
 			if sim.earned() > 900:
 				var kinds := {}
@@ -112,11 +113,12 @@ func _init() -> void:
 				line += " [%s %s, debt %d]" % [run.yours, kinds, sim.peak_debt]
 			if not sim.escaped and not run.won(): draft(run)
 		tally["out" if run.lost() else "held"] += 1
+		if run.lost(): tally.outs.append(run.age())
 		tally.floors += mini(run.floor_no + 1, 5)
 		for id in run.yours: tally.legendary += int(PowerUps.YOURS[id].rarity == PowerUps.LEGENDARY)
 		print("RUN %s floor %d, age %d, %d attempts, money %d, pressed %d:%s" % ["held" if not run.lost() else "OUT ", mini(run.floor_no + 1, 5), run.age(), run.attempt - 1, run.money, run.presses, line])
 	print("CALLS hold %d%% of the time, right %d%%; bait right %d%% | %.0f%% of his coins taken" % [100 * tally.holds / tally.attempts, 100 * tally.hold_right / maxi(1, tally.holds), 100 * (tally.right - tally.hold_right) / maxi(1, tally.attempts - tally.holds), 100.0 * tally.taken / tally.had])
-	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %d%% right | broke %d%% short %d%% through %d%% | %d legendaries | %d%% foregone, ghosts said %d%%" % [
+	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %d%% right | broke %d%% short %d%% through %d%% | %d legendaries | %d%% foregone, ghosts said %d%% | %d%% over 75 s | out at %s" % [
 		tally.held, tally.out, tally.attempts / float(runs), tally.secs / tally.attempts, tally.floors / float(runs), 100 * tally.right / tally.attempts,
-		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts])
+		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])
 	quit()

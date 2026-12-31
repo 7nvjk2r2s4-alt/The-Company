@@ -31,6 +31,16 @@ const LETTERS := [
 	{"id": "hall", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, you can have your bike back.", "I've oiled the chain and hung it in the hall, so you'll see it when you come in."]},
 ]
 
+## Letters for you, once enough of his have got through. They come with his, and only once each.
+const FOR_YOU := [
+	{"id": "thanks", "after": 5, "from": "Lyle", "lines": ["To whoever does the floors.", "Thank you for letting my post through. I know you don't have to.", "Is there anything you need from outside?"]},
+	{"id": "sunday", "after": 10, "from": "Lyle", "lines": ["To whoever does the floors.", "I asked Bea what you're like. She's never seen you go home either.", "I've left you half a sandwich by the gate."]},
+	{"id": "plate", "after": 15, "from": "Lyle", "lines": ["To whoever does the floors.", "I had a look under the paper. I know I'm not meant to.", "It's me. It's very good. Did you do that?"]},
+]
+static func for_you() -> Dictionary:
+	for l in FOR_YOU: if Records.letters.size() >= l.after and not Records.mine.has(l.id): return l
+	return {}
+
 static func letter(id: String) -> Dictionary:
 	for l in LETTERS: if l.id == id: return l
 	return {}
@@ -52,9 +62,9 @@ static func postmark(l: Dictionary, age: int) -> String:
 ## Trigger -> lines for each part of his life: under 35, under 55, and after.
 const SAYS := {
 	"start": [
-		["Parcel for the top floor.", "I'm only parked for ten minutes.", "In and out.", "Which way's the lift?"],
-		["Parcel. Top floor.", "Has anyone moved a van?", "I've brought sandwiches this time.", "Still needs a signature."],
-		["Morning. Parcel for the top floor.", "Don't get up, I know the way.", "Is the lift still broken?", "This used to weigh nothing."],
+		["Parcel for the top floor.", "I'm only parked for ten minutes.", "In and out.", "Which way's the lift?", "Is there a form for this?"],
+		["Parcel. Top floor.", "Has anyone moved a van?", "I've brought sandwiches this time.", "Still needs a signature.", "They know me on the door now."],
+		["Morning. Parcel for the top floor.", "Don't get up, I know the way.", "Is the lift still broken?", "This used to weigh nothing.", "New carpet? No? My mistake."],
 	],
 	"bait": [
 		["Is that for me?", "That's my post."],
@@ -67,14 +77,14 @@ const SAYS := {
 		["You shouldn't have.", "Bea's put in twice."],
 	],
 	"subscription": [
-		["Is that every month?", "I only wanted the free week."],
-		["I cancelled that.", "What even is this one?"],
-		["Still paying for that, am I?", "I had hair when I signed that."],
+		["Is that every month?", "I only wanted the free week.", "How do I turn it off?"],
+		["I cancelled that.", "What even is this one?", "I ring them every year."],
+		["Still paying for that, am I?", "I had hair when I signed that.", "I'll miss it when it stops."],
 	],
 	"bill": [
-		["Oh, come on.", "That was my lunch."],
-		["That was the good coat money.", "What for?"],
-		["Which one was that for?", "Take it, then."],
+		["Oh, come on.", "That was my lunch.", "I've not even been here long."],
+		["That was the good coat money.", "What for?", "It was less last time."],
+		["Which one was that for?", "Take it, then.", "You could just ask."],
 	],
 	"collector": [
 		["Do I know you?", "Can you not hover?"],
@@ -133,18 +143,18 @@ const SAYS := {
 	],
 	"gate": [
 		["How much?", "Do you take coins?"],
-		["It was less last time.", "I've got change somewhere."],
+		["I've got change somewhere.", "Do you do it in instalments?"],
 		["Same as ever, is it?", "Bear with me. It's all small change."],
 	],
 	"broke": [
-		["I had it a minute ago.", "I'll come back."],
-		["Right. Tomorrow.", "I'll just get my breath."],
-		["I'll sit here for a bit.", "That's me done today."],
+		["I had it a minute ago.", "I'll come back.", "Can I leave the parcel here?"],
+		["Right. Tomorrow.", "I'll just get my breath.", "Don't touch the parcel."],
+		["I'll sit here for a bit.", "That's me done today.", "It's only Tuesday."],
 	],
 	"short": [
 		["%d short. Can I owe you?", "%d more and I'd have had it."],
-		["%d short. Would you believe it.", "I'll bring the other %d tomorrow."],
-		["It's only %d.", "%d. After all that."],
+		["%d short. Would you believe it.", "I'll bring the other %d tomorrow.", "%d. I spent that on crisps."],
+		["It's only %d.", "%d. After all that.", "You'll not let me off %d?"],
 	],
 	"through": [
 		["Cheers.", "Is this the top?"],
@@ -152,6 +162,31 @@ const SAYS := {
 		["There we are.", "One more flight."],
 	],
 }
+
+## Once a letter has reached him he can't help mentioning it.
+const SINCE := {
+	"bike": "My sister's got my bike.",
+	"keys": "If anyone sees Raymond, I've got his keys.",
+	"potatoes": "I'm meant to be doing the potatoes.",
+	"initials": "It can't be initials. It has to be the whole name.",
+	"bakery": "I've got a room over a bakery, you know.",
+	"june": "I'm an uncle. June, her name is.",
+	"flat": "I'm keeping it flat.",
+	"canal": "The whole length of the canal, she went.",
+	"scissors": "I have got the scissors. Don't tell her.",
+	"speech": "I'd like to thank Raymond.",
+	"goodlad": "I was at work. She was right.",
+	"yellow": "Yellow, though.",
+	"locker": "There's a mug of mine at the depot.",
+	"soup": "What day is it? Is it Thursday?",
+	"hall": "It's in the hall. I'd see it when I came in.",
+}
+
+## The first thing he says when he comes through the door.
+static func opening(run: RunState, pick: int) -> String:
+	if run.whip_round() > 0: return says("whip", run.age(), pick)
+	if run.delivered.size() > 0 and run.floor_attempts == 0: return SINCE[run.delivered[-1]]
+	return says("start", run.age(), pick)
 
 static func says(trigger: String, age: int, pick: int, n := 0) -> String:
 	if trigger == "trap": trigger = "bill"      # goes when the view names the trap
@@ -188,7 +223,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
 			line = "He filled the gate."
-	if sim.escaped and sim.coins > 0 and not run.floor_no + 1 >= Defs.FLOORS.size(): line += " He's got %s left, and he'll have them upstairs." % coins(sim.coins)
+	if run.kept > 0 and sim.escaped and run.floor_no + 1 < Defs.FLOORS.size(): line += " He spent half of what he had left on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
 	return {"headline": head, "line": line, "advice": advice(sim) if run.pity == 0 and not (sim.end == "short" and sim.called == "bait") else ("There was a whip-round. He'll be back with %s more." % coins(run.whip_round()) if run.pity > 0 else ""), "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 

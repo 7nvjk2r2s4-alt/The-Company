@@ -4,6 +4,7 @@ extends RefCounted
 
 static var path := "user://records.cfg"      # tests and the bot set this to "" so nothing is saved
 static var letters: Array = []               # ids of letters he has read, oldest first
+static var mine: Array = []                  # ids of letters he has written to you
 static var seen: Array = []                  # power-ups you have been dealt at least once
 static var runs := 0
 static var held := 0                         # runs that ended at 70
@@ -14,6 +15,7 @@ static func read() -> void:
 	var file := ConfigFile.new()
 	if path == "" or file.load(path) != OK: return
 	letters = file.get_value("him", "letters", [])
+	mine = file.get_value("you", "mine", [])
 	best_short = file.get_value("him", "best_short", 0)
 	seen = file.get_value("you", "seen", [])
 	runs = file.get_value("you", "runs", 0)
@@ -26,11 +28,12 @@ static func write() -> void:
 	file.set_value("him", "letters", letters)
 	file.set_value("him", "best_short", best_short)
 	file.set_value("you", "seen", seen)
+	file.set_value("you", "mine", mine)
 	file.set_value("you", "runs", runs)
 	file.set_value("you", "held", held)
 	file.set_value("you", "out", out)
 	file.save(path)
 
 static func clear() -> void:
-	letters = []; seen = []; runs = 0; held = 0; out = 0; best_short = 0
+	letters = []; mine = []; seen = []; runs = 0; held = 0; out = 0; best_short = 0
 	write()

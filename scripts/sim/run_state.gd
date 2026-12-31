@@ -13,7 +13,7 @@ var floor_no := 0
 var floor_attempts := 0          # how many attempts this floor has held
 var near_misses := 0             # how many of those were Baits that came up short
 var pity := 0                    # times in a row he went broke before he saw the gate
-var kept := 0                    # coins he had left when he climbed, which he starts this floor with
+var kept := 0                    # half of what he had left when he climbed. He starts this floor with it
 var in_gate := 0                 # coins sitting in this floor's gate
 var asked_again := false
 var money := Defs.START_MONEY
@@ -147,7 +147,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	var paid := bounty() if right and sim.called == "hold" else 0
 	streak = streak + 1 if right else 0
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
-		"bounty": paid, "earned": sim.earned(), "streak": streak, "letter": {}, "returned": false, "floor": floor_no, "age_was": age()}
+		"bounty": paid, "earned": sim.earned(), "streak": streak, "letter": {}, "for_you": {}, "returned": false, "floor": floor_no, "age_was": age()}
 	money += sim.earned() + paid
 	years += result.years
 	asked_again = sim.asked_again
@@ -164,10 +164,12 @@ func finish_attempt(sim: FloorSim) -> void:
 				result.letter = post
 				delivered.append(post.id)
 				if not Records.letters.has(post.id): Records.letters.append(post.id)
+				result.for_you = Story.for_you()
+				if not result.for_you.is_empty(): Records.mine.append(result.for_you.id)
 			else:
 				result.returned = true
 				sent_back += 1
-		kept = sim.coins
+		kept = sim.coins / 2
 		result.merge(Story.report(self, sim))
 		_climb()
 	else:

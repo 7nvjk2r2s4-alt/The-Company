@@ -16,7 +16,7 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 ## when he comes up just short. `bounty` is what the Company pays when you call Hold and he
 ## never reaches the gate, and `postage` is what a Bait costs you up front. `note` is the banknote the floor is printed on.
 const FLOORS := [
-	{"name": "The Office", "note": 1, "toll": 100, "shut": [], "year": 1, "hope": 8, "bounty": 50, "postage": 30,
+	{"name": "The Office", "note": 1, "toll": 65, "shut": [], "year": 1, "hope": 8, "bounty": 50, "postage": 30,
 		"rule": "", "rule_name": "", "rule_text": ""},
 	{"name": "The Archive", "note": 5, "toll": 140, "shut": [Vector2i(4, 5)], "year": 1, "hope": 8, "bounty": 80, "postage": 50,
 		"rule": "blind", "rule_name": "Tall shelves", "rule_text": "He can't see what's in the next room, so he picks doors blind."},
@@ -25,13 +25,13 @@ const FLOORS := [
 	{"name": "The Showroom", "note": 50, "toll": 235, "shut": [], "year": 2, "hope": 10, "bounty": 160, "postage": 120,
 		"rule": "gift", "rule_name": "Free gifts", "rule_text": "Two rooms have a gift worth 10 coins. He'll go out of his way for one."},
 	{"name": "The Executive Suite", "note": 100, "toll": 290, "shut": [Vector2i(1, 2), Vector2i(3, 6)], "year": 3, "hope": 11, "bounty": 220, "postage": 160,
-		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "He walks a fifth slower. This gate is the front desk."},
+		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "It slows him down. This gate is the front desk."},
 ]
 const BADGE_FEE := 3
 const GIFT_ROOMS := [2, 6]
 const GIFT_COINS := 10
 const GIFT_PULL := 0.9           # how often he picks the door that leads to a gift
-const CARPET := 0.8
+const CARPET := 0.87
 
 # --- The call --------------------------------------------------------------
 const WASTED_YEARS := 1          # a Bait he never got close enough to see
@@ -52,7 +52,7 @@ const ROOMS := 5                 # rooms on any route
 const ROOM_W := 312.0            # 52 to a metre
 const START_X := 64.0            # where the first room begins
 const DOOR_TIME := 2.8           # seconds to pry a door open
-const DOOR_LUCK := [0.6, 2.0]    # some days a door sticks
+const DOOR_LUCK := [0.6, 1.7]    # some days a door sticks
 const PAY_FIRST := 0.24          # seconds before his first coin goes in the gate
 const PAY_FAST := 0.08           # and between coins once he's got going
 const PAY_LAST := [[12, 0.14], [9, 0.2], [6, 0.3], [3, 0.5]]      # with this many left to go, he slows to this
@@ -66,7 +66,7 @@ const COINS_PER_ATTEMPT := 12    # added for every attempt after that
 const COINS_GROWTH := 0.8         # and this much more each time, so late attempts get serious
 
 const PACE_YOUNG := 1.06         # he walks this much faster at 22
-const PACE_OLD := 0.86           # and this much slower by 70
+const PACE_OLD := 0.9           # and this much slower by 70
 ## Most attempts, one small thing happens to him on the way. The number is the youngest he can be.
 const MOMENT_ODDS := 0.75
 const MOMENTS := {"chat": 0, "sofa": 0, "snack": 0, "pocket": 0, "knack": 30, "nap": 52}

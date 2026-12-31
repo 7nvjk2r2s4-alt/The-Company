@@ -190,7 +190,7 @@ func whole_run() -> void:
 	run.buy("bill", Vector2i(0, 0)); purse = run.money
 	sim = begin(run, 1); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.is_empty() and run.money > purse, "a full gate sends him up, and your traps sell back")
-	check(run.kept == sim.coins and run.coins() == Defs.coins_for(run.attempt) + 10 + run.kept, "he keeps what he had left, for his first go upstairs")
+	check(run.kept == sim.coins / 2 and run.coins() == Defs.coins_for(run.attempt) + 10 + run.kept, "he keeps what he had left, for his first go upstairs")
 	check(run.result.returned and run.delivered.is_empty(), "his letter goes back if you called Hold")
 	run.take("toll")
 	check(run.toll() == Defs.FLOORS[1].toll + 15, "Price Increase raises the gate")
@@ -206,10 +206,10 @@ func calls() -> void:
 	var years := []
 	while not sim.over:
 		sim.step()
-		if sim.coins > 80 or sim.t < 1.0: sim.coins = 80
+		if sim.coins > 60 or sim.t < 1.0: sim.coins = 60
 		for e in sim.events: if e.type == "year": years.append(e.n)
 		sim.events.clear()
-	check(sim.end == "short" and sim.short_by() == run.toll() - 80, "80 coins isn't enough for the first gate")
+	check(sim.end == "short" and sim.short_by() == run.toll() - 60, "60 coins isn't enough for the first gate")
 	var climbs := years.size() > 3
 	for i in years.size() - 1: climbs = climbs and years[i] < years[i + 1]
 	check(climbs and years[-1] == sim.years_now(), "the years climb while he pays (%s, then %d)" % [years, sim.years_now()])
@@ -295,6 +295,13 @@ func calls() -> void:
 	for l in Story.LETTERS:
 		var text := " ".join(l.lines)
 		check(l.lines.size() <= 3 and not text.contains("Company") and not text.contains("system"), "letter %s keeps to the rules" % l.id)
+	for l in Story.LETTERS: check(Story.SINCE.has(l.id), "he mentions %s afterwards" % l.id)
+	Records.letters = ["a", "b", "c", "d"]
+	run = RunState.new(6)
+	sim = begin(run, 5, "bait"); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
+	check(run.result.for_you.get("id") == "thanks" and Story.for_you().is_empty(), "after five letters he writes to you, once")
+	check(Story.opening(run, 1) == Story.SINCE[run.delivered[-1]], "and he mentions his letter when he comes in")
+	Records.letters = []; Records.mine = []
 	for trigger in Story.SAYS: for age in [22, 40, 60]: for i in 2: check(Story.says(trigger, age, i, 3) != "" and not Story.says(trigger, age, i, 3).contains("%"), "he has something to say (%s)" % trigger)
 
 func click(p: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> void:
@@ -412,6 +419,7 @@ func controls() -> void:
 	# Both endings.
 	for ending in ["old", "out"]:
 		g.new_run()
+		g.press.visible = false
 		if ending == "old":
 			g.run.attempt = 16
 			g.run.years = 47
@@ -429,7 +437,11 @@ func controls() -> void:
 			if g.front._items.size() > 0: break
 		await press(middle(g.front._items[0]))
 		for i in 50: await process_frame
-		check(g.phase == g.Phase.BUILD and g.run.attempt == 1 and g.run.yours.is_empty(), "a new run starts clean")
+		check(g.phase == g.Phase.DRAFT and g.run.attempt == 1 and g.run.yours.is_empty(), "the next run starts clean, at the press")
+		await until_ready(g)
+		await press(g.press.note_rect(0).get_center())
+		for i in 60: await process_frame
+		check(g.phase == g.Phase.BUILD and g.run.yours.size() == 1 and g.run.theirs.is_empty(), "with one note for you and nothing for him")
 	g.practice.stop()
 	g.queue_free()
 	for i in 3: await process_frame
