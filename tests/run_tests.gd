@@ -482,7 +482,7 @@ func attempts() -> void:
 	check(here_now == str([sim.t, sim.x, sim.coins, sim.tools, sim.doors, sim.debt]) and played.all(func(p): return p.room >= 1 and p.right == (p.end != "through")), "asking how it will end doesn't touch the attempt you're watching")
 	var men := func(ends: Array) -> Array: return ends.map(func(e): return {"end": e[0], "years": e[1], "right": e[0] != "through"})
 	check(Story.ten(men.call([["broke", 2], ["short", 4], ["short", 5], ["through", 3]])) == "About 4 years older" and Story.ten(men.call([["broke", 0]])) == "He'll hardly be any older", "the line under the men says how much older he'll be")
-	check(Story.ten(men.call([["through", 0], ["through", 0], ["short", 5]])) == "He's going to make it" and Story.ten(men.call([["old", 2], ["old", 2], ["through", 2]])) == "This is his last visit" and Story.ten([]) == "", "or says it's settled")
+	check(Story.ten(men.call([["through", 0], ["through", 0], ["short", 5]])) == "He's going to make it" and Story.ten(men.call([["old", 2], ["old", 2], ["through", 2]])) == "This is his last go" and Story.ten([]) == "", "or says it's settled")
 	var twin := sim.fork(1); twin.run_to_end()
 	var other := sim.fork(1); other.run_to_end()
 	check(twin.t == other.t and twin.coins == other.coins, "and the same dice give the same answer")
@@ -568,10 +568,10 @@ func attempts() -> void:
 		old.load(RunState._saved_path()); old.set_value("run", change[0], change[1]); old.save(RunState._saved_path())
 		check(not RunState.has_saved(), "a run with something wrong with its %s isn't offered" % change[0])
 	run.save()
-	Records.letters = ["van"]; Records.write(); Records.write()
+	Records.letters = ["rise"]; Records.write(); Records.write()
 	spoilt = FileAccess.open(Records.path, FileAccess.WRITE); spoilt.store_string("[him]\nletters=[\"bi"); spoilt.close()
 	Records.letters = []; Records.read()
-	check(Records.letters == ["van"], "a damaged records file doesn't lose his letters")
+	check(Records.letters == ["rise"], "a damaged records file doesn't lose his letters")
 	# A run from before there was a clock.
 	run.save()
 	var older := ConfigFile.new()
@@ -639,6 +639,7 @@ func attempts() -> void:
 	for l in Story.LETTERS:
 		var text := " ".join(l.lines)
 		check(l.outside != "" and l.lines.size() <= 3 and not text.contains("Company") and not text.contains("system"), "letter %s keeps to the rules" % l.id)
+		for word in ["signature", "come home", "let you go", "building", "still not back"]: check(not text.contains(word), "nobody's holding him anywhere in letter %s" % l.id)
 	for i in 14:
 		Records.runs = i
 		run = RunState.new(1)
@@ -651,7 +652,7 @@ func attempts() -> void:
 	Records.letters = ["a", "b"]; Records.mine = []
 	run = RunState.new(6)
 	sim = begin(run, 5); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.result.for_you.get("id") == "favour" and Story.for_you().is_empty(), "after three letters he writes to you, once")
+	check(run.result.for_you.get("id") == "luck" and Story.for_you().is_empty(), "after three letters he writes to you, once")
 	check(Story.opening(run, 1) == Story.SINCE[run.delivered[-1]], "and he mentions his letter when he comes in")
 	Records.letters = []; Records.mine = []
 	for trigger in Story.SAYS: for age in [22, 40, 60]: for i in 2: check(Story.says(trigger, age, i, 3) != "" and not Story.says(trigger, age, i, 3).contains("%"), "he has something to say (%s)" % trigger)

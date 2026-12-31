@@ -107,7 +107,7 @@ var _pick := {}                   # the door they just chose: {to, odds, t}
 func _ready() -> void:
 	if plan == null: plan = FloorPlan.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Look.PAPER
+	env.background_color = Look.dark(floor_no)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	var world := WorldEnvironment.new()
 	world.environment = env

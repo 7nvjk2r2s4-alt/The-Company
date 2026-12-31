@@ -32,8 +32,8 @@ var _boards := {}                 # locked door -> its boards
 
 func _ready() -> void:
 	var ink: Color = Look.NOTES[floor_no].ink
-	_print = Kit.print_pale(ink, 0.62)
-	_dark = Kit.print_pale(ink, 0.85, Look.PAPER_DARK)
+	_print = Kit.print_pale(ink.darkened(0.3), 0.72, Look.dim(floor_no))
+	_dark = Kit.print_pale(ink.darkened(0.35), 0.9, Look.dim(floor_no, Look.PAPER_DARK))
 	add_child(_set)
 	_ground()
 	_storeys()
@@ -54,7 +54,8 @@ func _ground() -> void:
 	sheet.size = Vector2(260, 260)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/note_paper.gdshader")
-	m.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink, 0.8))
+	m.set_shader_parameter("paper", Look.dark(floor_no))
+	m.set_shader_parameter("ink", Look.pale(floor_no))
 	m.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
 	m.set_shader_parameter("petals", 18.0 + floor_no * 6.0)
 	m.set_shader_parameter("tall", 2.5 - _street())
@@ -69,8 +70,8 @@ func _storeys() -> void:
 		var top := -0.3 - i * STOREY
 		var h := (0.6 if ground else STOREY)
 		var color: Color = Look.NOTES[maxi(0, floor_no - 1 - i)].ink
-		var wall := Kit.print_pale(color, 0.6)
-		var trim := Kit.print_pale(color, 0.9, Look.PAPER_DARK)
+		var wall := Kit.print_pale(color.darkened(0.3), 0.7, Look.dim(maxi(0, floor_no - 1 - i)).darkened(0.35))
+		var trim := Kit.print_pale(color.darkened(0.35), 0.9, Look.dim(maxi(0, floor_no - 1 - i), Look.PAPER_DARK).darkened(0.35))
 		var wide := EDGE * 2.0 + (0.7 if ground else 0.0)
 		Kit.box(_set, Vector3(wide, h, wide), Vector3(0, top - h * 0.5, 0), wall)
 		Kit.box(_set, Vector3(wide + 0.35, 0.16, wide + 0.35), Vector3(0, top - 0.08, 0), trim)
@@ -92,7 +93,8 @@ func _flat(w: float, h: float, d: float, wide_x: bool) -> Vector3: return Vector
 
 func _rooms() -> void:
 	_tiles.shader = preload("res://shaders/floor.gdshader")
-	_tiles.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink, 0.62))
+	_tiles.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink.darkened(0.25), 0.75))
+	_tiles.set_shader_parameter("dim", Look.dim(floor_no))
 	_tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
 	_tiles.set_shader_parameter("pattern", dept)
 	Kit.box(self, Vector3(EDGE * 2.0, 0.3, EDGE * 2.0), Vector3(0, -0.15, 0), _tiles)

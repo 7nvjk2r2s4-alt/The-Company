@@ -53,7 +53,7 @@ func _ready() -> void:
 	add_child(_men_strip)
 	play_btn = Ticket.new(Story.UI.let_in, PLAY)
 	play_btn.heavy = true
-	play_btn.size_big = 34
+	play_btn.size_big = 26
 	play_btn.size_line = 17
 	play_btn.pressed.connect(func(): let_in.emit())
 	add_child(play_btn)
@@ -133,17 +133,19 @@ func _draw() -> void:
 
 ## The edge of the note: a thin border, and the floor's own weave along the bottom.
 func _draw_frame() -> void:
-	var ink: Color = Look.NOTES[game.view.floor_no].ink
-	draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8), false, 2.0)
-	draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
+	var ink := Look.pale(game.view.floor_no)
+	draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.7), false, 2.0)
+	draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.35), false, 1.0)
 
-## Which note this floor is, and whose it is. You're reading him by the time he's walking, so it goes then.
+## Which note this floor is, whose it is, and how well off you are if you live on it. You're reading him by the time he's walking, so it goes then.
 func _draw_floor_name() -> void:
 	var worth: String = Look.NOTES[game.view.floor_no].worth
 	var at := Vector2(238, 62)
 	var big := _worth_size()
-	_halo(Look.title, at, worth, big, Look.NOTES[game.view.floor_no].ink)
-	_halo(Look.number, at + Vector2(Look.wide(Look.title, worth, big) + 14, -8), Defs.DEPTS[game.view.dept].name, 24, Look.INK)
+	_halo(Look.title, at, worth, big, Look.pale(game.view.floor_no))
+	var x := Look.wide(Look.title, worth, big) + 14
+	_halo(Look.number, at + Vector2(x, -13), Defs.DEPTS[game.view.dept].name, 24, Look.PAPER_LIGHT)
+	_halo(Look.hand, at + Vector2(x + 1, 8), Defs.STAKES[game.view.floor_no].rung, 17, Look.PAPER)
 
 func _worth_size() -> int: return 46 if game.view.floor_no < 4 else 34
 
@@ -172,10 +174,10 @@ func _paper_strip(foot: float) -> void:
 	draw_colored_polygon(strip, Look.PAPER_LIGHT)
 	Look.outline(self, strip, Look.INK, 1.5)
 
-## Words straight on the picture, with a little bare paper left round them.
+## Words straight on the picture, with a little of the dark left round them.
 func _halo(font: Font, at: Vector2, s: String, size: int, color: Color, align := 0) -> void:
 	var w := Look.wide(font, s, size)
-	draw_string_outline(font, at - Vector2(w * align * 0.5, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Look.PAPER)
+	draw_string_outline(font, at - Vector2(w * align * 0.5, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Look.dark(game.view.floor_no))
 	Look.text(self, font, at, s, size, color, align)
 
 ## Your money: the flags in the window of an old till. A flag drops when its number changes.
@@ -199,7 +201,7 @@ func _draw_till(right: float) -> void:
 	if game.phase == game.Phase.WATCH:
 		draw_rect(Rect2(right - tag - 12, case.end.y, tag + 12, 26), Look.PAPER_LIGHT)
 		draw_rect(Rect2(right - tag - 12, case.end.y, tag + 12, 26), Look.INK, false, 1.2)
-	Look.text(self, Look.hand, Vector2(right - 6 if game.phase == game.Phase.WATCH else right, case.end.y + 19), whose, 17, Look.INK, 2)
+	Look.text(self, Look.hand, Vector2(right - 6 if game.phase == game.Phase.WATCH else right, case.end.y + 19), whose, 17, Look.INK if game.phase == game.Phase.WATCH else Look.PAPER, 2)
 
 func _draw_build() -> void:
 	var run: RunState = game.run
@@ -232,8 +234,8 @@ func _say_at_top(words: String, small := "") -> void:
 	var lines := Look.lines(Look.hand, words, size, right - left)
 	var mid := (left + right) * 0.5
 	var y := 52 if lines.size() == 1 else 38
-	for i in lines.size(): _halo(Look.hand, Vector2(mid, y + i * (size + 6)), lines[i], size, Look.INK, 1)
-	if small != "": _halo(Look.head, Vector2(mid, y + lines.size() * 27), small, 16, Look.INK, 1)
+	for i in lines.size(): _halo(Look.hand, Vector2(mid, y + i * (size + 6)), lines[i], size, Look.PAPER_LIGHT, 1)
+	if small != "": _halo(Look.head, Vector2(mid, y + lines.size() * 27), small, 16, Look.PAPER, 1)
 
 ## What somebody who works here has pinned up on this floor. It drops into place when the floor opens.
 func _draw_notice(run: RunState) -> void:
@@ -353,7 +355,7 @@ func _draw_moves(at: Vector2, detail: bool) -> void:
 			Look.text(self, Look.head, r.end - Vector2(3, -2), str(run.theirs[id]), 14, Look.PAPER_LIGHT, 1)
 		_hover(id, r)
 	@warning_ignore("integer_division")
-	if detail and ids.size() > 0: Look.text(self, Look.hand, Vector2(at.x, at.y - ((ids.size() - 1) / 5 + 1) * (CHIP + 7.0) - 3.0), Story.UI.your_cards if run.staged else Story.UI.his_cards, 17, Look.INK, 2)
+	if detail and ids.size() > 0: Look.text(self, Look.hand, Vector2(at.x, at.y - ((ids.size() - 1) / 5 + 1) * (CHIP + 7.0) - 3.0), Story.UI.your_cards if run.staged else Story.UI.his_cards, 17, Look.PAPER, 2)
 
 func _hover(id: String, r: Rect2) -> void:
 	if not r.has_point(get_local_mouse_position()): return

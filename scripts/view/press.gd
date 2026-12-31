@@ -260,7 +260,7 @@ func _gilt(k: float) -> void: RenderingServer.global_shader_parameter_set("gilt"
 func _lights(k: float) -> void:
 	RenderingServer.global_shader_parameter_set("blacklight", k)
 	if k <= 0.0: _aim(-400.0, 0.0)
-	game.view.env.background_color = Look.PAPER.lerp(Look.NIGHT, k)
+	game.view.env.background_color = Look.dark(game.view.floor_no).lerp(Look.NIGHT, k)
 
 ## Points the blacklight at the building behind as well as at the notes.
 func _aim(x: float, wide: float) -> void:
@@ -459,8 +459,8 @@ func _draw() -> void:
 	draw_set_transform(shake)
 	var lit := _dark <= 0.0 and _gild < 1.0
 	if lit:
-		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.PAPER, 0.93 * _sheet))
-		var ink: Color = Look.NOTES[game.view.floor_no].ink
+		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.dark(game.view.floor_no), 0.9 * _sheet))
+		var ink := Look.pale(game.view.floor_no)
 		draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8 * _sheet), false, 2.0)
 		draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4 * _sheet), false, 1.0)
 		if _sheet >= 1.0: _draw_his(shake)
@@ -480,7 +480,7 @@ func _draw() -> void:
 	draw_set_transform(shake)
 	if _dark > 0.0: _draw_lamp()
 	if lit and _sheet >= 1.0:
-		Look.text(self, Look.number, Vector2(1250, 52), str(game.run.money), 34, Look.INK, 2)
+		Look.text(self, Look.number, Vector2(1250, 52), str(game.run.money), 34, Look.PAPER_LIGHT, 2)
 		Look.coin(self, Vector2(1250 - Look.wide(Look.number, str(game.run.money), 34) - 20, 40), 12)
 
 ## The first draw of a run comes before he does, so the floor he's about to walk into has the top of the page.
@@ -488,9 +488,9 @@ func _draw_floor(ink: Color) -> void:
 	var f: Dictionary = Defs.DEPTS[game.view.dept]
 	var worth: String = Look.NOTES[game.view.floor_no].worth
 	Look.rosette(self, Vector2(640, 74), 30.0, 52.0, 14, Color(ink, 0.7 * _sheet), _t * 0.05)
-	Look.text(self, Look.title, Vector2(640, 92), worth, 48, Color(Look.INK, _sheet), 1)
-	Look.text(self, Look.number, Vector2(640, 162), f.name, 32, Color(Look.INK, _sheet), 1)
-	Look.text(self, Look.hand, Vector2(640, 192), "He isn't here yet.", 20, Color(Look.INK, _sheet), 1)
+	Look.text(self, Look.title, Vector2(640, 92), worth, 48, Color(Look.PAPER_LIGHT, _sheet), 1)
+	Look.text(self, Look.number, Vector2(640, 162), f.name, 32, Color(Look.PAPER_LIGHT, _sheet), 1)
+	Look.text(self, Look.hand, Vector2(640, 192), "He isn't here yet.", 20, Color(Look.PAPER_LIGHT, _sheet), 1)
 
 ## On his turn they're big and in the middle. On yours they're small, at the top, with the one he took still ringed.
 func _draw_his(shake: Vector2) -> void:
@@ -509,25 +509,25 @@ func _draw_his(shake: Vector2) -> void:
 		var r := Rect2(-HIS * 0.5, HIS)
 		GiftCard.face(self, r, h.id, game.run.theirs.get(h.id, 0), 1.0)
 		GiftCard.sticker(self, r, h.id, 1.0)
-		if not his and took > 0.0: draw_colored_polygon(Look.shape_of(Rect2(-HIS * 0.5 - Vector2(12, 24), HIS + Vector2(28, 40))), Color(Look.PAPER, 0.42 * took))
+		if not his and took > 0.0: draw_colored_polygon(Look.shape_of(Rect2(-HIS * 0.5 - Vector2(12, 24), HIS + Vector2(28, 40))), Color(Look.dark(game.view.floor_no), 0.55 * took))
 	for h in _his: if h.id == _their_pick and _took > 0.0:
 		draw_set_transform(Vector2(640 + h.side * lerpf(APART, 296.0, up), lerpf(345.0, 104.0, up)) + shake, h.side * 0.03, Vector2.ONE * big)
 		GiftCard.ring(self, Rect2(-HIS * 0.5 - Vector2(13, 25), HIS + Vector2(26, 38)), _took)
 	Look.sharp = 0.0
 	draw_set_transform(shake)
 	if _is_him:
-		Look.text(self, Look.number, Vector2(640, 120), Story.UI.your_things, 38, Look.INK, 1)
-		Look.text(self, Look.hand, Vector2(640, 156), Story.UI.your_things_more, 22, Look.INK, 1)
+		Look.text(self, Look.number, Vector2(640, 120), Story.UI.your_things, 38, Look.PAPER_LIGHT, 1)
+		Look.text(self, Look.hand, Vector2(640, 156), Story.UI.your_things_more, 22, Look.PAPER_LIGHT, 1)
 		return
 	var name: String = PowerUps.info(_their_pick).name
 	var there := 1.0 - minf(1.0, _aside * 3.0)
 	if there > 0.0:
-		Look.text(self, Look.number, Vector2(640, 120), Story.UI.his_turn % game.run.subject(), 38, Color(Look.INK, there), 1)
-		Look.text(self, Look.hand, Vector2(640, 156), Story.UI.his_turn_more, 22, Color(Look.INK, there), 1)
+		Look.text(self, Look.number, Vector2(640, 120), Story.UI.his_turn % game.run.subject(), 38, Color(Look.PAPER_LIGHT, there), 1)
+		Look.text(self, Look.hand, Vector2(640, 156), Story.UI.his_turn_more, 22, Color(Look.PAPER_LIGHT, there), 1)
 		if _took >= 0.5:
-			Look.text(self, Look.number, Vector2(640, 532), Story.UI.he_took % name, 30, Color(Look.INK, there), 1)
-			Look.text(self, Look.hand, Vector2(640, 566), _why, 22, Color(Look.INK, there), 1)
-	if up >= 1.0: Look.text(self, Look.hand, Vector2(640, 206), Story.UI.he_took % name, 19, Look.INK, 1)
+			Look.text(self, Look.number, Vector2(640, 532), Story.UI.he_took % name, 30, Color(Look.PAPER_LIGHT, there), 1)
+			Look.text(self, Look.hand, Vector2(640, 566), _why, 22, Color(Look.PAPER_LIGHT, there), 1)
+	if up >= 1.0: Look.text(self, Look.hand, Vector2(640, 206), Story.UI.he_took % name, 19, Look.PAPER_LIGHT, 1)
 
 ## A plate on its way down, resting, or lifting away, and the note under it.
 func _draw_slot(n: Dictionary, shake: Vector2) -> void:

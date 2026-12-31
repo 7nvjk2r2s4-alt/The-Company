@@ -1,18 +1,20 @@
 # The Company
 
-A roguelite the wrong way round. You run the building. A courier walks in with a parcel and some coins, and you decide what the building charges for.
+A roguelite the wrong way round. You're the machine that runs the Company's simulation of an economy, and the economy has one job: whoever starts at the bottom stays there.
 
 ![Late in a run: the Archive full of traps, and everything the Courier has picked up so far](docs/late_in_a_run.png)
 
-You're the machine that runs the simulation. Before every attempt your random number generator comes up with four numbers, and each one is a trap you can buy. Set them out, and let him in. Then you watch, because there's nothing to press while he's walking.
+The Courier isn't a real person. He's the average of four million of them, and he's trying to get up in the world. Every floor is a rung, from Scraping By to Well Off, and every paywall is what the next one costs. You decide what everything else costs.
 
-**The numbers are your luck.** They go from 000 to 999, and the higher the rarer: from 750 a trap is Rare and twice as strong, from 940 it's Epic and three times as strong, and from 990 it's Legendary, with a name and a trick of its own. Rare ones cost no more than common ones. If you don't like your numbers you can pay to run it again.
+Before every attempt your random number generator comes up with four numbers, and each one is a trap you can buy. Set them out and press **Run simulation**. Then you watch, because there's nothing to press while he's walking.
 
-**The clock on the wall is his life.** A year goes by every 15 seconds he's in the building, and it stops when he goes home. Slow him down and it runs longer. Take all his coins too early and he's gone before it's done much. Whatever he has left when he reaches the paywall goes in, and stays in.
+**The numbers are your luck.** They go from 000 to 999, and the higher the rarer: from 750 a trap is Rare and twice as strong, from 940 it's Epic and three times as strong, and from 990 it's Legendary, with a name and a trick of its own. Rare ones cost no more than common ones. If you don't like your numbers you can pay for new ones.
 
-Ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the paywall, or out. They stand there while you build, too, so you can see what moving a trap does.
+**The clock on the wall is his life.** A year goes by every 15 seconds he's in the building, and it stops when he goes home. Slow him down and it runs longer. Take all his coins too early and he goes home before it's done much. Whatever he has left when he reaches the paywall goes in, and stays in.
 
-**One run is one life,** and about twenty minutes. He starts at 22. Keep him until he's 70 and you win. If he pays his way through all five paywalls first, he's out.
+Ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the paywall, or through it. They stand there while you build, too, so you can see what moving a trap does.
+
+**One run is one life,** and about twenty minutes. He starts at 22. If he's 70 and still hasn't reached the top, you win. If he pays his way through all five paywalls first, he does.
 
 - **His coins are his health.** What you take off him is yours to spend.
 - **The paywall keeps what he puts in it,** and nobody else puts anything in. Keep him broke and he stays on that floor.
@@ -33,7 +35,7 @@ Ten little men under his coins stand where he could still end up: in one of the 
 | --- | --- |
 | Click while the numbers are coming up | Skip to the end |
 | Drag a number into a room, or click it and then the room | Buy that trap |
-| **Run it again** | Pay for four new numbers |
+| **New numbers** | Pay for four new numbers |
 | Drag a trap to another room | Move it for free |
 | Right-click a trap, or drop it on the generator | Sell it for what you paid |
 | Click a door | Lock it, if you have Out of Order |

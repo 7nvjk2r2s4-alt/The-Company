@@ -6,7 +6,8 @@ extends RefCounted
 ##   Underprint   the building. Pale, thin lines in the floor's own color.
 ##   Intaglio     anything the Company uses to take money. Near-black, heavy, outlined.
 ##   Solid paint  the person, what belongs to them, and the money. Nothing else is ever solid color.
-## Vermilion is the Courier's alone. The lights go out only for a legendary.
+## Vermilion is the Courier's alone. Outside the room he's in it's always dim, and outside his building it's dark,
+## but the lights go right out only for a legendary, and the only bright page in the game is the day he makes it.
 
 const PAPER := Color("efe4cb")
 const PAPER_LIGHT := Color("f9f3e3")
@@ -19,6 +20,15 @@ const GOLD := Color("f0ae1c")
 const GOLD_DARK := Color("a86a10")
 const GOLD_LIGHT := Color("ffdf86")
 const NIGHT := Color("0b0a12")          # the room under a blacklight
+
+## Outside his building it's always dark. Inside, the paper is as grubby as the floor is poor: dim at the
+## bottom, and nearly clean by the top. The room he's in is always lit.
+static func dark(floor_no: int) -> Color: return Color("0c1413").lerp(NOTES[floor_no].ink.darkened(0.55), 0.38)
+static func pale(floor_no: int) -> Color: return PAPER.lerp(NOTES[floor_no].ink.lightened(0.25), 0.22)      # ink for the dark
+static func dim(floor_no: int, paper := PAPER) -> Color:
+	var clean := floor_no / 4.0
+	var c := paper.lerp(NOTES[floor_no].ink, lerpf(0.13, 0.06, clean))
+	return c.darkened(lerpf(0.27, 0.08, clean))
 
 ## One note per floor: what it is worth, and the color it is printed in.
 const NOTES := [

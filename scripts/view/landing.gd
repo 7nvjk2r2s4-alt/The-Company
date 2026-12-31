@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 	_place(dt)
 
 func _draw() -> void:
-	var ink: Color = Look.NOTES[game.view.floor_no].ink
+	var ink := Look.pale(game.view.floor_no)
 	draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8), false, 2.0)
 	draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
 

@@ -200,7 +200,7 @@ func _draw_case() -> void:
 	for c in [Vector2(12, 12), Vector2(s.x - 12, 12), Vector2(12, s.y - 12), Vector2(s.x - 12, s.y - 12)]:
 		draw_circle(c, 3.2, Color(Look.PAPER, 0.55), true, -1.0, true)
 		draw_line(c + Vector2(-2, -1.4), c + Vector2(2, 1.4), Look.INK, 1.2, true)
-	Look.text(self, Look.head, Vector2(24, 22), Story.UI.simulation % game.run.attempt, 13, Color(Look.PAPER, 0.92))
+	Look.text(self, Look.head, Vector2(24, 22), Story.UI.simulation % [Records.runs + 1, game.run.attempt], 13, Color(Look.PAPER, 0.92))
 	var rent: int = game.run.rent()
 	if rent > 0 and not running: Look.text(self, Look.hand, Vector2(s.x - 24, 22), Story.UI.rent % rent, 13, Color(Look.PAPER, 0.85), 2)
 	else:                                            # a lamp that says it's thinking

@@ -123,6 +123,7 @@ func _go(mode: String) -> void:
 func _line(word: String, act: Callable) -> Ticket:
 	var b := Ticket.new(word, Rect2(664, 326 + _items.size() * 54, 440, 50))
 	b.flat_style = true
+	b.pale = true
 	b.middle = false
 	b.size_big = 30
 	b.pressed.connect(func(): game.sound.play("click"); act.call())
@@ -186,11 +187,14 @@ func _draw_rack() -> void:
 	for b in _items:
 		if not (b is Pigeonhole and b.got and b.is_hovered()): continue
 		var typed: bool = b.letter.from != "Dot"
-		Look.text(self, LetterView.HANDS["" if typed else "Dot"], Vector2(640, 600), b.letter.outside, 22 if typed else 36, Color("2a2622") if typed else Color("2b4a8c"), 1)
+		var tag := Look.wide(LetterView.HANDS["" if typed else "Dot"], b.letter.outside, 22 if typed else 36) + 40.0
+		draw_rect(Rect2(640 - tag * 0.5, 566, tag, 46), Color("c9a572") if typed else Color("fffaf0"))
+		Look.text(self, LetterView.HANDS["" if typed else "Dot"], Vector2(640, 598), b.letter.outside, 22 if typed else 36, Color("2a2622") if typed else Color("2b4a8c"), 1)
 
 func _finish_post() -> void:
 	var done := Ticket.new(Story.UI.back, Rect2(540, 612, 200, 44))
 	done.flat_style = true
+	done.pale = true
 	done.size_big = 24
 	done.pressed.connect(func(): _go(_back))
 	add_child(done)
@@ -219,6 +223,7 @@ func _process(delta: float) -> void:
 			for i in 2:
 				var b := Ticket.new([Story.UI.new_run, Story.UI.title_page][i], Rect2(430 + i * 220, 638, 200, 44))
 				b.flat_style = true
+				b.pale = not _free
 				b.size_big = 26
 				b.pressed.connect([game.play_as_him if game.run.staged else game.new_run, game.to_title][i])
 				add_child(b)
@@ -227,15 +232,19 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _mode == "book": return
-	draw_rect(Rect2(0, 0, 1280, 720), Look.PAPER)
-	var ink: Color = Look.NOTES[0].ink if _mode == "title" else Look.NOTES[game.view.floor_no].ink
+	# Every page is as dark as the world is, but for one: the day he makes it.
+	var bright := _mode == "ending" and _free
+	draw_rect(Rect2(0, 0, 1280, 720), Look.PAPER if bright else Look.dark(_floor()))
+	var ink := Look.pale(_floor())
 	if _mode == "ending" and _free: _draw_free()
 	else: _draw_note(ink)
 	if _mode == "ending": _draw_ending()
 	elif _mode == "post":
-		Look.text(self, Look.title, Vector2(640, 128), Story.UI.post, 42, Look.INK, 1)
+		Look.text(self, Look.title, Vector2(640, 128), Story.UI.post, 42, Look.PAPER_LIGHT, 1)
 		_draw_rack()
 	else: _draw_title(ink)
+
+func _floor() -> int: return 0 if _mode == "title" else game.view.floor_no
 
 func _draw_note(ink: Color) -> void:
 	var pale := Color(ink, 0.45)
@@ -246,9 +255,9 @@ func _draw_note(ink: Color) -> void:
 		Look.rosette(self, c, 24.0, 44.0, 14, Color(ink, 0.8), _t * 0.05)
 		var worth: String = Look.NOTES[0 if _mode == "title" else game.view.floor_no].worth
 		var big: int = [40, 32, 25][worth.length() - 1]
-		draw_circle(c, 27.0, Look.PAPER, true, -1.0, true)
-		draw_string_outline(Look.title, c + Vector2(-Look.wide(Look.title, worth, big) * 0.5, big * 0.37), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 9, Look.PAPER)
-		Look.text(self, Look.title, c + Vector2(0, big * 0.37), worth, big, Look.INK, 1)
+		draw_circle(c, 27.0, Look.dark(_floor()), true, -1.0, true)
+		draw_string_outline(Look.title, c + Vector2(-Look.wide(Look.title, worth, big) * 0.5, big * 0.37), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 9, Look.dark(_floor()))
+		Look.text(self, Look.title, c + Vector2(0, big * 0.37), worth, big, Look.PAPER_LIGHT, 1)
 	if _mode == "post": return
 	var at := FACE_AT if _mode != "ending" else LAST_AT
 	var k := 1.0 if _mode != "ending" else 0.76
@@ -256,13 +265,14 @@ func _draw_note(ink: Color) -> void:
 	if _mode != "ending": Look.rosette(self, at, 196.0, 262.0, 20, pale, -_t * 0.02, 3, 1.0)
 
 func _draw_title(ink: Color) -> void:
-	Look.text(self, Look.title, Vector2(884, 206), Story.UI.title, 41, Look.INK, 1)
+	Look.text(self, Look.title, Vector2(884, 206), Story.UI.title, 41, Look.PAPER_LIGHT, 1)
 	Look.weave(self, Vector2(664, 244), Vector2(1104, 244), 16.0, ink, _t * 0.5)
 	if _mode == "title":
-		Look.text(self, Look.hand, Vector2(664, 296), Story.UI.proof % (Records.runs + 1), 20, Look.INK)
-		if Records.best_short > 0: Look.text(self, Look.hand, Vector2(1104, 296), Story.UI.best_short % Records.best_short, 20, Look.INK, 2)
+		Look.text(self, Look.hand, Vector2(664, 296), Story.UI.proof % (Records.runs + 1), 20, Look.PAPER_LIGHT)
+		if Records.best_short > 0: Look.text(self, Look.hand, Vector2(1104, 296), Story.UI.best_short % Records.best_short, 20, Look.PAPER_LIGHT, 2)
 
-## He got out, so nothing here is money: no frame, no pattern, no price in the corners. It's the delivery slip.
+## He made it, so nothing here is money: no frame, no pattern, no price in the corners. It's the result slip, and
+## somebody up there has signed it off.
 func _draw_free() -> void:
 	var r := SLIP
 	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(9, 11), r.size)), 0.5, Color(Look.INK, 0.7), 3.4, -0.5)
@@ -279,15 +289,15 @@ func _draw_free() -> void:
 	var right := r.end.x - 36.0
 	Look.text(self, Look.number, Vector2(x, 112), _ending.title, 50, Look.INK)
 	var run: RunState = game.run
-	var rows := [["Item", "One parcel"], ["Carried by", run.subject()], ["Time taken", Story.years(run.years)]]
+	var rows := [["Name", run.subject()], ["Started on", "Floor 1"], ["Time taken", Story.years(run.years)]]
 	for i in rows.size():
 		var y := 168.0 + i * 46.0
 		Look.text(self, Look.body, Vector2(x, y), rows[i][0], 15, Look.INK)
 		Look.text(self, LetterView.HANDS[""], Vector2(x + 116, y), rows[i][1], 23, Color("2a2622"))
 		draw_line(Vector2(x, y + 11), Vector2(right, y + 11), rule, 1.0)
 	for i in int((right - x) / 7.0): draw_circle(Vector2(x + 3 + i * 7, 404), 1.3, Look.INK, true, -1.0, true)
-	Look.text(self, Look.body, Vector2(x, 428), "Signature", 15, Look.INK)
-	# She signs it last, in one go.
+	Look.text(self, Look.body, Vector2(x, 428), "Approved by", 15, Look.INK)
+	# The Board signs it last, in one go.
 	var wrote := clampf((_t - _signs_at()) * 1.6, 0.0, 1.0)
 	if wrote <= 0.0: return
 	var name := "M. Osei"
@@ -300,18 +310,19 @@ func _draw_free() -> void:
 func _signs_at() -> float: return 1.4 + 2.2 * _ending.lines.size() + 0.2
 
 func _draw_ending() -> void:
-	if not _free: Look.text(self, Look.title, Vector2(640, 466), _ending.title, 50, Look.INK, 1)
+	var ink := Look.INK if _free else Look.PAPER_LIGHT
+	if not _free: Look.text(self, Look.title, Vector2(640, 466), _ending.title, 50, ink, 1)
 	for i in _spoken:
 		var fresh := clampf((_t - 1.4 - (i + 1) * 2.2) * 2.0, 0.0, 1.0)
-		Look.text(self, Look.body, Vector2(640, 508 + i * 28), _ending.lines[i], 20, Color(Look.INK, fresh), 1)
+		Look.text(self, Look.body, Vector2(640, 508 + i * 28), _ending.lines[i], 20, Color(ink, fresh), 1)
 	# The small print of the run comes last, once the words have had their time.
 	if _items.is_empty(): return
 	var rows := Story.counts(game.run)
 	var wide := 212.0
 	for i in rows.size():
 		var x := 640.0 + (i - (rows.size() - 1) * 0.5) * wide
-		Look.text(self, Look.hand, Vector2(x, 603), rows[i][0], 15, Look.INK, 1)
-		Look.text(self, Look.number, Vector2(x, 624), rows[i][1], 16, Look.INK, 1)
+		Look.text(self, Look.hand, Vector2(x, 603), rows[i][0], 15, ink, 1)
+		Look.text(self, Look.number, Vector2(x, 624), rows[i][1], 16, ink, 1)
 
 # --- Settings ------------------------------------------------------------------
 

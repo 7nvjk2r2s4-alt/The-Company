@@ -2,41 +2,47 @@ class_name Story
 extends RefCounted
 ## Every word that isn't a card or a trap: his post, what he says, what the report says,
 ## the two endings, and the labels on the screen.
+##
+## He isn't a real person and nobody is holding him anywhere. The Courier is an average of four million
+## people, and the Company runs him through a simulation of an economy built so that whoever starts on
+## floor 1 stays there. The building is that economy: every floor is a rung, and every paywall is what
+## it costs to get to the next one. So nobody waits for him to come home. He goes home every night.
+## He works all the time and never gets ahead.
 
 const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 # --- His post ---------------------------------------------------------------
-## `age` is how old he was when it was written. He may be a good deal older by the time he gets it.
-## They turn up in no particular order and years apart, so each one has to make sense by itself: who is
-## writing, what has happened, and how long he's been gone.
+## `age` is how old he was when it was written. They turn up years apart and in no particular order, so each
+## one has to make sense by itself: who is writing, and what has happened. Each is about one of the ways
+## that somebody who works hard doesn't get anywhere, from people who are fond of him.
 ## `outside` is what's written on the envelope.
 const LETTERS := [
-	{"id": "parcel", "outside": "For my brother. He's in there with a parcel. Dot", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, it's your sister. You went out to deliver one parcel on Monday and you're still not back.", "Did they keep you waiting for a signature?", "I've borrowed your bike till you're home."]},
-	{"id": "van", "outside": "For your courier. It's about his van. R.", "from": "Raymond", "age": 23, "date": "19 June", "lines": ["It's Raymond, from the depot. You still have the keys to your van.", "It's been parked outside that building for a year and it's blocking mine.", "Get the parcel signed for and come back, will you?"]},
-	{"id": "sixty", "outside": "It's about our mum's birthday, so please pass it on. Dot", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Lyle, Mum is sixty next week and we're having everyone round.", "I told her you'd be there to do the potatoes. Nobody does them like you.", "Four years is a long time to wait for a signature. Can't you just leave the parcel and come home?"]},
-	{"id": "byhand", "outside": "For your courier. It's about the signature. R.", "from": "Raymond", "age": 28, "date": "11 January", "lines": ["We sold your van, so don't worry about the keys.", "I asked if you could leave the parcel at the front desk. The customer said no.", "It has to be signed for on the top floor, by hand, or it doesn't count as delivered. Sorry, Lyle. Rules are rules."]},
-	{"id": "room", "outside": "My new address is inside. Dot", "from": "Dot", "age": 30, "date": "27 April", "lines": ["Lyle, I've moved. I've got a flat over a bakery and the whole place smells of bread.", "There's a spare room and I've put your things in it.", "It's yours, whenever they let you go."]},
-	{"id": "uncle", "outside": "Baby photo inside. Please don't bend. Dot", "from": "Dot", "age": 34, "date": "8 June", "lines": ["Lyle, you're an uncle! She's called June and she's very loud.", "I've told her all about you. I said you're at work and you'll be back soon.", "You can teach her to ride your bike."]},
-	{"id": "rang", "outside": "For your courier. The customer's been asking. R.", "from": "Raymond", "age": 37, "date": "30 August", "lines": ["Funny thing. The customer rang to ask about you. Not the parcel. You.", "They wanted to know how you're looking these days, and whether you look tired.", "I said I hadn't seen you for fifteen years. They said that was fine, and there's no hurry."]},
-	{"id": "picture", "outside": "There's a child's drawing in here. Please don't bend. Dot", "from": "Dot", "age": 40, "date": "14 May", "lines": ["June is six now. She rode your bike the whole length of the canal and only fell in at the end.", "She's drawn you a picture. She always draws you holding the parcel.", "Lyle, she's never met you, and you're in every one."]},
-	{"id": "visit", "outside": "I'll try again next year. Dot", "from": "Dot", "age": 44, "date": "6 February", "lines": ["Lyle, I came to the building today to fetch you.", "The man at the door was very polite. He said you were nearly finished and I should try again next year.", "That's what he said last year."]},
-	{"id": "award", "outside": "Good news for your courier. R.", "from": "Raymond", "age": 47, "date": "1 December", "lines": ["You've won Courier of the Year, Lyle. Twenty-five years on one delivery. Nobody's ever come close.", "There was a dinner. We put your photo on a chair.", "The customer paid for it all. They sent flowers."]},
-	{"id": "mum", "outside": "It's from home. No rush. Dot", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Lyle, Mum forgets things now. She asked where you were and I said you were at work.", "She said, \"Good lad.\" She was ever so proud.", "I didn't tell her you've been at work for twenty-nine years."]},
-	{"id": "paint", "outside": "Sorry about the paint on this. It's dry now. Dot", "from": "Dot", "age": 55, "date": "9 September", "lines": ["June's grown up, Lyle. She got a job in the next town and she rides there on your bike.", "I've painted your room yellow. I hope you still like yellow.", "If you don't, you'll have to come home and tell me."]},
-	{"id": "sender", "outside": "For your courier. He ought to read this one. R.", "from": "Raymond", "age": 58, "date": "31 July", "lines": ["I retire today. There's cake. I've left your locker just as it was, with your mug in it.", "Before I handed my keys in, I looked up who sent that parcel.", "Lyle, it came from the same building you're delivering it to."]},
-	{"id": "nose", "outside": "Newspaper cutting inside. Dot", "from": "Dot", "age": 61, "date": "17 November", "lines": ["Lyle, they're putting a new man on the banknotes. It was in the paper.", "There's a drawing of him. He's got your nose, your ears, everything.", "I cut it out. It's on the fridge."]},
-	{"id": "latch", "outside": "If he's left, could somebody please tell me? Dot", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, June's bought herself a car, so you can have your bike back.", "I've oiled the chain and hung it in the hall. It's the first thing you'll see when you come in.", "I leave the door on the latch. I always have."]},
+	{"id": "jar", "outside": "Open it on your first day! Dot", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, it's your sister. Good luck on your first day at work!", "Mum says if you put a bit by every week, you'll have your own place by the time you're thirty.", "I've left a jar on your windowsill to start you off. There's a coin in it."]},
+	{"id": "pay", "outside": "For Lyle. It's about his pay. R.", "from": "Raymond", "age": 23, "date": "19 June", "lines": ["It's Raymond, from the depot. You asked why your pay was short, Lyle.", "You rent the van from us, so that comes off first. Then the uniform, and then the fuel.", "You did more deliveries than anybody this month. That's why the fuel was so high."]},
+	{"id": "cake", "outside": "There's a bit of cake in here. Eat it soon. Dot", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Lyle, it was Mum's sixtieth on Sunday. We saved you some cake.", "I told everybody you had to work. You always have to work.", "She isn't cross. She said, \"He's getting on in life.\" Are you?"]},
+	{"id": "rise", "outside": "Good news for Lyle. R.", "from": "Raymond", "age": 28, "date": "11 January", "lines": ["Good news, Lyle. You've been here six years, so your pay goes up by 10 a week.", "The rent on your van goes up by 12. That comes from upstairs. It's nothing to do with me.", "Well done, though."]},
+	{"id": "flat", "outside": "I've found you a flat! Dot", "from": "Dot", "age": 30, "date": "27 April", "lines": ["Lyle, there's a flat for sale over the bakery, and the whole place smells of bread.", "You've nearly got the deposit, haven't you? You've been saving since you were twenty-two.", "Be quick. The price went up while I was writing this."]},
+	{"id": "june", "outside": "Baby photo inside. Please don't bend. Dot", "from": "Dot", "age": 34, "date": "8 June", "lines": ["Lyle, you're an uncle! She's called June and she's very loud.", "Come and meet her when you get a day off. I know you don't get many.", "I've put a jar on her windowsill with a coin in it, like the one I gave you."]},
+	{"id": "asked", "outside": "For Lyle. Somebody's been asking about him. R.", "from": "Raymond", "age": 37, "date": "30 August", "lines": ["Funny thing, Lyle. Somebody upstairs rang the depot to ask how much you've got saved.", "They wanted it to the penny. I said it was about 200.", "The next morning, the deposit on your van went up by 200."]},
+	{"id": "drew", "outside": "There's a child's drawing in here. Please don't bend. Dot", "from": "Dot", "age": 40, "date": "14 May", "lines": ["June is six now, Lyle, and she's drawn the whole family.", "I'm in the kitchen and Mum's in her chair. You're the dot at the top.", "I asked her why her uncle's so small. She said you're in your van and it's a long way off."]},
+	{"id": "again", "outside": "It's only about that flat. Dot", "from": "Dot", "age": 44, "date": "6 February", "lines": ["Lyle, that flat over the bakery is for sale again. The one you nearly bought when you were thirty.", "I went and had a look. It's four times the price it was.", "You did save up. I know you did. It just went up faster than you could."]},
+	{"id": "prize", "outside": "Lyle has won something. R.", "from": "Raymond", "age": 47, "date": "1 December", "lines": ["You've won Courier of the Year, Lyle. Twenty-five years, and you've never missed a day.", "The prize is a weekend by the sea. You'd have to take it unpaid.", "They want your photo for the wall, to show the new ones what hard work gets you."]},
+	{"id": "home", "outside": "It's about Mum. She's all right. Dot", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Lyle, the care home has put Mum's fees up again, so I've sold the car.", "She forgets things now, but she never forgets you. She tells the nurses you own all the vans.", "I haven't put her right."]},
+	{"id": "starts", "outside": "News about June! Dot", "from": "Dot", "age": 56, "date": "9 September", "lines": ["Lyle, June starts work on Monday. She's got a job at your depot, driving a van.", "She's ever so excited. She has to rent the van from them, but only to begin with.", "I told her if she puts a bit by every week, she'll have her own place by the time she's thirty."]},
+	{"id": "sheet", "outside": "For Lyle. He ought to read this one. R.", "from": "Raymond", "age": 58, "date": "31 July", "lines": ["I retire today, Lyle. I cleared my desk and found the sheet they use to set the rent on your van.", "I always thought it was to do with fuel. It isn't. There's only one number on it, and it's what you've got in the bank.", "It goes up when you do. I'm sorry. I should have looked years ago."]},
+	{"id": "news", "outside": "Did you see the news? Dot", "from": "Dot", "age": 61, "date": "17 November", "lines": ["Lyle, there was a man on the news last night from right across the country. Same job as you, same age, same van.", "He said he'd been nearly there for forty years. He even laughed like you.", "How many of you are there?"]},
+	{"id": "full", "outside": "I've counted your jar. Dot", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, remember the jar I gave you on your first day at work? It's full. I've counted it for you.", "There's enough in it to buy that flat over the bakery, if you were still thirty.", "Come round on Sunday anyway. I'll do the potatoes."]},
 ]
 
 ## Who they are to him, for anybody who has only just picked one up.
 const WRITERS := {"Dot": "From Dot, his sister.", "Raymond": "From Raymond, at the depot.", "Lyle": "From Lyle, to you."}
 
-## Letters for you, once enough of his have got through. They come with his, and only once each.
+## Letters for you, once he's had enough of his own. They come with his, and only once each.
 const FOR_YOU := [
-	{"id": "favour", "after": 3, "from": "Lyle", "lines": ["To whoever puts the traps out.", "Somebody has been letting my letters through. I think it's you.", "Thank you. Nobody else here has ever done me a favour."]},
-	{"id": "sandwich", "after": 7, "from": "Lyle", "lines": ["To whoever puts the traps out.", "I asked Bea, who cleans here, what you're like. She says nobody's ever seen you. You don't go home either, do you?", "I've left you half my sandwich by the paywall."]},
-	{"id": "money", "after": 12, "from": "Lyle", "lines": ["To whoever puts the traps out.", "I found a room full of pictures of me. There's one for every year I've been here. They're going to put me on the money, aren't they? That's why they need me old.", "The last man had a parcel too. Did you keep him here as well?"]},
+	{"id": "luck", "after": 3, "from": "Lyle", "lines": ["To whoever sets the prices.", "Every time I get a bit put by, something comes up. It's the van, or the rent, or my teeth.", "Once is bad luck. I've started writing it down."]},
+	{"id": "book", "after": 7, "from": "Lyle", "lines": ["To whoever sets the prices.", "I've filled a whole book now. It isn't bad luck. Whatever comes up, it always costs exactly what I've got.", "I'm not cross. I'd just like to know what I did."]},
+	{"id": "fair", "after": 12, "from": "Lyle", "lines": ["To whoever sets the prices.", "I've had a funny thought. I don't think this is the first time I've done all this.", "If it's up to you, and I think it might be, could I have one go where it's fair?"]},
 ]
 static func for_you() -> Dictionary:
 	for l in FOR_YOU: if Records.letters.size() >= l.after and not Records.mine.has(l.id): return l
@@ -54,20 +60,20 @@ static func next_letter(age: int, had: Array, rng: RandomNumberGenerator) -> Dic
 	if fresh.size() > 0: return fresh[-1] if age - fresh[-1].age <= 12 or fresh.size() == 1 else fresh[rng.randi_range(maxi(0, fresh.size() - 3), fresh.size() - 1)]
 	return sent[-1] if sent.size() > 0 else {}
 
-## The line under the letter: who it's from, and how long it took to get to him.
+## The line under the letter: who it's from, and how long he's had it.
 static func postmark(l: Dictionary, age: int) -> String:
 	var who: String = WRITERS.get(l.from, "")
 	if not l.has("age"): return who
-	return who + (" He's %d, and it came this year." % l.age if age <= l.age else " He was %d when it was written. He's %d now." % [l.age, age])
+	return who + (" It came this year, when he was %d." % l.age if age <= l.age else " He's %d now. He's had it since he was %d." % [age, l.age])
 
 # --- What he says -----------------------------------------------------------
 ## Triggers named after a trap are for the first time it gets him in an attempt.
 ## Trigger -> lines for each part of his life: under 35, under 55, and after.
 const SAYS := {
 	"start": [
-		["Parcel for the top floor.", "I'm only parked for ten minutes.", "In and out.", "Is there a form for this?"],
-		["Parcel. Top floor.", "Has anyone moved a van?", "I've brought sandwiches this time.", "Still needs a signature.", "They know me on the door now."],
-		["Morning. Parcel for the top floor.", "Don't get up, I know the way.", "Is the lift still broken?", "This used to weigh nothing.", "New carpet? No? My mistake."],
+		["This is my year.", "A bit of overtime and I'm there.", "I've got a good feeling about this one.", "Parcel for the top floor."],
+		["Right. Fresh start.", "I'm nearly straight again.", "I've brought sandwiches this time.", "I had a bit put by. Where's it gone?", "They know me on the door now."],
+		["One more good year.", "I used to run up these.", "Parcel for the top floor. Same as ever.", "This used to weigh nothing.", "New carpet? No? My mistake."],
 	],
 	"scratch": [
 		["Hang on. I've got one of these.", "You never know."],
@@ -95,13 +101,13 @@ const SAYS := {
 		["Still paying for that, am I?", "I had hair when I signed that.", "I'll miss it when it stops."],
 	],
 	"bill": [
-		["Oh, come on.", "That was my lunch.", "I've not even been here long."],
+		["Oh, come on.", "That was my lunch.", "I've only just been paid."],
 		["That was the good coat money.", "What for?", "It was less last time."],
 		["Which one was that for?", "Take it, then.", "You could just ask."],
 	],
 	"collector": [
-		["Hello? Who's this?", "It's for me? Nobody knows I'm here."],
-		["It's them again.", "I'm just walking into a tunnel."],
+		["Hello? Who's this?", "I get paid on Friday. Can it wait?"],
+		["It's them again.", "I'm just driving into a tunnel."],
 		["Hello, love. How are the kids?", "You've not aged a day. By the sound of it."],
 	],
 	"paperwork": [
@@ -155,8 +161,8 @@ const SAYS := {
 		["Still no lift, then.", "I'd have liked a go in the lift.", "Stairs. Good for the heart."],
 	],
 	"queue": [
-		["Hang on. Wasn't I just here?", "This is the front door."],
-		["This is where I came in.", "I had a ticket. What happened to my ticket?"],
+		["Hang on. Wasn't I just here?", "I was nearly there!"],
+		["Back where I started.", "I had a ticket. What happened to my ticket?"],
 		["Back to the start, is it?", "I'll go round again, then."],
 	],
 	"closing": [
@@ -170,8 +176,8 @@ const SAYS := {
 		["Same as ever, is it?", "Bear with me. It's all small change."],
 	],
 	"broke": [
-		["I had it a minute ago.", "I'll come back.", "Can I leave the parcel here?"],
-		["Right. Tomorrow.", "I'll just get my breath.", "Don't touch the parcel."],
+		["I had it a minute ago.", "That was the rent.", "I'll try again next month."],
+		["Right. Start again.", "I'll just get my breath.", "I was nearly straight."],
 		["I'll sit here for a bit.", "That's me done today.", "It's only Tuesday."],
 	],
 	"short": [
@@ -182,37 +188,37 @@ const SAYS := {
 	"old": [
 		["I'll just put this down for a minute."],
 		["I'll just put this down for a minute."],
-		["I'll just put this down for a minute.", "It's got heavy, this. I'll have a sit down.", "I'll wait here. Somebody'll be along for it."],
+		["I'll just put this down for a minute.", "It's got heavy, this. I'll have a sit down.", "I'll finish it in the morning."],
 	],
 	"through": [
-		["Cheers.", "Is this the top?"],
-		["Thanks. Is there another one?", "Mind the parcel."],
-		["There we are.", "One more flight."],
+		["Cheers.", "Is that me sorted, then?"],
+		["Thanks. Is there another one?", "I've never been up here before."],
+		["There we are.", "Mum would've liked this."],
 	],
 }
 
-## Once a letter has reached him he can't help mentioning it.
+## Once he's had a letter he can't help mentioning it.
 const SINCE := {
-	"parcel": "I told my sister I'd be back by now.",
-	"van": "Raymond says my van's in his way.",
-	"sixty": "My mum's sixty. I'm doing the potatoes.",
-	"byhand": "They've sold my van. I'll get the bus.",
-	"room": "My sister's got a room ready for me.",
-	"uncle": "I'm an uncle. She's called June.",
-	"rang": "Somebody's been asking if I look tired.",
-	"picture": "My niece drew me. She got the parcel right.",
-	"visit": "My sister came to fetch me. Nobody said.",
-	"award": "I've won Courier of the Year, you know.",
-	"mum": "My mum says I'm a good lad.",
-	"paint": "My room's yellow now. I do like yellow.",
-	"sender": "This parcel came from here. Is that right?",
-	"nose": "Does the man on the money look like me?",
-	"latch": "My bike's in the hall. She leaves the door open.",
+	"jar": "My sister's given me a jar for my savings.",
+	"pay": "I rent the van off them, you see.",
+	"cake": "I missed my mum's sixtieth. I was on shift.",
+	"rise": "I got a rise! So did the van.",
+	"flat": "I'm nearly there with the deposit.",
+	"june": "I'm an uncle. She's called June.",
+	"asked": "Somebody's been asking what I've got saved.",
+	"drew": "My niece drew me. I'm the dot.",
+	"again": "That flat's gone up again. I nearly had it once.",
+	"prize": "I've won Courier of the Year, you know.",
+	"home": "My mum tells people I own the vans.",
+	"starts": "My niece has started at the depot. She's keen.",
+	"sheet": "It goes up when I do. Did you know that?",
+	"news": "There's a man on the news just like me.",
+	"full": "My sister's doing potatoes on Sunday.",
 }
 
 ## The first thing he says when he comes through the door.
 static func opening(run: RunState, pick: int) -> String:
-	if run.delivered.size() > 0 and run.floor_attempts == 0: return SINCE[run.delivered[-1]]
+	if run.delivered.size() > 0 and run.floor_attempts == 0: return SINCE.get(run.delivered[-1], says("start", run.age(), pick))
 	return says("start", run.age(), pick)
 
 static func says(trigger: String, age: int, pick: int, n := 0) -> String:
@@ -224,7 +230,7 @@ static func says(trigger: String, age: int, pick: int, n := 0) -> String:
 static func coins(n: int) -> String: return "1 coin" if n == 1 else "%d coins" % n
 static func years(n: int) -> String: return "1 year" if n == 1 else "%d years" % n
 
-## How long you've still got to keep him.
+## How long he's still got to get to the top.
 static func to_go(left: int, last: int) -> String: return "%s to go" % years(left) if left > 0 else "He's %d." % last
 
 ## What he did when the paywall still wanted a few, a tenth, up to half, or more.
@@ -249,9 +255,9 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var line := ""
 	match sim.end:
 		"broke":
-			head = "Kept in"
-			line = "He went broke in room %d of %d, after %d seconds." % [sim.room + 1, Defs.ROOMS, r.seconds]
-			if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1)
+			head = "He's broke"
+			line = "His money ran out in room %d of %d, after %d seconds." % [sim.room + 1, Defs.ROOMS, r.seconds]
+			if sim.closed: line = "They closed with him still in room %d." % (sim.room + 1)
 			line += sum(r)
 		"short":
 			head = "%d short" % r.short_by
@@ -261,9 +267,9 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			head = "He's %d" % run.age()
 			line = "He'd got as far as %s." % ("the paywall" if sim.at_gate() else "room %d of %d" % [sim.room + 1, Defs.ROOMS])
 		"through":
-			head = "He got his letter" if not r.letter.is_empty() else "He got through"
-			line = "He paid off the paywall."
-			if run.kept >= 5 and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on lunch and took %d upstairs." % run.kept
+			head = "He moved up"
+			line = "He paid the paywall, so now he's %s." % Defs.STAKES[mini(run.floor_no + 1, Defs.STAKES.size() - 1)].rung.to_lower()
+			if run.kept >= 5 and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on moving, and took %d with him." % run.kept
 	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
@@ -291,24 +297,20 @@ static func advice(sim: FloorSim) -> String:
 	return best
 
 # --- The endings ------------------------------------------------------------
-## Held to 70: somebody collects the parcel. Out through the front desk: he gets his signature.
+## Held down to 70: he puts the parcel down. Past the last paywall: the model was wrong, and somebody signs it off anyway.
 static func ending(run: RunState, sim: FloorSim) -> Dictionary:
 	var name := run.subject()
-	if run.staged: return {"title": "Kept", "lines": ["You're %d, on floor %d." % [run.end_age, run.floor_no + 1], "The Company had it worked out from the start.", "It was only a simulation."]} if run.won() \
-		else {"title": "You got out", "lines": ["You're %d, and the woman at the front desk has signed for it." % run.age(), "You beat the Company's own traps.", "It was only a simulation. He's still in there."]}
+	if run.staged: return {"title": "The model held", "lines": ["You're %d, on floor %d, and still at work." % [run.end_age, run.floor_no + 1], "You didn't do anything wrong. The prices went up whenever you did.", "It was only a simulation."]} if run.won() \
+		else {"title": "You made it", "lines": ["You're %d, and you've paid the last paywall." % run.age(), "You beat the Company's own prices.", "It was only a simulation. The other four million are still on floor 1."]}
 	if run.won():
-		if Records.letters.is_empty(): return {"title": "Delivered", "lines": [
-			"He turned %d on floor %d, some time after lunch." % [run.end_age, run.floor_no + 1],
-			"He put the parcel down for a minute, because it had got so heavy, and somebody came and collected it.",
-			"Nobody here caught his name."]}
-		return {"title": "Delivered", "lines": [
-			"%s turned %d on floor %d, some time after lunch." % [name, run.end_age, run.floor_no + 1],
+		return {"title": "The model held", "lines": [
+			"%s turned %d on floor %d, still at work, some time after lunch." % [name if not Records.letters.is_empty() else "He", run.end_age, run.floor_no + 1],
 			"He put the parcel down for a minute, because it had got so heavy.",
-			"Somebody came and collected it."]}
-	return {"title": "Signed for", "lines": [
-		"%s is %d. The woman at the front desk signed for it and gave him the pen." % [name, run.age()],
-		"He asked if she wanted to look inside. She said no, she knew who it was from." ,
-		_outside(sim)]}
+			"He never got a name. He's only an average." if Records.letters.is_empty() else ("The Company is very pleased with your prices." if Records.held < 2 else "Your prices go live in %d cities on Monday." % (11 * (Records.held - 1)))]}
+	return {"title": "He made it", "lines": [
+		"%s is %d. He paid the last paywall, and nothing else came up." % [name, run.age()],
+		"He sat by the window for a while and waited for the catch.",
+		_after(sim)]}
 
 ## The small print under an ending: [what, how much], in the order to print it.
 static func counts(run: RunState) -> Array:
@@ -319,18 +321,18 @@ static func counts(run: RunState) -> Array:
 	if run.ruined > 0: out.append(["Ruined at the press", str(run.ruined)])
 	return out.slice(0, 5)      # five fit across the page
 
-## Where he goes depends on which of Dot's letters ever got to him.
-static func _outside(sim: FloorSim) -> String:
-	if Records.letters.has("latch"): return "Outside it was raining. His sister had left the door on the latch, and his bike was in the hall."
-	if Records.letters.has("room"): return "Outside it was raining. He went to find a flat over a bakery, with a room in it for him."
-	return "Outside it was raining. He had %s, which is plenty for the bus." % coins(sim.coins) if sim.coins > 1 else "Outside it was raining, and somebody had taken the van."
+## What he does first depends on which of Dot's letters ever got to him.
+static func _after(sim: FloorSim) -> String:
+	if Records.letters.has("full"): return "Then he rang his sister and said he'd bring the potatoes."
+	if Records.letters.has("flat") or Records.letters.has("again"): return "Then he went to see about the flat over the bakery."
+	return "Then he bought everybody lunch. It came to %s." % coins(sim.coins) if sim.coins > 1 else "Then he asked if anybody needed a hand with anything."
 
 # --- Labels -----------------------------------------------------------------
 const UI := {
 	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
-	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Proof %d",
+	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Simulation %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
-	"simulation": "SIMULATION %d", "rent": "Rent %d", "run_again": "Run it again", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
+	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
 	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_walk": "walk", "key_door": "pick a door",
 	"its_money": "The Company's money", "its_total": "The Company's", "your_cards": "What you've got", "next_gift": "See what you've been given",
 	"your_things": "Take one", "your_things_more": "People gave you these today. You can keep one.",
@@ -339,7 +341,7 @@ const UI := {
 	"he_took": "He took %s", "his_turn": "%s picks first", "his_turn_more": "People gave him these today. He can keep one.", "your_turn": "Your turn", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
 	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
-	"let_in": "Let him in", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
+	"let_in": "Run simulation", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him down",
 	"best_short": "Closest he's come: %d short",
 }
 
@@ -348,7 +350,7 @@ static func ten(men: Array) -> String:
 	if men.is_empty(): return ""
 	var n := func(end: String) -> int: return men.filter(func(m): return m.end == end).size()
 	if n.call("through") * 2 > men.size(): return "He's going to make it"
-	if n.call("old") * 2 > men.size(): return "This is his last visit"
+	if n.call("old") * 2 > men.size(): return "This is his last go"
 	var costs: Array = men.filter(func(m): return m.right).map(func(m): return m.years)
 	costs.sort()
 	var worth: int = costs[costs.size() / 2]
@@ -369,7 +371,7 @@ static func _news(run: RunState) -> Array:
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
 	if not Records.told.has("slow"): return ["slow", "The slower he goes, the older he gets. Paperwork sits him down for a while."]
 	if not Records.told.has("stays") and run.in_gate > 0: return ["stays", "What he pays stays in the paywall. One day there'll be enough in it to let him through."]
-	if not Records.told.has("post") and Records.letters.size() > 0 and not run.letter().is_empty(): return ["post", "There's a letter waiting for him on the other side of the paywall."]
+	if not Records.told.has("post") and Records.letters.size() > 0 and not run.letter().is_empty(): return ["post", "There's a letter waiting for him on the next floor up."]
 	return []
 
 ## He has set off, so whatever was new has been read.
@@ -394,7 +396,7 @@ static func walked(sim: FloorSim) -> String:
 ## The one sentence on the screen while you build: what's new, or what you need next, or nothing.
 static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
-	if run.attempt == 1 and run.layout.is_empty(): return "He's %d, and a year goes by every %d seconds he's in here. You win when he gets to %d. Drag one of today's traps into a room." % [run.age(), int(Defs.YEAR), run.end_age]
+	if run.attempt == 1 and run.layout.is_empty(): return "He's %d, and a year goes by every %d seconds he's in here. Keep him from reaching the top before he's %d. Drag one of today's traps into a room." % [run.age(), int(Defs.YEAR), run.end_age]
 	if run.attempt == 1: return "Whatever your traps take off him is yours to spend."
 	var news := _news(run)
 	if not news.is_empty(): return news[1]
@@ -415,42 +417,42 @@ static func seen(run: RunState, sim: FloorSim) -> void:
 	for thing in [["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
 		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
 
-## A notice on the wall, one for each floor, from somebody who works there. The set changes with
-## every run, and what Engraving wants gets clearer. Nobody ever explains it.
+## A notice on the wall, one for each floor, from somebody who works on the simulation. The set changes with
+## every run. The first says what he is, and after that it dawns on them what it's for.
 const NOTICES := [
-	[["Personnel", "He's to stay until he's 70, and nobody is to be rude about it."],
-	 ["Archive", "Quiet please. He's a customer."],
-	 ["Accounts", "Whoever keeps bringing him biscuits, he is not a colleague."],
-	 ["Showroom", "The gifts are for customers. Bea, this means you."],
-	 ["Front desk", "Nobody signs anything until we've heard from Engraving."]],
-	[["Facilities", "There is no lift. Please stop telling him there's a lift."],
-	 ["Archive", "His post goes in the tray, not in your bag. We know who it was."],
-	 ["Engraving", "Lovely work round the eyes this week. Same again please."],
-	 ["Showroom", "He's allowed to sit on the display sofa. He's earned it."],
-	 ["Front desk", "The pen is chained up again. Engraving isn't ready for him."]],
-	[["Engraving", "Too smooth. We'll need a good few more years on this one."],
-	 ["Archive", "Last time's plate is in the long drawer, if anyone wants to pay their respects."],
-	 ["Engraving", "Could somebody disappoint him on the left side? It's coming out uneven."],
-	 ["Showroom", "He asked me what day it was. I told him. Was that wrong?"],
-	 ["Front desk", "I'd sign it. I'm just saying. If he gets here, I'd sign it."]],
-	[["Personnel", "Collections are banned. What you keep in a biscuit tin is your own affair."],
-	 ["Archive", "Whoever's leaving flowers on the long drawers, it's only filing."],
-	 ["Engraving", "The five needs a new face. The old one's started to look like he knows."],
-	 ["Showroom", "He asked how long the offer's on for. I said for ever. He seemed pleased."],
-	 ["Front desk", "I've had the pen mended. Don't tell Engraving."]],
-	[["Engraving", "He smiled on Tuesday and we lost a fortnight's work."],
-	 ["Archive", "We've looked up the parcel. It was posted from this building."],
-	 ["Night shift", "If anyone finds a tin marked BISCUITS, it's biscuits."],
-	 ["Engraving", "More hope round the mouth, please. Could his post go where he can see it?"],
-	 ["Front desk", "Forty years on this desk and I've signed for one. Best day I ever had here."]],
-	[["Facilities", "Somebody's asked who does the floors. They've always been like this."],
-	 ["Archive", "There's a new one starting Monday. She's 70 already, so I don't know what the plan is."],
-	 ["Accounts", "His sister rang. We said he works here, which is nearly true."],
-	 ["Showroom", "He's bought a lamp. He hasn't got anywhere to put it."],
-	 ["Front desk", "Whose face is that on the hundred? I look at it every day and I couldn't tell you."]],
+	[["Modelling", "The Courier isn't a real person. He's the average of four million of them."],
+	 ["Archive", "A good result is one where he ends up where he started. File those under Stable."],
+	 ["Pricing", "If he can afford it, it's priced wrong."],
+	 ["Sales", "He only has to think he's one payment away. Keep the signs cheerful."],
+	 ["The Board", "Nobody who started on floor 1 has ever got this far. Let's keep it that way."]],
+	[["Modelling", "We've given him a sister. He works harder when there's somebody to buy presents for."],
+	 ["Archive", "He keeps saving up. Could somebody find out where he learned that, and take it out?"],
+	 ["Pricing", "Wages go up by 3 on Monday. Rent goes up by 4 on Tuesday. Same as always."],
+	 ["Sales", "He bought a lamp on credit today. He was so pleased with it."],
+	 ["The Board", "What does he do if he gets up here? Nobody's ever written that part."]],
+	[["Modelling", "Your prices from last time go live in eleven cities on Monday. Lovely work."],
+	 ["Archive", "The drawer marked REAL ONES is locked for a reason. Please stop trying it."],
+	 ["Pricing", "It works just as well on real people. Better, if anything."],
+	 ["Sales", "A man came in today with the same van and the same questions. I gave him the leaflet."],
+	 ["The Board", "Somebody asked if this is fair. It's a model. It isn't anything."]],
+	[["Modelling", "My own rent went up on Monday, by exactly what we set it to."],
+	 ["Archive", "I put my own numbers in at lunch, to see how I'd do. I got as far as floor 2."],
+	 ["Pricing", "Could we run it once with the fees off? Just to see. I'm only asking."],
+	 ["Sales", "My son's a courier. I don't like doing this one any more."],
+	 ["The Board", "Staff are reminded that they are not in the model."]],
+	[["Modelling", "He's started writing things down. What went up, and when, and what he had at the time."],
+	 ["Archive", "We ran one where he never bought a single thing he didn't need. Floor 1."],
+	 ["Pricing", "He asked a cash machine who sets the fees. Nobody's ever asked it that before."],
+	 ["Sales", "He stood in front of the loan sign all morning and then walked away. Is that allowed?"],
+	 ["The Board", "Whoever keeps taking a few coins off the last paywall, please stop."]],
+	[["Modelling", "There's a new one starting on Monday. She's a nurse, and she doesn't stop for anything."],
+	 ["Archive", "If he ever makes it, we're supposed to delete that one and run it again."],
+	 ["Pricing", "The real numbers are in. Nobody who started on floor 1 moved up this year. Not one."],
+	 ["Sales", "We've sold out of lamps."],
+	 ["The Board", "If he ever does get up here, I'd like to shake his hand. Please don't minute that."]],
 ]
 static func notice(run: RunState) -> Dictionary:
-	if run.floor_no == 0 and Records.held > 0 and Records.runs % 2 == 1: return {"from": "Personnel", "text": "The retirement age is now %d. Congratulations to everyone affected." % run.end_age}
+	if run.floor_no == 0 and Records.held > 0 and Records.runs % 2 == 1: return {"from": "Policy", "text": "The retirement age is now %d. Congratulations to everyone affected." % run.end_age}
 	# Told in order, and then the last three go round again.
 	var last := NOTICES.size() - 3
 	var n: Array = NOTICES[Records.runs if Records.runs < NOTICES.size() else last + (Records.runs - last) % 3][run.dept]

@@ -5,20 +5,21 @@ extends RefCounted
 
 # --- The run ---------------------------------------------------------------
 const START_AGE := 22
-const END_AGE := 70              # keep him this long and you win
+const END_AGE := 70              # if he hasn't reached the top by now, you win
 const LATER_EACH_WIN := 2        # and every time you do, the retirement age goes up by this
 const LATEST_AGE := 80
 const YEAR := 15.0               # a year of his life goes by in this many seconds. The clock only runs while he's in the building
 const START_MONEY := 170         # what you can spend before the first attempt
 
 ## The floors, from the bottom up. `toll` is what its paywall costs (the code calls it the gate). `step` is
-## how much dearer every trap you own makes the next one. `note` is the banknote the floor is printed on.
+## how much dearer every trap you own makes the next one. `note` is the banknote the floor is printed on, and
+## `rung` is how well off you are if that's the floor you live on.
 const STAKES := [
-	{"note": 1, "toll": 75, "step": 22},
-	{"note": 5, "toll": 125, "step": 22},
-	{"note": 20, "toll": 165, "step": 27},
-	{"note": 50, "toll": 215, "step": 33},
-	{"note": 100, "toll": 300, "step": 40},
+	{"note": 1, "rung": "Scraping By", "toll": 75, "step": 22},
+	{"note": 5, "rung": "Getting By", "toll": 125, "step": 22},
+	{"note": 20, "rung": "Doing All Right", "toll": 165, "step": 27},
+	{"note": 50, "rung": "Comfortable", "toll": 215, "step": 33},
+	{"note": 100, "rung": "Well Off", "toll": 300, "step": 40},
 ]
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.
@@ -31,7 +32,7 @@ const DEPTS := [
 	{"name": "The Showroom", "shut": [],
 		"rule": "gift", "rule_name": "Free gifts", "rule_text": "Two rooms have a gift worth 10 coins. He'll go out of his way for one."},
 	{"name": "The Executive Suite", "shut": [Vector2i(1, 2), Vector2i(3, 6)],
-		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "The carpet slows him down. This paywall is the front desk, and there's nothing after it but outside."},
+		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "The carpet slows him down. This is the last paywall. There's nothing above it."},
 ]
 const BADGE_FEE := 3
 const GIFT_ROOMS := [2, 6]

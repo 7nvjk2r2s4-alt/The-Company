@@ -1,5 +1,5 @@
 extends Node2D
-## Runs the game: title, shop and build, let him in, watch, report, his letter, the press, go again.
+## Runs the game: title, shop and build, run it, watch, report, his letter, the press, go again.
 
 enum Phase { TITLE, BUILD, WATCH, REPORT, LETTER, DRAFT, ENDING, LANDING }
 

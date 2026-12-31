@@ -8,12 +8,12 @@ static var mine: Array = []                  # ids of letters he has written to 
 static var seen: Array = []                  # power-ups you have been dealt at least once
 static var printed := {}                     # power-ups you have taken -> how many times
 static var given := {}                       # things people have given him -> how many times
-static var kept_with: Array = []             # power-ups you were holding when you kept him to the end
+static var kept_with: Array = []             # power-ups you were holding when he got to 70
 static var past: Array = []                  # one line for every finished run, oldest first
 static var told: Array = []                  # things that have been explained, so they never are again
 static var runs := 0
 static var held := 0                         # runs that ended at 70
-static var out := 0                          # runs that ended with a signature
+static var out := 0                          # runs where he made it to the top
 static var most := 0                         # the most years one Bait has ever cost him
 static var best_short := 0                   # the fewest coins he has ever fallen short by, 0 for never
 

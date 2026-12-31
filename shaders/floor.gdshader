@@ -7,11 +7,13 @@ uniform vec3 paper : source_color = vec3(0.94, 0.89, 0.80);
 uniform vec3 ink : source_color = vec3(0.4, 0.5, 0.45);
 uniform vec3 hidden : source_color = vec3(0.2, 0.9, 0.7);
 uniform int pattern = 0;       // 0 lino, 1 planks, 2 raised floor, 3 marquetry, 4 carpet
+uniform vec3 dim : source_color = vec3(0.7, 0.68, 0.6);      // the same paper with nobody in the room
 uniform float lit[9];          // the room he is in is cleaner paper; row by row, by where they are
 
 varying vec3 at;
 varying vec4 lines;
 varying float base_tone;
+varying vec3 sheet;            // the paper in this room
 varying float stroke;          // drawn lines: joints, borders
 
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -80,9 +82,10 @@ void fragment() {
 	float freq = line_rate(7.0, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
 	lines = vec4(a * freq, b * freq, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.3, 0.02));
 	base_tone = tone;
+	sheet = mix(dim, paper, lit[place.y * 3 + place.x]);
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
-	vec3 day = mix(gild(ink), paper, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
+	vec3 day = mix(gild(ink), sheet, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
 	vec3 night = ink * 0.02 + hidden * glowing(SCREEN_UV) * (stroke * 0.5 + 0.35 * (1.0 - bare(tone, 0.8, lines)));
 	night = mix(night, GOLD_LEAF * (0.75 * stroke + 0.6 * (1.0 - bare(tone, 0.8, lines))), gilt);
 	EMISSION = mix(day, night, blacklight);
@@ -90,7 +93,7 @@ void fragment() {
 
 void light() {
 	float sun = ATTENUATION * clamp(dot(NORMAL, LIGHT) * 1.3, 0.0, 1.0);
-	vec3 unlit = mix(gild(ink), paper, bare(base_tone * 0.36, 0.72, lines) * (1.0 - stroke));
-	vec3 sunlit = mix(gild(ink), paper, bare(mix(base_tone * 0.36, base_tone, sun), 0.72, lines) * (1.0 - stroke));
+	vec3 unlit = mix(gild(ink), sheet, bare(base_tone * 0.36, 0.72, lines) * (1.0 - stroke));
+	vec3 sunlit = mix(gild(ink), sheet, bare(mix(base_tone * 0.36, base_tone, sun), 0.72, lines) * (1.0 - stroke));
 	DIFFUSE_LIGHT += sun_adds(unlit, sunlit) * (1.0 - blacklight) * LIGHT_COLOR / PI;
 }

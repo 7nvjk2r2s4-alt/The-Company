@@ -9,6 +9,7 @@ var size_big := 26
 var size_line := 14
 var heavy := false                # printed solid black, for the thing you came to press
 var flat_style := false           # just words, for menus and small controls
+var pale := false                 # and light ones, where the page is dark
 var on := false                   # the chosen one of a group
 var middle := true
 var price := 0                    # what pressing it costs you, if anything
@@ -32,18 +33,21 @@ func _draw() -> void:
 	var a := 0.4 if disabled else 1.0
 	var ink := Color(Look.INK, a)
 	if flat_style:
+		if pale: ink = Color(Look.PAPER_LIGHT, a)
 		var y := size.y * 0.5 + size_big * 0.34
 		var x := size.x * 0.5 if middle else 0.0
 		Look.text(self, Look.head, Vector2(x + (4.0 * _up if not middle else 0.0), y), big, size_big, ink, 1 if middle else 0)
 		var w := Look.wide(Look.head, big, size_big)
 		var left := x - (w * 0.5 if middle else 0.0)
-		if on: draw_rect(Rect2(left, y + 6, w, 3), Look.INK)
-		elif _up > 0.05: draw_rect(Rect2(left + 4.0 * _up, y + 6, w * clampf(_up, 0.0, 1.0), 2), Look.INK)
-		if note != "": Look.text(self, Look.body, Vector2(size.x, y), note, 17, Color(Look.FADED, a), 2)
+		if on: draw_rect(Rect2(left, y + 6, w, 3), ink)
+		elif _up > 0.05: draw_rect(Rect2(left + 4.0 * _up, y + 6, w * clampf(_up, 0.0, 1.0), 2), ink)
+		if note != "": Look.text(self, Look.body, Vector2(size.x, y), note, 17, Color(Look.PAPER_DARK if pale else Look.FADED, a), 2)
 		return
 	var r := Rect2(Vector2(0, -3.0 * _up), size)
 	Look.slip(self, r, ink, Look.INK if heavy else Look.PAPER_LIGHT, 5.0 + 3.0 * _up)
-	if heavy: draw_rect(r.grow(-4.0), Color(Look.PAPER, 0.6), false, 1.0)
+	if heavy:
+		draw_rect(r.grow(-4.0), Color(Look.PAPER, 0.6), false, 1.0)
+		draw_rect(r, Color(Look.PAPER, a), false, 1.5)
 	var word := Color(Look.PAPER_LIGHT, a) if heavy else ink
 	var cx := r.position.x + r.size.x * 0.5
 	if line == "":

@@ -14,19 +14,20 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var a := 0.4 if disabled else 1.0
-	var ink := Color(Look.INK, a)
+	var ink := Color(Look.PAPER_LIGHT, a)
+	var iron := Color(Color("35433f"), a)
 	var steel := Color(Color("8d9a95"), a)
 	var pivot := Vector2(44, 62)
 	# the arm: up at rest, dips when you touch it, down past the post when you pull it
 	var turn := -0.62 + 0.28 * clampf(_up, 0.0, 1.0) - 1.75 * sin(PI * clampf(_pull, 0.0, 1.0))
 	var tip := pivot + Vector2.from_angle(turn - PI * 0.5) * 60.0
-	draw_rect(Rect2(pivot.x - 5, 0, 10, 62), ink)
-	draw_colored_polygon(Look.round_shape(pivot, Vector2(24, 24), 28), ink)
+	draw_rect(Rect2(pivot.x - 5, 0, 10, 62), iron)
+	draw_colored_polygon(Look.round_shape(pivot, Vector2(24, 24), 28), iron)
 	draw_arc(pivot, 19.0, 0, TAU, 30, steel, 2.0, true)
-	draw_line(pivot, tip, ink, 11.0, true)
+	draw_line(pivot, tip, iron, 11.0, true)
 	draw_line(pivot, tip, steel, 4.0, true)
 	draw_circle(pivot, 7.0, steel, true, -1.0, true)
-	draw_circle(tip, 14.0, ink, true, -1.0, true)
+	draw_circle(tip, 14.0, iron, true, -1.0, true)
 	draw_circle(tip, 11.5, Color(Look.GOLD if not disabled else Look.PAPER_DARK, a), true, -1.0, true)
 	draw_circle(tip - Vector2(4, 4), 3.0, Color(Look.GOLD_LIGHT, a), true, -1.0, true)
 	var x := 94.0
@@ -38,8 +39,7 @@ func _draw() -> void:
 		var r := Rect2(x + i * 19, 44, 15, 10)
 		if i < good:
 			draw_rect(r, Color(Look.PAPER_LIGHT, a))
-			draw_rect(r, ink, false, 1.5)
-			draw_circle(r.get_center(), 2.4, ink, true, -1.0, true)
+			draw_circle(r.get_center(), 2.4, Look.INK, true, -1.0, true)
 		else:
 			draw_line(r.position + Vector2(1, 2), r.end - Vector2(1, 1), ink, 3.5, true)
 			draw_line(r.position + Vector2(3, 8), r.end - Vector2(2, 8), ink, 2.5, true)
