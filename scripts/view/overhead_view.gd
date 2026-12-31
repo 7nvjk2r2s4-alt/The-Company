@@ -1015,7 +1015,7 @@ func _draw_lockable() -> void:
 		var hot: bool = d == lock_hover
 		var p := door_point(d)
 		_over.draw_circle(p, 24.0 if hot else 19.0 + sin(time * 4.0) * 2.0, Look.PAPER_LIGHT, true, -1.0, true)
-		Look.power_icon(_over, "lock", p, 26.0 if hot else 20.0, Look.INK)
+		Look.padlock(_over, p, 26.0 if hot else 20.0, Look.INK)
 
 ## At a fork, show the odds over each door, then which way it went.
 func _draw_fork() -> void:

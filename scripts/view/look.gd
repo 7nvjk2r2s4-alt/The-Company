@@ -67,10 +67,7 @@ static func coin(ci: CanvasItem, p: Vector2, r: float, turn := 1.0) -> void:
 	var key := Vector2i(roundi(r * 4.0), roundi(w * 24.0))
 	if not _coins.has(key):
 		var s := Sheet.new()
-		s.disc(Vector2.ZERO, Vector2(r + 1.5, r + 1.5) * Vector2(w, 1) + Vector2(0.6, 0), INK)
-		s.disc(Vector2.ZERO, Vector2(r * w, r), GOLD_DARK)
-		s.disc(Vector2(0, -r * 0.1), Vector2(r * w * 0.9, r * 0.88), GOLD)
-		if w > 0.4: s.line(round_shape(Vector2(0, -r * 0.1), Vector2(r * w, r) * 0.6, 12, PI * 0.9, PI * 1.75), GOLD_LIGHT, maxf(1.2, r * 0.15))
+		s.coin(Vector2.ZERO, r, w)
 		_coins[key] = s.mesh()
 	ci.draw_mesh(_coins[key], null, Transform2D(0.0, p))
 
@@ -106,6 +103,38 @@ class Sheet:
 			ink.append_array([clear, clear, color, color, color, color, clear, clear])
 			for k in [0, 2, 4]: order.append_array([first + k, first + k + 1, first + k + 3, first + k, first + k + 3, first + k + 2])
 
+	## The same, joined up properly at the corners. Use it for anything thicker than a hair.
+	func path(pts: PackedVector2Array, color: Color, width: float, closed := false) -> void:
+		var clear := Color(color, 0.0)
+		var first := at.size()
+		var n := pts.size()
+		for i in n:
+			var before := (pts[i] - pts[(i + n - 1) % n]).normalized() if closed or i > 0 else Vector2.ZERO
+			var after := (pts[(i + 1) % n] - pts[i]).normalized() if closed or i < n - 1 else Vector2.ZERO
+			var out := (before + after).normalized().orthogonal()
+			out /= maxf(0.5, absf(out.dot((after if after != Vector2.ZERO else before).orthogonal())))
+			for side: float in [-width * 0.5 - 0.7, -width * 0.5 + 0.3, width * 0.5 - 0.3, width * 0.5 + 0.7]: at.append(move * (pts[i] + out * side))
+			ink.append_array([clear, color, color, clear])
+		for i in n if closed else n - 1:
+			var a := first + i * 4
+			var b := first + (i + 1) % n * 4
+			for k in 3: order.append_array([a + k, a + k + 1, b + k + 1, a + k, b + k + 1, b + k])
+
+	## Pairs of points, a line for each. See Look.rule.
+	func ruled(pairs: PackedVector2Array, color: Color, width: float) -> void:
+		for i in range(0, pairs.size(), 2): line(PackedVector2Array([pairs[i], pairs[i + 1]]), color, width)
+
+	func dot(c: Vector2, r: float, color: Color) -> void:
+		disc(c, Vector2(r, r), color)
+		path(Look.round_shape(c, Vector2(r, r), 24), color, 0.6, true)
+
+	func coin(c: Vector2, r: float, turn := 1.0) -> void:
+		var w := maxf(0.18, absf(turn))
+		disc(c, Vector2(r + 1.5, r + 1.5) * Vector2(w, 1) + Vector2(0.6, 0), INK)
+		disc(c, Vector2(r * w, r), GOLD_DARK)
+		disc(c + Vector2(0, -r * 0.1), Vector2(r * w * 0.9, r * 0.88), GOLD)
+		if w > 0.4: line(Look.round_shape(c + Vector2(0, -r * 0.1), Vector2(r * w, r) * 0.6, 12, PI * 0.9, PI * 1.75), GOLD_LIGHT, maxf(1.2, r * 0.15))
+
 	func print_on(ci: CanvasItem) -> void:
 		if not order.is_empty(): RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), order, at, ink)
 
@@ -124,6 +153,17 @@ class Sheet:
 ## Fills a shape with engraved lines. `tone` 0 is bare paper, 1 is nearly solid.
 static func hatch(ci: CanvasItem, shape: PackedVector2Array, tone: float, color := INK, gap := 4.0, slant := -0.6) -> void:
 	if tone <= 0.01: return
+	var key := hash([shape, gap, slant])
+	if not _ruled.has(key):
+		if _ruled.size() > 900: _ruled.clear()
+		_ruled[key] = rule(shape, gap, slant)
+	var lines: PackedVector2Array = _ruled[key]
+	if lines.size() > 1: ci.draw_multiline(lines, color, gap * tone * 0.85, true)
+
+static var _ruled := {}                      # most shapes are the same as they were last frame
+
+## The lines that fill a shape, as pairs of points.
+static func rule(shape: PackedVector2Array, gap: float, slant: float) -> PackedVector2Array:
 	var along := Vector2.from_angle(slant)
 	var across := along.orthogonal()
 	var lo := INF
@@ -131,14 +171,14 @@ static func hatch(ci: CanvasItem, shape: PackedVector2Array, tone: float, color 
 	for p in shape:
 		lo = minf(lo, p.dot(across))
 		hi = maxf(hi, p.dot(across))
-	var all := PackedVector2Array()          # drawn in one go, because some screens have thousands of these
+	var all := PackedVector2Array()
 	var v := ceilf(lo / gap) * gap
 	while v < hi:
 		var a := across * v - along * 2000.0
 		for piece in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, a + along * 4000.0]), shape):
 			if piece.size() > 1: all.append_array([piece[0], piece[-1]])
 		v += gap
-	if all.size() > 1: ci.draw_multiline(all, color, gap * tone * 0.85, true)
+	return all
 
 static func shape_of(r: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
@@ -214,77 +254,7 @@ static func tool_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, color:
 			ci.draw_rect(Rect2(c + Vector2(-0.48, -0.36) * s, Vector2(0.96, 0.72) * s), color, false, 0.08 * s)
 			Look.text(ci, head, c + Vector2(0, 0.2 * s), "0%", int(0.58 * s), color, 1)
 
-static func move_icon(ci: CanvasItem, move: String, c: Vector2, s: float, color: Color) -> void:
-	match move:
-		"dash":
-			for i in 3:
-				var o := Vector2(-0.36 + i * 0.28, 0) * s
-				ci.draw_polyline([c + o + Vector2(-0.12, -0.32) * s, c + o + Vector2(0.14, 0) * s, c + o + Vector2(-0.12, 0.32) * s], color, 0.1 * s, true)
-		"insurance":
-			ci.draw_colored_polygon(_dome(c + Vector2(0, 0.05) * s, 0.46 * s), color)
-			ci.draw_line(c + Vector2(0, 0) * s, c + Vector2(0, 0.42) * s, color, 0.07 * s, true)
-			ci.draw_arc(c + Vector2(0.09, 0.42) * s, 0.09 * s, 0, PI, 8, color, 0.07 * s, true)
-		"hustle":
-			ci.draw_rect(Rect2(c + Vector2(-0.34, -0.36) * s, Vector2(0.68, 0.46) * s), color, false, 0.08 * s)
-			ci.draw_line(c + Vector2(-0.48, 0.26) * s, c + Vector2(0.48, 0.26) * s, color, 0.12 * s, true)
-		"strike":
-			ci.draw_rect(Rect2(c + Vector2(-0.42, -0.48) * s, Vector2(0.84, 0.5) * s), color)
-			ci.draw_line(c + Vector2(0, 0) * s, c + Vector2(0, 0.5) * s, color, 0.1 * s, true)
-			ci.draw_line(c + Vector2(-0.26, -0.23) * s, c + Vector2(0.26, -0.23) * s, INK, 0.09 * s, true)
-
-## Power-ups reuse the tool and move icons, plus these.
-static func power_icon(ci: CanvasItem, icon: String, c: Vector2, s: float, color: Color) -> void:
-	var dark := color.darkened(0.55)
-	if Defs.TOOLS.has(icon): tool_icon(ci, icon, c, s, color)
-	elif Defs.MOVES.has(icon): move_icon(ci, icon, c, s, color)
-	else: match icon:
-		"door":
-			ci.draw_rect(Rect2(c + Vector2(-0.32, -0.48) * s, Vector2(0.64, 0.96) * s), color, false, 0.09 * s)
-			ci.draw_rect(Rect2(c + Vector2(-0.2, -0.36) * s, Vector2(0.4, 0.84) * s), dark)
-			ci.draw_circle(c + Vector2(0.1, 0.06) * s, 0.06 * s, color, true, -1.0, true)
-		"gate":
-			for i in 4: ci.draw_line(c + Vector2(-0.33 + i * 0.22, -0.18) * s, c + Vector2(-0.33 + i * 0.22, 0.5) * s, color, 0.08 * s, true)
-			ci.draw_rect(Rect2(c + Vector2(-0.46, -0.48) * s, Vector2(0.92, 0.3) * s), color)
-		"coin": coin(ci, c, 0.42 * s)
-		"clock":
-			ci.draw_arc(c, 0.42 * s, 0, TAU, 32, color, 0.09 * s, true)
-			ci.draw_line(c, c + Vector2(0, -0.28) * s, color, 0.08 * s, true)
-			ci.draw_line(c, c + Vector2(0.2, 0.1) * s, color, 0.08 * s, true)
-		"shoe":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.45, -0.3) * s, c + Vector2(-0.12, -0.3) * s, c + Vector2(0.05, -0.02) * s, c + Vector2(0.46, 0.1) * s, c + Vector2(0.46, 0.26) * s, c + Vector2(-0.45, 0.26) * s]), color)
-			ci.draw_line(c + Vector2(-0.48, 0.34) * s, c + Vector2(0.48, 0.34) * s, dark.lightened(0.2), 0.1 * s, true)
-		"key":
-			ci.draw_arc(c + Vector2(-0.24, 0) * s, 0.2 * s, 0, TAU, 20, color, 0.1 * s, true)
-			ci.draw_line(c + Vector2(-0.04, 0) * s, c + Vector2(0.48, 0) * s, color, 0.1 * s, true)
-			for x in [0.26, 0.42]: ci.draw_line(c + Vector2(x, 0) * s, c + Vector2(x, 0.2) * s, color, 0.09 * s, true)
-		"lock":
-			ci.draw_arc(c + Vector2(0, -0.1) * s, 0.23 * s, PI, TAU, 16, color, 0.1 * s, true)
-			ci.draw_rect(Rect2(c + Vector2(-0.36, -0.08) * s, Vector2(0.72, 0.54) * s), color)
-			ci.draw_circle(c + Vector2(0, 0.16) * s, 0.09 * s, PAPER, true, -1.0, true)
-		"shield":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.38, -0.42) * s, c + Vector2(0.38, -0.42) * s, c + Vector2(0.38, 0.06) * s, c + Vector2(0, 0.5) * s, c + Vector2(-0.38, 0.06) * s]), color)
-		"eye":
-			ci.draw_arc(c + Vector2(0, 0.3) * s, 0.52 * s, PI * 1.2, PI * 1.8, 16, color, 0.08 * s, true)
-			ci.draw_arc(c + Vector2(0, -0.3) * s, 0.52 * s, PI * 0.2, PI * 0.8, 16, color, 0.08 * s, true)
-			ci.draw_circle(c, 0.15 * s, color, true, -1.0, true)
-		"reach":
-			ci.draw_rect(Rect2(c - Vector2(0.17, 0.17) * s, Vector2(0.34, 0.34) * s), color)
-			for i in 4:
-				var d := Vector2.from_angle(i * PI * 0.5)
-				var n := d.orthogonal()
-				ci.draw_colored_polygon(PackedVector2Array([c + d * 0.5 * s, c + (d * 0.27 + n * 0.17) * s, c + (d * 0.27 - n * 0.17) * s]), color)
-		"globe":
-			ci.draw_arc(c, 0.44 * s, 0, TAU, 32, color, 0.08 * s, true)
-			ci.draw_line(c + Vector2(-0.44, 0) * s, c + Vector2(0.44, 0) * s, color, 0.07 * s, true)
-			for flip in [-1.0, 1.0]:
-				var side := PackedVector2Array()
-				for i in 13: side.append(c + Vector2(cos(-PI * 0.5 + PI * i / 12.0) * 0.2 * flip, sin(-PI * 0.5 + PI * i / 12.0) * 0.44) * s)
-				ci.draw_polyline(side, color, 0.07 * s, true)
-		"bundle":
-			for o in [Vector2(-0.24, 0.2), Vector2(0.24, 0.2), Vector2(0, -0.24)]:
-				ci.draw_rect(Rect2(c + (o - Vector2(0.19, 0.19)) * s, Vector2(0.38, 0.38) * s), color)
-
-static func _dome(c: Vector2, r: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in 15: pts.append(c + Vector2.from_angle(PI + PI * i / 14.0) * r)
-	return pts
+static func padlock(ci: CanvasItem, c: Vector2, s: float, color: Color) -> void:
+	ci.draw_arc(c + Vector2(0, -0.1) * s, 0.23 * s, PI, TAU, 16, color, 0.1 * s, true)
+	ci.draw_rect(Rect2(c + Vector2(-0.36, -0.08) * s, Vector2(0.72, 0.54) * s), color)
+	ci.draw_circle(c + Vector2(0, 0.16) * s, 0.09 * s, PAPER, true, -1.0, true)

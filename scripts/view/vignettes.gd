@@ -4,21 +4,20 @@ extends RefCounted
 ## His are painted: flat shapes, no lines. Coordinates run from -0.5 to 0.5 across the picture.
 
 class Pen:
-	var ci: CanvasItem
-	var c: Vector2
+	var sheet := Look.Sheet.new()
+	var words: Array[Dictionary] = []
 	var s: float
 	var ink: Color
-	var paper := Look.PAPER_LIGHT
-	var fine := true              # too small for hatching, so shade becomes solid
+	var paper: Color
+	var fine: bool                # false when it's too small for hatching, so shade becomes solid
 
-	func _init(on: CanvasItem, at: Vector2, size: float, color: Color) -> void:
-		ci = on
-		c = at
+	func _init(size: float, color: Color) -> void:
 		s = size
 		ink = color
+		paper = Look.PAPER_LIGHT if color == Look.INK else Look.NIGHT
 		fine = size > 50.0
 
-	func at(x: float, y: float) -> Vector2: return c + Vector2(x, y) * s
+	func at(x: float, y: float) -> Vector2: return Vector2(x, y) * s
 
 	func many(xy: Array) -> PackedVector2Array:
 		var out := PackedVector2Array()
@@ -27,19 +26,22 @@ class Pen:
 
 	## A filled shape. `tone` is how dark it is.
 	func shape(pts: PackedVector2Array, tone := 0.0, slant := -0.6) -> void:
-		ci.draw_colored_polygon(pts, paper if fine or tone < 0.5 else ink)
-		if fine: Look.hatch(ci, pts, tone, ink, 3.2, slant)
-		Look.outline(ci, pts, ink, maxf(1.4, s * 0.028))
+		sheet.poly(pts, paper if fine or tone < 0.5 else ink)
+		if fine and tone > 0.01: sheet.ruled(Look.rule(pts, 3.2, slant), ink, 3.2 * tone * 0.85)
+		path(pts, ink, maxf(1.4, s * 0.028), true)
 
 	func poly(xy: Array, tone := 0.0, slant := -0.6) -> void: shape(many(xy), tone, slant)
 	func box(x: float, y: float, w: float, h: float, tone := 0.0) -> void: poly([x, y, x + w, y, x + w, y + h, x, y + h], tone)
 	func oval(x: float, y: float, rx: float, ry: float, tone := 0.0, slant := -0.6) -> void: shape(Look.round_shape(at(x, y), Vector2(rx, ry) * s, 26), tone, slant)
-	func line(xy: Array, w := 0.03) -> void: ci.draw_polyline(many(xy), ink, maxf(1.2, w * s), true)
-	func arc(x: float, y: float, r: float, from: float, to: float, w := 0.03) -> void: ci.draw_arc(at(x, y), r * s, from, to, 24, ink, maxf(1.2, w * s), true)
-	func dot(x: float, y: float, r: float, color := Color.TRANSPARENT) -> void: ci.draw_circle(at(x, y), r * s, ink if color.a == 0.0 else color, true, -1.0, true)
-	func fill(xy: Array, color := Color.TRANSPARENT) -> void: ci.draw_colored_polygon(many(xy), ink if color.a == 0.0 else color)
-	func coin(x: float, y: float, r := 0.09, turn := 1.0) -> void: Look.coin(ci, at(x, y), r * s, turn)
-	func word(t: String, x: float, y: float, size: float) -> void: Look.text(ci, Look.number, at(x, y), t, maxi(6, int(size * s)), ink, 1)
+	func path(pts: PackedVector2Array, color: Color, wide: float, closed := false) -> void: sheet.path(pts, color, wide, closed)
+	func line(xy: Array, w := 0.03) -> void: path(many(xy), ink, maxf(1.2, w * s))
+	func ring(c: Vector2, r: float, from: float, to: float, color: Color, wide: float) -> void: path(Look.round_shape(c, Vector2(r, r), 28, from, to), color, wide, to - from >= TAU)
+	func arc(x: float, y: float, r: float, from: float, to: float, w := 0.03) -> void: ring(at(x, y), r * s, from, to, ink, maxf(1.2, w * s))
+	func fill(xy: Array, color := ink) -> void: sheet.poly(many(xy), color)
+	func dot(x: float, y: float, r: float, color := ink) -> void: sheet.dot(at(x, y), r * s, color)
+	func coin(x: float, y: float, r := 0.09, turn := 1.0) -> void: sheet.coin(at(x, y), r * s, turn)
+	func say(what: String, where: Vector2, size: int, color: Color) -> void: words.append({"says": what, "at": where, "size": size, "color": color})
+	func word(t: String, x: float, y: float, size: float) -> void: say(t, at(x, y), maxi(6, int(size * s)), ink)
 
 	func stamp(x: float, y: float, k: float, tone := 0.55) -> void:
 		oval(x, y - 0.27 * k, 0.11 * k, 0.11 * k, tone)
@@ -57,11 +59,23 @@ class Pen:
 		line([x, y - 0.12 * k, x + 0.07 * k, y - 0.2 * k], 0.025)
 		line([x - 0.06 * k, y + 0.06 * k, x + 0.06 * k, y + 0.06 * k], 0.03)
 
-static func small(ci: CanvasItem, id: String, c: Vector2, s: float, ink := Look.INK) -> void: _engrave(Pen.new(ci, c, s, ink), id)
-static func big(ci: CanvasItem, id: String, c: Vector2, s: float, ink := Look.INK) -> void:
-	var p := Pen.new(ci, c, s, ink)
-	if ink != Look.INK: p.paper = Color(Look.NIGHT, ink.a)
-	_engrave(p, id)
+static var _printed := {}
+
+static func small(ci: CanvasItem, id: String, c: Vector2, s: float) -> void: _print(ci, id, c, s, Look.INK, _engrave)
+static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void: _print(ci, id, c, s, SNOW, _paint)
+
+static func big(ci: CanvasItem, id: String, c: Vector2, s: float, ink := Look.INK) -> void: _print(ci, id, c, s, ink, _engrave)
+
+## Each picture is drawn once at each size and kept, words and all.
+static func _print(ci: CanvasItem, id: String, c: Vector2, s: float, ink: Color, how: Callable) -> void:
+	var solid := Color(ink, 1.0)
+	var key := [id, s, solid]
+	if not _printed.has(key):
+		var p := Pen.new(s, solid)
+		how.call(p, id)
+		_printed[key] = {"mesh": p.sheet.mesh(), "words": p.words}
+	ci.draw_mesh(_printed[key].mesh, null, Transform2D(0.0, c), Color(1, 1, 1, ink.a))
+	for w in _printed[key].words: Look.text(ci, Look.number, c + w.at, w.says, w.size, Color(w.color, ink.a), 1)
 
 static func _engrave(p: Pen, id: String) -> void:
 	match id:
@@ -88,7 +102,7 @@ static func _engrave(p: Pen, id: String) -> void:
 			var cord := PackedVector2Array()
 			for i in 90: cord.append(p.at(-0.34 + 0.0075 * i + 0.055 * cos(i * 0.62), 0.22 + 0.10 * sin(i * 0.035) + 0.07 * sin(i * 0.62)))
 			cord.insert(0, p.at(-0.36, -0.05))
-			p.ci.draw_polyline(cord, p.ink, maxf(1.2, p.s * 0.028), true)
+			p.path(cord, p.ink, maxf(1.2, p.s * 0.028))
 			for q in [[-0.08, -0.36], [0.06, -0.42]]:
 				p.dot(q[0], q[1], 0.035)
 				p.line([q[0] + 0.03, q[1], q[0] + 0.03, q[1] - 0.12], 0.02)
@@ -134,9 +148,9 @@ static func _engrave(p: Pen, id: String) -> void:
 		"cover":            # a velvet rope
 			var rope := PackedVector2Array()
 			for i in 15: rope.append(p.at(-0.28 + 0.04 * i, -0.16 + 0.30 * sin(PI * i / 14.0)))
-			p.ci.draw_polyline(rope, p.ink, 0.15 * p.s, true)
-			p.ci.draw_polyline(rope, p.paper, 0.09 * p.s, true)
-			for i in 14: p.ci.draw_line(rope[i] + Vector2(-0.03, 0.04) * p.s, rope[i + 1] + Vector2(0.0, -0.04) * p.s, p.ink, maxf(1.0, 0.022 * p.s), true)
+			p.path(rope, p.ink, 0.15 * p.s)
+			p.path(rope, p.paper, 0.09 * p.s)
+			for i in 14: p.path(PackedVector2Array([rope[i] + Vector2(-0.03, 0.04) * p.s, rope[i + 1] + Vector2(0.0, -0.04) * p.s]), p.ink, maxf(1.0, 0.022 * p.s))
 			for x in [-0.32, 0.32]:
 				p.box(x - 0.035, -0.26, 0.07, 0.60, 0.5)
 				p.oval(x, -0.33, 0.085, 0.085, 0.3)
@@ -195,7 +209,7 @@ static func _engrave(p: Pen, id: String) -> void:
 			var wedge := PackedVector2Array([p.at(0, 0.02)])
 			for i in 9: wedge.append(p.at(0, 0.02) + Vector2.from_angle(-PI * 0.5 - 0.7 * i / 8.0) * 0.40 * p.s)
 			p.shape(wedge, 0.85)
-			for i in 12: p.ci.draw_line(p.at(0, 0.02) + Vector2.from_angle(i * TAU / 12) * 0.36 * p.s, p.at(0, 0.02) + Vector2.from_angle(i * TAU / 12) * 0.41 * p.s, p.ink, maxf(1.0, p.s * 0.02), true)
+			for i in 12: p.path(PackedVector2Array([p.at(0, 0.02) + Vector2.from_angle(i * TAU / 12) * 0.36 * p.s, p.at(0, 0.02) + Vector2.from_angle(i * TAU / 12) * 0.41 * p.s]), p.ink, maxf(1.0, p.s * 0.02))
 			p.line([0, 0.02, -0.22, -0.24], 0.04)
 			p.line([0, 0.02, 0, -0.18], 0.055)
 			p.box(-0.06, -0.50, 0.12, 0.08, 0.6)
@@ -249,7 +263,7 @@ static func _engrave(p: Pen, id: String) -> void:
 			p.poly([-0.02, 0.24, 0.36, 0.24, 0.48, 0.36, 0.10, 0.36], 0.0)
 			for q in [[0.12, 0.29], [0.24, 0.30], [0.34, 0.31]]: p.coin(q[0], q[1], 0.06)
 			p.line([-0.30, 0.30, -0.14, 0.30], 0.05)
-			Look.text(p.ci, Look.number, p.at(0, 0.09), "50%", maxi(6, int(0.24 * p.s)), p.ink, 1)
+			p.say("50%", p.at(0, 0.09), maxi(6, int(0.24 * p.s)), p.ink)
 		"deferred":         # half a packet, and the other half after
 			p.box(-0.38, -0.40, 0.58, 0.74, 0.35)
 			p.poly([-0.38, -0.40, 0.20, -0.40, 0.12, -0.26, -0.30, -0.26], 0.7)
@@ -265,7 +279,7 @@ static func _engrave(p: Pen, id: String) -> void:
 			var dome := PackedVector2Array()
 			for i in 15: dome.append(p.at(cos(PI + PI * i / 14.0) * 0.32, -0.06 + sin(PI + PI * i / 14.0) * 0.32))
 			dome.append(p.at(0.32, 0.32)); dome.append(p.at(-0.32, 0.32))
-			Look.outline(p.ci, dome, p.ink, maxf(1.4, p.s * 0.03))
+			p.path(dome, p.ink, maxf(1.4, p.s * 0.03), true)
 			p.arc(-0.02, -0.06, 0.24, PI * 1.05, PI * 1.4, 0.025)
 			p.box(-0.42, 0.32, 0.84, 0.10, 0.6)
 			p.oval(0, -0.43, 0.05, 0.05, 0.5)
@@ -293,7 +307,7 @@ static func _engrave(p: Pen, id: String) -> void:
 			p.poly([-0.30, -0.46, 0.30, -0.46, 0.30, 0.40, 0.18, 0.46, 0.06, 0.40, -0.06, 0.46, -0.18, 0.40, -0.30, 0.46])
 			for i in 8: p.line([-0.22, -0.36 + i * 0.095, 0.22 - 0.06 * (i % 3), -0.36 + i * 0.095], 0.018)
 			p.oval(0.16, 0.10, 0.25, 0.25)
-			for i in 3: p.ci.draw_line(p.at(0.16, 0.10) + Vector2.from_angle(i * PI / 3.0 + PI / 2) * 0.17 * p.s, p.at(0.16, 0.10) - Vector2.from_angle(i * PI / 3.0 + PI / 2) * 0.17 * p.s, p.ink, maxf(1.5, 0.07 * p.s), true)
+			for i in 3: p.path(PackedVector2Array([p.at(0.16, 0.10) + Vector2.from_angle(i * PI / 3.0 + PI / 2) * 0.17 * p.s, p.at(0.16, 0.10) - Vector2.from_angle(i * PI / 3.0 + PI / 2) * 0.17 * p.s]), p.ink, maxf(1.5, 0.07 * p.s))
 		"everything":       # even the kettle
 			p.arc(0, -0.12, 0.28, PI * 1.1, PI * 1.9, 0.05)
 			p.poly([0.24, 0.02, 0.46, -0.18, 0.48, -0.08, 0.30, 0.22], 0.4)
@@ -321,15 +335,14 @@ static func _engrave(p: Pen, id: String) -> void:
 			p.box(-0.30, 0.38, 0.60, 0.08, 0.7)
 			p.poly([-0.24, -0.38, 0.24, -0.38, 0.22, -0.18, 0.03, 0.0, 0.22, 0.18, 0.24, 0.38, -0.24, 0.38, -0.22, 0.18, -0.03, 0.0, -0.22, -0.18])
 			for q in [[-0.10, -0.22], [0.04, -0.24], [0.0, -0.13], [0.0, 0.08], [-0.11, 0.30], [0.02, 0.30], [0.13, 0.30], [-0.04, 0.21], [0.07, 0.21]]: p.coin(q[0], q[1], 0.055)
-		_: Look.power_icon(p.ci, PowerUps.info(id).icon, p.c, p.s, p.ink)
 
 const SNOW := Color("fffaf0")
 const SUN := Color("f3c64b")
 const SKY := Color("9cc7d8")
 const DARK := Color("2b2230")
 
-static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void:
-	var p := Pen.new(ci, c, s, SNOW)
+static func _paint(p: Pen, id: String) -> void:
+	var s := p.s
 	match id:
 		"raise":            # cake
 			p.fill([-0.40, 0.36, -0.40, 0.04, 0.40, 0.04, 0.40, 0.36])
@@ -340,7 +353,7 @@ static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void:
 		"shoes":
 			p.fill([-0.44, -0.24, -0.12, -0.24, 0.06, 0.0, 0.40, 0.08, 0.46, 0.22, -0.44, 0.22])
 			p.fill([-0.46, 0.22, 0.48, 0.22, 0.46, 0.34, -0.44, 0.34], SUN)
-			for i in 3: p.ci.draw_line(p.at(-0.10 + i * 0.09, -0.16 + i * 0.09), p.at(-0.22 + i * 0.09, -0.06 + i * 0.09), DARK, maxf(1.0, 0.035 * s), true)
+			for i in 3: p.path(PackedVector2Array([p.at(-0.10 + i * 0.09, -0.16 + i * 0.09), p.at(-0.22 + i * 0.09, -0.06 + i * 0.09)]), DARK, maxf(1.0, 0.035 * s))
 		"crowbar":
 			p.line([-0.36, 0.40, 0.22, -0.28], 0.12)
 			p.line([0.20, -0.26, 0.30, -0.38, 0.42, -0.32, 0.44, -0.20], 0.10)
@@ -349,17 +362,17 @@ static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void:
 			p.fill([-0.46, -0.24, -0.04, -0.16, -0.04, 0.30, -0.46, 0.22])
 			p.fill([0.46, -0.24, 0.04, -0.16, 0.04, 0.30, 0.46, 0.22])
 			for i in 3:
-				p.ci.draw_line(p.at(-0.38, -0.10 + i * 0.1), p.at(-0.12, -0.05 + i * 0.1), DARK, maxf(1.0, 0.03 * s), true)
-				p.ci.draw_line(p.at(0.38, -0.10 + i * 0.1), p.at(0.12, -0.05 + i * 0.1), DARK, maxf(1.0, 0.03 * s), true)
+				p.path(PackedVector2Array([p.at(-0.38, -0.10 + i * 0.1), p.at(-0.12, -0.05 + i * 0.1)]), DARK, maxf(1.0, 0.03 * s))
+				p.path(PackedVector2Array([p.at(0.38, -0.10 + i * 0.1), p.at(0.12, -0.05 + i * 0.1)]), DARK, maxf(1.0, 0.03 * s))
 		"reflexes":         # the back of a bus
 			p.fill([-0.38, -0.34, 0.38, -0.34, 0.38, 0.28, -0.38, 0.28], SUN)
 			p.fill([-0.30, -0.24, 0.30, -0.24, 0.30, 0.0, -0.30, 0.0], SKY)
 			p.dot(-0.22, 0.30, 0.10, DARK); p.dot(0.22, 0.30, 0.10, DARK)
-			Look.text(ci, Look.number, p.at(0, 0.19), "14", int(0.2 * s), DARK, 1)
+			p.say("14", p.at(0, 0.19), int(0.2 * s), DARK)
 		"insurance":
 			var top := PackedVector2Array()
 			for i in 15: top.append(p.at(cos(PI + PI * i / 14.0) * 0.46, 0.02 + sin(PI + PI * i / 14.0) * 0.42))
-			ci.draw_colored_polygon(top, SNOW)
+			p.sheet.poly(top, SNOW)
 			p.line([0, 0.0, 0, 0.36, 0.08, 0.42, 0.14, 0.34], 0.06)
 			p.dot(0, -0.42, 0.04)
 		"hustle":           # a laptop, open, with a coin on it
@@ -373,12 +386,12 @@ static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void:
 				var k := 1.0 if id == "strike" else 0.62
 				p.line([x, 0.0, x, 0.46], 0.06)
 				p.fill([x - 0.38 * k, -0.40 * k, x + 0.38 * k, -0.40 * k, x + 0.38 * k, 0.10 * k, x - 0.38 * k, 0.10 * k], SNOW if x == 0.0 else SUN)
-				p.ci.draw_line(p.at(x - 0.24 * k, -0.15 * k), p.at(x + 0.24 * k, -0.15 * k), DARK, maxf(1.5, 0.08 * s * k), true)
+				p.path(PackedVector2Array([p.at(x - 0.24 * k, -0.15 * k), p.at(x + 0.24 * k, -0.15 * k)]), DARK, maxf(1.5, 0.08 * s * k))
 		"limit":            # he said it out loud
 			p.fill([-0.44, -0.36, 0.44, -0.36, 0.44, 0.16, 0.0, 0.16, -0.20, 0.40, -0.18, 0.16, -0.44, 0.16])
-			Look.text(ci, Look.number, p.at(0, 0.03), "No", int(0.40 * s), DARK, 1)
+			p.say("No", p.at(0, 0.03), int(0.40 * s), DARK)
 		"smarts":
-			ci.draw_arc(p.at(-0.08, -0.08), 0.26 * s, 0, TAU, 28, SNOW, maxf(2.0, 0.10 * s), true)
+			p.ring(p.at(-0.08, -0.08), 0.26 * s, 0, TAU, SNOW, maxf(2.0, 0.10 * s))
 			p.line([0.12, 0.12, 0.38, 0.38], 0.13)
 			p.dot(-0.08, -0.08, 0.10, SUN)
 		"cards":            # one of them, two boxes rubbed off and the coin on the third
@@ -400,18 +413,18 @@ static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void:
 		"autopay":          # the first of the month
 			p.fill([-0.36, -0.32, 0.36, -0.32, 0.36, 0.40, -0.36, 0.40])
 			p.fill([-0.36, -0.40, 0.36, -0.40, 0.36, -0.20, -0.36, -0.20], SUN)
-			Look.text(ci, Look.number, p.at(0, 0.30), "1", int(0.48 * s), DARK, 1)
+			p.say("1", p.at(0, 0.30), int(0.48 * s), DARK)
 		"master_key":
-			ci.draw_arc(p.at(0, -0.26), 0.18 * s, 0, TAU, 24, SNOW, maxf(1.5, 0.05 * s), true)
+			p.ring(p.at(0, -0.26), 0.18 * s, 0, TAU, SNOW, maxf(1.5, 0.05 * s))
 			for a in [-0.55, 0.0, 0.55]:
 				var d := Vector2.from_angle(PI / 2 + a) * s
 				var root := p.at(0, -0.12)
-				ci.draw_line(root, root + d * 0.50, SUN if a == 0.0 else SNOW, maxf(1.5, 0.08 * s), true)
-				ci.draw_line(root + d * 0.40, root + d * 0.40 + d.orthogonal() * 0.13, SUN if a == 0.0 else SNOW, maxf(1.5, 0.07 * s), true)
+				p.path(PackedVector2Array([root, root + d * 0.50]), SUN if a == 0.0 else SNOW, maxf(1.5, 0.08 * s))
+				p.path(PackedVector2Array([root + d * 0.40, root + d * 0.40 + d.orthogonal() * 0.13]), SUN if a == 0.0 else SNOW, maxf(1.5, 0.07 * s))
 		"loophole":         # a cup of tea with someone who can help
 			p.fill([-0.36, -0.10, 0.24, -0.10, 0.18, 0.30, -0.28, 0.30])
-			ci.draw_arc(p.at(0.24, 0.06), 0.12 * s, -PI / 2, PI / 2, 14, SNOW, maxf(1.5, 0.07 * s), true)
+			p.ring(p.at(0.24, 0.06), 0.12 * s, -PI / 2, PI / 2, SNOW, maxf(1.5, 0.07 * s))
 			p.fill([-0.44, 0.32, 0.34, 0.32, 0.28, 0.40, -0.38, 0.40], SUN)
-			for x in [-0.18, 0.04]: ci.draw_polyline(p.many([x, -0.18, x + 0.06, -0.26, x, -0.34, x + 0.06, -0.42]), SNOW, maxf(1.2, 0.045 * s), true)
-		"dash": Look.move_icon(ci, "dash", c, s, SNOW)
-		_: Look.power_icon(ci, PowerUps.info(id).icon if PowerUps.THEIRS.has(id) else id, c, s, SNOW)
+			for x in [-0.18, 0.04]: p.path(p.many([x, -0.18, x + 0.06, -0.26, x, -0.34, x + 0.06, -0.42]), SNOW, maxf(1.2, 0.045 * s))
+		"dash":
+			for x in [-0.36, -0.08, 0.20]: p.line([x - 0.12, -0.32, x + 0.14, 0.0, x - 0.12, 0.32], 0.1)
