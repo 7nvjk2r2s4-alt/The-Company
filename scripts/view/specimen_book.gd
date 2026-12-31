@@ -1,13 +1,18 @@
 class_name SpecimenBook
 extends Control
 ## The album where one of every note you've printed is kept, held in by its corners. Ones face fives,
-## twenties face the hundreds, and the hundreds have black paper to themselves. What you haven't printed
+## twenties face the fifties, and the hundreds have black paper to themselves. What you haven't printed
 ## is only a watermark. At the back, on brown paper, are the things people gave him.
 
 const LEAF := Vector2(566, 632)
 const SPINE := Vector2(640, 24)
 const TURN := 0.55
-const HEADS := ["Ones", "Fives", "Twenties", "Hundreds"]
+const PAGES := [
+	{"head": "Ones", "rarity": PowerUps.COMMON}, {"head": "Fives", "rarity": PowerUps.RARE},
+	{"head": "Twenties", "rarity": PowerUps.EPIC}, {"head": "Fifties", "rarity": PowerUps.MERGER},
+	{"head": "Hundreds", "rarity": PowerUps.LEGENDARY, "from": 0, "to": 2}, {"head": "", "rarity": PowerUps.LEGENDARY, "from": 2, "to": 99},
+	{"head": "", "from": 0, "to": 8}, {"head": "", "from": 8, "to": 99},
+]
 const MOUNTED := "user://book.cfg"                # which notes already have their corners
 
 var game: Node
@@ -29,8 +34,9 @@ func open() -> void:
 	_corners.clear()
 	var old := _mounted()
 	var now := []
-	for i in 6:
+	for i in PAGES.size():
 		var leaf := Leaf.new()
+		leaf.page = PAGES[i]
 		leaf.number = i
 		leaf.size = LEAF
 		leaf.position = SPINE - Vector2(LEAF.x if i % 2 == 0 else 0.0, 0)
@@ -63,7 +69,7 @@ func open() -> void:
 	_show()
 
 func turn(way: int) -> void:
-	if _from >= 0 or _spread + way < 0 or _spread + way > 2: return
+	if _from >= 0 or _spread + way < 0 or (_spread + way) * 2 >= PAGES.size(): return
 	_from = _spread
 	_spread += way
 	_t = 0.0
@@ -78,7 +84,7 @@ func _show() -> void:
 		leaf.scale.x = 1.0
 		leaf.z_index = 0
 		leaf.still = _from < 0
-	for f in _corners: f.visible = _from < 0 and _spread + f.way in range(3)
+	for f in _corners: f.visible = _from < 0 and (_spread + f.way) * 2 in range(PAGES.size())
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
@@ -133,40 +139,51 @@ static func _save(ids: Array) -> void:
 
 ## One side of a page.
 class Leaf extends Control:
-	var number := 0               # 0 to 5
+	var number := 0               # even is on the left
+	var page := {}
 	var still := true
 	var _ids: Array = []
 
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_PASS
 
+	func yours() -> bool: return page.has("rarity")
+
 	func fill() -> Array:
-		if number < 4: _ids = PowerUps.YOURS.keys().filter(func(id): return PowerUps.YOURS[id].rarity == number)
-		else:
-			var his := PowerUps.THEIRS.keys()
-			_ids = his.slice(0, 8) if number == 4 else his.slice(8)
+		if yours(): _ids = PowerUps.YOURS.keys().filter(func(id): return PowerUps.YOURS[id].rarity == page.rarity)
+		else: _ids = PowerUps.THEIRS.keys()
+		if page.has("from"): _ids = _ids.slice(page.from, page.to)
 		var out := []
 		var rows := ceili(_ids.size() / 2.0)
-		var shape := Vector2(380, 214) * (0.52 if rows > 3 else 0.6) if number < 4 else Vector2(240, 92)
-		var step := (size.y - (72.0 if number < 4 else 60.0)) / rows if rows > 3 else 182.0
+		var across := 2
+		var k := 0.52 if rows > 3 else 0.6
+		if page.head == "Hundreds" or yours() and page.rarity == PowerUps.LEGENDARY:      # one above the other, with room round them
+			across = 1
+			rows = _ids.size()
+			k = 0.94 if rows < 3 else 0.70
+		var shape := Vector2(380, 214) * k if yours() else Vector2(240, 92)
+		var step := (size.y - (72.0 if yours() else 60.0)) / rows if rows > 3 or across == 1 else (182.0 if rows > 2 else 214.0)
 		for i in _ids.size():
 			var s := Specimen.new()
 			s.id = _ids[i]
-			s.got = (Records.printed if number < 4 else Records.given).has(s.id)
+			s.got = (Records.printed if yours() else Records.given).has(s.id)
 			s.size = shape
+			var out_from_spine := -10.0 if number % 2 == 0 else 10.0
 			@warning_ignore("integer_division")
-			var at := Vector2(size.x * 0.5 + (-10.0 if number % 2 == 0 else 10.0) + (i % 2 * 2 - 1) * (shape.x * 0.5 + 14.0), 60.0 + (i / 2) * step + shape.y * 0.5)
-			if number >= 4: at.y -= 6.0
+			var at := Vector2(size.x * 0.5 + out_from_spine, 60.0 + (i / across) * step + shape.y * 0.5)
+			if across == 2: at.x += (i % 2 * 2 - 1) * (shape.x * 0.5 + 14.0)
+			else: at.y += (step - shape.y) * 0.5 - 8.0
+			if not yours(): at.y -= 6.0
 			s.position = at - shape * 0.5
-			s.lean = 0.012 * ((s.id.hash() % 5) - 2) * (1.0 if number < 4 else 2.0)
+			s.lean = 0.012 * ((s.id.hash() % 5) - 2) * (1.0 if yours() else 2.0)
 			add_child(s)
-			if not s.got and number < 4: s.add_child(Watermark.new(s))
+			if not s.got and yours(): s.add_child(Watermark.new(s))
 			out.append(s)
 		return out
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		var black := number == 3
-		var brown := number >= 4
+		var brown := not yours()
+		var black: bool = not brown and page.rarity == PowerUps.LEGENDARY
 		var paper := Color("191d1f") if black else (Color("c39a66") if brown else Look.PAPER_LIGHT)
 		var ink := Look.GOLD if black else Look.INK
 		draw_rect(r, paper)
@@ -180,11 +197,12 @@ class Leaf extends Control:
 		var x := 32.0 if number % 2 == 0 else size.x - 32.0
 		var side := 0 if number % 2 == 0 else 2
 		if brown:
-			if number == 4: Look.text(self, LetterView.HANDS["Lyle"], Vector2(x, 38), Story.UI.book_his, 30, Color("2a2622"), side)
+			if number % 2 == 0: Look.text(self, LetterView.HANDS["Lyle"], Vector2(x, 38), Story.UI.book_his, 30, Color("2a2622"), side)
 			return
-		Look.text(self, Look.title, Vector2(x, 42), HEADS[number], 28, ink, side)
-		var have := _ids.filter(func(id): return Records.printed.has(id)).size()
-		Look.text(self, Look.hand, Vector2(size.x - x, 40), "%d of %d" % [have, _ids.size()], 18, Color(ink, 0.8), 2 - side)
+		Look.text(self, Look.title, Vector2(x, 42), page.head, 28, ink, side)
+		var all := PowerUps.YOURS.keys().filter(func(id): return PowerUps.YOURS[id].rarity == page.rarity)
+		var have := all.filter(func(id): return Records.printed.has(id)).size()
+		if page.get("from", 0) == 0: Look.text(self, Look.hand, Vector2(size.x - x, 40), "%d of %d" % [have, all.size()], 18, Color(ink, 0.8), 2 - side)
 		draw_line(Vector2(32, 50), Vector2(size.x - 32, 50), Color(ink, 0.6), 1.0)
 
 ## One thing kept in the book. It keeps its drawing until you lean on it.
@@ -196,7 +214,7 @@ class Specimen extends Ticket:
 	var game: Node
 
 	func yours() -> bool: return PowerUps.YOURS.has(id)
-	func plate() -> Dictionary: return {"id": id, "strikes": PowerUps.info(id).rarity + 1, "done": true, "spoiled": 0.0, "thread": 1.0, "pop": 0.0}
+	func plate() -> Dictionary: return {"id": id, "strikes": PowerUps.info(id).rarity + 1, "done": true, "spoiled": 0.0, "thread": 1.0, "pop": 0.0, "signed": 1.0}
 	func second() -> Color: return Look.NOTES[absi(id.hash()) % 5].ink
 
 	func _process(delta: float) -> void:
@@ -231,6 +249,7 @@ class Specimen extends Ticket:
 		draw_set_transform(c, lean)
 		var said := ""
 		if got: said = Story.UI.printed_once if Records.printed[id] == 1 else Story.UI.printed % Records.printed[id]
+		elif info.has("of"): said = " + ".join((info.of as Array).map(func(h): return PowerUps.info(h).name if Records.printed.has(h) else "?"))
 		elif _up > 0.4: said = Story.UI.book_empty
 		if said != "":
 			draw_set_transform(c)
@@ -304,7 +323,7 @@ class Watermark extends Control:
 		var pic := NoteCard.pic_at(Vector2(380, 214))
 		Look.outline(self, Look.round_shape(pic, Vector2(51, 60), 44), Look.INK, 2.0)
 		Vignettes.big(self, of.id, pic, 80.0)
-		Look.text(self, Look.title, Vector2(70, 34), worth, [110, 110, 84, 66][PowerUps.info(of.id).rarity], Look.INK, 1)
+		Look.text(self, Look.title, Vector2(70, 34), worth, [110, 110, 84, 66, 84][PowerUps.info(of.id).rarity], Look.INK, 1)
 
 ## The rubber stamp on a note you were holding when you kept him to the end.
 static func stamp(ci: CanvasItem, note: Transform2D, id: String) -> void:

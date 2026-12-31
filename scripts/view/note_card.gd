@@ -2,8 +2,10 @@ class_name NoteCard
 extends RefCounted
 ## One of your power-ups, printed as money. How rare it is decides what it is worth and how it is made:
 ## a 1 is one black strike, a 5 has two inks, a 20 has a silver thread through it, and a 100 is gold.
+## Nobody deals a 50. It's two notes run together, and you can see both inks in it.
 
-const WORTH := ["1", "5", "20", "100"]
+const WORTH := ["1", "5", "20", "100", "50"]
+const TWO_INKS := [Color("a62b57"), Color("34589c")]
 
 static func pic_at(size: Vector2) -> Vector2: return Vector2(-size.x * 0.5 + 92.0, -13.0)
 
@@ -11,7 +13,8 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	var info := PowerUps.info(n.id)
 	var r := Rect2(-size * 0.5, size)
 	var strikes: int = n.strikes
-	var gold := strikes >= 4
+	var gold := strikes == 4
+	var both := strikes == 5
 	var spoiled: bool = n.spoiled > 0.0
 	Look.hatch(ci, Look.shape_of(Rect2(r.position + Vector2.ONE * (12.0 if hot else 6.0), r.size)), 0.5, Color(Look.INK, 0.75), 3.0, -0.5)
 	ci.draw_rect(r, Look.GOLD if gold else Look.PAPER_LIGHT)
@@ -21,11 +24,20 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	var tint := second if not gold else Look.GOLD_DARK
 	var pic := pic_at(size)
 	var worth: String = WORTH[strikes - 1]
-	if strikes >= 2:
+	if both:
+		# Two rosettes grown into each other, and a border that changes ink halfway along.
+		for i in 2:
+			var s := i * 2 - 1
+			Look.rosette(ci, pic + Vector2(s * 15.0, 0), 50.0, 76.0, 18, Color(TWO_INKS[i], 0.85), s * t * 0.06, 3, 1.2)
+			for y in [r.position.y + 13, r.end.y - 13]: Look.weave(ci, Vector2(0 if i else r.position.x + 14, y), Vector2(r.end.x - 14 if i else 0.0, y), 10.0, TWO_INKS[i])
+			for y in 6: Look.weave(ci, Vector2(-34, r.position.y + 46 + (y * 2 + i) * 12), Vector2(r.end.x - 26, r.position.y + 46 + (y * 2 + i) * 12), 24.0, Color(TWO_INKS[i], 0.17), y * 1.3 + s * t * 0.2)
+			var x := r.end.x - 13 if i else r.position.x + 13
+			Look.weave(ci, Vector2(x, r.position.y + 24), Vector2(x, r.end.y - 24), 10.0, TWO_INKS[i])
+	elif strikes >= 2:
 		Look.rosette(ci, pic, 54.0, 82.0, 18, Color(tint, 0.8), t * 0.06, 3, 1.2)
 		Look.weave(ci, Vector2(r.position.x + 14, r.position.y + 13), Vector2(r.end.x - 14, r.position.y + 13), 10.0, tint)
 		Look.weave(ci, Vector2(r.position.x + 14, r.end.y - 13), Vector2(r.end.x - 14, r.end.y - 13), 10.0, tint)
-	if strikes >= 3:
+	if strikes >= 3 and not both:
 		# The third strike lays a pale weave under the words, and a border at each end.
 		for i in 7: Look.weave(ci, Vector2(-34, r.position.y + 46 + i * 21), Vector2(r.end.x - 26, r.position.y + 46 + i * 21), 22.0, Color(tint, 0.20), i * 1.3 + t * 0.2)
 		for x in [r.position.x + 13, r.end.x - 13]: Look.weave(ci, Vector2(x, r.position.y + 24), Vector2(x, r.end.y - 24), 10.0, tint)
@@ -42,15 +54,16 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	Vignettes.big(ci, n.id, pic, 80.0)
 	Look.outline(ci, oval, Look.INK, 2.5)
 	Look.outline(ci, Look.round_shape(pic, Vector2(55, 64), 44), Look.INK, 1.0)
-	var number := tint if strikes >= 2 and not gold else Look.INK
+	var number: Color = TWO_INKS[1] if both else (tint if strikes >= 2 and not gold else Look.INK)
 	Look.text(ci, Look.title, Vector2(r.end.x - 24, r.position.y + 58), worth, 40, number, 2)
 	# The other corner sits on cleared ground, so the figures never fight the pattern.
 	ci.draw_string_outline(Look.title, Vector2(r.position.x + 18, r.end.y - 17), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 12, Look.GOLD if gold else Look.PAPER_LIGHT)
-	Look.text(ci, Look.title, Vector2(r.position.x + 18, r.end.y - 17), worth, 40, number)
+	Look.text(ci, Look.title, Vector2(r.position.x + 18, r.end.y - 17), worth, 40, TWO_INKS[0] if both else number)
 	var left := pic.x + 88.0
 	var width := r.end.x - 24.0 - left
 	var kind: String = PowerUps.RARITY[info.rarity].name
-	Look.text(ci, Look.hand, Vector2(r.end.x - 24, r.end.y - 25), kind if owned == 0 else "%s. You have %d." % [kind, owned], 16, Look.INK, 2)
+	if both: _signed(ci, left, r.end.y - 26.0, width, n.get("signed", 1.0))
+	else: Look.text(ci, Look.hand, Vector2(r.end.x - 24, r.end.y - 25), kind if owned == 0 else "%s. You have %d." % [kind, owned], 16, Look.INK, 2)
 	var s := 26
 	while Look.wide(Look.number, info.name, s) > width and s > 20: s -= 1
 	var down := 0.0
@@ -70,6 +83,21 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	if strikes == 3 and n.thread > 0.0: _thread(ci, r, pic.x + 73.0, n.thread, t)
 	if n.pop > 0.0: ci.draw_rect(r, Color(1, 1, 1, n.pop * 0.7))
 	if spoiled: _smear(ci, r, n.id)
+
+## A merger has paperwork: both sides sign it, each in their own ink.
+static func _signed(ci: CanvasItem, x: float, y: float, width: float, k: float) -> void:
+	for i in 2:
+		var a := Vector2(x + i * (width * 0.5 + 5.0), y)
+		var long := width * 0.5 - 5.0
+		ci.draw_line(a + Vector2(0, 5), a + Vector2(long, 5), Color(Look.INK, 0.6), 1.0)
+		var name := PackedVector2Array()
+		var much := int(46 * clampf(k * 2.0 - i, 0.0, 1.0))
+		for q in much:
+			var u := q / 46.0
+			var tall := (13.0 if q < 9 else 5.0) * (1.0 - 0.6 * u)
+			name.append(a + Vector2(4.0 + u * (long - 12.0) + 5.0 * sin(q * 1.15 + i * 2.0), -3.0 - tall * (0.5 + 0.5 * sin(q * (0.95 if i else 1.2) + i))))
+		if much > 40: name.append(a + Vector2(long * 0.35, 1.0))      # and a flourish back under it
+		if name.size() > 1: ci.draw_polyline(name, TWO_INKS[i].darkened(0.2), 1.6, true)
 
 ## A silver strip woven in and out of the paper.
 static func _thread(ci: CanvasItem, r: Rect2, x: float, k: float, t: float) -> void:

@@ -62,7 +62,7 @@ func start(his: Array[String], pick: String, mine: Array[String]) -> void:
 	_run(_go)
 
 func _blank(id: String, i: int) -> Dictionary:
-	return {"id": id, "slot": i, "strikes": 0, "done": false, "slide": 1.0, "pop": 0.0, "plate": 0.0, "gone": 0.0, "spoiled": 0.0, "thread": 0.0, "chosen": 0.0}
+	return {"id": id, "slot": i, "strikes": 0, "done": false, "slide": 1.0, "pop": 0.0, "plate": 0.0, "gone": 0.0, "spoiled": 0.0, "thread": 0.0, "chosen": 0.0, "a": 0.0, "b": 0.0, "squash": 0.0, "signed": 0.0}
 
 func _rarity(n: Dictionary) -> int: return PowerUps.info(n.id).rarity
 
@@ -93,7 +93,8 @@ func _run(go: int) -> void:
 ## Brings the plate down on every unfinished note until they are all finished.
 func _print(go: int, notes: Array) -> void:
 	for strike in range(1, 4):
-		var left := notes.filter(func(n): return not n.done and (strike == 1 or _rarity(n) < PowerUps.LEGENDARY))
+		var left := notes.filter(func(n): return not n.done and (strike == 1 or _rarity(n) < PowerUps.LEGENDARY)) \
+			.filter(func(n): return _rarity(n) != PowerUps.MERGER)
 		if left.is_empty(): break
 		game.sound.play("press_ready", -8.0 + strike * 2.0)
 		for n in left: n.plate = 0.001
@@ -118,8 +119,38 @@ func _print(go: int, notes: Array) -> void:
 		elif best == PowerUps.EPIC: game.sound.play("epic", -2.0)
 		await _wait(0.42 + 0.1 * strike)
 		if go != _go: return
-	for n in notes:
-		if go == _go and not n.done: await _legendary(go, n)
+	for n in notes: if go == _go and not n.done and _rarity(n) == PowerUps.MERGER: await _merge(go, n)
+	for n in notes: if go == _go and not n.done: await _legendary(go, n)
+
+## Two notes you already hold go under the same plate. It takes two goes to make them one.
+func _merge(go: int, n: Dictionary) -> void:
+	_fast = false
+	for half in ["a", "b"]:
+		n[half] = 0.001
+		game.sound.play("note_slide", -1.0)
+		await _wait(0.5)
+		if go != _go: return
+	await _wait(0.25)
+	for strike in 2:
+		game.sound.play("press_ready", -4.0 + strike * 3.0)
+		n.plate = 0.001
+		await _wait(0.5 + 0.35 * strike)
+		if go != _go: return
+		n.plate = 1.0
+		n.squash = (strike + 1) * 0.5
+		game.sound.play("press_%d" % (strike + 2))
+		game.jolt(0.6 + 0.4 * strike)
+		_jolt = 0.7 + 0.5 * strike
+		await _wait(0.16 + 0.5 * strike)
+		if strike == 1:
+			n.strikes = 5
+			n.done = true
+			n.pop = 1.0
+			game.sound.play("merger")
+			for id in game.view._props: game.view.flash(id)
+		n.plate = 2.0
+		await _wait(0.6)
+		if go != _go: return
 
 func _legendary(go: int, n: Dictionary) -> void:
 	_fast = false
@@ -308,6 +339,8 @@ func _process(delta: float) -> void:
 		if n.thread > 0.0: n.thread = minf(1.0, n.thread + dt * 1.4)
 		if n.spoiled > 0.0: n.spoiled += dt
 		if n.gone > 0.0: n.gone += dt
+		if n.done: n.signed = minf(1.0, n.signed + dt * 0.8)
+		for half in ["a", "b"]: if n[half] > 0.0: n[half] = minf(1.0, n[half] + dt * 2.4)
 		if n.chosen > 0.0: n.chosen += dt
 	var open := ready_to_choose()
 	for i in 3:
@@ -347,7 +380,9 @@ func _draw() -> void:
 		if _his.is_empty(): _draw_floor(ink)
 	var said := Story.UI.pick if ready_to_choose() else ""
 	if _notes.size() > 0 and _notes.all(func(n): return n.spoiled > 0.0): said = Story.UI.none_left
-	for n in _notes: if n.chosen <= 0.0 and n != _star: _draw_slot(n, shake)
+	var under := _notes.filter(func(n): return n.chosen <= 0.0 and n != _star)
+	under.sort_custom(func(a, b): return (_rarity(a) == PowerUps.MERGER) < (_rarity(b) == PowerUps.MERGER))      # two halves on their way need the room
+	for n in under: _draw_slot(n, shake)
 	if lit and _beam > 0.0:
 		var y := BEAM - 330.0 * pow(1.0 - minf(_beam, _sheet), 3.0)
 		draw_set_transform(shake)
@@ -400,6 +435,9 @@ func _draw_slot(n: Dictionary, shake: Vector2) -> void:
 		big = lerpf(1.12, 0.12, k)
 	var hot: bool = ready_to_choose() and n.spoiled <= 0.0 and r.has_point(get_local_mouse_position())
 	if hot: c.y -= 8.0
+	if _rarity(n) == PowerUps.MERGER and not n.done:
+		if _dark <= 0.0 and _gild <= 0.0: _draw_halves(n, c + shake)
+		return
 	draw_set_transform(c + shake, turn, Vector2.ONE * big)
 	if n == _star:
 		# It comes up off the bed towards you, and settles back when the lights do.
@@ -412,8 +450,28 @@ func _draw_slot(n: Dictionary, shake: Vector2) -> void:
 		if _gild < 1.0: NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, false)
 		NoteCard.gilded(self, NOTE, n, _t, _gild)
 	elif _dark > 0.0: NoteCard.under_blacklight(self, NOTE, n, 0.0 if n.done else _found, _glow_at(c.x), _t)
-	else: NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, hot)
+	else:
+		NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, hot)
+		var goes_with := Story.merge_line(game.run, n.id) if n.done and n.spoiled <= 0.0 and n.chosen <= 0.0 else ""
+		if goes_with != "":            # on a stub along the bottom edge, for whoever reads the small print
+			var held := not goes_with.begins_with("Merges")
+			var w := Look.wide(Look.hand, goes_with, 16) + 28.0
+			var stub := Rect2(-w * 0.5, NOTE.y * 0.5, w, 25)
+			draw_rect(stub, NoteCard.TWO_INKS[0] if held else Look.PAPER_DARK)
+			draw_rect(stub, Look.INK, false, 1.5)
+			Look.text(self, Look.hand, Vector2(0, stub.end.y - 7.5), goes_with, 16, Look.PAPER_LIGHT if held else Look.INK, 1)
 	draw_set_transform(shake)
+
+## The two notes on their way to being one. They come out of your own row, and every strike shoves them closer.
+func _draw_halves(n: Dictionary, c: Vector2) -> void:
+	var of: Array = PowerUps.info(n.id).of
+	for i in 2:
+		var k := smoothstep(0.0, 1.0, n[["a", "b"][i]])
+		if k <= 0.0: continue
+		var s: float = (i * 2 - 1) * (1.0 - n.squash)
+		var at := Vector2(1210, 110).lerp(c + Vector2(30.0, 17.0) * s, k)
+		draw_set_transform(at, -0.06 * s + 0.5 * (1.0 - k), Vector2.ONE * lerpf(0.12, 1.0, k))
+		NoteCard.face(self, NOTE, {"id": of[i], "strikes": PowerUps.info(of[i]).rarity + 1, "done": true, "spoiled": 0.0, "thread": 1.0, "pop": 0.0}, 0, NoteCard.TWO_INKS[i], _t, false)
 
 func _glow_at(x: float) -> float: return exp(-pow((x - _lamp) / 190.0, 2.0))
 

@@ -187,7 +187,8 @@ func _packet(by: int) -> void:
 
 ## Something on the floor moved, so the odds did too.
 func _changed() -> void:
-	bets = {"hold": run.bet("hold"), "bait": run.bet("bait")}
+	bets.clear()
+	for call in run.calls(): bets[call] = run.bet(call)
 	practice.start(run, _leaning())
 
 ## The call the mouse is over. The practice runs show that one.

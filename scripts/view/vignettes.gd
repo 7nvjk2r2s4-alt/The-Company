@@ -71,6 +71,48 @@ static func _engrave(p: Pen, id: String) -> void:
 			p.oval(-0.22, -0.08, 0.09, 0.09, 0.6)
 			for d in [[-0.02, 0.20], [0.14, 0.34], [0.28, 0.24]]: p.line([d[0], 0.0, d[0], d[1] - 0.05], 0.035)
 			p.coin(-0.02, 0.22, 0.075); p.coin(0.14, 0.36, 0.075); p.coin(0.28, 0.26, 0.075)
+		"franchise":        # the same little shop twice, sharing a wall
+			for x in [-0.44, 0.0]:
+				p.box(x, -0.18, 0.44, 0.54, 0.0)
+				p.box(x + 0.05, 0.02, 0.13, 0.34, 0.8)
+				p.box(x + 0.23, 0.02, 0.17, 0.18, 0.2)
+				p.dot(x + 0.155, 0.20, 0.014, p.paper)
+				for q in 4: p.poly([x + q * 0.11, -0.18, x + 0.11 + q * 0.11, -0.18, x + 0.11 + q * 0.11, -0.03, x + 0.055 + q * 0.11, 0.0, x + q * 0.11, -0.03], 0.9 if q % 2 else 0.0)
+				p.box(x + 0.02, -0.34, 0.40, 0.15, 0.0)
+				p.line([x + 0.08, -0.265, x + 0.36, -0.265], 0.05)
+			p.line([-0.50, 0.36, 0.50, 0.36], 0.035)
+		"important":        # off the hook, and the cord has had time to curl
+			p.poly([-0.44, -0.24, -0.34, -0.38, -0.18, -0.30, -0.16, -0.16, 0.14, -0.14, 0.20, -0.28, 0.36, -0.32, 0.46, -0.16, 0.36, 0.0, -0.34, -0.04], 0.75)
+			p.oval(-0.32, -0.12, 0.10, 0.06, 0.3)
+			p.oval(0.34, -0.09, 0.10, 0.06, 0.3)
+			var cord := PackedVector2Array()
+			for i in 90: cord.append(p.at(-0.34 + 0.0075 * i + 0.055 * cos(i * 0.62), 0.22 + 0.10 * sin(i * 0.035) + 0.07 * sin(i * 0.62)))
+			cord.insert(0, p.at(-0.36, -0.05))
+			p.ci.draw_polyline(cord, p.ink, maxf(1.2, p.s * 0.028), true)
+			for q in [[-0.08, -0.36], [0.06, -0.42]]:
+				p.dot(q[0], q[1], 0.035)
+				p.line([q[0] + 0.03, q[1], q[0] + 0.03, q[1] - 0.12], 0.02)
+			p.line([-0.05, -0.48, 0.09, -0.54], 0.035)
+		"consolidation":    # a small fish, and a bigger fish
+			var fish := func(x: float, y: float, k: float, tone: float, gape: float) -> void:
+				p.poly([x + 0.30 * k, y, x + 0.52 * k, y - 0.20 * k, x + 0.47 * k, y, x + 0.52 * k, y + 0.20 * k], tone)
+				var body := PackedVector2Array([p.at(x - 0.30 * k, y)])
+				for i in 11: body.append(p.at(x + (-0.40 + 0.078 * i) * k, y - sin(PI * (0.12 + 0.088 * i)) * 0.27 * k - gape * maxf(0.0, 1.0 - i * 0.3)))
+				for i in 11: body.append(p.at(x + (0.38 - 0.078 * i) * k, y + sin(PI * (0.12 + 0.088 * (10 - i))) * 0.27 * k + gape * maxf(0.0, 1.0 - (10 - i) * 0.3)))
+				p.shape(body, tone)
+				p.dot(x - 0.20 * k, y - 0.13 * k, 0.042 * k, p.paper)
+				p.dot(x - 0.21 * k, y - 0.13 * k, 0.022 * k)
+				p.arc(x - 0.06 * k, y, 0.17 * k, -0.9, 0.9, 0.022)
+			fish.call(0.08, 0.0, 0.92, 0.45, 0.10)
+			fish.call(-0.36, 0.0, 0.26, 0.0, 0.0)
+		"shrinkflation":    # the same wrapper, and what's in it now
+			p.poly([-0.46, -0.20, -0.38, -0.26, 0.38, -0.26, 0.46, -0.20, 0.46, 0.24, 0.38, 0.30, -0.38, 0.30, -0.46, 0.24], 0.0)
+			for x in [-0.42, 0.42]: for i in 5: p.line([x - 0.035, -0.18 + i * 0.1, x + 0.035, -0.14 + i * 0.1], 0.02)
+			for i in 13: if i % 2 == 0: p.line([-0.30 + i * 0.05, -0.14, -0.26 + i * 0.05, -0.14], 0.018)
+			for i in 13: if i % 2 == 0: p.line([-0.30 + i * 0.05, 0.18, -0.26 + i * 0.05, 0.18], 0.018)
+			for x in [-0.30, 0.34]: for i in 4: p.line([x, -0.12 + i * 0.08, x, -0.08 + i * 0.08], 0.018)
+			p.box(-0.08, -0.05, 0.20, 0.14, 0.75)
+			p.line([0.02, -0.05, 0.02, 0.09], 0.02)
 		"compound":         # the same ball, three times
 			p.line([-0.44, 0.24, 0.40, -0.02], 0.03)
 			p.oval(-0.36, 0.22, 0.08, 0.08, 0.5)
