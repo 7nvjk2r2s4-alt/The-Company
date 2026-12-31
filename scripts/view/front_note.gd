@@ -85,8 +85,10 @@ func _go(mode: String) -> void:
 			_dial(ui.effects, game.sound.volume_effects, func(v): game.sound.volume_effects = v; _save_settings())
 			var full := _line(ui.fullscreen, _toggle_full)
 			full.on = _is_full()
-			_line(ui.back if ui.has("back") else "Back", func(): _go(_back))
-		"post": _lay_out_post()
+			_line(ui.back, func(): _go(_back))
+		"post":
+			_lay_out_post()
+			_finish_post()
 		"ending": pass
 
 func _line(word: String, act: Callable) -> Ticket:
@@ -112,21 +114,30 @@ func _lay_out_post() -> void:
 		var l: Dictionary = Story.LETTERS[i]
 		var read := Records.letters.has(l.id)
 		@warning_ignore("integer_division")
-		var b := Ticket.new(l.date if read else Story.UI.post_sealed, Rect2(116 + i % 5 * 212, 176 + i / 5 * 134, 196, 112))
-		b.size_big = 18
-		b.line = l.from.trim_suffix(" at the depot") if read else " "
-		b.disabled = not read
+		var b := _envelope(l, read, Rect2(116 + i % 5 * 212, 160 + i / 5 * 106, 196, 90))
 		if read: b.pinned_color = Look.COURIER
-		b.pressed.connect(func():
-			game.letter.alone = true
-			game.letter.open(l, l.age)
-			visible = false
-			await game.letter.closed
-			game.letter.alone = false
-			visible = true)
-		add_child(b)
-		_items.append(b)
-	var done := Ticket.new("Back", Rect2(540, 600, 200, 46))
+	# The ones he wrote to you. There's no gap where they'll go, or you'd be waiting for them.
+	var mine := Story.FOR_YOU.filter(func(l): return Records.mine.has(l.id))
+	for i in mine.size(): _envelope(mine[i], true, Rect2(640 + (i - mine.size() * 0.5) * 212 + 8, 490, 196, 90)).line = "To you"
+
+func _envelope(l: Dictionary, read: bool, r: Rect2) -> Ticket:
+	var b := Ticket.new(l.get("date", l.from) if read else Story.UI.post_sealed, r)
+	b.size_big = 18
+	b.line = l.from.trim_suffix(" at the depot") if read else " "
+	b.disabled = not read
+	b.pressed.connect(func():
+		game.letter.alone = true
+		game.letter.open(l, l.get("age", 22))
+		visible = false
+		await game.letter.closed
+		game.letter.alone = false
+		visible = true)
+	add_child(b)
+	_items.append(b)
+	return b
+
+func _finish_post() -> void:
+	var done := Ticket.new(Story.UI.back, Rect2(540, 604, 200, 44))
 	done.flat_style = true
 	done.size_big = 24
 	done.pressed.connect(func(): _go(_back))
@@ -170,7 +181,7 @@ func _draw() -> void:
 func _draw_note(ink: Color) -> void:
 	var pale := Color(ink, 0.45)
 	for i in 3: draw_rect(Rect2(22 + i * 5, 22 + i * 5, 1236 - i * 10, 676 - i * 10), Color(ink, [1.0, 0.4, 0.7][i]), false, [3.0, 1.0, 1.5][i])
-	for e in [[Vector2(120, 52), Vector2(1160, 52)], [Vector2(120, 668), Vector2(1160, 668)]]: Look.weave(self, e[0], e[1], 22.0, pale, _t * 0.4)
+	for e in [[Vector2(120, 52), Vector2(1160, 52)], [Vector2(120, 668), Vector2(1160, 668)]]: if _mode != "ending" or e[0].y < 100.0: Look.weave(self, e[0], e[1], 22.0, pale, _t * 0.4)
 	for e in [[Vector2(52, 120), Vector2(52, 600)], [Vector2(1228, 120), Vector2(1228, 600)]]: Look.weave(self, e[0], e[1], 22.0, pale, _t * 0.4)
 	for c in [Vector2(84, 84), Vector2(1196, 84), Vector2(84, 636), Vector2(1196, 636)]:
 		Look.rosette(self, c, 24.0, 44.0, 14, Color(ink, 0.8), _t * 0.05)
@@ -197,6 +208,14 @@ func _draw_ending() -> void:
 	for i in _spoken:
 		var fresh := clampf((_t - 1.4 - (i + 1) * 2.2) * 2.0, 0.0, 1.0)
 		Look.text(self, Look.body, Vector2(640, 514 + i * 28), _ending.lines[i], 20, Color(Look.INK, fresh), 1)
+	# The small print of the run comes last, once the words have had their time.
+	if _items.is_empty(): return
+	var rows := Story.counts(game.run)
+	var wide := 212.0
+	for i in rows.size():
+		var x := 640.0 + (i - (rows.size() - 1) * 0.5) * wide
+		Look.text(self, Look.hand, Vector2(x, 655), rows[i][0], 15, Look.INK, 1)
+		Look.text(self, Look.number, Vector2(x, 676), rows[i][1], 16, Look.INK, 1)
 
 # --- Settings ------------------------------------------------------------------
 

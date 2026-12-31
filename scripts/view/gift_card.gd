@@ -1,8 +1,12 @@
 class_name GiftCard
 extends RefCounted
-## His power-ups: painted scraps somebody handed him, torn round the edges. Nothing here came off the press.
+## His power-ups: things people gave him. None of it came off the press, so it is painted, not engraved,
+## and each one is the shape of whatever it is: a key tag, a bus ticket, a leaflet, a patch of cloth.
 
-const PAINT := [Color("e2472b"), Color("35506b"), Color("6fae8d"), Color("d98a2b"), Color("8d5a86")]
+const PAINT := [Color("d9582f"), Color("35506b"), Color("5f9f7f"), Color("d98a2b"), Color("8d5a86")]
+const SHAPES := {"raise": "card", "shoes": "cloth", "crowbar": "tag", "credit": "leaflet", "reflexes": "ticket", "insurance": "leaflet",
+	"hustle": "card", "strike": "badge", "limit": "torn", "smarts": "torn", "cash_back": "slip", "fund": "cloth", "walkout": "badge",
+	"autopay": "slip", "master_key": "tag", "loophole": "torn"}
 
 static func color_of(id: String) -> Color: return PAINT[absi(id.hash()) % PAINT.size()]
 
@@ -18,20 +22,88 @@ static func torn(r: Rect2, id: String, bite := 3.0) -> PackedVector2Array:
 		for k in n: out.append(a.lerp(b, float(k) / n) + Vector2(rng.randf_range(-bite, bite), rng.randf_range(-bite, bite)) * 0.6)
 	return out
 
+static func outline_of(r: Rect2, id: String) -> PackedVector2Array:
+	var p := r.position
+	var e := r.end
+	var out := PackedVector2Array()
+	match SHAPES.get(id, "torn"):
+		"tag":              # a luggage tag, with the corners cut where the string goes
+			var c := r.size.y * 0.30
+			return PackedVector2Array([Vector2(p.x + c, p.y), Vector2(e.x, p.y), e, Vector2(p.x + c, e.y), Vector2(p.x, e.y - c), Vector2(p.x, p.y + c)])
+		"ticket":           # a bus ticket, with a bite out of each end
+			var bite := r.size.y * 0.13
+			var mid := r.get_center().y
+			out.append_array([p, Vector2(e.x, p.y)])
+			for i in 9: out.append(Vector2(e.x, mid) + Vector2.from_angle(-PI / 2 - PI * i / 8.0) * bite)
+			out.append_array([e, Vector2(p.x, e.y)])
+			for i in 9: out.append(Vector2(p.x, mid) + Vector2.from_angle(PI / 2 - PI * i / 8.0) * bite)
+			return out
+		"slip":             # torn off a roll
+			var n := maxi(4, int(r.size.x / 11.0))
+			for i in n + 1: out.append(Vector2(p.x + r.size.x * i / n, p.y + (r.size.y * 0.05 if i % 2 else 0.0)))
+			for i in range(n, -1, -1): out.append(Vector2(p.x + r.size.x * i / n, e.y - (r.size.y * 0.05 if i % 2 else 0.0)))
+			return out
+		"cloth":            # cut out with bad scissors
+			return PackedVector2Array([p + Vector2(4, 5), Vector2(p.x + r.size.x * 0.4, p.y - 1), Vector2(e.x - 3, p.y + 4), Vector2(e.x + 2, r.get_center().y), Vector2(e.x - 5, e.y - 3), Vector2(p.x + r.size.x * 0.55, e.y + 2), Vector2(p.x + 3, e.y - 5), Vector2(p.x - 2, r.get_center().y + 6)])
+		"badge":            # printed for the night shift, with round corners
+			var k := r.size.y * 0.24
+			for q in [[Vector2(e.x - k, p.y + k), -PI / 2], [e - Vector2(k, k), 0.0], [Vector2(p.x + k, e.y - k), PI / 2], [p + Vector2(k, k), PI]]:
+				for i in 7: out.append(q[0] + Vector2.from_angle(q[1] + PI * 0.5 * i / 6.0) * k)
+			return out
+		"card", "leaflet": return Look.shape_of(r)
+	return torn(r, id, minf(4.0, r.size.x * 0.06))
+
+## A small one, for the row of things he's got.
 static func scrap(ci: CanvasItem, r: Rect2, id: String, fade := 0.0) -> void:
-	var shape := torn(r, id, minf(4.0, r.size.x * 0.06))
-	ci.draw_colored_polygon(shape, color_of(id).lerp(Look.PAPER, fade))
+	ci.draw_colored_polygon(outline_of(r, id), color_of(id).lerp(Look.PAPER, fade))
 
 static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float) -> void:
 	if a <= 0.0: return
 	var info := PowerUps.info(id)
-	Look.hatch(ci, torn(Rect2(r.position + Vector2(5, 6), r.size), id), 0.5, Color(Look.INK, 0.6 * a), 3.0, -0.5)
-	ci.draw_colored_polygon(torn(r, id), Color(color_of(id), a))
-	Vignettes.his(ci, id, r.position + Vector2(32, 34), 34.0)
+	var body := outline_of(r, id)
+	var under := PackedVector2Array()
+	for p in body: under.append(p + Vector2(5, 6))
+	Look.hatch(ci, under, 0.5, Color(Look.INK, 0.6 * a), 3.0, -0.5)
+	var color := color_of(id)
+	ci.draw_colored_polygon(body, Color(color, a))
+	var dark := Color(color.darkened(0.28), a)
 	var paper := Color("fffaf0", a)
-	Look.block(ci, Look.head, r.position + Vector2(60, 24), info.name, r.size.x - 66, 16, paper)
+	var left := r.position.x + 14.0
+	match SHAPES.get(id, "torn"):
+		"tag":
+			var hole := Vector2(r.position.x + 15, r.get_center().y)
+			ci.draw_polyline(PackedVector2Array([hole, hole + Vector2(-22, -16), hole + Vector2(-30, -42), hole + Vector2(-14, -50)]), Color(Look.INK, a), 2.0, true)
+			ci.draw_circle(hole, 7.0, dark, true, -1.0, true)
+			ci.draw_circle(hole, 4.5, Color(Look.PAPER, a), true, -1.0, true)
+			left += 18.0
+		"cloth":
+			for i in 4:
+				var q := Look.shape_of(r.grow(-7.0))
+				ci.draw_dashed_line(q[i], q[(i + 1) % 4], Color(paper, 0.75 * a), 2.0, 7.0, true, true)
+		"leaflet":
+			ci.draw_rect(Rect2(r.position.x + r.size.x * 0.5, r.position.y, r.size.x * 0.5, r.size.y), Color(dark, 0.28 * a))
+			ci.draw_line(Vector2(r.get_center().x, r.position.y), Vector2(r.get_center().x, r.end.y), Color(dark, 0.8 * a), 1.5)
+		"ticket":
+			for x in [r.position.x + 20, r.end.x - 20]: ci.draw_dashed_line(Vector2(x, r.position.y + 4), Vector2(x, r.end.y - 4), Color(paper, 0.6 * a), 1.5, 5.0)
+			left += 12.0
+		"badge": ci.draw_polyline(_closed(outline_of(r.grow(-6.0), id)), Color(paper, 0.8 * a), 2.0, true)
+		"card": ci.draw_rect(r.grow(-6.0), Color(paper, 0.5 * a), false, 1.5)
+		"slip": for i in 3: ci.draw_line(Vector2(left, r.position.y + 47 + i * 21), Vector2(r.end.x - 14, r.position.y + 47 + i * 21), Color(dark, 0.6 * a), 1.0)
+	var width := r.end.x - 14.0 - left
+	Vignettes.his(ci, id, Vector2(left + 17, r.position.y + 30), 36.0)
+	var s := 18
+	while Look.wide(Look.head, info.name, s) > width - 44.0 and s > 13: s -= 1
+	Look.text(ci, Look.head, Vector2(left + 44, r.position.y + 36), info.name, s, paper)
 	var words := PowerUps.words(id, owned)
 	var small := 13
-	while small > 11 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 22, small).y > r.size.y - 60: small -= 1
-	Look.block(ci, Look.body, r.position + Vector2(12, 68), words, r.size.x - 22, small, paper)
-	Look.text(ci, Look.hand, Vector2(r.end.x - 9, r.end.y + 15), info.from, 13, Color(Look.INK, a), 2)
+	while small > 11 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 38.0: small -= 1
+	Look.block(ci, Look.body, Vector2(left, r.position.y + 63), words, width, small, paper)
+	# Who it's from matters more than what it does.
+	var who := 18
+	var inset: float = {"cloth": 10.0, "badge": 12.0, "ticket": 14.0}.get(SHAPES.get(id, ""), 0.0)
+	while Look.wide(Look.hand, info.from, who) > width - inset and who > 13: who -= 1
+	Look.text(ci, Look.hand, Vector2(r.end.x - 14 - inset, r.end.y - 13 - minf(inset, 7.0)), info.from, who, paper, 2)
+
+static func _closed(p: PackedVector2Array) -> PackedVector2Array:
+	p.append(p[0])
+	return p

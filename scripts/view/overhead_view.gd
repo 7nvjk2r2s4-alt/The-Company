@@ -32,6 +32,7 @@ var chain := 0
 var on_pipe_coin: Callable
 var on_step: Callable
 var age := 22.0
+var nobody := false                # he has gone, and left something on the step for you
 var read_letter := false          # he sits on the stairs with it, facing us
 var vault_at := Vector2(1128, 36) # where the vault counter sits on screen
 
@@ -510,6 +511,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			q2.scale.z = _rng.randf_range(0.9, 2.2)
 			(q2.material_override as StandardMaterial3D).albedo_color.a = 1.0
 
+	_courier.visible = not nobody
 	_courier.asleep = move_toward(_courier.asleep, 1.0 if sim and sim.moment == "nap" and sim.still_t > 0.0 and not sim.over else 0.0, dt * 3.0)
 	_courier.waiting = sim == null and not read_letter
 	if _bea:

@@ -6,7 +6,7 @@ signal closed
 
 const SHEET := Vector2(84, 128)  # the top left corner; it is as long as the letter is
 const WIDE := 560.0
-const HANDS := {"Dot": preload("res://fonts/ReenieBeanie.ttf"), "": preload("res://fonts/SpecialElite-Regular.ttf")}
+const HANDS := {"Dot": preload("res://fonts/ReenieBeanie.ttf"), "Lyle": preload("res://fonts/CedarvilleCursive.ttf"), "": preload("res://fonts/SpecialElite-Regular.ttf")}
 const PACE := 26.0                # letters a second
 const REST := 0.85                # a breath between lines
 
@@ -82,21 +82,25 @@ func _draw() -> void:
 	var slide := 1.0 - pow(1.0 - clampf((_t + 0.7) * 2.2 if not _done else 1.0, 0.0, 1.0), 3.0)
 	var hand: Font = HANDS.get(_letter.get("from", ""), HANDS[""])
 	var own: bool = _letter.get("from", "") == "Dot"
-	var size := 37 if own else 23
-	var high := 78.0 + 62.0 + 96.0
+	var yours: bool = _letter.get("from", "") == "Lyle"      # this one is to you
+	var size := 37 if own else (30 if yours else 23)
+	var high := 78.0 + (62.0 if not yours else 10.0) + 96.0
 	for l: String in _letter.lines: high += hand.get_multiline_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 88.0, size).y + 14.0
 	draw_set_transform(Vector2(SHEET.x + WIDE * 0.5, SHEET.y + high * 0.5 + 640.0 * (1.0 - slide)), -0.018)
 	var r := Rect2(-WIDE * 0.5, -high * 0.5, WIDE, high)
 	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(9, 11), r.size)), 0.5, Color(Look.INK, 0.7), 3.4, -0.5)
-	draw_rect(r, Color("fffaf0") if own else Color("efe9d4"))
-	draw_rect(r, Look.INK, false, 1.5)
+	if yours: _receipt_back(r)
+	else:
+		draw_rect(r, Color("fffaf0") if own else Color("efe9d4"))
+		draw_rect(r, Look.INK, false, 1.5)
 	if own: _folded(r)
+	elif yours: pass
 	else: _form(r)
-	var ink := Color("2b4a8c") if own else Color("2a2622")
+	var ink := Color("2b4a8c") if own else (Look.COURIER.darkened(0.12) if yours else Color("2a2622"))
 	var x := r.position.x + 44.0
 	var y := r.position.y + 78.0
-	Look.text(self, hand, Vector2(r.end.x - 40, y), _letter.date, size - 5, ink, 2)
-	y += 62.0
+	if not yours: Look.text(self, hand, Vector2(r.end.x - 40, y), _letter.date, size - 5, ink, 2)
+	y += 62.0 if not yours else 10.0
 	var left := _shown()
 	for l: String in _letter.lines:
 		if left <= 0: break
@@ -109,8 +113,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if _done and _t > 0.5:
 		var a := clampf((_t - 0.5) * 2.0, 0.0, 1.0)
-		var mark := Story.postmark(_letter, _age).get_slice(". ", 1) + ". " + Story.postmark(_letter, _age).get_slice(". ", 2) if not alone else ""
-		mark = mark.trim_suffix(". ").trim_suffix(".") + "." if mark != "" else ""
+		var mark := Story.postmark(_letter, _age) if not alone and not yours else ""
 		var at := Vector2(SHEET.x + 22, SHEET.y + high + 56)
 		var w := Look.wide(Look.head, mark, 20)
 		if mark != "": draw_rect(Rect2(at + Vector2(-12, -26), Vector2(w + 24, 38)), Color(Look.PAPER_LIGHT, a))
@@ -127,6 +130,19 @@ func _folded(r: Rect2) -> void:
 	draw_line(Vector2(r.position.x, c.y - 1), Vector2(r.end.x, c.y - 1), Color(1, 1, 1, 0.9), 1.5)
 	var cup := Vector2(r.position.x + 92, r.end.y - 50)
 	for i in 3: draw_arc(cup, 40.0 + i * 1.7, 0.4 + i * 0.5, 5.6 - i * 0.7, 48, Color(0.55, 0.36, 0.18, 0.20), 2.0 + i * 0.6, true)
+
+## The back of one of your own receipts. The printing on the front shows through, backwards.
+func _receipt_back(r: Rect2) -> void:
+	var edge := PackedVector2Array()
+	var n := int(r.size.x / 10.0)
+	for i in n + 1: edge.append(Vector2(r.position.x + r.size.x * i / n, r.position.y + (7.0 if i % 2 else 0.0)))
+	for i in range(n, -1, -1): edge.append(Vector2(r.position.x + r.size.x * i / n, r.end.y - (7.0 if i % 2 else 0.0)))
+	draw_colored_polygon(edge, Look.PAPER_LIGHT)
+	Look.outline(self, edge, Look.INK, 1.5)
+	for i in 6:
+		var y := r.position.y + 60.0 + i * (r.size.y - 110.0) / 5.0
+		for k in 5: draw_rect(Rect2(r.end.x - 60 - k * 23 - (i * 7) % 11, y - 8, 14, 9), Color(Look.INK, 0.05))
+		draw_rect(Rect2(r.position.x + 44, y - 8, 34, 9), Color(Look.INK, 0.05))
 
 ## The depot only has one kind of paper. It is a form, and he types across it.
 func _form(r: Rect2) -> void:

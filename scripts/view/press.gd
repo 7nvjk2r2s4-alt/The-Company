@@ -12,7 +12,7 @@ const NOTE := Vector2(380, 214)
 const APART := 402.0
 const TOP := 290.0
 const BEAM := 236.0                   # the beam the plates hang from
-const HIS := Vector2(212, 112)
+const HIS := Vector2(238, 126)
 
 var game: Node
 var _his: Array[Dictionary] = []      # {id, at, taken, fall}
@@ -28,7 +28,7 @@ var _found := 0.0
 var _gild := 0.0                      # 1 = the whole world is printed in gold
 var _star := {}                       # the note that did it
 var _sheet := 1.0                     # the clean paper everything here lies on
-var _again: Array[Ticket] = []
+var _again: Array[Lever] = []
 var _none: Ticket
 var _t := 0.0
 var _beam := 0.0                      # the press coming down into place
@@ -39,8 +39,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	for i in 3:
-		var b := Ticket.new("", Rect2(640 + (i - 1) * APART - 170, 566, 340, 76))
-		b.size_big = 17
+		var b := Lever.new("", Rect2(640 + (i - 1) * APART - 180, 536, 360, 104))
 		b.pressed.connect(func(): again(i))
 		add_child(b)
 		_again.append(b)
@@ -239,6 +238,7 @@ func again(i: int) -> void:
 	if not ready_to_choose() or i >= _notes.size(): return
 	var n := _notes[i]
 	if n.spoiled > 0.0 or not game.run.can_reprint(n.id): return
+	_again[i].pull()
 	_ready_now = false
 	_fast = false
 	var go := _go
@@ -313,11 +313,12 @@ func _process(delta: float) -> void:
 	for i in 3:
 		var b := _again[i]
 		var there: bool = i < _notes.size() and _notes[i].spoiled <= 0.0 and open
-		b.visible = there and _rarity(_notes[i]) < PowerUps.LEGENDARY
-		if b.visible:
+		b.visible = (there and _rarity(_notes[i]) < PowerUps.LEGENDARY) or b._pull > 0.0
+		if b.visible and there:
 			b.disabled = not game.run.can_reprint(_notes[i].id)
 			b.big = Story.UI.again
-			b.line = Story.UI.again_odds % roundi(game.run.reprint_odds(_notes[i].id) * 10.0)
+			b.good = roundi(game.run.reprint_odds(_notes[i].id) * 10.0)
+			b.words = Story.UI.again_odds % b.good
 			b.price = game.run.reprint_cost()
 	_none.visible = open and _notes.all(func(n): return n.spoiled > 0.0)
 	queue_redraw()
@@ -363,7 +364,7 @@ func _draw_his(shake: Vector2) -> void:
 	for h in _his:
 		var k := clampf(h.at, 0.0, 1.0)
 		if k <= 0.0: continue
-		var c := Vector2(640 + h.side * 232.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 84.0 - 180.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
+		var c := Vector2(640 + h.side * 262.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 84.0 - 180.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
 		if h.fall > 0.9: continue
 		draw_set_transform(c + shake, h.side * 0.05 + h.fall * h.side * 0.6, Vector2.ONE * (1.0 + 0.08 * sin(PI * h.taken)))
 		GiftCard.face(self, Rect2(-HIS * 0.5, HIS), h.id, game.run.theirs.get(h.id, 0), 1.0 - clampf(h.fall * 1.4, 0.0, 1.0))

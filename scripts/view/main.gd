@@ -253,7 +253,8 @@ func _say(trigger: String) -> void:
 	if _said.has(trigger): return
 	_said[trigger] = true
 	_said_at = sim.t if sim else 0.0
-	view.speak(Story.says(trigger, run.age(), _rng.randi_range(0, 99), sim.short_by() if sim else 0))
+	if trigger in ["start", "whip"]: view.speak(Story.opening(run, _rng.randi_range(0, 99)))
+	else: view.speak(Story.says(trigger, run.age(), _rng.randi_range(0, 99), sim.short_by() if sim else 0))
 
 ## 0 = nothing at stake right now, 1 = this could go either way any second.
 func danger() -> float:
@@ -413,8 +414,7 @@ func _on_event(e: Dictionary) -> void:
 			view.moment(e.id)
 		"queue":
 			view.cut()
-			sound.play("door")
-			sound.play("whoosh", -4.0)
+			sound.play("queue")
 			jolt(0.6)
 			_say("queue")
 		"over":
@@ -440,6 +440,7 @@ func _report() -> void:
 	sound.tension = 0.0
 	sound.scene("build")
 	sound.play("till", -4.0)
+	if run.result.returned: sound.play("returned")
 
 ## What the report's button says.
 func next_word() -> String:
@@ -461,8 +462,17 @@ func next() -> void:
 	_move_on()
 
 func _letter_read() -> void:
+	if phase != Phase.LETTER: return             # opened from His Post
 	view.read_letter = false
-	_move_on()
+	var yours: Dictionary = run.result.for_you
+	if yours.is_empty() or view.nobody:
+		_move_on()
+		return
+	# He has left one for you. Nobody is on the step this time, and nobody plays.
+	view.read_letter = true
+	view.nobody = true
+	sound.scene("off")
+	letter.open.call_deferred(yours, run.result.age_was)
 
 func _move_on() -> void:
 	if run.lost() or run.won(): _end()

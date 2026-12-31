@@ -139,6 +139,13 @@ func _draw_him() -> void:
 	if game.phase == game.Phase.REPORT:
 		_draw_till(1258.0)
 		return
+	if game.phase == game.Phase.WATCH:
+		# While the picture moves behind it, his total sits on a strip of till roll hanging from the top.
+		var strip := PackedVector2Array([Vector2(516, -4), Vector2(764, -4), Vector2(764, 102)])
+		for i in 24: strip.append(Vector2(764 - (i + 1) * 248.0 / 25.0, 102 + (6 if i % 2 == 0 else 0)))
+		strip.append(Vector2(516, 102))
+		draw_colored_polygon(strip, Look.PAPER_LIGHT)
+		Look.outline(self, strip, Look.INK, 1.5)
 	Look.coin(self, Vector2(640 - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	_halo(Look.number, Vector2(640 + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
@@ -182,7 +189,7 @@ func _draw_build() -> void:
 	else:
 		var hint := Story.hint(run)
 		if hint == "": hint = run.here().rule_text
-		if hint != "": Look.block(self, Look.body, Vector2(24, y), hint, 236, 17, Look.INK)
+		if hint != "": Look.block(self, Look.body, Vector2(24, y), hint, 220, 16, Look.INK)
 	_draw_notice(run)
 	_draw_price_list(Rect2(16, 460, 260, 242))
 	_draw_policies(Vector2(1252, 110))
