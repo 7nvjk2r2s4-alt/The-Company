@@ -375,6 +375,7 @@ func _draw_policies(right: Vector2) -> void:
 ## What he can do, and what stops it. His things are in color.
 func _draw_moves(at: Vector2, detail: bool) -> void:
 	var run: RunState = game.run
+	if Records.runs == 0 and run.attempt == 1: return      # one new thing at a time
 	var ids: Array = FloorSim.moves_of(run.theirs)
 	for id in run.theirs: if not ids.has(id): ids.append(id)
 	for i in ids.size():

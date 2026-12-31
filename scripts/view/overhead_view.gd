@@ -852,11 +852,13 @@ func _draw_over() -> void:
 	_draw_speech()
 	_draw_years()
 	_draw_tally()
+	var tally := _tally_box()
 	for q in _pops:
 		var a := clampf((1.1 - q.t) * 3.0, 0.0, 1.0)
 		var size := int(q.size * (1.0 + 0.5 * maxf(0.0, 1.0 - q.t * 8.0)))
 		var at := on_screen(q.p) - Vector2(0, 40.0 * (1.0 - pow(1.0 - minf(q.t, 1.0), 3)))
-		var w := Look.head.get_string_size(q.s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var w := Look.wide(Look.head, q.s, size)
+		if tally.intersects(Rect2(at - Vector2(w * 0.5, size), Vector2(w, size))): at.y = tally.position.y - 4.0
 		_over.draw_string_outline(Look.head, at - Vector2(w * 0.5, 0), q.s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 9, Color(Look.PAPER_LIGHT, a))
 		Look.text(_over, Look.head, at, q.s, size, Color(q.c, a), 1)
 	for c in _to_vault:
@@ -928,17 +930,25 @@ func _draw_watch_hand() -> void:
 	var at := (floorf(sim.t) + smoothstep(0.0, 0.12, beat)) * TAU / 12.0 - PI * 0.5
 	_over.draw_line(c, c + Vector2.from_angle(at) * (r - 8.0), Look.INK, 3.0, true)
 
-## What he's lost in the last second, over his head.
-func _draw_tally() -> void:
-	if _tally <= 0 or _tally_t > 0.9: return
-	var a := clampf((0.9 - _tally_t) * 4.0, 0.0, 1.0)
-	var size := int(clampf(28.0 + _tally * 1.1, 28.0, 62.0) * (1.0 + 0.35 * maxf(0.0, 1.0 - _tally_t * 9.0)))
+func _tally_size() -> int: return int(clampf(28.0 + _tally * 1.1, 28.0, 62.0) * (1.0 + 0.35 * maxf(0.0, 1.0 - _tally_t * 9.0)))
+
+## Where that number is, from its foot to the top of its figures. Nothing else gets printed on it.
+func _tally_box() -> Rect2:
+	if _tally <= 0 or _tally_t > 0.9: return Rect2()
+	var size := _tally_size()
 	var at := on_screen(_courier.top()) + Vector2(0, -16 - 22.0 * maxf(0.0, _tally_t - 0.5))
 	if sim and sim.at_gate(): at = on_screen(_courier.position) + Vector2(-96, 18)      # over the gate belongs to the years
-	var words := "-%d" % _tally
-	var w := Look.wide(Look.number, words, size)
-	_over.draw_string_outline(Look.number, at - Vector2(w * 0.5, 0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Color(Look.PAPER_LIGHT, a))
-	Look.text(_over, Look.number, at, words, size, Color(Look.INK, a), 1)
+	var w := Look.wide(Look.number, "-%d" % _tally, size)
+	return Rect2(at.x - w * 0.5, at.y - size * 0.8, w, size * 0.8)
+
+## What he's lost in the last second, over his head.
+func _draw_tally() -> void:
+	var box := _tally_box()
+	if not box.has_area(): return
+	var a := clampf((0.9 - _tally_t) * 4.0, 0.0, 1.0)
+	var foot := Vector2(box.position.x, box.end.y)
+	_over.draw_string_outline(Look.number, foot, "-%d" % _tally, HORIZONTAL_ALIGNMENT_LEFT, -1, _tally_size(), 10, Color(Look.PAPER_LIGHT, a))
+	Look.text(_over, Look.number, foot, "-%d" % _tally, _tally_size(), Color(Look.INK, a))
 
 ## What he says.
 func _draw_speech() -> void:
