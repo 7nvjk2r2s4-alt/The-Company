@@ -11,7 +11,7 @@ Buy traps, set them out, then make a call:
 
 Get either call wrong and the packet's empty. You can put a year in it yourself, and it costs more every time.
 
-Then you watch. There's nothing to press while he's walking, but ten little men under his coins act out how it could still go.
+Then you watch. There's nothing to press while he's walking, but ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the gate, or out. They're there while you build, too.
 
 **One run is one life.** He starts at 22. Keep him until he's 70 and you win. If he gets through all five floors first, he's out.
 

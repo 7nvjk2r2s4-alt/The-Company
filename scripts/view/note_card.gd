@@ -67,11 +67,11 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	var words := PowerUps.words(n.id, owned)
 	if hot and info.has("small"): words += " " + info.small
 	var s := 23 if both else 26
-	while Look.wide(Look.number, info.name, s) > width and s > 20: s -= 1
-	# Too long for one line, and a name gets two and stays big.
+	# Too long for one line, and a name gets two and stays big. One long word can only get smaller.
 	var lines: Array = [info.name]
+	var cut: int = info.name.rfind(" ", int(info.name.length() * 0.6))
+	while Look.wide(Look.number, info.name, s) > width and (s > 20 or cut < 0): s -= 1
 	if Look.wide(Look.number, info.name, s) > width:
-		var cut: int = info.name.rfind(" ", int(info.name.length() * 0.6))
 		lines = [info.name.substr(0, cut), info.name.substr(cut + 1)]
 		while Look.wide(Look.number, lines[1], s) > width: s -= 1
 	# The words stay as big as they can, and never smaller than 14: a long rule moves the name up to make room.

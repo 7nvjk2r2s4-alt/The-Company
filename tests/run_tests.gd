@@ -591,6 +591,7 @@ func controls() -> void:
 		OS.delay_msec(5)
 		if g.view._marks.size() == Ghosts.COUNT: break
 	check(g.view._marks.size() == Ghosts.COUNT, "ten practice runs mark the floor")
+	check(g.panels.men._men.all(func(m): return m.end != ""), "and the ten men stand on their line to show how far he gets")
 
 	# Escape opens the pause menu and closes it again.
 	key(KEY_ESCAPE); await process_frame
