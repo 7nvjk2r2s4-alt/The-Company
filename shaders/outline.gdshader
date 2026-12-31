@@ -6,6 +6,7 @@ render_mode unshaded, cull_front, shadows_disabled;
 uniform vec3 ink : source_color = vec3(0.09, 0.12, 0.12);
 uniform vec3 hidden : source_color = vec3(0.0);
 uniform float width = 1.6;                 // pixels, at 720 high
+uniform float push = 0.0;                  // metres further away, so it only shows round the outside of a group
 uniform int form = 0;                      // 0 = round shapes, 1 = boxes, 2 = upright cylinders
 
 void vertex() {
@@ -17,6 +18,9 @@ void vertex() {
 	float metres = width / 720.0 * 2.0 * away / abs(PROJECTION_MATRIX[1][1]);
 	VERTEX += out_dir * metres / stretch;
 	if (PROJECTION_MATRIX[3][3] > 0.5) VERTEX = vec3(0.0);      // the sun's own camera: outlines cast no shadow
+	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	seen.xyz *= 1.0 + push / max(0.1, -seen.z);
+	POSITION = PROJECTION_MATRIX * seen;
 }
 
 void fragment() { ALBEDO = mix(gild(ink), mix(hidden * glowing(SCREEN_UV), GOLD_LEAF, gilt), blacklight); }

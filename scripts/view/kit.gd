@@ -96,6 +96,8 @@ static func his_outline() -> ShaderMaterial:
 	var rim := line.duplicate() as ShaderMaterial
 	rim.set_shader_parameter("ink", Look.PAPER_LIGHT)
 	rim.set_shader_parameter("width", 3.6)
+	line.set_shader_parameter("push", 0.05)
+	rim.set_shader_parameter("push", 0.42)
 	var through := ShaderMaterial.new()
 	through.shader = preload("res://shaders/overprint.gdshader")
 	line.next_pass = rim

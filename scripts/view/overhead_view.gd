@@ -693,7 +693,7 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		want = _courier.position + Vector3(0, 1.0, 0) - cam.basis.x * 1.55
 		dist = 8.0
 	elif view == Shot.LANDING and _landing:
-		want = _landing.position + Vector3(0.66, 2.05, -0.22)
+		want = _landing.position + Vector3(0.88, 2.12, -0.04)
 		dist = 12.8
 	elif view == Shot.TITLE: dist = 60.0
 	var k := 1.0 - exp(-dt * (3.0 if view in [Shot.WATCH, Shot.LETTER] else 5.0))

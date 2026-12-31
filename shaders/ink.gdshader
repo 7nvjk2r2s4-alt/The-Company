@@ -28,6 +28,7 @@ varying vec3 tint;
 varying float crease;                               // baked corners and folds: 1 = open, 0 = deep
 varying vec4 lines;                                 // two sets of lines and their softness, for light()
 varying float fill;
+varying float milled;                               // coins: the dark line between one and the next
 
 void vertex() {
 	vec3 stretch = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
@@ -50,8 +51,14 @@ void fragment() {
 	float freq = line_rate(spacing, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
 	lines = vec4(a * freq, b * freq * 0.85, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.1, 0.02));
 	fill = (0.16 + 0.10 * n.y) * crease * (1.0 - deep) + lift;
-	vec3 low = dark_of(tint);
-	vec3 day = mix(mix(low, tint, bare(fill, weight, lines) * (1.0 - paint_left())), tint, flash);
+	milled = 1.0;
+	if (vertex_paint) {
+		float rim = UV.y < 0.5 ? smoothstep(0.30, 0.42, UV.y) : smoothstep(0.205, 0.235, length(UV - vec2(UV.x < 0.5 ? 0.25 : 0.75, 0.75)));
+		milled = 1.0 - 0.62 * mix(rim, 0.25, clamp(fwidth(UV.y) * 5.0 - 0.6, 0.0, 1.0));
+	}
+	vec3 mine = tint * milled;
+	vec3 low = dark_of(mine);
+	vec3 day = mix(mix(low, mine, bare(fill, weight, lines) * (1.0 - paint_left())), mine, flash);
 	vec3 night = low * 0.03 + hidden * glowing(SCREEN_UV) * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
 	// The person and the coins are never printed in gold. They just light up.
 	vec3 leaf = mix(GOLD_LEAF * (1.0 - bare(fill + 0.22 + 0.25 * n.y, weight, lines)), day, solid);
@@ -64,8 +71,9 @@ void fragment() {
 void light() {
 	float sun = clamp(dot(NORMAL, LIGHT) * 1.15, 0.0, 1.0) * ATTENUATION * crease;
 	sun = mix(sun, sun * sun * sun * 0.95, deep);           // only the brightest edge gets through
-	vec3 low = dark_of(tint);
-	vec3 unlit = mix(mix(low, tint, bare(fill, weight, lines) * (1.0 - paint_left())), tint, flash);
-	vec3 sunlit = mix(mix(low, tint, mix(bare(fill + sun, weight, lines), smoothstep(0.20, 0.26, sun), paint_left())), tint, flash);
+	vec3 mine = tint * milled;
+	vec3 low = dark_of(mine);
+	vec3 unlit = mix(mix(low, mine, bare(fill, weight, lines) * (1.0 - paint_left())), mine, flash);
+	vec3 sunlit = mix(mix(low, mine, mix(bare(fill + sun, weight, lines), smoothstep(0.20, 0.26, sun), paint_left())), mine, flash);
 	DIFFUSE_LIGHT += sun_adds(unlit, sunlit) * (1.0 - blacklight) * LIGHT_COLOR / PI;
 }

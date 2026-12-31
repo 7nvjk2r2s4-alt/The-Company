@@ -17,8 +17,8 @@ func _draw() -> void:
 	var ink := Color(Look.INK, a)
 	var steel := Color(Color("8d9a95"), a)
 	var pivot := Vector2(44, 62)
-	# the arm: up at rest, dips when you touch it, right over when you pull it
-	var turn := -0.62 + 0.28 * clampf(_up, 0.0, 1.0) + 2.3 * sin(PI * clampf(_pull, 0.0, 1.0))
+	# the arm: up at rest, dips when you touch it, down past the post when you pull it
+	var turn := -0.62 + 0.28 * clampf(_up, 0.0, 1.0) - 1.75 * sin(PI * clampf(_pull, 0.0, 1.0))
 	var tip := pivot + Vector2.from_angle(turn - PI * 0.5) * 60.0
 	draw_rect(Rect2(pivot.x - 5, 0, 10, 62), ink)
 	draw_colored_polygon(Look.round_shape(pivot, Vector2(24, 24), 28), ink)
