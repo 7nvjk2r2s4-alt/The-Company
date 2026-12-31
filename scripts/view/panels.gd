@@ -252,22 +252,11 @@ func _say_at_top(words: String, small := "") -> void:
 	var left := 270.0 + Look.wide(Look.title, Look.NOTES[game.view.floor_no].worth, _worth_size()) + Look.wide(Look.number, Defs.DEPTS[game.view.dept].name, 24)
 	var right: float = game.view.vault_at.x - 44.0
 	var size := 20 if Look.wide(Look.hand, words, 20) < 2.0 * (right - left) else 18
-	var lines := _broken(Look.hand, words, size, right - left)
+	var lines := Look.lines(Look.hand, words, size, right - left)
 	var mid := (left + right) * 0.5
 	var y := 52 if lines.size() == 1 else 38
 	for i in lines.size(): _halo(Look.hand, Vector2(mid, y + i * (size + 6)), lines[i], size, Look.INK, 1)
 	if small != "": _halo(Look.head, Vector2(mid, y + lines.size() * 27), small, 16, Look.INK, 1)
-
-## A sentence in lines of much the same length, so nothing's left on its own at the end.
-static func _broken(font: Font, words: String, size: int, wide: float) -> PackedStringArray:
-	var n := ceili(Look.wide(font, words, size) / wide)
-	if n < 2: return [words]
-	var out := PackedStringArray([""])
-	for w in words.split(" "):
-		var longer := (out[-1] + " " + w).strip_edges()
-		if out.size() < n and Look.wide(font, longer, size) > Look.wide(font, words, size) / n * 1.06: out.append(w)
-		else: out[-1] = longer
-	return out
 
 ## What somebody who works here has pinned up on this floor. It drops into place when the floor opens.
 func _draw_notice(run: RunState) -> void:
@@ -339,7 +328,7 @@ func _draw_news() -> void:
 	if words != "": _news = words
 	_news_in = move_toward(_news_in, 1.0 if words != "" else 0.0, get_process_delta_time() * 4.0)
 	if _news_in <= 0.0: return
-	var lines := _broken(Look.hand, _news, 20, 440.0)
+	var lines := Look.lines(Look.hand, _news, 20, 440.0)
 	var w := 40.0
 	for line in lines: w = maxf(w, Look.wide(Look.hand, line, 20) + 40.0)
 	var y := -86.0 * pow(1.0 - _news_in, 2.0)

@@ -53,6 +53,17 @@ static func text(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int,
 
 static func wide(font: Font, s: String, size: int) -> float: return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
+## A sentence in lines of much the same length, so nothing's left on its own at the end.
+static func lines(font: Font, words: String, size: int, wide: float) -> PackedStringArray:
+	var n := ceili(Look.wide(font, words, size) / wide)
+	if n < 2: return [words]
+	var out := PackedStringArray([""])
+	for w in words.split(" "):
+		var longer := (out[-1] + " " + w).strip_edges()
+		if out.size() < n and Look.wide(font, longer, size) > Look.wide(font, words, size) / n * 1.06: out.append(w)
+		else: out[-1] = longer
+	return out
+
 ## Words over several lines. Returns how far down they reach.
 static func block(ci: CanvasItem, font: Font, pos: Vector2, s: String, width: float, size: int, color: Color, middle := false) -> float:
 	var align := HORIZONTAL_ALIGNMENT_CENTER if middle else HORIZONTAL_ALIGNMENT_LEFT

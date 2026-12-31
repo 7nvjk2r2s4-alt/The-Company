@@ -31,7 +31,8 @@ func _draw() -> void:
 	Look.text(self, Look.head, Vector2(x + Look.wide(Look.number, amount, 70) + 8.0, top + 102), after, 24, Look.INK)
 	x = r.position.x + 16.0
 	Look.block(self, Look.close, Vector2(x, top + 124), line, wide, 15, Look.INK)
-	if small != "": Look.text(self, Look.hand, Vector2(x, top + 148), small, mini(15, int(15.0 * wide / Look.wide(Look.hand, small, 15))), Look.INK)
+	var said := Look.lines(Look.hand, small, 15, wide)
+	for i in said.size(): Look.text(self, Look.hand, Vector2(x, top + 145 + i * 17), said[i], 15, Look.INK)
 
 ## His post goes on the gate as well, so this slip has an airmail edge.
 func _edge(r: Rect2) -> void:
