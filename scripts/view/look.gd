@@ -33,11 +33,13 @@ static var title: Font = preload("res://fonts/DiplomataSC-Regular.ttf")
 static var head: Font = _cut("res://fonts/Besley.ttf", 700)
 static var body: Font = _cut("res://fonts/Besley.ttf", 480)
 static var number: Font = _cut("res://fonts/Besley.ttf", 850)
+static var close: Font = _cut("res://fonts/Besley.ttf", 480, -7)      # the same as body with the lines set closer, for notes
 static var hand: Font = preload("res://fonts/Besley-Italic.ttf")
 
-static func _cut(path: String, weight: int) -> Font:
+static func _cut(path: String, weight: int, lead := 0) -> Font:
 	var f := FontVariation.new()
 	f.base_font = load(path)
+	f.spacing_bottom = lead
 	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 	return f
 
