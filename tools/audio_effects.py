@@ -719,3 +719,73 @@ def feet(n, f0, f1, dur):
 def nearer(i): return feet((4, 5, 4)[i], (640, 700, 600)[i], (1010, 1100, 960)[i], .24)
 @sound("further", 3, .30)
 def further(i): return feet((3, 4, 3)[i], (760, 820, 700)[i], (430, 460, 410)[i], .26)
+
+# --- The number generator, the television and the telephone -----------------------
+@sound("tube", 4, .45)
+def tube(i):
+    """One wire figure in a glass tube lights and the rest go out: a relay, and the glass answers."""
+    x = buf(.32)
+    lay(x, 0, wood(2100 + 90 * i, .03, 3.2), .55); lay(x, .006, iron(1900, .05, .2), .22)
+    lay(x, .008, modes(.28, [(2794, 1, .10), (2794 * 2.32, .4, .05), (2794 * 4.1, .15, .03)]), .34)
+    n = int(SR * .09)
+    lay(x, .004, np.sin(2 * np.pi * 120 * np.arange(n) / SR) * np.hanning(n) * (1 + .6 * noise(n)), .16)
+    return room(x, .25, .12)
+@sound("ticket", 3, .5)
+def ticket(i):
+    """A label chattered out of a slot, and cut."""
+    x = buf(.5)
+    k = [9, 8, 10][i]
+    lay(x, 0, ratchet(list(np.arange(k) * .021 + rng.uniform(0, .004, k)), 2300, .004), .55)
+    lay(x, 0, paper(.2, .8, 1500, 9000), .35)
+    lay(x, k * .021 + .02, wood(760, .05, 2.4), .6); lay(x, k * .021 + .022, band(noise(900), 2500, 9000) * np.linspace(1, 0, 900) ** 2, .5)
+    return room(x, .28, .15)
+@sound("channel", 3, .42)
+def channel(i):
+    """The dial on an old set goes round one notch, and there's snow before the picture."""
+    x = buf(.42)
+    lay(x, 0, wood(560 + 40 * i, .07, 2.0), .9); lay(x, .012, iron(980, .05, .25), .2)
+    n = int(SR * .19)
+    lay(x, .03, band(noise(n), 1200, 7500) * ramp(np.arange(n) / SR, .01) * np.linspace(1, 0, n) ** 1.6, .55)
+    m = int(SR * .2)
+    lay(x, .05, np.sin(2 * np.pi * np.cumsum(np.linspace(90, 60, m)) / SR) * np.linspace(1, 0, m) ** 2, .25)
+    return room(x, .25, .15)
+@sound("phone", 1, .6)
+def phone(i):
+    """Two gongs and a hammer that can't make up its mind. It rings twice, close together, like the depot's."""
+    x = buf(1.5)
+    for ring_at in (0, .42):
+        for k in range(8):
+            f = 1396.9 if k % 2 else 1174.7
+            lay(x, ring_at + k * .04, modes(.6, [(f, 1, .16), (f * 2.01, .5, .10), (f * 2.9, .45, .07), (f * 4.3, .2, .03)]), .38 + .04 * rng.uniform(-1, 1))
+            lay(x, ring_at + k * .04, wood(1900, .02, 3), .10)
+    return room(x, .35, .3)
+@sound("nag", 4, .42)
+def nag(i):
+    """Somebody very reasonable at the other end of a telephone. You can't hear the words, only that there are a lot of them."""
+    said = [[(196, .09), (233, .07), (220, .07), (175, .13)], [(220, .06), (220, .06), (262, .10), (196, .10)], [(175, .08), (196, .06), (247, .13)], [(247, .07), (220, .07), (208, .07), (185, .06), (165, .13)]][i]
+    x = buf(.62)
+    at = 0.0
+    for f, d in said:
+        n = int(SR * d)
+        t = np.arange(n) / SR
+        glide = f * (1 + .05 * np.sin(np.pi * t / d))
+        buzz = np.sign(np.sin(2 * np.pi * np.cumsum(glide) / SR)) * .4 + np.sin(2 * np.pi * np.cumsum(glide * 3) / SR) * .4
+        mouth = rng.choice([700, 900, 1150, 1500])
+        lay(x, at, np.tanh(2.5 * (band(buzz, mouth * .8, mouth * 1.3) + .4 * band(buzz, 2100, 2900))) * np.sin(np.pi * np.linspace(0, 1, n)) ** .5, .8)
+        at += d + rng.uniform(.005, .025)
+    return room(band(x, 450, 3200), .12, .08)
+@sound("sit", 1, .5)
+def sit(i):
+    """A chair pulled in, and the first page turned over."""
+    x = buf(.9)
+    lay(x, 0, scrape(.24, 700, 48), .7); lay(x, .25, wood(210, .14, 1.4), .8)
+    lay(x, .42, paper(.22, .7, 1200, 8000), .6); lay(x, .66, wood(1500, .03, 2.6), .3)
+    return room(x, .3, .2)
+@sound("signed", 1, .55)
+def signed(i):
+    """His name, and the stamp that says nobody read it."""
+    x = buf(.9)
+    n = int(SR * .24)
+    lay(x, 0, band(noise(n), 2400, 8000) * (.3 + .7 * np.abs(np.sin(2 * np.pi * 13 * np.arange(n) / SR))) * np.hanning(n), .5)
+    lay(x, .3, thud(170, 80, .2, .05), 1.0); lay(x, .3, wood(260, .14), .8); lay(x, .38, iron(1100, .08, .3), .12)
+    return room(x, .3, .25)

@@ -1,8 +1,7 @@
 class_name SubjectBrain
 extends RefCounted
 ## Decides what the subject tries to do. The sim decides whether it works.
-## To let a person play as the subject later, write another class with the
-## same think() that reads the keyboard, and hand it to FloorSim instead.
+## PlayerBrain has the same think() and choose() with a person behind them.
 
 var rng := RandomNumberGenerator.new()
 var _pause := 0.8
@@ -24,7 +23,7 @@ func copy(dice: int) -> SubjectBrain:
 	return twin
 
 func think(sim: FloorSim) -> Dictionary:
-	var act := {"dir": 1, "dash": 0, "insure": false, "hustle": false, "strike": -1}
+	var act := {"dir": 1, "dash": 0, "hustle": false, "strike": -1}
 
 	if sim.room != _last_room:
 		_last_room = sim.room
@@ -44,20 +43,21 @@ func think(sim: FloorSim) -> Dictionary:
 				var ahead := sim.stop_x() - sim.x
 				act.dash = 1 if ahead > 70.0 else -1
 
-	if sim.can("insurance") and sim.recent_small >= 2.0:
-		act.insure = true
 	if sim.can("hustle") and not sim.at_gate() and sim.room_time > 0.6:
-		if sim.debt >= 6.0 or sim.coins < sim.start_coins * 0.45:
+		if sim.owing() >= 0.4 or sim.coins < sim.start_coins * 0.45:
 			act.hustle = true
-	if sim.can("strike") and sim.room_time > 0.5:
-		var best := -1
-		var best_rank := 99
-		for i in sim.tools.size():
-			var tool: Dictionary = sim.tools[i]
-			if not tool.near or tool.off > 0.0: continue
-			var rank := Defs.FIXED_TOOLS.find(tool.kind)
-			if rank >= 0 and rank < best_rank:
-				best = i
-				best_rank = rank
-		act.strike = best
+	if sim.can("strike") and sim.room_time > 0.5: act.strike = worst_near(sim)
 	return act
+
+## The trap he'd most like shut off, or -1.
+static func worst_near(sim: FloorSim) -> int:
+	var best := -1
+	var best_rank := 99
+	for i in sim.tools.size():
+		var tool: Dictionary = sim.tools[i]
+		if not tool.near or tool.off > 0.0: continue
+		var rank := Defs.FIXED_TOOLS.find(tool.kind)
+		if rank >= 0 and rank < best_rank:
+			best = i
+			best_rank = rank
+	return best

@@ -76,6 +76,7 @@ func _busy_floor() -> void:
 	run.in_gate = 40
 	_game.panels.portrait.jump(run.age())
 	_game._to_build()
+	_game.panels.gen.rest()
 
 func _process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()

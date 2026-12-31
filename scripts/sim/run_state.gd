@@ -22,7 +22,11 @@ var kept := 0                    # half of what he had left when he climbed. He 
 var in_gate := 0                 # coins sitting in this floor's gate
 var asked_again := false
 var money := Defs.START_MONEY
-var layout: Array = []           # placed tools: {kind, room, slot}
+var layout: Array = []           # placed tools: {kind, room, slot, grade, paid, n}
+var stock: Array = []            # what the generator came up with today: {n, sold}
+var reruns := 0                  # times you've paid it to go again today
+var at_sign := false             # he's at the top of the stairs and you haven't sent him anywhere yet
+var staged := false              # nothing about this run gets written down: you're playing as him
 var yours := {}
 var theirs := {}
 var locks_left := 0              # doors you may still lock on this floor
@@ -65,22 +69,69 @@ func placed_at(slot: Vector2i) -> int:
 		if Vector2i(layout[i].room, layout[i].slot) == slot: return i
 	return -1
 
-func buy(kind: String, slot: Vector2i) -> bool:
+## Puts a trap in a room and pays for it. If there's one there already it's sold first.
+func buy(kind: String, slot: Vector2i, grade := 0, n := -1) -> bool:
 	var there := placed_at(slot)
 	var old: Dictionary = layout[there] if there >= 0 else {}
-	if there >= 0: sell(there)
-	if money < price(kind):
-		if not old.is_empty(): buy(old.kind, slot)      # can't afford it, so put the old one back
+	if there >= 0: layout.remove_at(there)
+	var cost := price(kind)
+	if money + old.get("paid", 0) < cost:
+		if not old.is_empty(): layout.insert(there, old)      # can't afford it, so the old one stays
 		return false
-	money -= price(kind)
-	layout.append({"kind": kind, "room": slot.x, "slot": slot.y})
+	if not old.is_empty(): _paid_back(old)
+	money -= cost
+	layout.append({"kind": kind, "room": slot.x, "slot": slot.y, "grade": grade, "paid": cost, "n": n})
 	return true
 
-## Tools sell back for full price, so moving things around is free.
-func sell(i: int) -> void:
-	var kind: String = layout[i].kind
-	layout.remove_at(i)
-	money += price(kind)
+## Buys one of today's numbers.
+func buy_stock(i: int, slot: Vector2i) -> bool:
+	if stock[i].sold: return false
+	var n: int = stock[i].n
+	stock[i].sold = buy(Defs.kind_of(n), slot, Defs.grade_of(n), n)
+	return stock[i].sold
+
+## You get back what you paid for it, and if it was one of today's you can change your mind again.
+func sell(i: int) -> void: _paid_back(layout.pop_at(i))
+
+func _paid_back(t: Dictionary) -> void:
+	money += t.get("paid", 0)
+	for s in stock:
+		if s.sold and s.n == t.get("n", -1):
+			s.sold = false
+			break
+
+## Moving a trap is free. If there's one there already they swap places.
+func move(i: int, slot: Vector2i) -> void:
+	var there := placed_at(slot)
+	if there >= 0:
+		layout[there].room = layout[i].room
+		layout[there].slot = layout[i].slot
+	layout[i].room = slot.x
+	layout[i].slot = slot.y
+
+# --- The number generator ------------------------------------------------------
+
+## The day's numbers. It does this by itself before every attempt. True if there's anything new to see.
+func restock() -> bool:
+	if not stock.is_empty(): return false
+	_run_numbers()
+	return true
+
+func rerun_cost() -> int: return roundi(Defs.RERUN_COST * pow(Defs.RERUN_RISE, reruns) / 5.0) * 5
+
+func rerun() -> bool:
+	if money < rerun_cost(): return false
+	money -= rerun_cost()
+	reruns += 1
+	_run_numbers()
+	return true
+
+func _run_numbers() -> void:
+	stock.clear()
+	var first := Records.runs == 0 and attempt == 1 and reruns == 0 and not staged
+	while stock.size() < Defs.HAND:
+		var n: int = Defs.FIRST_HAND[stock.size()] if first else rng.randi_range(0, 999)
+		if not stock.any(func(s): return s.n == n) and not layout.any(func(t): return t.get("n", -1) == n): stock.append({"n": n, "sold": false})
 
 func lock_door(door: Vector2i) -> bool:
 	if locks_left <= 0 or not plan.can_lock(door): return false
@@ -116,7 +167,7 @@ var _dice := randi()
 func start_attempt(rng_seed: int) -> FloorSim:
 	walking = {"seed": rng_seed}
 	save()
-	Story.heard(self)
+	if not staged: Story.heard(self)
 	money -= rent()
 	return practice(rng_seed)
 
@@ -142,6 +193,8 @@ func finish_attempt(sim: FloorSim) -> void:
 	result = {"end": sim.end, "years": sim.years_now(), "extra": sim.extra, "seconds": roundi(sim.t), "short_by": sim.short_by(),
 		"earned": sim.earned(), "letter": {}, "for_you": {}, "floor": floor_no, "age_was": age(), "gate_was": sim.paid, "climbed": sim.escaped}
 	walking = {}
+	stock.clear()
+	reruns = 0
 	money += sim.earned()
 	years += result.years
 	part = sim.clock - result.years
@@ -153,16 +206,17 @@ func finish_attempt(sim: FloorSim) -> void:
 	most = maxi(most, result.years)
 	if sim.end == "short":
 		if closest == 0 or sim.short_by() < closest: closest = sim.short_by()
-		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
+		if not staged and (Records.best_short == 0 or sim.short_by() < Records.best_short): Records.best_short = sim.short_by()
 	kept = sim.coins / 2
 	if not sim.escaped: in_gate = sim.paid
 	if not sim.escaped and age() < end_age: _close_gate()
 	result.gate_now = toll() if result.climbed else in_gate
-	if result.climbed: _his_post()
+	if result.climbed and not staged: _his_post()
 	result.merge(Story.report(self, sim))
-	Story.seen(self, sim)
+	if not staged: Story.seen(self, sim)
 	if result.climbed: _climb()
 	pending_draw = not sim.escaped and not won() and not lost()
+	if staged: return
 	if won() or lost():
 		Records.runs += 1
 		if won():
@@ -192,13 +246,13 @@ func _his_post() -> void:
 	if not result.for_you.is_empty(): Records.mine.append(result.for_you.id)
 
 func _climb() -> void:
-	while layout.size() > 0: sell(0)      # you pack up and get it all back
-	floor_no += 1
+	floor_no += 1                         # your traps go up with him, and stand where they stood
 	if lost(): return
 	var last := Defs.STAKES.size() - 1
 	var left := range(1, last).filter(func(d): return not been.has(d))
 	offer = [last] if floor_no >= last else ([left[0]] if left.size() == 1 else [left[0], left[rng.randi_range(1, left.size() - 1)]])
 	dept = offer[0]
+	at_sign = offer.size() > 1
 	been.append(dept)
 	_open_floor()
 
@@ -208,8 +262,8 @@ func next_depts() -> Array: return offer
 
 ## Send him to another department instead, before anything is built there.
 func send_to(which: int) -> void:
+	at_sign = false
 	if floor_attempts > 0 or not offer.has(which) or which == dept: return
-	while layout.size() > 0: sell(0)
 	dept = which
 	been[-1] = which
 	plan = FloorPlan.new(here().shut, here().rule)
@@ -231,15 +285,15 @@ func deal() -> Array[String]:
 	if dealt: return hand
 	dealt = true
 	var not_now := table      # nothing you turned down comes straight back
-	if Records.runs == 0 and attempt == 2: not_now = PowerUps.NOT_FIRST
-	hand = PowerUps.deal(PowerUps.YOURS, yours, rng, not_now)
+	if Records.runs == 0 and attempt == 2 and not staged: not_now = PowerUps.NOT_FIRST
+	hand = PowerUps.deal(PowerUps.YOURS, yours, rng, not_now, PowerUps.COMMON, layout.map(func(t): return t.kind))
 	table = hand.duplicate()
 	var ready := PowerUps.mergers(yours)
 	if ready.size() > 0 and rng.randf() < Defs.MERGER_ODDS:      # it takes the place of your most ordinary note
 		var low := 0
 		for i in hand.size(): if PowerUps.YOURS[hand[i]].rarity < PowerUps.YOURS[hand[low]].rarity: low = i
 		hand[low] = ready[rng.randi_range(0, ready.size() - 1)]
-	for id in hand: if not Records.seen.has(id): Records.seen.append(id)
+	if not staged: for id in hand: if not Records.seen.has(id): Records.seen.append(id)
 	save()
 	return hand
 
@@ -250,14 +304,14 @@ func opening_draw() -> Array[String]:
 	if dealt: return hand
 	deal()
 	if hand.all(func(id): return PowerUps.YOURS[id].rarity == PowerUps.COMMON):
-		var better := PowerUps.at_rarity(PowerUps.YOURS, yours, PowerUps.RARE, hand)
+		var better := PowerUps.at_rarity(PowerUps.YOURS, yours, PowerUps.RARE, hand).filter(func(x): return not PowerUps.YOURS[x].has("needs_trap"))
 		hand[rng.randi_range(0, 2)] = better[rng.randi_range(0, better.size() - 1)]
 	save()
 	return hand
 
 func deal_theirs() -> Dictionary:
 	if not his_hand.is_empty(): return his_hand
-	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, his_table, clampi(pity - 1, 0, PowerUps.EPIC))
+	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, his_table + (["smarts"] if staged else []), clampi(pity - 1, 0, PowerUps.EPIC))
 	his_table = cards.duplicate()
 	his_hand = {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}
 	return his_hand
@@ -274,7 +328,8 @@ func can_reprint(id: String) -> bool:
 
 func _above(id: String) -> Array:
 	var rarity: int = PowerUps.YOURS[id].rarity
-	return PowerUps.at_rarity(PowerUps.YOURS, yours, rarity + 1, hand) if rarity < PowerUps.LEGENDARY else []
+	if rarity >= PowerUps.LEGENDARY: return []
+	return PowerUps.at_rarity(PowerUps.YOURS, yours, rarity + 1, hand).filter(func(x): return not PowerUps.YOURS[x].has("needs_trap") or layout.any(func(t): return t.kind == PowerUps.YOURS[x].needs_trap))
 
 ## Pay to put a note back under the press. It comes out better, or it's ruined.
 func reprint(id: String) -> Dictionary:
@@ -290,7 +345,7 @@ func reprint(id: String) -> Dictionary:
 		save()
 		return {"ok": false, "id": "", "cost": cost}
 	hand[at] = better[rng.randi_range(0, better.size() - 1)]
-	if not Records.seen.has(hand[at]): Records.seen.append(hand[at])
+	if not staged and not Records.seen.has(hand[at]): Records.seen.append(hand[at])
 	save()
 	return {"ok": true, "id": hand[at], "cost": cost}
 
@@ -298,14 +353,18 @@ func take(id: String) -> void:
 	table.erase(id)
 	his_table.erase(id)
 	if PowerUps.YOURS.has(id):
-		if id == "discount": money += 2 * layout.size() * (layout.size() - 1) / 2      # what you've bought already gets it too
+		if id == "discount":
+			for i in layout.size():      # what you've bought already gets it too
+				var off := mini(3 * i, layout[i].get("paid", 0))
+				layout[i].paid = layout[i].get("paid", 0) - off
+				money += off
 		yours[id] = yours.get(id, 0) + 1
 		if id == "lock": locks_left += 1
-		Records.printed[id] = Records.printed.get(id, 0) + 1
+		if not staged: Records.printed[id] = Records.printed.get(id, 0) + 1
 		leave_press()
 	elif PowerUps.THEIRS.has(id):
 		theirs[id] = theirs.get(id, 0) + 1
-		Records.given[id] = Records.given.get(id, 0) + 1
+		if not staged: Records.given[id] = Records.given.get(id, 0) + 1
 
 ## You've chosen, or ruined all three. Call this if you go back to the floor with nothing.
 func leave_press() -> void:
@@ -318,14 +377,14 @@ func leave_press() -> void:
 # --- Stopping and carrying on -------------------------------------------------
 
 const RETIRED := ["admin", "autopay"]
-const LATER := ["part"]            # runs saved before these existed carry on without them
+const LATER := ["part", "stock", "reruns", "at_sign"]            # runs saved before these existed carry on without them
 const KEPT := ["attempt", "years", "end_age", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 
 ## Writes the run down so it can be picked up later. It's done before and after every attempt and at
 ## the press; the game should too when you leave for the title. A finished run is thrown away instead.
 func save() -> void:
-	if Records.path == "": return
+	if Records.path == "" or staged: return
 	if won() or lost():
 		drop_saved()
 		return
@@ -362,6 +421,8 @@ static func saved() -> RunState:
 	run.plan = FloorPlan.new(run.here().shut, run.here().rule)
 	run.plan.locked.assign(file.get_value("run", "locked"))
 	run.rng.state = file.get_value("run", "dice")
+	for i in run.layout.size():      # from before traps had a rarity and a receipt
+		run.layout[i].merge({"grade": 0, "n": -1, "paid": Defs.price(run.layout[i].kind, i, run.floor_no, run.yours.get("discount", 0))})
 	return run
 
 func _makes_sense() -> bool:
@@ -370,7 +431,7 @@ func _makes_sense() -> bool:
 	if not hand.all(func(id): return PowerUps.YOURS.has(id)) or not his_hand.get("cards", []).all(func(id): return PowerUps.THEIRS.has(id)): return false
 	if not (offer + been).all(func(d): return d is int and d >= 0 and d < Defs.DEPTS.size()): return false
 	if not delivered.all(func(id): return Story.SINCE.has(id)) or not (post.is_empty() or Story.SINCE.has(post.get("id"))): return false
-	return layout.all(func(t): return t is Dictionary and Defs.TOOLS.has(t.get("kind")) and t.get("room") in range(9) and t.get("slot") in range(3))
+	return layout.all(func(t): return t is Dictionary and Defs.TOOLS.has(t.get("kind")) and t.get("room") in range(9) and t.get("slot") in range(3) and t.get("grade", 0) in range(4)) and stock.all(func(s): return s is Dictionary and s.get("n") is int and s.n >= 0 and s.n <= 999 and s.get("sold") is bool)
 
 static func has_saved() -> bool: return saved() != null
 static func drop_saved() -> void: if Records.path != "": Records.scrap(_saved_path())

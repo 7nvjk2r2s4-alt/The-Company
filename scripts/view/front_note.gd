@@ -90,10 +90,12 @@ func _go(mode: String) -> void:
 			if RunState.has_saved(): _line(ui.carry_on, func(): game.carry_on())
 			_fresh = _line(ui.new_run, _start_over.bind(RunState.has_saved()))
 			_fresh.mouse_exited.connect(func(): _fresh.big = ui.new_run)
+			_line(ui.as_him, func(): game.play_as_him())
 			_line(ui.post, func(): _go("post")).note = ui.post_count % [Records.letters.size(), Story.LETTERS.size()]
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
 			_line(ui.quit, func(): get_tree().quit())
+			for i in _items.size(): _items[i].position.y = 322 + i * (46 if _items.size() > 6 else 53)
 		"pause":
 			_line(ui.resume, close)
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
@@ -218,7 +220,7 @@ func _process(delta: float) -> void:
 				var b := Ticket.new([Story.UI.new_run, Story.UI.title_page][i], Rect2(430 + i * 220, 638, 200, 44))
 				b.flat_style = true
 				b.size_big = 26
-				b.pressed.connect([game.new_run, game.to_title][i])
+				b.pressed.connect([game.play_as_him if game.run.staged else game.new_run, game.to_title][i])
 				add_child(b)
 				_items.append(b)
 	queue_redraw()

@@ -66,18 +66,132 @@ func rules() -> void:
 			check(x.coins >= 0 and 100 + x.hustled + x.hustle_lost + x.found == x.coins + x.paid + taken, "no coin appears or vanishes (run %d)" % i)
 		check(x.t == y.t and x.coins == y.coins and x.paid == y.paid, "the same seed plays out the same way (run %d)" % i)
 
-	# Each move is beaten by the tool the game says beats it.
+	# Each move does what it would in real life, and is stopped by what the game says stops it.
 	var bill := [at("bill", 1, 0), at("bill", 7, 0)]
 	var ins := {"insurance": 1}; var hus := {"hustle": 1}; var stk := {"strike": 1}
-	check(total("dodged", bill + [at("paperwork", 1, 1), at("paperwork", 7, 1)]) < total("dodged", bill) * 0.5, "Paperwork stops a Dash")
+	var caught := 0
+	for i in 12:
+		sim = FloorSim.new(); sim.moments = false
+		sim.setup(bill + [at("paperwork", 1, 1), at("paperwork", 7, 1)], 400, i, FloorPlan.new(FORCED))
+		while not sim.over:
+			var seated := sim.at_desk >= 0
+			sim.step()
+			for e in sim.events:
+				if e.type == "dash": check(not seated, "nobody Dashes out of a chair")
+				if e.type == "slam" and seated: caught += int(e.hit); check(e.hit, "a Surprise Bill can't miss somebody sitting down")
+			sim.events.clear()
+	check(caught > 20, "so Paperwork keeps him there for the Surprise Bills (%d)" % caught)
 	var small := [at("subscription", 1, 0), at("subscription", 4, 0), at("collector", 1, 1)]
-	check(total("insured_coins", small, {}, ins) > 40, "Insurance covers small charges")
-	check(total("insurance_broken", small + [at("bill", 4, 1)], {}, ins) > 0, "a Surprise Bill breaks Insurance")
+	check(total("insured_coins", small, {}, ins) == 0, "Insurance has nothing to do with Subscriptions or Debt Collectors")
+	check(total("insured_coins", bill, {}, ins) > 60, "Insurance pays for Surprise Bills")
+	var final := [at("bill", 1, 0).merged({"grade": 3}), at("bill", 7, 0).merged({"grade": 3})]
+	check(total("insured_coins", final, {}, ins) == 0 and total("insurance_broken", final, {}, ins) > 0, "but not for a Final Demand")
+	for i in 12:
+		sim = FloorSim.new(); sim.moments = false
+		sim.setup([at("bill", 1, 0), at("bill", 1, 1), at("bill", 1, 2), at("paperwork", 1, 0)], 400, i, FloorPlan.new(FORCED), {}, ins)
+		var paid_for := 0
+		while not sim.over and sim.room < 2:
+			sim.step()
+			for e in sim.events: if e.type == "covered": paid_for += 1
+			sim.events.clear()
+		check(paid_for == 1, "it pays one claim in a room (%d)" % paid_for)
 	check(total("hustled", [at("loan", 0, 0)], {}, hus) > 40, "a Side Hustle earns coins")
-	check(total("hustles_stopped", [at("loan", 0, 0), at("subscription", 0, 1), at("subscription", 1, 0)], {}, hus) > 4, "a Subscription stops a Side Hustle")
+	check(total("hustles_stopped", [at("loan", 0, 0), at("collector", 0, 1), at("collector", 1, 0)], {}, hus) > 4 and total("hustles_stopped", [at("loan", 0, 0), at("subscription", 0, 1)], {}, hus) == 0, "a Debt Collector takes the wages from a Side Hustle")
 	var fixed := [at("subscription", 1, 0), at("subscription", 7, 0)]
-	check(total("strike_seconds", fixed + [at("collector", 1, 1), at("collector", 7, 1)], {}, stk) < total("strike_seconds", fixed, {}, stk) * 0.4, "a Debt Collector breaks a Strike")
+	sim = FloorSim.new(); sim.setup(fixed, 400, 3, FloorPlan.new(FORCED), {}, stk)
+	check(sim.can("strike"), "he can go on Strike")
+	sim.debt = 2.0
+	check(not sim.can("strike"), "but nobody in Debt can afford to")
 	check(total("earned", [at("loan", 0, 0), at("bill", 4, 0)]) > total("earned", [at("bill", 4, 0), at("loan", 8, 0)]), "Debt makes later charges bigger, so Loan Offer works best early")
+
+## Rare traps, and what the generator says about them.
+func loot() -> void:
+	# The number says it all: how rare it is, and which trap.
+	var seen := [0, 0, 0, 0]
+	var kinds := {}
+	for n in 1000:
+		seen[Defs.grade_of(n)] += 1
+		kinds[Defs.kind_of(n)] = kinds.get(Defs.kind_of(n), 0) + 1
+	check(seen == [750, 190, 50, 10] and kinds.size() == 5 and kinds.values().all(func(k): return k == 200), "three in four are common, one in a hundred is legendary, and every trap is as likely (%s)" % [seen])
+	var run := RunState.new(4)
+	check(run.restock() and run.stock.map(func(s): return s.n) == Defs.FIRST_HAND and not run.restock(), "the first day anyone plays has the same four numbers, and it only runs once a day")
+	run.money = 500
+	var purse := run.money
+	check(run.buy_stock(1, Vector2i(0, 0)) and not run.buy_stock(1, Vector2i(1, 0)) and run.stock[1].sold and run.layout.size() == 1, "each number is one trap")
+	run.move(0, Vector2i(4, 1))
+	check(run.layout[0].room == 4 and run.layout[0].slot == 1 and run.money == purse - Defs.TOOLS[run.layout[0].kind].price, "moving one's free")
+	run.buy_stock(0, Vector2i(1, 0))
+	run.move(0, Vector2i(1, 0))
+	check(run.placed_at(Vector2i(1, 0)) == 0 and run.placed_at(Vector2i(4, 1)) == 1, "and if there's one there already they swap")
+	run.sell(0); run.sell(0)
+	check(run.money == purse and run.stock.all(func(s): return not s.sold), "you get back what you paid, and today's are still there to buy")
+	var first := run.rerun_cost()
+	check(run.rerun() and run.money == purse - first and run.rerun_cost() > first and run.stock.size() == Defs.HAND, "running it again costs money, and then more")
+	run.money = 3
+	check(not run.rerun() and not run.buy_stock(0, Vector2i(0, 0)) and run.money == 3, "and not if you haven't got it")
+	run.money = 500
+	run.buy_stock(2, Vector2i(5, 0))
+	var sim := begin(run, 3); sim.coins = 30; sim.run_to_end(); run.finish_attempt(sim)
+	check(run.stock.is_empty() and run.reruns == 0 and run.rerun_cost() == first and run.layout.size() == 1, "tomorrow there are new ones, and what you've built is still there")
+	var best := 0
+	for i in 400:
+		run.stock.clear(); run.restock()
+		var ns := run.stock.map(func(s): return s.n)
+		check(ns.all(func(n): return ns.count(n) == 1 and n != run.layout[0].n), "four different numbers, and none you've already got")
+		best += ns.filter(func(n): return n >= 990).size()
+	check(best >= 6 and best <= 30, "a legendary turns up about once in a hundred (%d in 1600)" % best)
+	# What a better one does.
+	for kind in ["subscription", "bill", "collector"]:
+		var one := total("earned", [at(kind, 1, 0), at(kind, 7, 0)])
+		for grade in [1, 2]: check(absf(total("earned", [at(kind, 1, 0).merged({"grade": grade}), at(kind, 7, 0).merged({"grade": grade})]) / one - Defs.GRADE_STRENGTH[grade]) < 0.25, "a %s %s takes %d times as much" % [PowerUps.RARITY[grade].name, kind, Defs.GRADE_STRENGTH[grade]])
+	var sat := func(grade: int, ups := {}) -> float:
+		var s := FloorSim.new(); s.moments = false
+		s.setup([at("paperwork", 1, 0).merged({"grade": grade})], 400, 3, FloorPlan.new(FORCED), ups)
+		var n := 0
+		while not s.over: s.step(); n += int(s.at_desk >= 0)
+		return n * FloorSim.STEP
+	check(absf(sat.call(0) - Defs.DESK_TIME) < 0.1 and absf(sat.call(1) - 2 * Defs.DESK_TIME) < 0.1 and absf(sat.call(3) - 5 * Defs.DESK_TIME) < 0.1, "he sits there as long as the form is (%.1f, %.1f and %.1f s)" % [sat.call(0), sat.call(1), sat.call(3)])
+	check(absf(sat.call(0, {"red_tape": 1}) - 2 * Defs.DESK_TIME) < 0.1 and absf(sat.call(0, {"red_tape": 2}) - 4 * Defs.DESK_TIME) < 0.1, "and Red Tape doubles it, and doubles it again")
+	# The number on the Loan Offer is what it does.
+	sim = FloorSim.new(); sim.debt = 9.0
+	sim.setup([at("bill", 1, 0)], 4000, 3, FloorPlan.new())
+	sim.hours = 2
+	sim._charge(sim.tools[0], 100.0, true)
+	check(sim.tools[0].taken == int(100.0 * (1.0 + sim.owing())) and absf(sim.tools[0].lent - sim.tools[0].taken * sim.owing() / (1.0 + sim.owing())) < 1.0, "+%d%% on the sign is %d%% on the bill" % [roundi(sim.owing() * 100), roundi(sim.owing() * 100)])
+	var grew := FloorSim.new()
+	grew.setup([], 90, 3, FloorPlan.new(), {"compound": 2}); grew.debt = 9.0
+	var was := grew.owing()
+	while grew.room < 1: grew.step()
+	check(absf(grew.owing() / was - 1.5) < 0.01, "Compound Interest puts it up by half at a door, like it says")
+	# The legendary ones have a trick of their own.
+	var clingy := FloorSim.new(); clingy.moments = false
+	clingy.setup([at("subscription", 1, 0).merged({"grade": 3})], 900, 3, FloorPlan.new(FORCED))
+	while clingy.room < 3: clingy.step()
+	var by_then: int = clingy.tools[0].taken
+	while clingy.room < 4: clingy.step()
+	check(clingy.tools[0].taken > by_then + 8, "a Lifetime Membership goes on for ever")
+	var office := FloorSim.new(); office.moments = false
+	office.setup([at("collector", 0, 0).merged({"grade": 3})], 900, 3, FloorPlan.new(FORCED))
+	while office.room < 4: office.step()
+	check(office.tools[0].following, "Head Office rings him wherever he goes")
+	# Notes about traps you haven't got aren't worth printing.
+	for i in 60:
+		run = RunState.new(i); run.attempt = 5
+		check(run.deal().all(func(id): return not PowerUps.YOURS[id].has("needs_trap")), "no note is about a trap you don't own")
+	# When you're him nothing's written down.
+	Records.clear()
+	Records.path = "user://test_staged.cfg"
+	run = RunState.new(9); run.staged = true
+	var foe := Manager.new(3, 1)
+	for i in 6:
+		foe.set_up(run)
+		sim = begin(run, i); sim.run_to_end(); run.finish_attempt(sim)
+		if run.pending_draw:
+			var three: Array = run.deal_theirs().cards
+			check(not three.has("smarts"), "nobody gives you a thing that only helps him")
+			run.take(three[0]); foe.draft(run)
+	check(run.attempt == 7 and run.yours.size() > 0 and not FileAccess.file_exists("user://test_staged_run.cfg") and not FileAccess.file_exists("user://test_staged.cfg") and Records.seen.is_empty() and Records.given.is_empty() and Records.printed.is_empty() and Records.letters.is_empty() and Records.told.is_empty(), "a run where you're him leaves nothing behind")
+	Records.path = ""
 
 ## How much longer paperwork keeps him with this many Red Tapes, as a share of a normal walk.
 func _taped(copies: int) -> float: return 1.0 / play([], 5, 1, {"red_tape": copies}).red_tape(0.6) - 1.0
@@ -99,7 +213,7 @@ func power_ups() -> void:
 		"shoes": ["t", [], -1], "crowbar": ["t", [], -1], "master_key": ["t", [], -1], "credit": ["earned", debt, -1],
 		"branch": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "global": ["earned", [at("subscription", 6, 0), at("collector", 2, 0)], 1],
 		"reflexes": ["dodged", bills, 1], "limit": ["earned", sub, -1], "cash_back": ["found", sub, 1],
-		"insurance": ["earned", sub, -1], "hustle": ["hustled", debt, 1], "strike": ["earned", sub, -1], "walkout": ["earned", mix, -1, {"strike": 1}],
+		"insurance": ["earned", bill, -1], "hustle": ["hustled", debt, 1], "strike": ["earned", sub, -1], "walkout": ["earned", mix, -1, {"strike": 1}],
 	}
 	for id in cases:
 		var c: Array = cases[id]
@@ -131,11 +245,11 @@ func power_ups() -> void:
 	check(years.call({"sunk": 2}).years_now() == short.years_now() + 2 and years.call({"sunk": 2}).extra == {"sunk": 2}, "Sunk Cost charges him for paying and not getting through")
 	check(play([], 400, 3, {"rounding": 2, "sunk": 3}).extra.is_empty(), "but nothing's added if he gets through")
 	var owing := play([at("loan", 0, 0)], 58, 3, {"deferred": 1}, {}, FORCED)
-	check(owing.clock > owing.t / Defs.YEAR * 1.6 and years.call({"deferred": 1}).clock == short.clock, "Deferred Payment runs the clock twice as fast once he owes you something")
+	check(owing.clock > owing.t / Defs.YEAR * 1.6 and years.call({"deferred": 1}).clock == short.clock, "Sleepless Nights runs the clock twice as fast once he owes you something")
 	var hard := []
 	for r in [0, 1, 4, 7, 8]: for i in 2: hard.append(at("bill", r, i))
 	check(play(hard, 30, 3, {}, {}, FORCED).end == "broke" and play(hard, 30, 3, {"goodwill": 1}, {}, FORCED).paid == 8, "Goodwill Gesture gets him to the paywall with 8 coins")
-	check(play([], 40, 3, {"postage": 1}).earned() == 40 and play([], 40, 3).earned() == 0, "Postage Due pays you what he pays the paywall")
+	check(play([], 40, 3, {"postage": 1}).earned() == 40 and play([], 40, 3).earned() == 0, "Commission pays you what he pays the paywall")
 	check(absf(play([], 400, 1).red_tape(0.6) - 0.6) < 0.001 and _taped(1) > 1.33 / 1.0 and absf(_taped(2) - 4.0 * 2.0 / 3.0) < 0.01 and absf(_taped(3) - 8.0 * 2.0 / 3.0) < 0.01, "Red Tape doubles the wait, and doubles it again")
 	var lucky := 0
 	for i in 60:
@@ -193,8 +307,11 @@ func whole_run() -> void:
 	var run := RunState.new()
 	var purse := run.money
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
-	for i in 200:      # buy and sell at random; it must never make or lose money
-		if run.layout.size() > 0 and rng.randf() < 0.45: run.sell(rng.randi_range(0, run.layout.size() - 1))
+	run.restock()
+	for i in 200:      # buy, sell and move at random; it must never make or lose money
+		if run.layout.size() > 0 and rng.randf() < 0.2: run.move(rng.randi_range(0, run.layout.size() - 1), Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
+		elif rng.randf() < 0.3: run.buy_stock(rng.randi_range(0, 3), Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
+		elif run.layout.size() > 0 and rng.randf() < 0.45: run.sell(rng.randi_range(0, run.layout.size() - 1))
 		else: run.buy(Defs.TOOL_ORDER[rng.randi_range(0, 4)], Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
 		check(run.money >= 0, "you can't spend what you don't have")
 	while run.layout.size() > 0: run.sell(0)
@@ -211,9 +328,10 @@ func whole_run() -> void:
 	check(run.in_gate == 25 and run.money == purse + 5, "Service Fee takes 5 back out of the gate")
 	run.buy("bill", Vector2i(0, 0)); purse = run.money
 	sim = begin(run, 1); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.is_empty() and run.money > purse, "a full gate sends him up, and your traps sell back")
+	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.size() == 1 and run.placed_at(Vector2i(0, 0)) == 0 and run.money == purse + sim.earned(), "a full gate sends him up, and your traps go with him")
 	check(run.kept == sim.coins / 2 and run.coins() == Defs.coins_for(run.attempt) + 10 + run.kept, "he keeps what he had left, for his first go upstairs")
 	check(not run.result.letter.is_empty() and Records.letters.size() == 1, "and his letter's waiting for him on the other side")
+	run.sell(0)
 	sim = begin(run, 1); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
 	check(not run.result.letter.is_empty() and Records.letters.size() == 2, "and there's another behind the next one")
 	run.floor_no = 1; run.dept = 1; run._open_floor()
@@ -288,7 +406,7 @@ func attempts() -> void:
 			else: sim.coins = 3; sim.run_to_end()
 			run.finish_attempt(sim); run.in_gate = mini(run.in_gate, 20)
 			said.append(Story.hint(run))
-		check(said[0].contains("15 seconds") and said[2].begins_with("The clock only runs") and said.filter(func(x): return x != "").all(func(x): return said.count(x) == 1), "one new thing at a time, and nothing twice (%s)" % [said])
+		check(said[0].contains("15 seconds") and said[2].begins_with("Every attempt you get four") and said[3].begins_with("The clock only runs") and said.filter(func(x): return x != "").all(func(x): return said.count(x) == 1), "one new thing at a time, and nothing twice (%s)" % [said])
 	Records.clear()
 	for i in 60:
 		run = RunState.new(i); run.attempt = 2
@@ -314,7 +432,7 @@ func attempts() -> void:
 
 	# Why he takes what he takes, in the order he decides it.
 	var bills := [at("bill", 0, 0), at("bill", 1, 0)]
-	check(PowerUps.why(["raise", "strike", "shoes"], "strike", bills) == "It's the rarest of the three." and PowerUps.why(["raise", "reflexes", "shoes"], "reflexes", bills) == "It helps him against your Surprise Bills." and PowerUps.why(["raise", "reflexes", "shoes"], "raise", []) == "He liked the look of it.", "he can say why he took it")
+	check(PowerUps.why(["raise", "strike", "shoes"], "strike", bills) == "It's the rarest of the three." and PowerUps.why(["raise", "reflexes", "shoes"], "reflexes", bills) == "He can dodge more of your Surprise Bills." and PowerUps.why(["raise", "insurance", "strike"], "insurance", bills) == "It pays for your Surprise Bills." and PowerUps.why(["raise", "reflexes", "shoes"], "raise", []) == "He liked the look of it.", "he can say why he took it")
 
 	# Staff Discount, and never the same note twice running.
 	run = RunState.new(4); run.money = 5000
@@ -323,7 +441,7 @@ func attempts() -> void:
 	while run.layout.size() > 0: run.sell(0)
 	check(run.money == 5000, "Staff Discount never costs you anything on what you've already bought (%d)" % run.money)
 	run.buy("bill", Vector2i(3, 0))
-	check(run.price("bill") == Defs.TOOLS.bill.price + 4, "and the price goes up more slowly")
+	check(run.price("bill") == Defs.TOOLS.bill.price + Defs.STAKES[0].step - 6, "and the price goes up more slowly")
 	for i in 40:
 		run.deal(); var turned_down := run.hand.slice(1); run.take(run.hand[0])
 		if run.yours.size() < 8: check(run.deal().all(func(id): return not turned_down.has(id)), "a note you turned down doesn't come straight back")
@@ -344,7 +462,7 @@ func attempts() -> void:
 	sim = begin(run, 9); sim.coins = 60
 	fleece(sim)
 	run.finish_attempt(sim)
-	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Shrinkflation makes the gate bigger when he doesn't get through")
+	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Inflation makes the paywall bigger when he doesn't get through")
 	var waited := play([at("paperwork", 1, 0), at("paperwork", 3, 0), at("subscription", 4, 0)], 30, 5, {"red_tape": 2, "important": 1})
 	check(waited.t > 40.0 and absf(waited.clock - (waited.t + waited.t - Defs.WAITING) / Defs.YEAR) < 0.01, "Your Call Is Important runs the clock twice as fast after half a minute")
 
@@ -420,7 +538,7 @@ func attempts() -> void:
 	# Stopping and carrying on.
 	Records.path = "user://test_records.cfg"
 	run = RunState.new(8)
-	run.buy("bill", Vector2i(1, 0)); run.take("sticky"); run.take("raise"); run.take("lock"); run.lock_door(Vector2i(0, 1))
+	run.restock(); run.buy_stock(1, Vector2i(1, 0)); run.take("sticky"); run.take("raise"); run.take("lock"); run.lock_door(Vector2i(0, 1))
 	sim = begin(run, 2); sim.coins = 30; sim.run_to_end(); run.finish_attempt(sim)
 	var back := RunState.saved()
 	check(back != null and back.pending_draw and back.age() == run.age() and back.part == run.part and run.part > 0.0 and back.money == run.money and back.layout == run.layout and back.yours == run.yours
@@ -444,7 +562,7 @@ func attempts() -> void:
 	back = RunState.saved()
 	check(back != null and back.walking.get("seed") == 77, "if the file's damaged you get the one before it")
 	run.save(); run.save()
-	for change in [["in_gate", null], ["part", 1.5], ["yours", {"horse": 1}], ["layout", [{"kind": "horse", "room": 0, "slot": 0}]], ["dept", 9], ["money", "lots"]]:
+	for change in [["in_gate", null], ["part", 1.5], ["yours", {"horse": 1}], ["layout", [{"kind": "horse", "room": 0, "slot": 0}]], ["stock", [{"n": 1400, "sold": false}]], ["dept", 9], ["money", "lots"]]:
 		run.save()
 		var old := ConfigFile.new()
 		old.load(RunState._saved_path()); old.set_value("run", change[0], change[1]); old.save(RunState._saved_path())
@@ -546,8 +664,11 @@ func any_run() -> void:
 		Records.letters = []; Records.mine = []
 		var run := RunState.new(n)
 		if n % 2: run.years = 34
+		if n % 3 == 0: run.money = 1500
 		while not run.won() and not run.lost() and run.attempt < 90:
-			for i in rng.randi_range(0, 14): run.buy(Defs.TOOL_ORDER[rng.randi_range(0, 4)], Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
+			run.restock()
+			for i in rng.randi_range(0, 9): run.buy_stock(rng.randi_range(0, 3), Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
+			for k in 6 if n % 3 == 0 else 1: if rng.randf() < 0.5 and run.rerun(): for i in 4: run.buy_stock(i, Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
 			if run.layout.size() > 0 and rng.randf() < 0.3: run.sell(rng.randi_range(0, run.layout.size() - 1))
 			var was := [run.age(), run.money, run.floor_no]
 			var rent: int = Defs.BRANCH_RENT * run.layout.size() * run.yours.get("branch", 0)
@@ -588,9 +709,15 @@ func press(p: Vector2) -> void:
 
 func middle(c: Control) -> Vector2: return c.get_global_rect().get_center()
 
+## Waits for the generator, clicking through it.
+func numbers(g: Node) -> void:
+	for i in 5: await process_frame
+	while g.panels.gen.running or g.panels.gen.waiting: await press(Vector2(640, 366))
+
 func controls() -> void:
 	root.size = Vector2i(2560, 1440)      # the Mac's screen density
 	var g: Node = load("res://scenes/main.tscn").instantiate()
+	var ticket := func(i: int) -> Vector2: return g.panels.gen.ticket_rect(i).get_center()
 	root.add_child(g)
 	for i in 4: await process_frame
 	check(g.phase == g.Phase.TITLE and g.front.visible, "the game opens on the title page")
@@ -599,31 +726,52 @@ func controls() -> void:
 	check(g.phase == g.Phase.BUILD and not g.front.visible, "New run starts a run")
 	check(g.panels.play_btn.visible and g.panels.play_btn.line == "48 years to go", "there's one button to let him in, and it says how long you've got to keep him")
 	g._rng.seed = 4
+	check(g.panels.gen.running and g.run.stock.size() == Defs.HAND, "the numbers come up by themselves")
+	await press(middle(g.panels.play_btn))
+	check(g.phase == g.Phase.BUILD, "and nothing else can be pressed till they have")
+	await numbers(g)
+	check(not g.panels.gen.running and g.panels.gen._at == 1.0, "a click skips to the end of it")
 	g.run.money = 9000
 	for r in 9:
 		for s in g.run.plan.slots[r]:
 			check(g.view.slot_at(g.view.slot_point(r, s)) == Vector2i(r, s), "pointing at a slot finds it")
-			click(middle(g.panels.cards[1]), true); await process_frame
+			g.run.stock[1].sold = false
+			click(ticket.call(1), true); await process_frame
 			click(g.view.slot_point(r, s), false); await process_frame
 			check(g.run.placed_at(Vector2i(r, s)) >= 0, "a trap can be dragged into room %d, slot %d" % [r, s])
 	g.new_run()
 	for i in 50: await process_frame
+	await numbers(g)
 	var slot := func(r: int, s: int) -> Vector2: return g.view.slot_point(r, s)
 	var purse: int = g.run.money
-	await press(middle(g.panels.cards[0]))
-	check(g.view.ghost == "subscription", "clicking a shop line picks it up")
+	await press(ticket.call(0))
+	check(g.view.ghost == "subscription", "clicking a number picks its trap up")
 	await press(slot.call(0, 0))
 	check(g.run.layout.size() == 1 and g.view.ghost == "" and g.run.money == purse - Defs.TOOLS.subscription.price, "a second click places it and charges you")
-	click(middle(g.panels.cards[1]), true); await process_frame
+	var spent: int = Defs.TOOLS.subscription.price
+	click(ticket.call(1), true); await process_frame
 	click(slot.call(0, 0), false); await process_frame
-	check(g.run.layout.size() == 1 and g.run.layout[0].kind == "bill" and g.run.money == purse - Defs.TOOLS.bill.price, "dropping on a full slot sells the old trap")
+	check(g.run.layout.size() == 1 and g.run.layout[0].kind == "subscription" and g.run.money == purse - spent and not g.run.stock[1].sold, "you can't lose a trap by dropping another on it")
+	click(slot.call(0, 0), true); await process_frame
+	check(g.selling_for() == spent and g.run.layout.size() == 1, "picking one up doesn't sell it")
+	click(Vector2(900, 60), false); await process_frame
+	check(g.run.layout.size() == 1 and g.run.layout[0].room == 0 and g.view.ghost == "" and g.view.lifted == -1, "let go of it anywhere else and it's back where it was")
 	click(slot.call(0, 0), true); await process_frame
 	click(slot.call(4, 2), false); await process_frame
-	check(g.run.layout.size() == 1 and g.run.layout[0].room == 4 and g.run.money == purse - Defs.TOOLS.bill.price, "moving a trap is free")
+	check(g.run.layout.size() == 1 and g.run.layout[0].room == 4 and g.run.money == purse - spent, "moving a trap is free")
+	click(slot.call(4, 2), true); await process_frame
+	click(g.panels.gen.key_rect().get_center(), false); await process_frame
+	check(g.run.layout.is_empty() and g.run.money == purse and not g.run.stock[0].sold, "drop it on the generator and it's sold")
+	await press(ticket.call(0)); await press(slot.call(4, 2))
 	click(slot.call(4, 2), true, MOUSE_BUTTON_RIGHT); await process_frame
 	check(g.run.layout.is_empty() and g.run.money == purse, "right-click sells a trap")
+	var came: Array = g.run.stock.map(func(s): return s.n)
+	await press(g.panels.gen.key_rect().get_center())
+	check(g.panels.gen.running and g.run.money == purse - Defs.RERUN_COST and g.run.stock.map(func(s): return s.n) != came, "the key runs it again, for money")
+	await numbers(g)
+	g.run.stock = Defs.FIRST_HAND.map(func(n): return {"n": n, "sold": false})
 	g.run.money = 5
-	click(middle(g.panels.cards[1]), true); await process_frame
+	click(ticket.call(1), true); await process_frame
 	click(slot.call(0, 0), false); await process_frame
 	check(g.run.layout.is_empty() and g.run.money == 5, "you can't buy what you can't afford")
 	g.run.money = purse
@@ -634,7 +782,7 @@ func controls() -> void:
 	# The practice runs come back from their own thread and mark the floor. An empty one has none.
 	for i in 90: await process_frame
 	check(g.run.layout.is_empty() and g.view._marks.is_empty() and g.panels.men.open == 0.0, "there are no practice runs on an empty floor")
-	click(middle(g.panels.cards[1]), true); await process_frame
+	click(ticket.call(1), true); await process_frame
 	click(slot.call(4, 0), false); await process_frame
 	for i in 400:
 		await process_frame
@@ -642,6 +790,26 @@ func controls() -> void:
 		if g.view._marks.size() == Ghosts.COUNT: break
 	check(g.view._marks.size() == Ghosts.COUNT, "ten practice runs mark the floor")
 	check(g.panels.men._men.all(func(m): return m.end != ""), "and the ten men stand on their line to show how far he gets")
+
+	# You can have a go at your own floor, and it's as if you hadn't.
+	var as_it_was := [g.run.money, g.run.attempt, g.run.years, g.run.part, g.run.in_gate, g.run.layout.duplicate(true), g.run.stock.duplicate(true)]
+	await press(middle(g.panels.walk_btn))
+	check(g.phase == g.Phase.WATCH and g.sim.brain is PlayerBrain and not g.panels.speed_btns[1].visible, "you can walk it yourself")
+	for i in 60: await process_frame
+	check(g.sim.x == 24.0, "he doesn't move till you do")
+	hold(KEY_RIGHT, true)
+	await until(func(): return g.sim.looking() and g.sim.look_t > FloorPlan.LOOK_TIME + 0.5)
+	check(g.sim.next_cell == -1, "and he waits at a fork for you to say")
+	hold(KEY_DOWN, true)
+	await until(func(): return g.sim.next_cell >= 0)
+	check(g.view.door_point(Vector2i(0, g.sim.next_cell)).y > g.view.door_point(Vector2i(0, 1 if g.sim.next_cell == 3 else 3)).y, "down is the lower door")
+	hold(KEY_DOWN, false)
+	hold(KEY_SPACE, true); await process_frame; await process_frame; hold(KEY_SPACE, false)
+	check(g.sim.cooldowns.dash > 0.0 and not g.paused, "Space is a Dash")
+	g.sim.coins = 1; g.sim.hours = 2; g.sim.may_card = false; g.sim._fee(1)
+	hold(KEY_RIGHT, false)
+	await until(func(): return g.phase == g.Phase.BUILD)
+	check(as_it_was == [g.run.money, g.run.attempt, g.run.years, g.run.part, g.run.in_gate, g.run.layout, g.run.stock] and g.said.contains("None of that counted") and not g.panels.gen.running, "and then everything's where you left it")
 
 	# Escape opens the pause menu and closes it again.
 	key(KEY_ESCAPE); await process_frame
@@ -687,6 +855,8 @@ func controls() -> void:
 
 	for i in 90: await process_frame
 
+	await numbers(g)
+
 	# Specimens: the book opens from the pause menu, the pages turn, and Escape puts it away again.
 	key(KEY_ESCAPE)
 	await until(func(): return g.front.visible and g.front._drop <= 0.0)
@@ -719,6 +889,7 @@ func controls() -> void:
 	g.run.layout.clear()
 	g.run.in_gate = g.run.toll() - 10
 	var post: Dictionary = g.run.letter()
+	await numbers(g)
 	g._changed()
 	g.press_play()
 	await until_report(g)
@@ -759,7 +930,7 @@ func controls() -> void:
 		else:
 			g.run.floor_no = 4
 			g.run.in_gate = g.run.toll() - 8
-		g._open_floor(); g._to_build(); g.press_play()
+		g._open_floor(); g._to_build(); await numbers(g); g.press_play()
 		await until_report(g)
 		await press(middle(g.panels.next_btn))
 		if ending == "out":
@@ -777,6 +948,24 @@ func controls() -> void:
 		await press(g.press.note_rect(0).get_center())
 		await until(func(): return not g.press.visible)
 		check(g.phase == g.Phase.BUILD and g.run.yours.size() == 1 and g.run.theirs.is_empty(), "with one note for you and nothing for him")
+	# A run from his side.
+	g.to_title()
+	await until(func(): return g.front._items.size() > 1)
+	Records.told = []
+	await press(middle(g.front._items[1]))
+	await until(func(): return not g.front.visible)
+	check(g.run.staged and g.phase == g.Phase.BUILD and g.run.layout.size() > 0 and not g.panels.gen.visible and not g.panels.walk_btn.visible, "Play as him: the Company's already set the floor up")
+	await press(middle(g.panels.play_btn))
+	check(g.phase == g.Phase.WATCH and g.sim.brain is PlayerBrain, "and it's you who goes in")
+	g.sim.coins = 1; g.sim.hours = 2; g.sim.may_card = false; g.sim._fee(1)
+	await until_report(g)
+	await press(middle(g.panels.next_btn))
+	check(g.phase == g.Phase.DRAFT and g.press.his_turn(), "then you see what you've been given")
+	await until(func(): return g.press._open_hand)
+	var kept: String = g.press._his[2].id
+	await press(g.press.his_rect(g.press._his[2]).get_center())
+	await until(func(): return g.phase == g.Phase.BUILD)
+	check(g.run.theirs == {kept: 1} and g.run.yours.size() >= 1 and g.said.contains("The Company printed itself"), "you keep the one you click, and the Company tells you what it took")
 	g.practice.stop()
 	g.queue_free()
 	for i in 3: await process_frame
@@ -792,6 +981,14 @@ func key(code: int) -> void:
 	var e := InputEventKey.new()
 	e.keycode = code
 	e.pressed = true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func hold(code: int, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
 
@@ -815,6 +1012,7 @@ func _init() -> void:
 	await process_frame
 	var only := OS.get_cmdline_user_args()      # `-- rules` or `-- controls` runs one part
 	if only.is_empty() or only.has("rules"): rules(); forks(); whole_run(); attempts(); any_run()
+	if only.is_empty() or only.has("loot"): loot()
 	if only.is_empty() or only.has("powers"): power_ups()
 	if only.is_empty() or only.has("controls"): await controls()
 	print("%d checks, %d failed" % [ran, failed])

@@ -29,7 +29,11 @@ var _heart := 0.0
 var _after := 0.0
 var _press_at := Vector2.ZERO
 var _mouse := Vector2.ZERO
-var _lifted := false              # what you're carrying came off the floor, so it's sold already
+var carried_stock := -1           # which of today's numbers you're carrying
+var carried_from := -1            # or which trap you've picked up off the floor. It's still there until you put it down
+var foe: Foe                  # who plays the Company while you're him
+var said := ""                    # something the build screen has to tell you before its usual hint
+var _trial := false               # you're walking your own floor, and none of it counts
 var _their_pick := ""
 var _said := {}
 var _said_at := 0.0
@@ -59,8 +63,10 @@ func _ready() -> void:
 	landing.sent.connect(_sent)
 	front.game = self
 	ui.add_child(front)
-	panels.pick_started.connect(_pick)
+	panels.gen.picked.connect(_pick)
+	panels.gen.again.connect(_run_again)
 	panels.let_in.connect(func(): press_play())
+	panels.walk_it.connect(walk_it)
 	panels.next_pressed.connect(next)
 	panels.speed_chosen.connect(_set_speed)
 	press.picked.connect(_drafted)
@@ -84,6 +90,18 @@ func new_run() -> void:
 	run = RunState.new()
 	_begin()
 
+## A whole run from his side, against the same machine that plays the balance check. Nothing in it is written down.
+func play_as_him() -> void:
+	run = RunState.new()
+	run.staged = true
+	run.end_age = Defs.END_AGE
+	foe = Foe.new(randi(), 2)
+	if not run.opening_draw().is_empty(): foe.take_best(run)
+	_begin()
+
+## Whether it's you at the keyboard rather than him.
+func playing_him() -> bool: return run.staged or _trial
+
 ## The run that was left last time, picked up where it stopped.
 func carry_on() -> void:
 	var left := RunState.saved()
@@ -99,8 +117,8 @@ func _begin() -> void:
 	_to_build()
 	if not run.walking.is_empty(): press_play(run.walking.seed)      # he was on his way when you left. It goes just the same
 	elif run.pending_draw: _to_press()
-	elif run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _at_the_sign()
-	elif run.attempt == 1 and run.yours.is_empty() and (run.presses == 0 or run.dealt): _first_draw()
+	elif run.at_sign: _at_the_sign()
+	elif run.attempt == 1 and not run.staged and run.yours.is_empty() and (run.presses == 0 or run.dealt): _first_draw()
 
 ## From the second run on, the press has something for you before he's even arrived.
 func _first_draw() -> void:
@@ -131,6 +149,7 @@ func _open_floor() -> void:
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
 	view.watchers.sound = func(what: String): if phase == Phase.WATCH and not sim.over: sound.play(what, -8.0)
 	view.on_reach = func(): sound.play("tongs", -8.0)
+	view.on_flip = func(): if phase == Phase.WATCH: sound.play("channel", -15.0)
 	view.on_all_at_once = func():
 		sound.play("epic", -2.0)
 		jolt(0.6)
@@ -158,13 +177,21 @@ func _fit_window() -> void:
 func _to_build() -> void:
 	phase = Phase.BUILD
 	sim = null
+	_trial = false
+	_let_go()
+	if run.staged:
+		foe.set_up(run)
+		said = Story.as_him(run, _printed)
+		_printed = ""
+	elif run.restock(): panels.gen.waiting = true
+	else: panels.gen.rest()
 	view.layout = run.layout
 	view.start_coins = run.coins()
 	view.yours = run.yours
 	view.gate_total = run.toll()
 	view.gate_paid = run.in_gate
 	view.age = run.age()
-	view.hang(not run.letter().is_empty())
+	view.hang(not run.letter().is_empty() and not run.staged)
 	view.reset(null)
 	panels.portrait.years = run.age()
 	panels.portrait.maybe = 0.0
@@ -179,42 +206,78 @@ func _to_build() -> void:
 
 ## Something on the floor moved, so the odds did too.
 func _changed() -> void:
+	said = said if run.staged else ""
 	_rehearse()
 	run.save()                                     # there's nothing you can do in here that closing the window loses
 
 ## Ten goes at the floor as it stands. An empty one has nothing to tell you.
 func _rehearse() -> void:
 	practice.start(run)
-	if not run.layout.is_empty(): return
+	if not run.layout.is_empty() and not run.staged: return
 	practice.stop()
 	view.clear_marks()
 	panels.men.leave()
 
 var practice := Practice.new()
 
-func _pick(kind: String) -> void:
-	if run.money < run.price(kind): return
-	view.ghost = kind
-	_lifted = false
+## Takes one of today's numbers off the generator.
+func _pick(i: int) -> void:
+	view.ghost = Defs.kind_of(run.stock[i].n)
+	carried_stock = i
+	said = ""
 	_press_at = _mouse
 	sound.play("note_slide", -6.0)
 
-func _drop(p: Vector2) -> void: _put_down(NOWHERE if _over_panel(p) else view.slot_at(p))
+## Pays for four new ones.
+func _run_again() -> void:
+	if not run.rerun(): return
+	sound.play("till", -4.0)
+	panels.gen.start()
+	run.save()
 
-## Puts down whatever you're carrying. Off the floor and into nobody's hands is a sale.
-func _put_down(slot := NOWHERE) -> void:
-	var kind := view.ghost
+## What you'd get for the trap in your hand, or -1 if it isn't yours to sell yet.
+func selling_for() -> int: return run.layout[carried_from].paid if carried_from >= 0 else -1
+
+## The trap you're pointing at or carrying, as [kind, grade], or nothing.
+func pointing_at() -> Array:
+	if carried_from >= 0: return [run.layout[carried_from].kind, run.layout[carried_from].grade]
+	var i: int = carried_stock if carried_stock >= 0 else panels.gen._hot
+	if i >= 0: return [Defs.kind_of(run.stock[i].n), Defs.grade_of(run.stock[i].n)]
+	i = -1 if _over_panel(_mouse) or panels.gen.running else run.placed_at(view.hover)
+	return [run.layout[i].kind, run.layout[i].grade] if i >= 0 else []
+
+## Puts down whatever you're carrying. On the generator that sells it, if it's yours. Anywhere it can't go, it goes back.
+func _drop(p: Vector2) -> void:
+	var slot := NOWHERE if _over_panel(p) else view.slot_at(p)
+	var from := carried_from
+	var number := carried_stock
+	_let_go()
+	if from >= 0:
+		if Panels.Gen.HOME.has_point(p): _sell(from)
+		elif slot.x >= 0:
+			run.move(from, slot)
+			sound.play("place", -2.0)
+			_changed()
+		else: sound.play("note_slide", -8.0)
+	elif slot.x >= 0:
+		sound.play("place" if run.placed_at(slot) < 0 and run.buy_stock(number, slot) else "strike_broken", -2.0)
+		_changed()
+
+func _let_go() -> void:
 	view.ghost = ""
-	if slot.x >= 0: sound.play("place" if run.buy(kind, slot) else "strike_broken", -2.0)
-	elif _lifted: sound.play("till", -4.0)
-	else: return
-	_lifted = false
+	view.lifted = -1
+	carried_stock = -1
+	carried_from = -1
+
+func _sell(i: int) -> void:
+	run.sell(i)
+	sound.play("till", -4.0)
 	_changed()
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouse: _mouse = e.position
 	if e is InputEventKey and e.pressed and not e.echo: _key(e.keycode)
-	if phase != Phase.BUILD or front.visible: return
+	if phase != Phase.BUILD or front.visible or run.staged or panels.gen.running or panels.gen.waiting: return
 	if e is InputEventMouse:
 		view.hover = view.slot_at(e.position)
 		view.locking = run.locks_left > 0 and view.ghost == ""
@@ -234,25 +297,22 @@ func _input(e: InputEvent) -> void:
 				if not _over_panel(e.position): get_viewport().set_input_as_handled()
 				_drop(e.position)
 			elif i >= 0 and not _over_panel(e.position):
-				var kind: String = run.layout[i].kind
-				run.sell(i)
-				_lifted = true
-				view.ghost = kind
+				carried_from = i
+				view.lifted = i
+				view.ghost = run.layout[i].kind
+				said = ""
 				_press_at = e.position
 				sound.play("note_slide", -6.0)
 		elif e.button_index == MOUSE_BUTTON_LEFT and view.ghost != "":
 			if e.position.distance_to(_press_at) > 12.0: _drop(e.position)
 		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
-			if view.ghost != "": _put_down()
-			else:
+			if view.ghost != "": _let_go()
+			elif not _over_panel(e.position):
 				var j := run.placed_at(view.slot_at(e.position))
-				if j >= 0:
-					run.sell(j)
-					sound.play("till", -4.0)
-					_changed()
+				if j >= 0: _sell(j)
 
 func _over_panel(p: Vector2) -> bool:
-	return Rect2(16, 460, 260, 242).has_point(p) or Panels.COLUMN.has_point(p) or Panels.PLAY.has_point(p)
+	return Panels.Gen.HOME.has_point(p) or Panels.COLUMN.has_point(p) or Panels.PLAY.has_point(p) or panels.walk_btn.visible and panels.walk_btn.get_rect().has_point(p)
 
 func _key(code: int) -> void:
 	if code == KEY_M: sound.toggle_mute()
@@ -260,9 +320,13 @@ func _key(code: int) -> void:
 		if letter.visible and letter.alone: letter.shut()
 		elif front.visible: front.back()
 		else:
-			if view.ghost != "": _put_down()
+			_let_go()
 			front.show_pause()
 	if front.visible: return
+	if phase == Phase.BUILD and panels.gen.running and code in [KEY_SPACE, KEY_ENTER]: panels.gen.skip()
+	if phase == Phase.WATCH and playing_him():
+		if YOUR_KEYS.has(code): _you.ask(YOUR_KEYS[code])
+		return
 	match code:
 		KEY_SPACE:
 			if phase == Phase.WATCH: _set_speed(0)
@@ -272,18 +336,46 @@ func _key(code: int) -> void:
 		KEY_2: _set_speed(2)
 		KEY_4: _set_speed(4)
 
+# --- Being him --------------------------------------------------------------
+
+const Foe := preload("res://scripts/sim/manager.gd")
+const You := preload("res://scripts/view/player_brain.gd")
+const YOUR_KEYS := {KEY_SPACE: "dash", KEY_SHIFT: "dash", KEY_Q: "hustle", KEY_E: "strike"}
+var _you: You
+var _printed := ""                # what the Company has just printed itself
+
+## Has a go at your own floor, as him. It's the same walk with the same rules, and none of it counts.
+func walk_it() -> void:
+	if phase != Phase.BUILD or panels.gen.running: return
+	_trial = true
+	press_play()
+
+## What you're holding down. Any of the three ways on will walk him to the next door, and at a fork the up or down one picks it.
+func _hands() -> void:
+	var held := func(keys: Array) -> bool: return keys.any(func(k): return Input.is_physical_key_pressed(k))
+	var up: bool = held.call([KEY_UP, KEY_W])
+	var down: bool = held.call([KEY_DOWN, KEY_S])
+	_you.up_down = int(down) - int(up)
+	_you.dir = -1 if held.call([KEY_LEFT, KEY_A]) else int(up or down or held.call([KEY_RIGHT, KEY_D]))
+
 # --- Watching ---------------------------------------------------------------
 
 func press_play(with_seed := _rng.randi()) -> void:
-	if phase != Phase.BUILD: return
+	if phase != Phase.BUILD or panels.gen.running: return
 	practice.stop()
 	view.clear_marks()
-	view.ghost = ""
+	_let_go()
+	said = ""
 	view.locking = false
 	phase = Phase.WATCH
-	sim = run.start_attempt(with_seed)
+	sim = run.practice(with_seed) if _trial else run.start_attempt(with_seed)
+	if playing_him():
+		_you = You.new()
+		_you.screen_y = func(from: int, to: int) -> float: return view.door_point(Vector2i(from, to)).y
+		sim.brain = _you
+		speed = 1
 	view.reset(sim)
-	view.hang(not run.letter().is_empty())
+	view.hang(not run.letter().is_empty() and not playing_him())
 	panels.men.start()
 	panels.clock.start(sim)
 	paused = false
@@ -324,6 +416,7 @@ func _process(delta: float) -> void:
 	var d := danger()
 	var held_up := paused or front.visible and phase != Phase.TITLE
 	if phase == Phase.WATCH and not held_up:
+		if playing_him(): _hands()
 		_slow = lerpf(_slow, lerpf(1.0, 0.45, d), minf(1.0, dt * 6.0))
 		_freeze -= dt
 		if _freeze <= 0.0: sim_dt = dt * speed * _slow
@@ -333,7 +426,7 @@ func _process(delta: float) -> void:
 			sim.step()
 			for e in sim.events: _on_event(e)
 			sim.events.clear()
-			if _stirred: panels.men.stir()
+			if _stirred and not playing_him(): panels.men.stir()
 			_stirred = false
 		panels.portrait.maybe = sim.clock
 		_score(d)
@@ -346,7 +439,9 @@ func _process(delta: float) -> void:
 		if sim.over:
 			_after += dt
 			sim_dt = dt
-			if _after > {"through": 2.8, "old": 4.6}.get(sim.end, 2.0): _report()
+			if _after > {"through": 2.8, "old": 4.6}.get(sim.end, 2.0):
+				if _trial: _tried()
+				else: _report()
 	elif phase != Phase.BUILD: sim_dt = dt
 	if phase == Phase.BUILD:
 		practice.advance(dt, view, sound, panels.men)
@@ -380,7 +475,7 @@ func _on_event(e: Dictionary) -> void:
 			panels.portrait.hurt = 1.0
 			sound.coin(view.chain)
 			if e.n >= 4: sound.coin(view.chain + 2)
-			if e.kind == "collector": sound.play("zap", -12.0)
+			if e.kind == "collector": sound.play("nag", -10.0)
 			jolt(0.25)
 			if Defs.TOOLS.has(e.kind) and sim.t - _said_at > 5.0: _say(e.kind)
 		"windup":
@@ -401,15 +496,14 @@ func _on_event(e: Dictionary) -> void:
 		"insure":
 			sound.play("umbrella", -6.0)
 			panels.used["insurance"] = 1.0
-			view.say("Insured", Look.INK, 22)
 		"covered":
 			view.flash(e.tool)
-			view.say("Covered", Look.INK, 18)
-			sound.play("umbrella", -18.0, 1.6)
+			view.say("Insurance paid %d" % e.n, Look.INK, 22)
+			sound.play("umbrella", -8.0, 1.4)
 		"insurance_broken":
 			view.shield_break()
 			sound.play("shatter", -4.0)
-			view.say("Over the limit", Look.INK, 24)
+			view.say("Not covered", Look.INK, 24)
 		"hustle":
 			sound.play("hustle", -4.0)
 			panels.used["hustle"] = 1.0
@@ -424,10 +518,11 @@ func _on_event(e: Dictionary) -> void:
 			sound.play("strike", -6.0)
 			panels.used["strike"] = 1.0
 			view.say("Walkout" if sim.has("walkout") > 0 else "Strike", Look.INK, 24)
-		"strike_broken":
-			sound.play("strike_broken", -4.0)
-			view.say("Strike broken", Look.INK, 24)
-		"collector_wakes": sound.play("wake", -12.0)
+		"collector_wakes": sound.play("phone", -9.0)
+		"sit":
+			sound.play("sit", -6.0)
+			if sim.t - _said_at > 4.0: _say("paperwork")
+		"signed": sound.play("signed", -5.0)
 		"perk":
 			var info := PowerUps.info(e.id)
 			panels.used[e.id] = 1.0
@@ -442,8 +537,7 @@ func _on_event(e: Dictionary) -> void:
 		"room":
 			for tool in sim.tools:
 				if tool.room != e.cell or tool.off > 0.0: continue
-				if tool.kind == "paperwork": sound.play("paper", -4.0)
-				if tool.kind in ["paperwork", "loan"] and sim.t - _said_at > 5.0: _say(tool.kind)
+				if tool.kind == "loan" and sim.t - _said_at > 5.0: _say("loan")
 		"look": if e.options.size() > 1: sound.play("look")
 		"choose":
 			view.chose(e.cell)
@@ -512,6 +606,13 @@ func _on_event(e: Dictionary) -> void:
 
 # --- After the attempt ------------------------------------------------------
 
+## You've walked your own floor. It's as you left it.
+func _tried() -> void:
+	var how := Story.walked(sim)
+	_open_floor()
+	_to_build()
+	said = how
+
 func _report() -> void:
 	phase = Phase.REPORT
 	run.finish_attempt(sim)
@@ -535,8 +636,8 @@ func next_word() -> String:
 	if phase != Phase.REPORT or run.result.is_empty(): return ""
 	if not run.result.letter.is_empty(): return Story.UI.next_letter
 	if run.lost() or run.won(): return Story.UI.finish
-	if not sim.escaped: return Story.UI.next_draw
-	return Story.UI.upstairs if run.next_depts().size() > 1 else Story.UI.next_floor % run.here().name
+	if not sim.escaped: return Story.UI.next_gift if run.staged else Story.UI.next_draw
+	return Story.UI.upstairs if run.next_depts().size() > 1 and not run.staged else Story.UI.next_floor % run.here().name
 
 ## The report's button: his letter, the next floor, the press, or the ending.
 func next() -> void:
@@ -570,8 +671,10 @@ func _move_on() -> void:
 
 func _upstairs() -> void:
 	if run.next_depts().size() > 1:
-		_at_the_sign()
-		return
+		if not run.staged:
+			_at_the_sign()
+			return
+		run.send_to(run.next_depts()[randi() % 2])      # it's the Company that points the sign
 	_open_floor()
 	_to_build()
 	sound.play("door")
@@ -596,16 +699,27 @@ func _to_press() -> void:
 	phase = Phase.DRAFT
 	sound.scene("draft")
 	var his := run.deal_theirs()
+	if run.staged:
+		_their_pick = ""
+		press.start(his.cards, "", [] as Array[String])
+		return
 	_their_pick = his.pick
 	press.start(his.cards, his.pick, run.deal())
 
 ## `id` is "" if you ruined all three.
 func _drafted(id: String) -> void:
+	if run.staged:
+		run.take(id)
+		var had := run.yours.duplicate()
+		foe.draft(run)
+		for x in run.yours: if run.yours[x] != had.get(x, 0): _printed = x
+		_to_build()
+		return
 	if _their_pick != "": run.take(_their_pick)
 	if id != "": run.take(id)
 	else: run.leave_press()
 	# If there's a new floor to pick he's off up the stairs, even if you left the run here and came back to it.
-	if run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _upstairs()
+	if run.at_sign: _upstairs()
 	else: _to_build()
 
 func _end() -> void:

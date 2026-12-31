@@ -46,8 +46,10 @@ var toll := 60                   # what this gate wants in total
 var paid := 0                    # what is in it, counting earlier attempts
 var paid_before := 0
 var asked_again := false         # Terms Have Changed works once per floor
-var slowed := false
-var slow := 1.0                  # their speed inside Paperwork
+var slowed := false              # something has him going slowly, or not at all, so he can't Dash
+var slow := 1.0                  # his speed on a Wet Floor
+var at_desk := -1                # the Paperwork he's sitting down to, by id
+var sat := 0.0                   # and how long he's been there
 var doors: Array[float] = []     # 0 = shut, 1 = open
 var sticks: Array[float] = []    # how badly each door jams today: 1 is normal, 2 takes twice as long
 var luck := RandomNumberGenerator.new()      # everything that isn't up to him
@@ -55,10 +57,9 @@ var prying := false
 var paying := false
 var dash_t := 0.0
 var dash_dir := 1
-var insure_t := 0.0
+var insure_t := 0.0              # the umbrella's up. It opens as the bill comes down
 var hustle_t := 0.0
 var hustle_earned := 0
-var recent_small := 0.0
 var cooldowns := {"dash": 0.0, "insurance": 0.0, "hustle": 0.0, "strike": 0.0}
 var over := false
 var escaped := false             # the gate is full, so they climb to the next floor
@@ -77,7 +78,6 @@ var hustled := 0
 var hustles_stopped := 0
 var hustle_lost := 0             # earned mid-hustle, then taken by a Subscription
 var strike_seconds := 0.0
-var strikes_broken := 0
 var found := 0                   # coins from Adrenaline, Cash Back and the Emergency Fund
 var limited := 0                 # hits their Spending Limit stopped
 var fee_taken := 0               # coins taken by floor rules and power-ups, not by a trap
@@ -104,7 +104,7 @@ var _cash_back := 0.0
 var _funds := 0
 var _hits := {}                  # tool id -> hits in this room
 
-## layout is a list of {"kind": String, "room": int, "slot": int}
+## layout is a list of {"kind": String, "room": int, "slot": int}, and "grade" if it's better than ordinary
 func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan, your_ups := {}, their_ups := {}) -> void:
 	plan = floor_plan
 	yours = your_ups
@@ -133,6 +133,7 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"off": 0.0, "rem": 0.0, "taken": 0, "blocked": 0, "missed": 0,
 			"woke": -9, "following": false, "linger": 0.0, "drip": 0.0,
 			"power": 1.0, "near": false, "grip": 1.0, "next": 0, "final": false,
+			"grade": p.get("grade", 0), "strength": Defs.strength(p.kind, p.get("grade", 0)), "form": 0.0, "pages": 0.0, "lent": 0.0,
 		})
 	_enter()
 
@@ -156,7 +157,17 @@ func _enter() -> void:
 		if tool.near or tool.following or tool.woke >= 0 or tool.linger > 0.0 or tool.off > 0.0 or tool.state != "idle": live.append(tool)
 	# Bundle Deal: they work together wherever they can all get at him.
 	var together := tools.filter(func(q): return q.near).size()
-	for tool in live: tool.power = 1.0 + 0.2 * has("bundle") * maxi(0, together - int(tool.near))
+	for tool in live: tool.power = tool.strength * (1.0 + 0.2 * has("bundle") * maxi(0, together - int(tool.near)))
+	# Every desk in here has a form for him. So does the busiest one that can reach him from somewhere else.
+	var far := {}
+	for tool in live:
+		tool.form = 0.0
+		if tool.kind != "paperwork" or not tool.near: continue
+		tool.pages = Defs.DESK_TIME * tool.strength * tool.grip * pow(2.0, has("red_tape"))
+		if tool.room == cell: tool.form = tool.pages
+		elif far.is_empty() or tool.pages > far.pages: far = tool
+	if not far.is_empty(): far.form = far.pages
+	at_desk = -1
 
 static func moves_of(ups: Dictionary) -> Array[String]:
 	var out: Array[String] = ["dash"]
@@ -167,12 +178,22 @@ func has(id: String) -> int: return _held.get(id, 0)
 func sense() -> float: return 1.0 if has("smarts") > 0 else FloorPlan.SENSE
 
 func can(move: String) -> bool:
+	if move == "strike" and debt >= 1.0: return false      # he can't afford to
 	return moves.has(move) and cooldowns[move] <= 0.0 and dash_t <= 0.0 and hustle_t <= 0.0 and not over
 
 func looking() -> bool: return next_cell < 0 and room < Defs.ROOMS - 1 and x >= mid_x() - 0.6
 func mid_x() -> float: return Defs.room_left(room) + Defs.ROOM_W * 0.5
 
+func desk_x() -> float: return Defs.room_left(room) + Defs.ROOM_W * Defs.DESK_AT
+
+## The next form he has to fill in before he can go on, or an empty one.
+func _form() -> Dictionary:
+	if x > desk_x() + 20.0: return {}
+	for tool in live: if tool.kind == "paperwork" and tool.form > 0.0 and tool.off <= 0.0: return tool
+	return {}
+
 func stop_x() -> float:
+	if not _form().is_empty(): return desk_x()
 	if room < Defs.ROOMS - 1 and next_cell < 0: return mid_x()
 	if room < Defs.ROOMS - 1 and doors[room] < 1.0: return Defs.room_right(room) - 18.0
 	return gate_x()
@@ -255,7 +276,6 @@ func step() -> void:
 		_finish("old")
 		return
 	room_time += STEP
-	recent_small = maxf(0.0, recent_small - STEP)
 	if scratching():
 		_scratch()
 		return
@@ -276,13 +296,8 @@ func step() -> void:
 			_emit("perk", {"id": "parking"})
 			_fee(Defs.PARKING * has("parking"))
 			if over or scratching(): return
-	slowed = false
+	slowed = at_desk >= 0
 	slow = 1.0
-	for tool in live:
-		if tool.kind == "paperwork" and _active(tool):
-			slowed = true
-			slow = minf(slow, red_tape(lerpf(1.0, Defs.PAPER_SLOW, tool.grip)))
-
 	if has("wet_floor") > 0 and room > 0 and room_time < Defs.WET_TIME * has("wet_floor"):
 		slow = minf(slow, red_tape(Defs.WET_SLOW))
 		slowed = true
@@ -334,10 +349,6 @@ func _act(act: Dictionary) -> void:
 		dash_t = Defs.DASH_TIME
 		dash_dir = act.dash
 		_emit("dash", {"dir": dash_dir})
-	if act.insure and can("insurance"):
-		cooldowns.insurance = Defs.INSURE_COOLDOWN
-		insure_t = Defs.INSURE_TIME
-		_emit("insure")
 	if act.hustle and can("hustle"):
 		cooldowns.hustle = Defs.HUSTLE_COOLDOWN
 		hustle_t = Defs.HUSTLE_TIME
@@ -355,6 +366,7 @@ func _act(act: Dictionary) -> void:
 
 	insure_t = maxf(0.0, insure_t - STEP)
 
+	if dash_t <= 0.0 and hustle_t <= 0.0 and _sit_down(): return
 	if dash_t > 0.0:
 		dash_t -= STEP
 		vel = Defs.DASH_SPEED * dash_dir
@@ -371,7 +383,7 @@ func _act(act: Dictionary) -> void:
 	var limit := stop_x()
 	var floor_x := Defs.room_left(room) + 14.0 if room > 0 else 24.0
 	x = clampf(x + vel * STEP, floor_x, limit)
-	if x >= limit - 0.5 and dash_t <= 0.0 and act.dir > 0:
+	if x >= limit - 0.5 and limit != desk_x() and dash_t <= 0.0 and act.dir > 0:
 		vel = 0.0
 		if at_gate(): paying = true
 		elif next_cell < 0:
@@ -379,13 +391,30 @@ func _act(act: Dictionary) -> void:
 			if look_t == 0.0: _emit("look", {"options": options})
 			look_t += STEP
 			if look_t >= FloorPlan.LOOK_TIME:
-				next_cell = brain.choose(self, options)
-				_emit("choose", {"cell": next_cell})
+				next_cell = brain.choose(self, options)      # -1 if he's still thinking
+				if next_cell >= 0: _emit("choose", {"cell": next_cell})
 		else:
 			prying = true
 			var time := Defs.DOOR_TIME * sticks[room] / (1.0 + 0.3 * has("crowbar"))
 			doors[room] = minf(1.0, doors[room] + STEP / time * (slow if slowed else 1.0))
 			if doors[room] >= 1.0: _emit("door", {"room": room})
+
+## He's called over to the desk, and that's where he stays until it's signed. True while he's there.
+func _sit_down() -> bool:
+	var form := _form()
+	if form.is_empty() or x < desk_x() - 0.5:
+		at_desk = -1
+		return false
+	if at_desk != form.id:
+		at_desk = form.id
+		sat = 0.0
+		_emit("sit", {"tool": form.id, "far": form.room != cell})
+	sat += STEP
+	form.form -= STEP
+	if form.form <= 0.0:
+		at_desk = -1
+		_emit("signed", {"tool": form.id})
+	return true
 
 func _have_moment() -> void:
 	moment = coming
@@ -406,7 +435,7 @@ func _have_moment() -> void:
 func _hustle() -> void:
 	hustle_t -= STEP
 	for tool in live:
-		if tool.kind == "subscription" and _active(tool) and hustle_t < Defs.HUSTLE_TIME - 0.8:
+		if tool.kind == "collector" and tool.following and tool.off <= 0.0 and hustle_t < Defs.HUSTLE_TIME - 0.8:
 			hustle_t = 0.0
 			hustles_stopped += 1
 			var lost := mini(hustle_earned, coins - 1)
@@ -439,9 +468,10 @@ func _move_room() -> void:
 		cell = next_cell
 		path.append(cell)
 		_hits.clear()
+		cooldowns.insurance = 0.0
 		_enter()
 		_plan_next()
-		debt *= 1.0 + 0.25 * has("compound")
+		debt *= pow(1.0 + 0.25 * has("compound"), 1.0 / Defs.DEBT_CURVE)      # so what it adds goes up by exactly that
 		_emit("room", {"room": r, "cell": cell})
 		if rule == "badge":
 			_emit("badge", {"n": Defs.BADGE_FEE})
@@ -493,23 +523,15 @@ func _plan_next() -> void:
 	next_cell = options[0] if options.size() == 1 else -1
 
 func _run_tools() -> void:
-	var collector_near := false
-	for tool in live:
-		if tool.kind == "collector" and tool.following: collector_near = true
-
 	for tool in live:
 		if over: return
 		if tool.off > 0.0:
 			tool.off -= STEP
 			strike_seconds += STEP
-			if collector_near and tool.off < Defs.STRIKE_TIME - 1.0 and tool.off > 0.0:
-				tool.off = 0.0
-				strikes_broken += 1
-				_emit("strike_broken", {"tool": tool.id})
 			continue
 		match tool.kind:
 			"subscription":
-				if _active(tool): tool.linger = 6.0 * has("renew")
+				if _active(tool): tool.linger = INF if tool.grade >= 3 else 6.0 * has("renew")
 				else: tool.linger = maxf(0.0, tool.linger - STEP)
 				if _active(tool) or tool.linger > 0.0: _drain(tool, "t")
 			"loan":
@@ -533,7 +555,7 @@ func _add_debt(amount: float) -> void:
 
 func _run_collector(tool: Dictionary) -> void:
 	if tool.room == cell and x > Defs.START_X: tool.woke = room
-	var met: bool = tool.woke >= 0 and room <= tool.woke + 1
+	var met: bool = tool.woke >= 0 and (room <= tool.woke + 1 or tool.grade >= 3)
 	var near: bool = met or (tool.near and x > Defs.START_X)
 	if met: tool.grip = 1.0      # once he has met you he follows you at full strength
 	if near and not tool.following:
@@ -555,14 +577,13 @@ func _run_bill(tool: Dictionary) -> void:
 		if tool.t <= 0.0:
 			tool.state = "idle"
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
-			var hit: bool = tool.near and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
+			var hit: bool = tool.near and (tool.grade >= 3 or absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0)
+			if hit and tool.grade >= 3: tool.aim = x
 			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.7, has("reflexes")) - 1.2
 			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash, "n": tool.next, "final": tool.final, "from_room": tool.room, "far": tool.room != cell})
 			if hit:
 				_charge(tool, tool.next, true)
-				if has("consolidation") > 0 and not over and debt >= 1.0:
-					_emit("perk", {"id": "consolidation"})
-					_lose(tool, int(debt))
+				if has("consolidation") > 0 and not over and debt >= 1.0: _emit("perk", {"id": "consolidation"})
 				if has("cross_sell") > 0 and not over: _cross_sell(tool)
 			else:
 				tool.missed += 1
@@ -583,12 +604,15 @@ func _wind_up(tool: Dictionary, time: float) -> void:
 	tool.t = time
 	tool.slams += 1
 	tool.next = luck.randi_range(Defs.BILL_FROM, Defs.BILL_TO)
-	tool.final = luck.randf() < Defs.BILL_FINAL
+	tool.final = luck.randf() < Defs.BILL_FINAL or tool.grade >= 3
 	if tool.final: tool.next *= Defs.BILL_FINAL_TIMES
 	var lead := x + vel * time
 	if dash_t > 0.0: lead = x + vel * dash_t + Defs.WALK_SPEED * (time - dash_t)      # where the dash will leave them
 	tool.aim = clampf(lead, Defs.room_left(room) + 40.0, minf(stop_x(), Defs.room_right(room) - 14.0))
 	_emit("windup", {"tool": tool.id, "x": tool.aim, "n": tool.next, "final": tool.final})
+	if can("insurance"):
+		insure_t = time + 0.4
+		_emit("insure")
 
 func _cross_sell(from: Dictionary) -> void:
 	var any := false
@@ -600,7 +624,8 @@ func _cross_sell(from: Dictionary) -> void:
 		_charge(tool, 3.0 * has("cross_sell"), false)
 
 func _charge(tool: Dictionary, base: float, big: bool) -> void:
-	var amount: float = base * tool.power * (tool.grip if tool.near or tool.following else 1.0) * (1.0 + Defs.DEBT_BONUS * pow(debt, Defs.DEBT_CURVE))
+	var owed := owing() * (2.0 if big and has("consolidation") > 0 else 1.0)
+	var amount: float = base * tool.power * (tool.grip if tool.near or tool.following else 1.0) * (1.0 + owed)
 	if has("rock_bottom") > 0 and coins <= 20: amount *= 2.0
 	tool.rem += amount
 	var n := int(tool.rem)
@@ -618,24 +643,29 @@ func _charge(tool: Dictionary, base: float, big: bool) -> void:
 			limited += 1
 			if _hits[tool.id] == (7 if has("limit") == 1 else 4): _emit("perk", {"id": "limit"})
 			return
-	if insure_t > 0.0:
-		if big:
-			insure_t = 0.0
+	if big and has("insurance") > 0 and cooldowns.insurance <= 0.0:
+		insure_t = 0.0
+		if tool.final:
 			insurance_broken += 1
 			_emit("insurance_broken")
 		else:
+			cooldowns.insurance = 999.0      # until the next room
 			insured_coins += n
 			tool.blocked += n
 			_emit("covered", {"tool": tool.id, "n": n})
 			return
-	if not big: recent_small = minf(6.0, recent_small + n)
-	_lose(tool, n)
+	_lose(tool, n, owed / (1.0 + owed))
 
-func _lose(tool: Dictionary, amount: int) -> void:
+## How much more every charge is because of what he owes: 0.25 is a quarter more. It's what the Loan Offer's sign says.
+func owing() -> float: return Defs.DEBT_BONUS * pow(debt, Defs.DEBT_CURVE)
+
+## `lent` is how much of it is the Loan Offer's doing.
+func _lose(tool: Dictionary, amount: int, lent := 0.0) -> void:
 	var n := _spare(amount)
 	if n <= 0: return
 	coins -= n
 	tool.taken += n
+	tool.lent += n * lent
 	_emit("take", {"tool": tool.id, "kind": tool.kind, "n": n, "from_room": tool.room, "far": tool.room != cell and not tool.following})
 	if has("cash_back") > 0:
 		_cash_back += n * has("cash_back") / 6.0

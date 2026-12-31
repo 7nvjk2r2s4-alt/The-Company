@@ -34,9 +34,10 @@ const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
 const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "badge": 2, "press_1": 2,
 	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2, "tray": 4, "sign": 2, "nearer": 3, "further": 3,
-	"chair": 3, "ladder": 2, "spring_box": 2, "heads": 2, "page": 2, "tongs": 3}
+	"chair": 3, "ladder": 2, "spring_box": 2, "heads": 2, "page": 2, "tongs": 3,
+	"tube": 4, "ticket": 3, "channel": 3, "nag": 4}
 ## Some things can happen many times a second. They're only heard this often.
-const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7, "tongs": 0.12}
+const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7, "tongs": 0.12, "nag": 0.7, "channel": 0.25, "phone": 0.8}
 ## Sounds with a chord of their own. The band stops for them, or the two would fight.
 const STOPS := {"legendary": 9.0, "held": 2.4, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "final_slam": 1.3, "merger": 3.2}
 ## And things worth hearing over it: the band drops back while they happen. Mostly him.

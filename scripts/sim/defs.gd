@@ -9,16 +9,16 @@ const END_AGE := 70              # keep him this long and you win
 const LATER_EACH_WIN := 2        # and every time you do, the retirement age goes up by this
 const LATEST_AGE := 80
 const YEAR := 15.0               # a year of his life goes by in this many seconds. The clock only runs while he's in the building
-const START_MONEY := 460         # what you can spend before the first attempt
+const START_MONEY := 170         # what you can spend before the first attempt
 
 ## The floors, from the bottom up. `toll` is what its paywall costs (the code calls it the gate). `step` is
 ## how much dearer every trap you own makes the next one. `note` is the banknote the floor is printed on.
 const STAKES := [
-	{"note": 1, "toll": 75, "step": 8},
-	{"note": 5, "toll": 125, "step": 9},
-	{"note": 20, "toll": 165, "step": 11},
-	{"note": 50, "toll": 215, "step": 13},
-	{"note": 100, "toll": 300, "step": 15},
+	{"note": 1, "toll": 75, "step": 22},
+	{"note": 5, "toll": 125, "step": 22},
+	{"note": 20, "toll": 165, "step": 27},
+	{"note": 50, "toll": 215, "step": 33},
+	{"note": 100, "toll": 300, "step": 40},
 ]
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.
@@ -77,7 +77,7 @@ const WALK_SPEED := 76.0
 const DESPERATE_AT := 10         # at this many coins they start to sprint
 const DESPERATE_SPEED := 1.35
 const START_COINS := 70          # attempt 1
-const COINS_PER_ATTEMPT := 16    # added for every attempt after that
+const COINS_PER_ATTEMPT := 21    # added for every attempt after that
 const COINS_GROWTH := 1.1         # and this much more each time, so late attempts get serious
 
 const PACE_YOUNG := 1.06         # he walks this much faster at 22
@@ -96,8 +96,6 @@ const DASH_SPEED := 340.0
 const DASH_TIME := 0.34
 const DASH_COOLDOWN := 5.0
 const DASH_SKILL := 0.85         # chance they react to a stamp in time
-const INSURE_TIME := 5.0
-const INSURE_COOLDOWN := 11.0
 const HUSTLE_TIME := 2.4
 const HUSTLE_COOLDOWN := 13.0
 const HUSTLE_COIN_EVERY := 0.3
@@ -117,7 +115,8 @@ const BILL_WINDUP := 0.75        # the warning before it lands
 const BILL_HALF_WIDTH := 44.0
 const COLLECTOR_AMOUNT := 2
 const COLLECTOR_EVERY := 1.3
-const PAPER_SLOW := 0.5          # walking and prying speed inside Paperwork. Red Tape doubles the time it adds
+const DESK_TIME := 6.0           # Paperwork: seconds he sits there filling it in. Red Tape doubles it
+const DESK_AT := 0.42            # how far across a room he is when he's called over to the desk
 const DEBT_PER_SEC := 1.12
 const DEBT_BONUS := 0.1          # how much bigger Debt makes every charge
 const DEBT_CURVE := 0.75         # below 1, each new point of Debt matters a little less than the last
@@ -130,35 +129,62 @@ const SURVEY := 6.0              # Exit Survey: seconds
 const BRANCH_RENT := 2           # what each trap costs you every attempt once you have Branch Offices
 const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
 const WAITING := 30.0            # Your Call Is Important: seconds in the building before it starts
-const FASTER := 2.0              # and how much faster the clock runs then. Deferred Payment runs it this fast too
-const SHRINK := 15               # Shrinkflation: coins on the gate every time he fails to get through it
+const FASTER := 2.0              # and how much faster the clock runs then. Sleepless Nights runs it this fast too
+const SHRINK := 15               # Inflation: coins on the paywall every time he fails to get through it
 const GLOBAL_GRIP := 0.5         # and anywhere at all, with Going Global
 
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
+## `tip` is how it gets on with the others. `best` is what the legendary one is called, and `best_does` is what it does instead.
 const TOOLS := {
-	"subscription": {"name": "Subscription", "price": 14, "does": "Drains him for as long as he's in the room.", "tip": "Stops a Side Hustle"},
-	"bill": {"name": "Surprise Bill", "price": 18, "does": "Slams down for 4 to 24 coins. Once in a while, a lot more.", "tip": "Breaks Insurance"},
-	"collector": {"name": "Debt Collector", "price": 16, "does": "Takes 2 coins a go and follows him into the next room.", "tip": "Breaks a Strike"},
-	"paperwork": {"name": "Paperwork", "price": 10, "does": "Slows him down while he's in the room.", "tip": "Stops a Dash"},
-	"loan": {"name": "Loan Offer", "price": 12, "does": "Puts him in Debt. Every later charge gets bigger.", "tip": "Put it early"},
+	"subscription": {"name": "Subscription", "price": 14, "does": "Eats his coins for as long as he's in the room.", "tip": "Best where something keeps him waiting",
+		"best": "Lifetime Membership", "best_does": "Twice as fast, and it goes on eating his coins wherever he goes."},
+	"bill": {"name": "Surprise Bill", "price": 18, "does": "Slams down for 4 to 24 coins. Once in a while, a lot more.", "tip": "He can Dash clear, unless he's sitting down",
+		"best": "Final Demand", "best_does": "Every slam is a Final Demand, for 12 to 72 coins, and he can't dodge it."},
+	"collector": {"name": "Debt Collector", "price": 16, "does": "Calls about the money. Takes 2 coins a go, and the cord reaches into the next room.", "tip": "Takes his Side Hustle money",
+		"best": "Head Office", "best_does": "Three times the coins, and the cord reaches wherever he goes."},
+	"paperwork": {"name": "Paperwork", "price": 10, "does": "He has to sit down and fill it in, which takes him 6 seconds.", "tip": "He can't Dash from a chair",
+		"best": "Terms and Conditions", "best_does": "He reads every word. It takes him half a minute."},
+	"loan": {"name": "Loan Offer", "price": 12, "does": "The longer he's in the room, the more every trap takes from then on.", "tip": "Put it early. And nobody in Debt can afford a Strike",
+		"best": "Mortgage", "best_does": "It adds up five times as fast."},
 }
+
+# --- The number generator --------------------------------------------------
+## Before every attempt it runs HAND numbers from 000 to 999, and each number is a trap. How high it is says
+## how good: GRADE_FROM is where each rarity starts. The last digit says which of the five it is.
+const HAND := 4
+const GRADE_FROM := [0, 750, 940, 990]
+const GRADE_STRENGTH := [1.0, 2.0, 3.0]        # and a legendary one has its own, below
+const BEST_STRENGTH := {"subscription": 2.0, "bill": 1.0, "collector": 3.0, "paperwork": 5.0, "loan": 5.0}
+const FIRST_HAND := [410, 236, 582, 118]       # what it runs the first time anybody plays
+const RERUN_COST := 10           # running it again the same day...
+const RERUN_RISE := 1.5          # ...and how much dearer each go gets, until tomorrow
 const FIXED_TOOLS: Array[String] = ["paperwork", "bill", "loan", "subscription"]
 
 const MOVE_ORDER: Array[String] = ["dash", "insurance", "hustle", "strike"]
 const MOVES := {
-	"dash": {"name": "Dash", "does": "Dodges a Surprise Bill.", "beaten_by": "paperwork"},
-	"insurance": {"name": "Insurance", "does": "Covers small charges for a while.", "beaten_by": "bill"},
-	"hustle": {"name": "Side Hustle", "does": "He stops to earn coins and clear Debt.", "beaten_by": "subscription"},
-	"strike": {"name": "Strike", "does": "Shuts off one trap for 6 seconds.", "beaten_by": "collector"},
+	"dash": {"name": "Dash", "does": "Dodges a Surprise Bill.", "but": "He can't do it sitting down to Paperwork."},
+	"insurance": {"name": "Insurance", "does": "Pays the first Surprise Bill that hits him in every room.", "but": "It doesn't cover a Final Demand."},
+	"hustle": {"name": "Side Hustle", "does": "He stops to earn some coins and pay off some Debt.", "but": "A Debt Collector takes his wages."},
+	"strike": {"name": "Strike", "does": "Shuts off one trap for 6 seconds.", "but": "He can't afford one while he's in Debt."},
 }
 
 static func retire_at(wins: int) -> int: return mini(END_AGE + LATER_EACH_WIN * wins, LATEST_AGE)
 static func coins_for(attempt: int) -> int: return START_COINS + COINS_PER_ATTEMPT * (attempt - 1) + int(COINS_GROWTH * (attempt - 1) * (attempt - 1))
 
+static func kind_of(n: int) -> String: return TOOL_ORDER[n % TOOL_ORDER.size()]
+static func grade_of(n: int) -> int:
+	for g in range(3, 0, -1): if n >= GRADE_FROM[g]: return g
+	return 0
+static func strength(kind: String, grade: int) -> float: return BEST_STRENGTH[kind] if grade >= 3 else GRADE_STRENGTH[grade]
+static func tool_name(kind: String, grade := 0) -> String: return TOOLS[kind].best if grade >= 3 else TOOLS[kind].name
+static func tool_does(kind: String, grade := 0) -> String:
+	if grade >= 3: return TOOLS[kind].best_does
+	return TOOLS[kind].does + ["", " This one is twice as strong.", " This one is three times as strong."][grade]
+
 ## What one more tool costs when you already own some. Because the rise is the same for every
 ## kind, the order you buy and sell in never makes or loses money.
 static func price(kind: String, owned: int, floor_no: int, discount := 0) -> int:
-	return TOOLS[kind].price + (STAKES[floor_no].step - 2 * discount) * owned
+	return TOOLS[kind].price + (STAKES[floor_no].step - 3 * discount) * owned
 
 static func toll_for(floor_no: int, yours: Dictionary) -> int:
 	return STAKES[floor_no].toll + 15 * yours.get("toll", 0)

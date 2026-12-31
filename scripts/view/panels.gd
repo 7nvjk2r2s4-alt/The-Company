@@ -1,10 +1,10 @@
 class_name Panels
 extends Control
-## What is printed round the picture: his portrait, both purses, the price list, his clock,
+## What is printed round the picture: his portrait, both purses, the number generator, his clock,
 ## the receipt that prints while you watch, and the report.
 
-signal pick_started(kind: String)
 signal let_in
+signal walk_it
 signal next_pressed
 signal speed_chosen(n: int)
 
@@ -13,12 +13,14 @@ const MINI := Vector2(58, 36)
 const COLUMN := Rect2(5, 236, 238, 178)      # what's known about him, under his face
 const PURSE := 98.0               # as far down it as his money goes. The ten men have the rest
 const Clock := preload("res://scripts/view/life_clock.gd")
+const Gen := preload("res://scripts/view/generator.gd")
 const PLAY := Rect2(1000, 598, 256, 96)         # the button that opens the door
 const SLIP := Rect2(872, 110, 388, 592)         # the report
 
 var game: Node
-var cards: Array[ShopLine] = []
+var gen := Gen.new()              # the shop
 var play_btn: Ticket
+var walk_btn: Ticket              # have a go at your own floor
 var clock := Clock.new()
 var men := TenMen.new()
 var _men_strip := Control.new()   # only as long as the paper they're printed on
@@ -49,19 +51,18 @@ func _ready() -> void:
 	_men_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_men_strip.draw.connect(func(): men.draw(_men_strip, Vector2(COLUMN.size.x * 0.5, 40)))
 	add_child(_men_strip)
-	for i in Defs.TOOL_ORDER.size():
-		var c := ShopLine.new(Defs.TOOL_ORDER[i])
-		c.position = Vector2(20, 503 + i * 35)
-		c.size = Vector2(252, 35)
-		c.button_down.connect(func(): pick_started.emit(c.kind))
-		add_child(c)
-		cards.append(c)
 	play_btn = Ticket.new(Story.UI.let_in, PLAY)
 	play_btn.heavy = true
 	play_btn.size_big = 34
 	play_btn.size_line = 17
 	play_btn.pressed.connect(func(): let_in.emit())
 	add_child(play_btn)
+	walk_btn = Ticket.new(Story.UI.walk_it, Rect2(PLAY.position.x - 206, PLAY.position.y + 26, 190, 70))
+	walk_btn.size_big = 17
+	walk_btn.size_line = 14
+	walk_btn.line = Story.UI.walk_it_more
+	walk_btn.pressed.connect(func(): walk_it.emit())
+	add_child(walk_btn)
 	next_btn = Ticket.new("", Rect2(SLIP.position.x + 24, SLIP.end.y - 74, SLIP.size.x - 48, 54))
 	next_btn.heavy = true
 	next_btn.size_big = 22
@@ -74,6 +75,8 @@ func _ready() -> void:
 		b.pressed.connect(func(): speed_chosen.emit([0, 1, 2, 4][i]))
 		add_child(b)
 		speed_btns.append(b)
+	gen.game = game
+	add_child(gen)
 
 func start_report() -> void:
 	_roll = 0.0
@@ -86,28 +89,27 @@ func _process(delta: float) -> void:
 	var watch: bool = game.phase == game.Phase.WATCH
 	visible = game.phase in [game.Phase.BUILD, game.Phase.WATCH, game.Phase.REPORT]
 	if not visible: return
-	for c in cards:
-		c.visible = build
-		c.price = run.price(c.kind)
-		c.affordable = run.money >= c.price
+	gen.visible = build and not run.staged
 	play_btn.visible = build
+	play_btn.big = Story.UI.go_in if run.staged else Story.UI.let_in
 	play_btn.line = Story.to_go(run.end_age - run.age(), run.end_age)
+	walk_btn.visible = build and not run.staged and not run.layout.is_empty()
 	if build: men.settle(delta, true)
 	if watch:
-		men.advance(delta, run, game.sim, game.sound)
+		if not game.playing_him(): men.advance(delta, run, game.sim, game.sound)
 		if not game.paused or game.sim.over: clock.advance(delta, game.sim, game.sound)
 	next_btn.visible = game.phase == game.Phase.REPORT
 	next_btn.big = game.next_word()
 	for i in 4:
-		speed_btns[i].visible = watch
+		speed_btns[i].visible = watch and not game.playing_him()
 		speed_btns[i].on = (i == 0 and game.paused) or (i > 0 and not game.paused and game.speed == [0, 1, 2, 4][i])
 	for k in used: used[k] = maxf(0.0, used[k] - delta * 1.2)
 	_hit = maxf(0.0, _hit - delta * 4.0)
 	_roll += delta
-	_men_strip.visible = (build or watch) and men.open > 0.0
+	_men_strip.visible = (build or watch) and men.open > 0.0 and not game.playing_him()
 	_men_strip.size = Vector2(COLUMN.size.x, (COLUMN.size.y - PURSE) * _men_open())
 	_men_strip.queue_redraw()
-	if game.phase == game.Phase.BUILD and not game.front.visible: _notice_t += delta
+	if game.phase == game.Phase.BUILD and not game.front.visible and not gen.running and not gen.waiting: _notice_t += delta
 	portrait.until = run.end_age
 	portrait.name_of = run.subject()
 	portrait.ink = Look.NOTES[game.view.floor_no].ink
@@ -159,7 +161,7 @@ func _draw_column() -> void:
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
 	if more > 0: Look.text(self, Look.hand, Vector2(mid, 325), Story.UI.gate_wants % more, 17 if more < 100 else 16, Look.INK, 1)
 
-func _men_open() -> float: return smoothstep(0.0, 1.0, men.open)
+func _men_open() -> float: return 0.0 if game.playing_him() else smoothstep(0.0, 1.0, men.open)
 
 ## A strip of till roll that comes out from under his name, torn off at `foot`.
 func _paper_strip(foot: float) -> void:
@@ -192,26 +194,23 @@ func _draw_till(right: float) -> void:
 		var last := i == words.length() - 1
 		Look.text(self, Look.number, Vector2(r.get_center().x, r.end.y - 11 + (moving * 5.0 if last else 0.0)), words[i], 34, Look.INK, 1)
 		draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color(Look.INK, 0.25), 1.0)
-	var tag := Look.wide(Look.hand, Story.UI.your_money, 17)
+	var whose: String = Story.UI.its_money if game.playing_him() else Story.UI.your_money
+	var tag := Look.wide(Look.hand, whose, 17)
 	if game.phase == game.Phase.WATCH:
 		draw_rect(Rect2(right - tag - 12, case.end.y, tag + 12, 26), Look.PAPER_LIGHT)
 		draw_rect(Rect2(right - tag - 12, case.end.y, tag + 12, 26), Look.INK, false, 1.2)
-	Look.text(self, Look.hand, Vector2(right - 6 if game.phase == game.Phase.WATCH else right, case.end.y + 19), Story.UI.your_money, 17, Look.INK, 2)
+	Look.text(self, Look.hand, Vector2(right - 6 if game.phase == game.Phase.WATCH else right, case.end.y + 19), whose, 17, Look.INK, 2)
 
 func _draw_build() -> void:
 	var run: RunState = game.run
-	var kind: String = game.view.ghost
-	for c in cards: if c.is_hovered(): kind = c.kind
+	var about: Array = game.pointing_at()
 	# One sentence at the top of the page: the trap you're pointing at, or whatever you need to know next.
-	if kind != "":
-		var info: Dictionary = Defs.TOOLS[kind]
-		_say_at_top(info.does, info.tip)
-	else:
-		var hint := Story.hint(run)
+	if about.size() > 0: _say_at_top(Defs.tool_does(about[0], about[1]), Defs.TOOLS[about[0]].tip)
+	elif not gen.running:
+		var hint: String = game.said if game.said != "" else Story.hint(run)
 		if run.attempt == 1 and run.layout.is_empty(): _say_on_the_floor(hint)
 		else: _say_at_top(hint if hint != "" else run.here().rule_text)
 	_draw_notice(run)
-	_draw_price_list(Rect2(16, 460, 260, 242))
 	_draw_policies(Vector2(1252, 110))
 	_draw_moves(PLAY.position + Vector2(PLAY.size.x, -26), true)
 
@@ -221,8 +220,8 @@ func _say_on_the_floor(words: String) -> void:
 	var lines := words.split(". ")
 	var wide := 64.0
 	for l in lines: wide = maxf(wide, Look.wide(Look.hand, l, 24) + 64.0)
-	Look.slip(self, Rect2(640 - wide * 0.5, 306, wide, 34 + lines.size() * 36), Look.INK, Color("fffaf0"))
-	for i in lines.size(): Look.text(self, Look.hand, Vector2(640, 349 + i * 36), lines[i].trim_suffix(".") + ".", 24, Look.INK, 1)
+	Look.slip(self, Rect2(640 - wide * 0.5, 272, wide, 34 + lines.size() * 36), Look.INK, Color("fffaf0"))
+	for i in lines.size(): Look.text(self, Look.hand, Vector2(640, 315 + i * 36), lines[i].trim_suffix(".") + ".", 24, Look.INK, 1)
 
 ## In the space between the floor's name and your money, on two lines if it needs them.
 func _say_at_top(words: String, small := "") -> void:
@@ -262,36 +261,15 @@ func _draw_notice(run: RunState) -> void:
 		draw_circle(Vector2(x, 7), 2.4, Look.FADED, true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)
 
-## The shop is a price list, pinned up by one corner that has started to curl.
-func _draw_price_list(r: Rect2) -> void:
-	var curl := 24.0
-	var sheet := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y + 3), Vector2(r.end.x - 1, r.end.y - curl), Vector2(r.end.x - curl, r.end.y), Vector2(r.position.x + 2, r.end.y - 2)])
-	var under := PackedVector2Array()
-	for p in sheet: under.append(p + Vector2(7, 7))
-	Look.hatch(self, under, 0.5, Color(Look.INK, 0.75), 3.0, -0.5)
-	draw_colored_polygon(sheet, Look.PAPER_LIGHT)
-	Look.outline(self, sheet, Look.INK, 1.5)
-	var fold := PackedVector2Array([Vector2(r.end.x - 1, r.end.y - curl), Vector2(r.end.x - curl, r.end.y), Vector2(r.end.x - curl - 3, r.end.y - curl - 4)])
-	draw_colored_polygon(fold, Look.PAPER_DARK)
-	Look.outline(self, fold, Look.INK, 1.5)
-	Look.text(self, Look.number, Vector2(r.position.x + 14, r.position.y + 33), Story.UI.shop, 24, Look.INK)
-	draw_line(Vector2(r.position.x + 14, r.position.y + 41), Vector2(r.end.x - 14, r.position.y + 42), Look.INK, 1.5, true)
-	var rent: int = game.run.rent()
-	if rent > 0:
-		Look.text(self, Look.hand, Vector2(r.position.x + 48, r.end.y - 9), "Rent, every attempt", 16, Look.INK)
-		Look.text(self, Look.number, Vector2(r.end.x - 34, r.end.y - 8), str(rent), 16, Look.INK, 2)
-	var pin := Vector2(r.get_center().x + 40, r.position.y + 12)
-	draw_circle(pin + Vector2(4, 5), 7.0, Color(Look.INK, 0.35), true, -1.0, true)
-	draw_circle(pin, 8.0, Look.INK, true, -1.0, true)
-	draw_circle(pin, 6.0, Look.GOLD, true, -1.0, true)
-	draw_circle(pin - Vector2(2, 2), 2.0, Look.GOLD_LIGHT, true, -1.0, true)
-
 func _draw_watch() -> void:
 	clock.draw(self, game.sim, game.run.age(), game.run.end_age)
-	_draw_news()
+	if not game.playing_him(): _draw_news()
 	_draw_policies(Vector2(1252, 110))
 	_draw_moves(Vector2(1256, 636), false)
 	_draw_receipt()
+	if game.playing_him():
+		_draw_keys()
+		return
 	# the speed, on a strip torn off the till roll
 	var strip := PackedVector2Array([Vector2(966, 654), Vector2(1262, 652)])
 	for i in 7: strip.append(Vector2(1262 + (5 if i % 2 else 0), 652 + i * 8))
@@ -299,6 +277,22 @@ func _draw_watch() -> void:
 	for i in 6: strip.append(Vector2(966 - (5 if i % 2 == 0 else 0), 698 - i * 8))
 	draw_colored_polygon(strip, Look.PAPER_LIGHT)
 	Look.outline(self, strip, Look.INK, 1.5)
+
+## What to press when you're him. Only the moves he's got.
+func _draw_keys() -> void:
+	var keys := [["→", Story.UI.key_walk], ["↑ ↓", Story.UI.key_door], ["Space", Defs.MOVES.dash.name]]
+	for m in [["Q", "hustle"], ["E", "strike"]]: if game.sim.moves.has(m[1]): keys.append([m[0], Defs.MOVES[m[1]].name])
+	var wide := 24.0
+	for k in keys: wide += Look.wide(Look.head, k[0], 16) + Look.wide(Look.hand, k[1], 18) + 48.0
+	var x := 1256.0 - wide
+	Look.slip(self, Rect2(x, 658, wide, 42), Look.INK, Look.PAPER_LIGHT, 4.0)
+	x += 18.0
+	for k in keys:
+		var w := Look.wide(Look.head, k[0], 16) + 14.0
+		draw_rect(Rect2(x, 667, w, 24), Look.INK)
+		Look.text(self, Look.head, Vector2(x + w * 0.5, 685), k[0], 16, Look.PAPER_LIGHT, 1)
+		Look.text(self, Look.hand, Vector2(x + w + 8, 685), k[1], 18, Look.INK)
+		x += w + Look.wide(Look.hand, k[1], 18) + 34.0
 
 ## Once ever for each thing: a sentence on a slip at the top, while it's happening.
 func _draw_news() -> void:
@@ -359,7 +353,7 @@ func _draw_moves(at: Vector2, detail: bool) -> void:
 			Look.text(self, Look.head, r.end - Vector2(3, -2), str(run.theirs[id]), 14, Look.PAPER_LIGHT, 1)
 		_hover(id, r)
 	@warning_ignore("integer_division")
-	if detail and ids.size() > 0: Look.text(self, Look.hand, Vector2(at.x, at.y - ((ids.size() - 1) / 5 + 1) * (CHIP + 7.0) - 3.0), Story.UI.his_cards, 17, Look.INK, 2)
+	if detail and ids.size() > 0: Look.text(self, Look.hand, Vector2(at.x, at.y - ((ids.size() - 1) / 5 + 1) * (CHIP + 7.0) - 3.0), Story.UI.your_cards if run.staged else Story.UI.his_cards, 17, Look.INK, 2)
 
 func _hover(id: String, r: Rect2) -> void:
 	if not r.has_point(get_local_mouse_position()): return
@@ -373,7 +367,7 @@ func _draw_tip() -> void:
 	var held: int = game.run.yours.get(_tip, 0) + game.run.theirs.get(_tip, 0)
 	var words: String = info.does if move else PowerUps.words(_tip, held - 1)
 	if info.has("small"): words += " " + info.small
-	if not mine and Defs.MOVES.has(_tip): words = "%s %s: %s." % [Defs.MOVES[_tip].does, Story.UI.beaten_by, Defs.TOOLS[Defs.MOVES[_tip].beaten_by].name]
+	if not mine and Defs.MOVES.has(_tip): words = "%s %s" % [Defs.MOVES[_tip].does, Defs.MOVES[_tip].but]
 	var r := Rect2(_tip_at, Vector2(286, (88 if info.has("rarity") else 66) + Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, 260, 16).y))
 	Look.slip(self, r, Look.INK if mine else Look.COURIER)
 	Look.text(self, Look.head, r.position + Vector2(14, 30), info.name + (" x%d" % held if held > 1 else ""), 19, Look.INK)
@@ -385,9 +379,17 @@ func _draw_tip() -> void:
 ## What each trap has taken so far, as rows of [icon, label, amount].
 func _rows() -> Array:
 	var sum := {}
-	for tool in game.sim.tools: if tool.taken > 0: sum[tool.kind] = sum.get(tool.kind, 0) + tool.taken
+	var lent := 0.0
+	for tool in game.sim.tools:
+		if tool.taken > 0: sum[tool.kind] = sum.get(tool.kind, 0.0) + tool.taken - tool.lent
+		lent += tool.lent
+	if lent >= 0.5: sum["loan"] = sum.get("loan", 0.0) + lent      # it never takes a coin itself. It makes everything else take more
 	var out := []
-	for kind in Defs.TOOL_ORDER: if sum.has(kind): out.append([kind, Defs.TOOLS[kind].name, sum[kind]])
+	var over := 0.0                # rounding, carried on to the next line so they always add up
+	for kind in Defs.TOOL_ORDER: if sum.has(kind):
+		var n := roundi(sum[kind] + over)
+		over += sum[kind] - n
+		if n > 0: out.append([kind, Defs.TOOLS[kind].name, n])
 	if game.sim.fee_taken > 0: out.append(["", Story.UI.fees, game.sim.fee_taken])
 	if game.sim.postage > 0: out.append(["", Story.UI.postage, game.sim.postage])
 	return out
@@ -457,7 +459,7 @@ func _draw_report() -> void:
 		y += step
 	draw_rect(Rect2(x, y - 16, wide, 2.0), Look.INK)
 	y += 16.0
-	Look.text(self, Look.head, Vector2(x, y), Story.UI.total, 20, Look.INK)
+	Look.text(self, Look.head, Vector2(x, y), Story.UI.its_total if game.run.staged else Story.UI.total, 20, Look.INK)
 	var sum := str(total)
 	Look.text(self, Look.number, Vector2(right, y + 2), sum, 28, Look.INK, 2)
 	Look.coin(self, Vector2(right - Look.wide(Look.number, sum, 28) - 18, y - 8), 11)

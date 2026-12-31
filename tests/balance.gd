@@ -2,71 +2,14 @@ extends SceneTree
 ## Plays whole runs with a simple bot and prints how each one went:
 ##   godot --headless --path . -s tests/balance.gd -- <runs> <seed> [care] [power-ups]
 ## care:  how many floors it compares before each attempt (1 is careless, 6 is thoughtful).
-##        0 plays like somebody patient: it moves one trap at a time and watches where the ghosts fall.
 ## power-ups: names with commas between. Put a number first and it gets them before that attempt.
 ## In the output each attempt is years(coins in the paywall/what it wants), with b if he went broke on the way
 ## and | if he got through.
 
 var rng := RandomNumberGenerator.new()
 var care := 4
-var quick := OS.get_environment("QUICK") != ""      # nobody retires: every run goes to the top, and the age he gets out at says how hard it was
-const GATE_WORTH := 14.0          # what a whole gate's worth of attempts feels worth, in years
-
-## Spends a random share of the money on random traps in rooms he can reach.
-func random_floor(run: RunState) -> void:
-	while run.layout.size() > 0: run.sell(0)
-	var keep := int(run.money * [0.0, 0.0, 0.25, 0.5, 0.7][rng.randi_range(0, 4)])
-	var slots := []
-	var odds := run.plan.room_odds([])
-	for r in run.plan.slots.size():
-		if odds[r] <= 0.0: continue
-		for s in run.plan.slots[r]: slots.append(Vector2i(r, s))
-	while slots.size() > 0:
-		var kinds := Defs.TOOL_ORDER.filter(func(k): return run.price(k) <= run.money - keep)
-		if kinds.is_empty(): break
-		run.buy(kinds[rng.randi_range(0, kinds.size() - 1)], slots.pop_at(rng.randi_range(0, slots.size() - 1)))
-
-## What a player might feel an attempt was worth, in years. A floor only has so many attempts in it, and money matters less the more of it there is.
-func worth(run: RunState, sim: FloorSim) -> float:
-	var coin := 1.0 / (90.0 + run.money * 0.25)
-	var v := float(sim.years_now()) + sim.earned() * coin
-	var gate := float(sim.toll if sim.escaped else sim.paid - sim.paid_before) / sim.toll
-	v -= gate * GATE_WORTH
-	if sim.escaped: v -= sim.coins * 0.01
-	if run.floor_no == 4 and (sim.escaped or sim.paid >= sim.toll) and run.age() + sim.years_now() < run.end_age: v -= 10.0
-	if run.age() + sim.years_now() >= run.end_age and not sim.escaped: v += 20.0
-	return v
-
-## How a few ghosts make this floor look.
-func looks_like(run: RunState) -> float:
-	var sum := 0.0
-	var g := run.ghosts()
-	for i in (4 if care == 0 else 3):
-		var sim := g.run.practice(g.dice + i if care == 0 else rng.randi())
-		sim.run_to_end()
-		sum += worth(run, sim)
-	return sum / (4 if care == 0 else 3)
-
-## Starts from the best of four rough floors and fiddles: add one, move one, take one away, keep it if the ghosts look better.
-func patient(run: RunState) -> void:
-	var top := -1e9
-	var start := []
-	for i in 4:
-		random_floor(run)
-		var v := looks_like(run)
-		if v > top: top = v; start = run.layout.duplicate(true)
-	while run.layout.size() > 0: run.sell(0)
-	for t in start: run.buy(t.kind, Vector2i(t.room, t.slot))
-	for i in 8:
-		var was := run.layout.duplicate(true)
-		var slot := Vector2i(rng.randi_range(0, 8), 0)
-		slot.y = rng.randi_range(0, run.plan.slots[slot.x] - 1)
-		if run.layout.size() > 0 and rng.randf() < 0.5: run.sell(rng.randi_range(0, run.layout.size() - 1))
-		if rng.randf() < 0.8: run.buy(Defs.TOOL_ORDER[rng.randi_range(0, 4)], slot)
-		var v := looks_like(run)
-		if v > top: top = v; continue
-		while run.layout.size() > 0: run.sell(0)
-		for t in was: run.buy(t.kind, Vector2i(t.room, t.slot))
+var boss := Manager.new()
+var fast := OS.get_environment("FAST") != ""      # leaves out what the practice men think, which is most of the work
 
 var shown := [0, 0, 0, 0, 0]
 var best_seen := 0
@@ -83,32 +26,6 @@ func middle(men: Array) -> float:
 	far.sort()
 	return (far[2] + far[3]) / 2.0
 
-func draft(run: RunState) -> void:
-	run.take(run.deal_theirs().pick)
-	run.deal()
-	for id in run.hand: saw(id)
-	# It gambles a note while it can spare the money, but never an epic it already likes.
-	var tries := 0
-	while tries < 3 and run.hand.size() > 1:
-		var low := run.hand[0]
-		for id in run.hand: if PowerUps.YOURS[id].rarity < PowerUps.YOURS[low].rarity: low = id
-		if not run.can_reprint(low) or run.reprint_cost() > run.money * 0.12: break
-		var made := run.reprint(low)
-		if made.ok: saw(made.id)
-		tries += 1
-	take_best(run)
-
-func take_best(run: RunState) -> void:
-	if run.hand.is_empty(): return
-	var best := run.hand[rng.randi_range(0, run.hand.size() - 1)]
-	for id in run.hand: if PowerUps.YOURS[id].rarity > PowerUps.YOURS[best].rarity: best = id
-	run.take(best)
-	while run.locks_left > 0:
-		var doors := []
-		for a in 9: for b in run.plan.ways(a): if run.plan.can_lock(Vector2i(a, b)): doors.append(Vector2i(a, b))
-		if doors.is_empty(): break
-		run.lock_door(doors[rng.randi_range(0, doors.size() - 1)])
-
 func _init() -> void:
 	Records.path = ""
 	var args := OS.get_cmdline_user_args()
@@ -116,6 +33,10 @@ func _init() -> void:
 	rng.seed = int(args[1]) if args.size() > 1 else 1
 	seed(rng.seed)
 	if args.size() > 2: care = int(args[2])
+	boss = Manager.new(rng.randi(), care)
+	boss.saw = saw
+	var good := [0, 0, 0, 0]      # the traps it was offered, by rarity
+	var runs_with_best := 0
 	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "legendary": 0, "sure": 0, "odds": 0.0, "taken": 0, "had": 0, "secs": 0.0, "cards": 0, "wins": 0, "letters": 0, "watched": 0, "moved": 0}
 	var ends := {"broke": 0, "short": 0, "old": 0, "through": 0}
 	var by := {}                 # floor -> [attempts, seconds, seconds at the gate, longest, over in his first two rooms, settled]
@@ -126,10 +47,10 @@ func _init() -> void:
 		best_seen = 0
 		var spent := 0.0
 		var run := RunState.new(rng.randi())
-		if quick: run.end_age = 999
+		var had_best := false
 		if n > 0:
 			run.opening_draw()
-			take_best(run)
+			boss.take_best(run)
 		var given: Array = Array(args[3].split(",")) if args.size() > 3 else []
 		var from := 1
 		if given.size() > 0 and given[0].is_valid_int(): from = int(given.pop_front())
@@ -140,18 +61,12 @@ func _init() -> void:
 			if from > 1 and run.attempt == from and not run.pending_draw:
 				for id in given: run.take(id)
 				from = 0
-			if care == 0: patient(run)
-			else:
-				var best := []
-				var top := -1e9
-				for i in care:
-					random_floor(run)
-					var sc := looks_like(run)
-					if sc > top: top = sc; best = run.layout.duplicate()
-				while run.layout.size() > 0: run.sell(0)
-				for t in best: run.buy(t.kind, Vector2i(t.room, t.slot))
+			boss.set_up(run)
+			for q in run.stock:
+				good[Defs.grade_of(q.n)] += 1
+				had_best = had_best or Defs.grade_of(q.n) == 3
 			var g := run.ghosts()
-			var men := six(g) if not quick else [g.play(0)]
+			var men := six(g) if not fast else [g.play(0)]
 			var fell := {}
 			for m in men: fell[m.end] = fell.get(m.end, 0) + 1
 			tally.sure += int(fell.values().max() == 6)
@@ -161,7 +76,7 @@ func _init() -> void:
 			while not sim.over and sim.t < 300.0:
 				sim.step()
 				if sim.at_gate(): gate_t += sim.STEP
-				if not quick: for mark in [15, 35]: if not at.has(mark) and sim.t >= mark: at[mark] = middle(six(run.ghosts_from(sim)))
+				if not fast: for mark in [15, 35]: if not at.has(mark) and sim.t >= mark: at[mark] = middle(six(run.ghosts_from(sim)))
 				for e in sim.events: if e.type == "scratch_over": tally.wins += int(e.n > 0)
 				sim.events.clear()
 			if at.has(15):
@@ -186,9 +101,15 @@ func _init() -> void:
 				var kinds := {}
 				for t in run.layout: kinds[t.kind] = kinds.get(t.kind, 0) + 1
 				line += " [%s %s, debt %d]" % [run.yours, kinds, sim.peak_debt]
-			if not sim.escaped and not run.won(): draft(run)
+			if not sim.escaped and not run.won():
+				run.take(run.deal_theirs().pick)
+				boss.draft(run)
 			if r.climbed and not run.lost(): run.send_to(run.next_depts()[rng.randi_range(0, run.next_depts().size() - 1)])
 		tally["out" if run.lost() else "held"] += 1
+		runs_with_best += int(had_best)
+		var own := [0, 0, 0, 0]
+		for q in run.layout: own[q.grade] += 1
+		line += "  traps %s" % [own]
 		if run.lost(): tally.outs.append(run.age())
 		tally.letters += run.delivered.size()
 		tally.floors += mini(run.floor_no + 1, 5)
@@ -200,6 +121,7 @@ func _init() -> void:
 		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.old / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])
 	print("ODDS %.1f cards a run, %d won | %.1f letters a run" % [tally.cards / float(runs), tally.wins, tally.letters / float(runs)])
 	print("SHOWN a run: %s" % ", ".join(range(5).map(func(r): return "%.2f %s" % [shown[r] / float(runs), PowerUps.RARITY[r].name])))
+	print("TRAPS offered a run: %s, %d of %d runs saw a legendary one" % [good.map(func(q): return "%.1f" % (q / float(runs))), runs_with_best, runs])
 	var keys := by.keys()
 	keys.sort()
 	for k in keys: print("FLOOR %d: %d, %.0f s (%.0f at the gate), longest %.0f, %d over in two rooms, %d settled" % [k, by[k][0], by[k][1] / by[k][0], by[k][2] / by[k][0], by[k][3], by[k][4], by[k][5]])

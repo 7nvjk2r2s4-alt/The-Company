@@ -1,7 +1,7 @@
 class_name TrapProps
 extends RefCounted
-## The five traps, and the few things that belong to one floor. Modelled in Blender
-## (tools/blender/traps.py): everything the Company owns is turned or milled, like the parts of a press.
+## The five traps, and the few things that belong to one floor. The stamp and the sign are modelled in Blender
+## (tools/blender/traps.py). The television, the telephone and the desk are built here out of simple shapes.
 
 const MODEL := preload("res://art/traps.glb")
 
@@ -31,41 +31,175 @@ static func sewn(thing: String, only: Array = [], but: Array = [], middle := Vec
 	_sewn[key] = Kit.sew(pieces)
 	return _sewn[key]
 
-static func ink() -> ShaderMaterial: return Kit.sewn_ink(PackedColorArray([Look.PAPER_LIGHT, Color("fffaf0"), Look.INK]))
+static func ink() -> ShaderMaterial: return Kit.sewn_ink(coats(0))
+
+## What a trap's made of says how rare it is: ordinary paper, paper in the floor's ink, silver, and gold.
+static func paper(grade: int) -> Color: return [Look.PAPER_LIGHT, Color("a9cdb4"), Color("a7b9c6"), Look.GOLD][grade]
+
+static var _made := {}            # things built out of simple shapes, sewn once each -> [mesh, coats]
+
+## Sews together whatever `make` puts under a node, the first time it's asked for, and stands one up.
+static func _stand(parent: Node3D, key: String, make: Callable, at := Vector3.ZERO, yields := false) -> MeshInstance3D:
+	if not _made.has(key):
+		var n := Node3D.new()
+		make.call(n)
+		var whole := Kit.join(n)
+		_made[key] = [whole.mesh, whole.material_override.get_shader_parameter("coats")]
+		n.free()
+	var on := PackedColorArray()
+	for c: Color in _made[key][1]: on.append(Color(c, 0.0))      # its own color, with the lines cut into it
+	var m := Kit.sewn_ink(on)
+	m.set_shader_parameter("yields", yields)
+	return Kit.stand(parent, _made[key][0], at, m, 1.4)
+
+const PHONE_TOP := Vector3(0, 0.80, 0)      # the top of the little table
+const ON_HOOK := Vector3(0, 1.28, 0)        # where the handset lies
+const SCREEN := Vector3(-0.13, 0.90, 0.37)  # the middle of the picture
+const CHAIR := Vector3(0, 0, -0.52)         # where he sits, behind the desk
 
 ## Builds one trap under `root` and returns the parts that move, plus the inks that light up when it bites.
-static func build(root: Node3D, kind: String) -> Dictionary:
-	var m := ink()
-	var p := {"inks": [m]}
-	m.set_shader_parameter("yields", kind in ["paperwork", "subscription"])
+static func build(root: Node3D, kind: String, grade := 0) -> Dictionary:
+	var p := {"inks": []}
+	root.rotation.y = OverheadView.FACE_CAM if kind not in ["bill"] else 0.0
+	var key := "%s%d" % [kind, grade]
 	match kind:
 		"subscription":
-			root.rotation.y = OverheadView.FACE_CAM
-			Kit.stand(root, sewn(kind, [], ["needle"]), Vector3.ZERO, m, 1.4)
-			_load()
-			p.needle = Kit.add(root, _parts.subscription_ink_needle.mesh, _parts.subscription_ink_needle.at, Kit.flat(Look.INK))
+			var tv := _stand(root, key, _television.bind(grade), Vector3.ZERO, true)
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.76, 0.57)
+			p.screen = Kit.add(root, quad, SCREEN, null)
+			var glass := ShaderMaterial.new()
+			glass.shader = preload("res://shaders/tv.gdshader")
+			if grade == 3: glass.set_shader_parameter("glow", Look.GOLD_LIGHT)
+			p.screen.material_override = glass
+			p.glass = glass
+			p.inks.append(tv.material_override)
 		"loan":
-			root.rotation.y = OverheadView.FACE_CAM
+			var m := _printed(kind, grade, true)
 			Kit.stand(root, sewn(kind), Vector3.ZERO, m, 1.4)
-			Kit.words(root, "0%", 0.64, Vector3(0, 1.45, 0.05), Look.INK, Look.number)
-			Kit.words(root, "for now", 0.2, Vector3(0, 1.03, 0.05), Look.INK, Look.hand)
+			p.words = Kit.words(root, "+0%", 0.56, Vector3(0, 1.45, 0.05), Look.INK, Look.number)
+			Kit.words(root, "on every charge", 0.135, Vector3(0, 1.05, 0.05), Look.INK, Look.hand)
+			p.inks.append(m)
 		"paperwork":
-			root.rotation.y = OverheadView.FACE_CAM
-			Kit.stand(root, sewn(kind), Vector3.ZERO, m, 1.4)
+			var desk := _stand(root, key, _desk.bind(grade))
+			Kit.words(root, "FORMS", 0.17, Vector3(0, 0.37, 0.552), Look.INK, Look.number)
+			p.pages = []
+			for i in 3:
+				var page := QuadMesh.new()
+				page.size = Vector2(0.24, 0.32)
+				var sheet := ShaderMaterial.new()
+				sheet.shader = preload("res://shaders/sheet.gdshader")
+				p.pages.append(Kit.add(root, page, Vector3.ZERO, null))
+				p.pages[i].material_override = sheet
+			p.inks.append(desk.material_override)
 		"bill":
+			var m := _printed(kind, grade, false)
 			p.head = Node3D.new()
 			root.add_child(p.head)
 			p.head.position.y = 2.1
 			p.head.rotation.y = OverheadView.FACE_CAM
 			Kit.stand(p.head, sewn(kind), Vector3.ZERO, m, 1.4)
 			p.words = Kit.words(p.head, "PAST DUE", 0.21, Vector3(0, 0.20, 0.66), Look.INK, Look.number)
+			p.inks.append(m)
 		"collector":
-			p.head = Node3D.new()
-			root.add_child(p.head)
-			Kit.stand(p.head, sewn(kind, ["coat", "buttons", "collar"]), Vector3.ZERO, m, 1.4)
-			# the face turns on its own, on top of the coat
-			p.face = Kit.stand(p.head, sewn(kind, [], ["coat", "buttons", "collar"], Vector3(0, 1.44, 0)), Vector3(0, 1.44, 0), m, 1.4)
+			var stand := _stand(root, "table%d" % grade, _table.bind(grade), Vector3.ZERO, true)
+			p.phone = Node3D.new()
+			root.add_child(p.phone)
+			p.phone.position = PHONE_TOP
+			p.phone.scale = Vector3.ONE * 1.22
+			var set := _stand(p.phone, "phone%d" % grade, _phone.bind(grade), Vector3.ZERO, true)
+			p.handset = Node3D.new()
+			root.add_child(p.handset)
+			p.handset.position = ON_HOOK
+			var ear := _stand(p.handset, "handset%d" % grade, _handset.bind(grade))
+			p.inks.append_array([stand.material_override, set.material_override, ear.material_override])
 	return p
+
+## A trap modelled in Blender, on the paper its rarity calls for.
+static func _printed(kind: String, grade: int, yields: bool) -> ShaderMaterial:
+	var m := Kit.sewn_ink(coats(grade))
+	m.set_shader_parameter("yields", yields)
+	return m
+
+static func coats(grade: int) -> PackedColorArray: return PackedColorArray([Color(paper(grade), 0.0 if grade > 0 else 1.0), Color("fffaf0"), Look.INK])
+
+## The Company's black, unless it's one of the gold ones.
+static func _black(grade: int) -> ShaderMaterial: return Kit.print_dark() if grade < 3 else Kit.print_heavy(Look.GOLD)
+
+## A set from about 1961, on splayed legs, with a pair of rabbit's ears.
+static func _television(n: Node3D, grade: int) -> void:
+	var wood := Kit.print_heavy(paper(grade), Look.INK, Color.BLACK, 1.35)
+	var black := _black(grade)
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			var leg := Kit.cyl(n, 0.028, 0.52, Vector3(x * 0.46, 0.24, z * 0.20), black, 0.045)
+			leg.rotation = Vector3(-z * 0.20, 0, x * 0.22)
+	Kit.box(n, Vector3(1.24, 0.84, 0.60), Vector3(0, 0.90, 0), wood)
+	Kit.box(n, Vector3(1.32, 0.05, 0.68), Vector3(0, 1.335, 0), wood)
+	Kit.box(n, Vector3(0.88, 0.69, 0.06), Vector3(SCREEN.x, SCREEN.y, 0.32), black)
+	for y in [1.10, 0.94]:
+		var knob := Kit.cyl(n, 0.062, 0.07, Vector3(0.46, y, 0.33), black)
+		knob.rotation.x = PI / 2
+	for i in 5: Kit.box(n, Vector3(0.17, 0.018, 0.02), Vector3(0.46, 0.79 - i * 0.045, 0.305), black)
+	Kit.ball(n, 0.075, Vector3(0, 1.37, -0.05), black)
+	for s in [-1.0, 1.0]:
+		var ear := Kit.cyl(n, 0.013, 0.66, Vector3(s * 0.19, 1.66, -0.05), black)
+		ear.rotation.z = -s * 0.56
+		Kit.ball(n, 0.034, Vector3(s * 0.19, 1.66, -0.05) + Vector3(s * sin(0.56), cos(0.56), 0) * 0.33, black)
+
+static func _table(n: Node3D, grade: int) -> void:
+	var wood := Kit.print_heavy(paper(grade), Look.INK, Color.BLACK, 1.35)
+	Kit.cyl(n, 0.46, 0.06, Vector3(0, 0.77, 0), wood)
+	Kit.cyl(n, 0.075, 0.70, Vector3(0, 0.40, 0), wood, 0.05)
+	Kit.ball(n, 0.10, Vector3(0, 0.42, 0), wood)
+	Kit.cyl(n, 0.32, 0.07, Vector3(0, 0.035, 0), wood, 0.20)
+
+## A telephone with a dial and a cord. The handset's by itself, because it goes a long way.
+static func _phone(n: Node3D, grade: int) -> void:
+	var black := _black(grade)
+	var body := Kit.cyl(n, 0.36, 0.27, Vector3(0, 0.135, 0), black, 0.19)
+	body.scale = Vector3(1.0, 1.0, 0.92)
+	Kit.box(n, Vector3(0.34, 0.07, 0.13), Vector3(0, 0.29, -0.02), black)
+	for s in [-1.0, 1.0]: for z in [-0.07, 0.05]: Kit.box(n, Vector3(0.045, 0.12, 0.035), Vector3(s * 0.15, 0.36, z), black)
+	var tilt := Basis(Vector3.RIGHT, 1.02)
+	var face := Vector3(0, 0.165, 0.255)
+	Kit.cyl(n, 0.158, 0.03, face, Kit.print_heavy(Color("fffaf0"))).basis = tilt
+	Kit.cyl(n, 0.060, 0.045, face + tilt.y * 0.01, black).basis = tilt
+	for i in 9:
+		var a := i * TAU / 11.0 + 2.0
+		Kit.cyl(n, 0.021, 0.02, face + tilt * Vector3(cos(a) * 0.109, 0.016, sin(a) * 0.109), black).basis = tilt
+
+static func _handset(n: Node3D, grade: int) -> void:
+	var black := _black(grade)
+	var bar := Kit.pill(n, 0.056, 0.56, Vector3(0, 0.045, 0), black)
+	bar.rotation.z = PI / 2
+	for s in [-1.0, 1.0]:
+		Kit.cyl(n, 0.118, 0.10, Vector3(s * 0.285, -0.02, 0), black, 0.08)
+
+## A desk with a chair behind it. Everything on it is exactly where it should be.
+static func _desk(n: Node3D, grade: int) -> void:
+	var wood := Kit.print_heavy(paper(grade), Look.INK, Color.BLACK, 1.25)
+	var black := _black(grade)
+	var white := Kit.print_heavy(Color("fffaf0"))
+	Kit.box(n, Vector3(1.50, 0.07, 0.72), Vector3(0, 0.575, 0.20), wood)
+	for x in [-0.53, 0.53]:
+		Kit.box(n, Vector3(0.36, 0.54, 0.60), Vector3(x, 0.27, 0.20), wood)
+		for y in [0.42, 0.26, 0.10]: Kit.box(n, Vector3(0.12, 0.028, 0.03), Vector3(x, y, 0.515), black)
+	Kit.box(n, Vector3(0.72, 0.40, 0.04), Vector3(0, 0.36, 0.52), white)
+	# in on one side, out on the other
+	for s in [-1.0, 1.0]:
+		Kit.box(n, Vector3(0.36, 0.03, 0.42), Vector3(s * 0.52, 0.63, 0.24), black)
+		for e in [-1.0, 1.0]: Kit.box(n, Vector3(0.025, 0.10, 0.42), Vector3(s * 0.52 + e * 0.17, 0.665, 0.24), black)
+	Kit.box(n, Vector3(0.27, 0.16, 0.35), Vector3(0.52, 0.72, 0.24), white)
+	# the stamp he isn't allowed to touch
+	Kit.box(n, Vector3(0.13, 0.05, 0.10), Vector3(0.20, 0.635, 0.42), black)
+	Kit.cyl(n, 0.018, 0.08, Vector3(0.20, 0.70, 0.42), black)
+	Kit.ball(n, 0.036, Vector3(0.20, 0.755, 0.42), black)
+	Kit.box(n, Vector3(0.42, 0.05, 0.40), CHAIR + Vector3(0, 0.29, 0.02), wood)
+	Kit.box(n, Vector3(0.42, 0.34, 0.045), CHAIR + Vector3(0, 0.60, -0.20), wood)
+	for x in [-0.17, 0.17]:
+		for z in [-0.17, 0.17]: Kit.cyl(n, 0.02, 0.28, CHAIR + Vector3(x, 0.14, z), black)
+		Kit.cyl(n, 0.017, 0.40, CHAIR + Vector3(x, 0.47, -0.19), black)
 
 ## A present with nobody's name on it.
 static func gift(root: Node3D) -> void:

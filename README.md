@@ -4,7 +4,9 @@ A roguelite the wrong way round. You run the building. A courier walks in with a
 
 ![Late in a run: the Archive full of traps, and everything the Courier has picked up so far](docs/late_in_a_run.png)
 
-Buy traps, set them out, and let him in. Then you watch, because there's nothing to press while he's walking.
+You're the machine that runs the simulation. Before every attempt your random number generator comes up with four numbers, and each one is a trap you can buy. Set them out, and let him in. Then you watch, because there's nothing to press while he's walking.
+
+**The numbers are your luck.** They go from 000 to 999, and the higher the rarer: from 750 a trap is Rare and twice as strong, from 940 it's Epic and three times as strong, and from 990 it's Legendary, with a name and a trick of its own. Rare ones cost no more than common ones. If you don't like your numbers you can pay to run it again.
 
 **The clock on the wall is his life.** A year goes by every 15 seconds he's in the building, and it stops when he goes home. Slow him down and it runs longer. Take all his coins too early and he's gone before it's done much. Whatever he has left when he reaches the paywall goes in, and stays in.
 
@@ -29,9 +31,11 @@ Ten little men under his coins stand where he could still end up: in one of the 
 
 | Control | What it does |
 | --- | --- |
-| Drag a line of the price list into a room, or click it and then the room | Buy a trap |
+| Click while the numbers are coming up | Skip to the end |
+| Drag a number into a room, or click it and then the room | Buy that trap |
+| **Run it again** | Pay for four new numbers |
 | Drag a trap to another room | Move it for free |
-| Right-click a trap | Sell it for what you'd pay now |
+| Right-click a trap, or drop it on the generator | Sell it for what you paid |
 | Click a door | Lock it, if you have Out of Order |
 | Hover anything you or he owns | Read what it does |
 | Click while the press is running | Hurry it up |
@@ -39,6 +43,18 @@ Ten little men under his coins stand where he could still end up: in one of the 
 | 1, 2, 4 | Speed |
 | M | Sound on or off |
 | Esc | Pause menu |
+
+## Play as him
+
+**Play as him** on the title page is a whole run from the other side, against a computer that plays the Company. **Walk it yourself** on the build screen lets you try your own floor, and doesn't count.
+
+| Key | What it does |
+| --- | --- |
+| Right arrow or D | Walk on, open doors, feed the paywall |
+| Left arrow or A | Go back |
+| Up or down arrow, W or S | Pick a door at a fork |
+| Space or Shift | Dash |
+| Q, E | Side Hustle, Strike, once he's got them |
 
 The run is saved as you go. Close the window whenever you like, and the title page offers to carry on from the same place.
 
@@ -48,8 +64,8 @@ Ages, the clock, floors, paywalls and prices are in `scripts/sim/defs.gd`. Every
 
 | Folder | What's inside |
 | --- | --- |
-| `scripts/sim` | The rules and the words. Nothing here draws or makes sound. `floor_sim.gd` plays one attempt, `run_state.gd` holds what lasts between attempts, `subject_brain.gd` decides what he does, and `records.gd` remembers things between runs. |
-| `scripts/view` | Everything you see and hear. `main.gd` ties it together, `overhead_view.gd` is the building and the camera, `panels.gd` the shop and the report, `press.gd` the power-up screen, `front_note.gd` the title, menus and endings, `letter_view.gd` his post, and `specimen_book.gd` the album. The rules of the look are at the top of `look.gd`. |
+| `scripts/sim` | The rules and the words. Nothing here draws or makes sound. `floor_sim.gd` plays one attempt, `run_state.gd` holds what lasts between attempts, `subject_brain.gd` decides what he does, `manager.gd` plays the Company, and `records.gd` remembers things between runs. |
+| `scripts/view` | Everything you see and hear. `main.gd` ties it together, `overhead_view.gd` is the building and the camera, `generator.gd` the numbers you buy traps from, `panels.gd` the report and everything round the edge, `press.gd` the power-up screen, `front_note.gd` the title, menus and endings, `letter_view.gd` his post, and `specimen_book.gd` the album. The rules of the look are at the top of `look.gd`. |
 | `shaders` | How things are printed: pale for the building, dark for traps, solid paint for him. |
 | `art` | Models exported from Blender by `tools/blender`. |
 | `tests` | Checks for the rules, the power-ups and the controls, a bot that plays whole runs, a script that takes screenshots, and `bench.tscn`: open it and press **F6** (**Cmd+R** on a Mac) to time a busy floor. |
@@ -60,7 +76,7 @@ godot --headless --path . --fixed-fps 60 -s tests/run_tests.gd
 godot --headless --path . -s tests/balance.gd -- 4 1
 ```
 
-The checks come in three parts that can run at the same time: add `-- rules`, `-- powers` or `-- controls`.
+The checks come in four parts that can run at the same time: add `-- rules`, `-- loot`, `-- powers` or `-- controls`.
 
 To rebuild a model and see a picture of it, using Python with `bpy` installed:
 

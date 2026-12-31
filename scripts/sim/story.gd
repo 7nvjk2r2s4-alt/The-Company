@@ -100,9 +100,9 @@ const SAYS := {
 		["Which one was that for?", "Take it, then.", "You could just ask."],
 	],
 	"collector": [
-		["Do I know you?", "Can you not hover?"],
-		["You again.", "He was at my cousin's wedding."],
-		["Hello, love.", "You've not aged a day."],
+		["Hello? Who's this?", "It's for me? Nobody knows I'm here."],
+		["It's them again.", "I'm just walking into a tunnel."],
+		["Hello, love. How are the kids?", "You've not aged a day. By the sound of it."],
 	],
 	"paperwork": [
 		["Do I need to read all this?", "Has anyone got a pen?"],
@@ -274,10 +274,10 @@ static func sim_floor(sim: FloorSim) -> String:
 static func advice(sim: FloorSim) -> String:
 	if sim.tools.is_empty(): return "There was nothing on the floor."
 	var leaks := {
-		"He dashed past %d of your Surprise Bills. Paperwork in the same room stops that." % sim.dodged: sim.dodged * Defs.BILL_AMOUNT,
-		"Insurance covered %s. A Surprise Bill breaks it." % coins(sim.insured_coins): sim.insured_coins,
-		"His Side Hustle earned %s. A Subscription in that room stops it." % coins(sim.hustled): sim.hustled + int(sim.debt_cleared),
-		"Strikes shut your traps for %d seconds. A Debt Collector breaks them." % roundi(sim.strike_seconds): int(sim.strike_seconds * 1.2),
+		"He dashed past %d of your Surprise Bills. He can't do that sitting down to Paperwork." % sim.dodged: sim.dodged * Defs.BILL_AMOUNT,
+		"His Insurance paid %s. It only covers Surprise Bills." % coins(sim.insured_coins): sim.insured_coins,
+		"His Side Hustle earned %s. A Debt Collector takes his wages." % coins(sim.hustled): sim.hustled + int(sim.debt_cleared),
+		"Strikes shut your traps for %d seconds. He can't afford one while he's in Debt." % roundi(sim.strike_seconds): int(sim.strike_seconds * 1.2),
 		"He said no to %d charges. Fewer, bigger ones get past him." % sim.limited: sim.limited,
 	}
 	var skipped := sim.tools.filter(func(q): return not sim.path.has(q.room)).size()
@@ -294,6 +294,8 @@ static func advice(sim: FloorSim) -> String:
 ## Held to 70: somebody collects the parcel. Out through the front desk: he gets his signature.
 static func ending(run: RunState, sim: FloorSim) -> Dictionary:
 	var name := run.subject()
+	if run.staged: return {"title": "Kept", "lines": ["You're %d, on floor %d." % [run.end_age, run.floor_no + 1], "The Company had it worked out from the start.", "It was only a simulation."]} if run.won() \
+		else {"title": "You got out", "lines": ["You're %d, and the woman at the front desk has signed for it." % run.age(), "You beat the Company's own traps.", "It was only a simulation. He's still in there."]}
 	if run.won():
 		if Records.letters.is_empty(): return {"title": "Delivered", "lines": [
 			"He turned %d on floor %d, some time after lunch." % [run.end_age, run.floor_no + 1],
@@ -328,8 +330,12 @@ const UI := {
 	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
 	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Proof %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
-	"shop": "Shop", "his_cards": "What he's got", "beaten_by": "Beaten by",
-	"postage": "Postage", "fees": "Fees", "total": "Yours",
+	"simulation": "SIMULATION %d", "rent": "Rent %d", "run_again": "Run it again", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
+	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_walk": "walk", "key_door": "pick a door",
+	"its_money": "The Company's money", "its_total": "The Company's", "your_cards": "What you've got", "next_gift": "See what you've been given",
+	"your_things": "Take one", "your_things_more": "People gave you these today. You can keep one.",
+	"his_cards": "What he's got",
+	"postage": "Commission", "fees": "Fees", "total": "Yours",
 	"he_took": "He took %s", "his_turn": "%s picks first", "his_turn_more": "People gave him these today. He can keep one.", "your_turn": "Your turn", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
 	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
@@ -358,9 +364,10 @@ static func merge_line(run: RunState, id: String) -> String:
 ## Each is a plain sentence about the one thing that has changed since the last attempt.
 static func _news(run: RunState) -> Array:
 	if run.attempt == 1: return []
+	if not Records.told.has("numbers"): return ["numbers", "Every attempt you get four new random numbers. The higher the number, the rarer the trap."]
 	if not Records.told.has("clock"): return ["clock", "The clock only runs while he's in here. Once you've had all his coins he goes home, and it stops."]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
-	if not Records.told.has("slow"): return ["slow", "The slower he goes, the older he gets. Paperwork slows him down."]
+	if not Records.told.has("slow"): return ["slow", "The slower he goes, the older he gets. Paperwork sits him down for a while."]
 	if not Records.told.has("stays") and run.in_gate > 0: return ["stays", "What he pays stays in the paywall. One day there'll be enough in it to let him through."]
 	if not Records.told.has("post") and Records.letters.size() > 0 and not run.letter().is_empty(): return ["post", "There's a letter waiting for him on the other side of the paywall."]
 	return []
@@ -370,10 +377,24 @@ static func heard(run: RunState) -> void:
 	var news := _news(run)
 	if not news.is_empty(): Records.told.append(news[0])
 
+## What you're told between attempts when you're him. `took` is what the Company has just printed itself.
+static func as_him(run: RunState, took: String) -> String:
+	if took != "": return "The Company printed itself %s. %s" % [PowerUps.YOURS[took].name, PowerUps.words(took, run.yours[took] - 1)]
+	if run.attempt == 1: return "You're him now. Pay your way through five paywalls before you're %d. The Company has put its traps out." % run.end_age
+	return run.here().rule_text if run.floor_attempts == 0 else "%d traps out there today." % run.layout.size()
+
+## How it went when you walked your own floor.
+static func walked(sim: FloorSim) -> String:
+	match sim.end:
+		"through": return "You got through with %s to spare. None of that counted." % coins(sim.coins)
+		"short": return "You were %d short at the paywall. None of that counted." % sim.short_by()
+		"old": return "You ran out of years in room %d. None of that counted." % (sim.room + 1)
+	return "You went broke in room %d of %d. None of that counted." % [sim.room + 1, Defs.ROOMS]
+
 ## The one sentence on the screen while you build: what's new, or what you need next, or nothing.
 static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
-	if run.attempt == 1 and run.layout.is_empty(): return "He's %d, and a year goes by every %d seconds he's in here. You win when he gets to %d. Drag a trap into a room." % [run.age(), int(Defs.YEAR), run.end_age]
+	if run.attempt == 1 and run.layout.is_empty(): return "He's %d, and a year goes by every %d seconds he's in here. You win when he gets to %d. Drag one of today's traps into a room." % [run.age(), int(Defs.YEAR), run.end_age]
 	if run.attempt == 1: return "Whatever your traps take off him is yours to spend."
 	var news := _news(run)
 	if not news.is_empty(): return news[1]

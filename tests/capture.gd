@@ -69,6 +69,11 @@ func _init() -> void:
 	run.in_gate = 14 if run.attempt > 1 else 0
 	game.panels.portrait.jump(run.age())
 	game._to_build()
+	game.panels.gen.waiting = true
+	await frames(110)
+	await shot("01_numbers")
+	while game.panels.gen.running: await click(Vector2(640, 366))
+	run.reruns = 0
 	await frames(20)
 	while run.locks_left > 0:
 		var doors: Array = game.view.building.doors.keys().filter(func(d): return run.plan.can_lock(d))
@@ -78,7 +83,8 @@ func _init() -> void:
 	var placed := 0
 	for p in [["loan", 0, 0], ["bill", 4, 0], ["paperwork", 4, 1], ["collector", 1, 0], ["subscription", 8, 0], ["bill", 5, 0], ["paperwork", 7, 1], ["subscription", 7, 0], ["collector", 3, 2], ["bill", 7, 2], ["loan", 3, 0], ["subscription", 5, 2], ["bill", 8, 1]]:
 		if run.price(p[0]) > run.money: break
-		await drag(center(game.panels.cards[Defs.TOOL_ORDER.find(p[0])]), game.view.slot_point(p[1], p[2]))
+		run.stock[placed % 4] = {"n": Defs.TOOL_ORDER.find(p[0]) + 100 + 5 * placed + [0, 650, 0, 0, 840, 0][placed % 6], "sold": false}      # one of each as we need it, some of them rare
+		await drag(game.panels.gen.ticket_rect(placed % 4).get_center(), game.view.slot_point(p[1], p[2]))
 		placed += 1
 		if run.placed_at(Vector2i(p[1], p[2])) < 0: print("not placed: ", p)
 	print("placed ", run.layout.size(), " of ", placed)

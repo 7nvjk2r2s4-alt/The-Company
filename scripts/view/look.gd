@@ -241,29 +241,30 @@ static func tool_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, color:
 	var dark := color.darkened(0.55)
 	match kind:
 		"subscription":
-			ci.draw_rect(Rect2(c + Vector2(-0.42, -0.5) * s, Vector2(0.84, 0.16) * s), color)
-			for i in 4:
-				var bx := c.x + (-0.3 + i * 0.2) * s
-				ci.draw_line(Vector2(bx, c.y - 0.34 * s), Vector2(bx, c.y + 0.5 * s), color, 0.07 * s, true)
+			# a television with its aerial up
+			ci.draw_rect(Rect2(c + Vector2(-0.46, -0.20) * s, Vector2(0.92, 0.62) * s), color, false, 0.09 * s)
+			ci.draw_rect(Rect2(c + Vector2(-0.34, -0.08) * s, Vector2(0.48, 0.38) * s), color)
+			for y in [0.0, 0.2]: ci.draw_circle(c + Vector2(0.29, y) * s, 0.055 * s, color, true, -1.0, true)
+			for x in [-0.27, 0.27]: ci.draw_line(c + Vector2(0, -0.2) * s, c + Vector2(x, -0.52) * s, color, 0.07 * s, true)
 		"bill":
 			ci.draw_rect(Rect2(c + Vector2(-0.09, -0.52) * s, Vector2(0.18, 0.5) * s), dark)
 			ci.draw_rect(Rect2(c + Vector2(-0.44, -0.08) * s, Vector2(0.88, 0.32) * s), color)
 			ci.draw_rect(Rect2(c + Vector2(-0.36, 0.34) * s, Vector2(0.72, 0.1) * s), dark)
 		"collector":
-			ci.draw_circle(c, 0.32 * s, color, true, -1.0, true)
-			ci.draw_circle(c + Vector2(0.08, 0.02) * s, 0.15 * s, PAPER, true, -1.0, true)
-			ci.draw_circle(c + Vector2(0.11, 0.0) * s, 0.06 * s, INK, true, -1.0, true)
-			ci.draw_line(c + Vector2(-0.5, -0.42) * s, c + Vector2(0.5, -0.42) * s, color, 0.07 * s, true)
-			ci.draw_line(c + Vector2(0, -0.42) * s, c + Vector2(0, -0.3) * s, color, 0.07 * s, true)
+			# a telephone with a dial
+			ci.draw_arc(c + Vector2(0, 0.10) * s, 0.47 * s, PI * 1.16, PI * 1.84, 14, color, 0.15 * s, true)
+			for x in [-0.40, 0.40]: ci.draw_circle(c + Vector2(x, -0.12) * s, 0.12 * s, color, true, -1.0, true)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.17, -0.18) * s, c + Vector2(0.17, -0.18) * s, c + Vector2(0.42, 0.46) * s, c + Vector2(-0.42, 0.46) * s]), color)
+			ci.draw_arc(c + Vector2(0, 0.17) * s, 0.13 * s, 0, TAU, 20, PAPER if color.get_luminance() < 0.5 else INK, 0.06 * s, true)
 		"paperwork":
-			for i in 3:
-				var o := Vector2(-0.38 + i * 0.13, -0.5 + i * 0.12) * s
-				ci.draw_rect(Rect2(c + o, Vector2(0.5, 0.7) * s), color.darkened(0.45 - i * 0.2))
-			for i in 4:
-				ci.draw_line(c + Vector2(-0.02, -0.12 + i * 0.13) * s, c + Vector2(0.26, -0.12 + i * 0.13) * s, dark, 0.045 * s, true)
+			# a desk with a form on it, and a pen
+			ci.draw_rect(Rect2(c + Vector2(-0.50, 0.02) * s, Vector2(1.0, 0.11) * s), color)
+			for x in [-0.44, 0.20]: ci.draw_rect(Rect2(c + Vector2(x, 0.13) * s, Vector2(0.24, 0.34) * s), color)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.30, -0.04) * s, c + Vector2(-0.18, -0.36) * s, c + Vector2(0.14, -0.36) * s, c + Vector2(0.02, -0.04) * s]), color)
+			ci.draw_line(c + Vector2(0.16, -0.05) * s, c + Vector2(0.38, -0.46) * s, color, 0.08 * s, true)
 		"loan":
 			ci.draw_rect(Rect2(c + Vector2(-0.48, -0.36) * s, Vector2(0.96, 0.72) * s), color, false, 0.08 * s)
-			Look.text(ci, head, c + Vector2(0, 0.2 * s), "0%", int(0.58 * s), color, 1)
+			Look.text(ci, head, c + Vector2(0, 0.17 * s), "+%", int(0.48 * s), color, 1)
 
 static func padlock(ci: CanvasItem, c: Vector2, s: float, color: Color) -> void:
 	ci.draw_arc(c + Vector2(0, -0.1) * s, 0.23 * s, PI, TAU, 16, color, 0.1 * s, true)

@@ -22,6 +22,8 @@ var _his: Array[Dictionary] = []      # {id, at, side}
 var _took := 0.0                      # how much of the ring round the one he wants he has drawn
 var _aside := 0.0                     # 0 = his turn, 1 = they've gone up out of your way
 var _why := ""                        # his reason
+var _is_him := false                  # you're him, so they're yours to pick from
+var _open_hand := false               # and you can now
 var _on: Ticket                       # "Your turn"
 var _notes: Array[Dictionary] = []    # {id, x, strikes, done, slide, pop, plate, gone, spoiled, thread}
 var _their_pick := ""
@@ -73,7 +75,9 @@ func start(his: Array[String], pick: String, mine: Array[String]) -> void:
 	for i in his.size(): _his.append({"id": his[i], "at": -0.4 - i * 0.45, "side": (i - (his.size() - 1) * 0.5)})
 	_took = 0.0
 	_aside = 1.0 if his.is_empty() else 0.0
-	_why = PowerUps.why(his, pick, game.run.layout) if not his.is_empty() else ""
+	_is_him = not his.is_empty() and pick == ""
+	_open_hand = false
+	_why = PowerUps.why(his, pick, game.run.layout) if pick != "" else ""
 	for i in mine.size(): _notes.append(_blank(mine[i], i))
 	_beam = 0.0
 	_t = 0.0
@@ -110,6 +114,9 @@ func _run(go: int) -> void:
 		await _wait(0.9)
 		if go != _go: return
 		if best > PowerUps.COMMON: game.sound.play("rare" if best == PowerUps.RARE else "epic", -9.0)
+		if _is_him:
+			_open_hand = true
+			return
 		await _wait(OFFERED)
 		if go != _go: return
 		for h in _his: h.at = 1.0
@@ -286,7 +293,7 @@ func his_turn() -> bool: return visible and _aside <= 0.0
 
 ## Hurries him up if he's still choosing. Once he has, it's your turn.
 func go_on() -> void:
-	if not his_turn(): return
+	if not his_turn() or _is_him: return
 	if _took <= 0.0: skip()
 	elif _took >= 0.5:
 		_aside = 0.01
@@ -297,6 +304,9 @@ func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
 	accept_event()
 	if _t < 0.4: return              # the second half of a double click on the last page
+	if _is_him:
+		for h in _his: if his_rect(h).has_point(e.position): keep(h.id)
+		return
 	if his_turn():
 		go_on()
 		return
@@ -304,6 +314,20 @@ func _gui_input(e: InputEvent) -> void:
 		skip()
 		return
 	for n in _notes: if n.spoiled <= 0.0 and _rect(n).has_point(e.position): choose(n.id)
+
+## Where one of his three is, on his turn.
+func his_rect(h: Dictionary) -> Rect2:
+	var s := HIS * HIS_BIG
+	return Rect2(Vector2(640 + h.side * APART, 345) - s * 0.5, s)
+
+## You're him, and this is the one you're keeping.
+func keep(id: String) -> void:
+	if not _open_hand: return
+	_open_hand = false
+	_their_pick = id
+	_took = 0.01
+	game.sound.play("given")
+	_leave(id, 1.1)
 
 func choose(id: String) -> void:
 	if not ready_to_choose(): return
@@ -314,12 +338,12 @@ func choose(id: String) -> void:
 	game.sound.play("keep")
 	_leave(id)
 
-func _leave(id: String) -> void:
+func _leave(id: String, after := 0.65) -> void:
 	_choice = id if id != "" else "none"
 	_ready_now = false
 	_fast = false
 	var go := _go
-	await _wait(0.65)
+	await _wait(after)
 	if go != _go: return
 	visible = false
 	picked.emit(id)
@@ -390,7 +414,7 @@ func _process(delta: float) -> void:
 		h.at += dt * 2.6
 	if _took > 0.0: _took = minf(1.0, _took + dt * 1.7)
 	if _aside > 0.0: _aside = minf(1.0, _aside + dt * 2.4)
-	_on.visible = his_turn() and _took >= 1.0
+	_on.visible = his_turn() and _took >= 1.0 and not _is_him
 	for n in _notes:
 		if n.slide < 1.0: n.slide = maxf(0.0, n.slide - dt * 3.4)
 		n.pop = maxf(0.0, n.pop - dt * 2.2)
@@ -480,7 +504,8 @@ func _draw_his(shake: Vector2) -> void:
 		if k <= 0.0: continue
 		var his: bool = h.id == _their_pick
 		var c := Vector2(640 + h.side * lerpf(APART, 296.0, up), lerpf(345.0, 104.0, up) - 420.0 * pow(1.0 - k, 3.0))
-		draw_set_transform(c + shake, h.side * 0.03, Vector2.ONE * big * (1.0 if his else lerpf(1.0, 0.94, took)))
+		var hot := _open_hand and his_rect(h).has_point(get_local_mouse_position())
+		draw_set_transform(c + shake - Vector2(0, 8.0 if hot else 0.0), h.side * 0.03, Vector2.ONE * big * (1.0 if his else lerpf(1.0, 0.94, took)))
 		var r := Rect2(-HIS * 0.5, HIS)
 		GiftCard.face(self, r, h.id, game.run.theirs.get(h.id, 0), 1.0)
 		GiftCard.sticker(self, r, h.id, 1.0)
@@ -490,6 +515,10 @@ func _draw_his(shake: Vector2) -> void:
 		GiftCard.ring(self, Rect2(-HIS * 0.5 - Vector2(13, 25), HIS + Vector2(26, 38)), _took)
 	Look.sharp = 0.0
 	draw_set_transform(shake)
+	if _is_him:
+		Look.text(self, Look.number, Vector2(640, 120), Story.UI.your_things, 38, Look.INK, 1)
+		Look.text(self, Look.hand, Vector2(640, 156), Story.UI.your_things_more, 22, Look.INK, 1)
+		return
 	var name: String = PowerUps.info(_their_pick).name
 	var there := 1.0 - minf(1.0, _aside * 3.0)
 	if there > 0.0:

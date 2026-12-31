@@ -26,6 +26,8 @@ var age := 22.0: set = set_age
 var mood := ""              # "" follows what is happening; "sad", "glad", "shock" and "calm" hold a face
 var reading := 0.0          # 1 = sitting with a letter
 var asleep := 0.0           # 1 = two minutes, in a chair
+var desk := 0.0             # 1 = sitting at one of the Company's, filling something in
+var clipboard := false      # or doing it standing up
 var waiting := false        # on the front step, looking up at the building
 var stroll := -1.0           # a walk that isn't part of an attempt: how fast, or -1
 var painted := false        # never turns into an engraving, whatever his age
@@ -297,9 +299,9 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	var over_leg := cos(TAU * (around - 0.30)) * side * _go      # which foot has his weight: 1 is +x
 	var twist := cos(TAU * (around - 0.03)) * side * _go
 	var body: Node3D = _joints.body
-	var seat := maxf(reading, asleep)
+	var seat := maxf(maxf(reading, asleep), desk)
 	_chair.visible = asleep > 0.05
-	body.position.y = -(0.40 * maxf(sit, reading) if asleep <= 0.0 else 0.26 * asleep) + rise
+	body.position.y = -(0.40 * maxf(sit, reading) if maxf(asleep, desk) <= 0.0 else 0.26 * maxf(asleep, desk)) + rise
 	body.position.x = over_leg * lerpf(0.016, 0.030, old)
 	body.scale = Vector3(1.0 + 0.05 * _squash, 1.0 - 0.10 * _squash, 1.0 + 0.05 * _squash)
 	# The older they are, the further they lean into it.
@@ -308,10 +310,11 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	if sim and sim.prying: lean += 0.22 + sin(time * 16.0) * 0.04
 	if seated: lean *= 0.30
 	if upright: lean = -0.02
+	lean += 0.10 * desk
 	_joints.torso.rotation.x = lean + 0.25 * sit
 	_joints.pack.rotation.x = -lean * 0.8         # the load stays upright; only he bends
 	# At the gate he puts his money down beside him, on the far side from us, and counts it out. When he's as old as he'll be he puts it down too.
-	_down = move_toward(_down, 1.0 if sim and (sim.at_gate() and not sim.over or sim.end == "old") else 0.0, dt * (2.5 if sim == null or not sim.over else 1.2))
+	_down = move_toward(_down, 1.0 if sim and (sim.at_gate() and not sim.over or sim.end == "old" or desk > 0.5) else 0.0, dt * (2.5 if sim == null or not sim.over else 1.2))
 	var ease_down := smoothstep(0.0, 1.0, _down)
 	var floor_spot := Basis(Vector3.RIGHT, -lean) * Vector3(0.50, 0.04 - _joints.torso.position.y, -0.30)
 	# Up to eighty coins ride on the parcel. A tray goes round him to the front, if that's the far side of him.
@@ -326,6 +329,7 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	_joints.neck.position = _joints.neck.get_meta("home") + Vector3(0, -0.055, 0.085) * old * old * (0.3 if seated else 1.0) * (0.0 if upright else 1.0)
 	_joints.neck.rotation = Vector3(-lean * lerpf(0.9, 0.42, old) + 0.45 * sit + 0.35 * reading + breath, sin(time * 0.7) * 0.10 * (1.0 - _go) + glance, sin(time * 0.5) * 0.03 * (1.0 - _go))
 	_joints.neck.rotation -= Vector3(0, _joints.torso.rotation.y, _joints.torso.rotation.z * 0.8)      # his eyes stay on where he's going
+	if desk > 0.0 or clipboard: _joints.neck.rotation.x += (desk if desk > 0.0 else 1.0) * (0.34 + 0.05 * sin(time * 1.3))
 	if asleep > 0.0: _joints.neck.rotation = Vector3(0.62 + 0.05 * sin(time * 1.4), 0.12, 0.22) * asleep
 	if waiting: _joints.neck.rotation += Vector3(-0.30 - 0.05 * sin(time * 0.6), 0.55 + 0.25 * sin(time * 0.45), 0)
 	if upright: _joints.neck.rotation = Vector3(breath, 0, 0)
@@ -351,7 +355,12 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 		elif asleep > 0.0:
 			_joints["arm" + s].rotation = Vector3(-0.42, 0, 0) * asleep
 			_joints["fore" + s].rotation = Vector3(-1.05, 0, (-0.75 if i == 0 else 0.75)) * asleep
-	_letter.visible = reading > 0.4
+		elif desk > 0.0 or clipboard:      # one hand holds it still and the other one writes
+			var much := desk if desk > 0.0 else 1.0
+			var pen := sin(time * 11.0) * 0.07 + sin(time * 2.3) * 0.10
+			_joints["arm" + s].rotation = _joints["arm" + s].rotation.lerp(Vector3(-0.62 + (pen if i == 1 else 0.0), 0, 0), much)
+			_joints["fore" + s].rotation = _joints["fore" + s].rotation.lerp(Vector3(-0.95, 0, (-0.45 if i == 0 else 0.40 + pen * 1.5)), much)
+	_letter.visible = reading > 0.4 or clipboard
 	_make_face(sim, dt, hurt, sit)
 	_stack(coins, speed, dt, time)
 	var insured := sim != null and sim.insure_t > 0.0

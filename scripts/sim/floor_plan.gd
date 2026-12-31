@@ -44,7 +44,7 @@ func can_lock(door: Vector2i) -> bool:
 static func looks(layout: Array, cell: int) -> float:
 	var sum := 0.0
 	for t in layout:
-		if t.room == cell and t.get("off", 0.0) <= 0.0: sum += LOOKS[t.kind]
+		if t.room == cell and t.get("off", 0.0) <= 0.0: sum += LOOKS[t.kind] * (1.0 + 0.5 * t.get("grade", 0))
 	return sum
 
 ## The chance they take each open door of a room, given what they can see from the fork.
