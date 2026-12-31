@@ -6,15 +6,19 @@ extends Control
 signal pick_started(kind: String)
 signal called(call: String)
 signal next_pressed
+signal packet_changed(by: int)
 signal speed_chosen(n: int)
 
 const CHIP := 40.0
 const MINI := Vector2(58, 36)
+const BOTH: Array[Rect2] = [Rect2(732, 540, 246, 162), Rect2(988, 540, 274, 162)]      # the two calls
 const SLIP := Rect2(872, 110, 388, 592)         # the report
 
 var game: Node
 var cards: Array[ShopLine] = []
 var calls := {}                   # "hold" and "bait" -> button
+var packet := Packet.new()
+var men := TenMen.new()
 var next_btn: Ticket
 var speed_btns: Array[Ticket] = []
 var portrait := Portrait.new()
@@ -45,12 +49,16 @@ func _ready() -> void:
 		cards.append(c)
 	for i in 2:
 		var id: String = ["hold", "bait"][i]
-		var b := BetTicket.new(Story.CALLS[id].name, Rect2(832 + i * 218, 530, 210, 172))
+		var b := BetTicket.new(Story.CALLS[id].name, BOTH[i])
 		b.line = Story.CALLS[id].line
 		if id == "bait": b.pinned_color = Look.COURIER
 		b.pressed.connect(func(): called.emit(id))
 		add_child(b)
 		calls[id] = b
+	packet.game = game
+	add_child(packet)
+	packet.stuffed.connect(func(): packet_changed.emit(1))
+	packet.unstuffed.connect(func(): packet_changed.emit(-1))
 	next_btn = Ticket.new("", Rect2(SLIP.position.x + 24, SLIP.end.y - 74, SLIP.size.x - 48, 54))
 	next_btn.heavy = true
 	next_btn.size_big = 22
@@ -79,16 +87,22 @@ func _process(delta: float) -> void:
 		c.visible = build
 		c.price = run.price(c.kind)
 		c.affordable = run.money >= c.price
+	var on_offer: Array = run.calls()
 	for id in calls:
-		calls[id].visible = build
-		if build:
-			var bet: Dictionary = game.bets[id]
-			calls[id].amount = str(bet.pays) if id == "hold" else str(bet.years_top)
-			calls[id].unit = "" if id == "hold" else "years"
-			calls[id].line = bet.line
-			calls[id].under = bet.detail if not bet.can else (bet.detail.get_slice(". ", 1) if id == "hold" else "")
-			calls[id].price = bet.get("costs", 0)
-			calls[id].disabled = not bet.get("can", true)
+		var b: BetTicket = calls[id]
+		b.visible = build and on_offer.has(id)
+		if not b.visible: continue
+		# On his very first day there's one slip on the table. The second is dealt in beside it later.
+		var home := BOTH[0 if id == "hold" and on_offer.size() > 1 else 1]
+		b.position = b.position.lerp(home.position, 1.0 - exp(-delta * 9.0))
+		b.size = home.size
+		var bet: Dictionary = game.bets[id]
+		b.amount = str(bet.adds) if id == "hold" else str(bet.years_top)
+		b.before = "+" if id == "hold" else Story.UI.up_to
+		b.after = (Story.UI.get("in_packet", "years in|his packet") as String).split("|") if id == "hold" else ["years"]
+		b.line = bet.line
+	packet.advance(delta, build and on_offer.has("bait"), run)
+	if watch: men.advance(delta, run, game.sim, game.sound)
 	next_btn.visible = game.phase == game.Phase.REPORT
 	next_btn.big = game.next_word()
 	for i in 4:
@@ -166,11 +180,16 @@ func _draw_him() -> void:
 		return
 	if game.phase == game.Phase.WATCH:
 		# While the picture moves behind it, his total sits on a strip of till roll hanging from the top.
-		var strip := PackedVector2Array([Vector2(516, -4), Vector2(764, -4), Vector2(764, 102)])
-		for i in 24: strip.append(Vector2(764 - (i + 1) * 248.0 / 25.0, 102 + (6 if i % 2 == 0 else 0)))
-		strip.append(Vector2(516, 102))
+		# It rolls further out when there's something to count.
+		var foot := 102.0 + 62.0 * smoothstep(0.0, 1.0, men.open)
+		var strip := PackedVector2Array([Vector2(516, -4), Vector2(764, -4), Vector2(764, foot)])
+		for i in 24: strip.append(Vector2(764 - (i + 1) * 248.0 / 25.0, foot + (6 if i % 2 == 0 else 0)))
+		strip.append(Vector2(516, foot))
 		draw_colored_polygon(strip, Look.PAPER_LIGHT)
 		Look.outline(self, strip, Look.INK, 1.5)
+		if men.open > 0.95:
+			draw_line(Vector2(530, 134), Vector2(750, 134), Look.INK, 1.2)
+			men.draw(self, Vector2(640, 134), game.sim.called)
 	Look.coin(self, Vector2(640 - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	_halo(Look.number, Vector2(640 + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
@@ -227,7 +246,7 @@ func _draw_build() -> void:
 	_draw_notice(run)
 	_draw_price_list(Rect2(16, 460, 260, 242))
 	_draw_policies(Vector2(1252, 110))
-	_draw_moves(Vector2(1256, 512), true)
+	_draw_moves(Vector2(1256, 420 if run.calls().size() > 1 else 520), true)
 
 ## What somebody who works here has pinned up on this floor. It drops into place when the floor opens.
 func _draw_notice(run: RunState) -> void:

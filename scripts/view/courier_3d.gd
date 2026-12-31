@@ -50,6 +50,7 @@ var _chair: Node3D
 var _phase := 0.0
 var _sway := 0.0
 var _squash := 0.0
+var ahead := 0.0            # 1 = he carries the tray in front of him, because we're behind him
 var _down := 0.0            # 1 = his money is on the floor beside him
 var _blown := 0.0           # the umbrella flying off after a Surprise Bill
 var _blink := 2.0
@@ -286,8 +287,11 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	_down = move_toward(_down, 1.0 if sim and sim.at_gate() and not sim.over else 0.0, dt * 2.5)
 	var ease_down := smoothstep(0.0, 1.0, _down)
 	var floor_spot := Basis(Vector3.RIGHT, -lean) * Vector3(0.50, 0.04 - _joints.torso.position.y, -0.30)
-	_joints.pack.position = STACK.lerp(floor_spot, ease_down) + Vector3(0, 0.25 * sin(PI * ease_down), 0)
-	_joints.pack.rotation.y = PI * 0.5 * ease_down
+	# Up to eighty coins ride on the parcel. A tray goes round him to the front, if that's the far side of him.
+	var round_him := smoothstep(0.0, 1.0, ahead) if _tray.visible else 0.0
+	var carry := STACK.rotated(Vector3.UP, PI * round_him) * Vector3(1.6, 1.0 - 0.45 * round_him, 1.0 + 1.1 * round_him)
+	_joints.pack.position = carry.lerp(floor_spot, ease_down) + Vector3(0, 0.25 * sin(PI * ease_down), 0)
+	_joints.pack.rotation.y = PI * 0.5 * ease_down + PI * round_him * (1.0 - ease_down)
 	_joints.torso.rotation.y = sin(_phase) * 0.10 if walking else 0.0
 	var breath := sin(time * 1.9) * 0.018
 	if not _joints.neck.has_meta("home"): _joints.neck.set_meta("home", _joints.neck.position)
@@ -305,6 +309,9 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 		var work := sin(time * 16.0 + i * 2.0) * 0.14
 		_joints["arm" + s].rotation = Vector3(lerpf(swing * stride * 0.85 if walking else 0.05, -0.95 + work, 1.0 if busy else 0.0), 0, 0)
 		_joints["fore" + s].rotation = Vector3(-0.35 - (0.35 if walking else 0.0) - (0.45 if busy else 0.0), 0, 0)
+		if round_him > 0.0 and _down <= 0.0:      # both hands on the tray
+			_joints["arm" + s].rotation = _joints["arm" + s].rotation.lerp(Vector3(-0.55, 0, 0), round_him)
+			_joints["fore" + s].rotation = _joints["fore" + s].rotation.lerp(Vector3(-0.95, 0, 0), round_him)
 		if reading > 0.0:
 			_joints["arm" + s].rotation = Vector3(-0.75, 0, 0) * reading
 			_joints["fore" + s].rotation = Vector3(-1.05, 0, (-0.5 if i == 0 else 0.5)) * reading

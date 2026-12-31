@@ -27,13 +27,16 @@ var gate_total := 60
 var gate_paid := 0                # what is in the gate while building
 var start_coins := 52
 var time := 0.0
-var pinned := false               # his letter is on the gate
+var pinned := false               # his packet is on the gate, and any letter for him
 var _at_last := 0                # the age he'd be, once this Bait would keep him for good
 var years_shown := 0              # the count over the gate during a Bait
 var vault := 0
 var chain := 0
 var on_pipe_coin: Callable
 var on_step: Callable
+var on_filled: Callable           # the last coin of a whip-round has filled the gate
+var _staff_in := 0
+var _open_up := false             # they filled it, so the bars go down
 var age := 22.0
 var nobody := false                # he has gone, and left something on the step for you
 var read_letter := false          # he sits on the stairs with it, facing us
@@ -77,7 +80,11 @@ var _lost: Array[Node3D] = []     # coins that fell through his pocket, still ly
 var _bea: Courier3D
 var _bea_gone := 0.0
 var _marks: Array[Node3D] = []    # where the practice runs fell
+const PINNED := Vector3(-0.42, 1.15, 0)
 var _letter := Node3D.new()
+var _post := Node3D.new()
+var _wages := Node3D.new()
+var _wage_label: Label3D
 var _letter_t := -1.0             # he has it: it flies to his hand
 var _year_t := 9.0
 var _pop_t := 9.0
@@ -139,18 +146,36 @@ func slot_pos(room: int, slot: int) -> Vector3:
 
 # --- His letter, and the practice runs ---------------------------------------
 
-## An airmail envelope. It is his, so it is in color.
+## His packet, and behind it an airmail envelope if somebody's written. They're his, so they're in color.
 func _make_letter() -> void:
-	_letter.position = building.gate_at() + Vector3(-0.42, 1.15, 0)
+	_letter.position = building.gate_at() + PINNED
 	_letter.rotation = Vector3(0, -PI / 2, 0.06)
 	add_child(_letter)
-	Kit.box(_letter, Vector3(1.15, 0.72, 0.04), Vector3.ZERO, Kit.paint(Color("fffaf0")))
+	_letter.add_child(_post)
+	_post.position = Vector3(-0.30, 0.20, -0.05)
+	_post.rotation.z = 0.16
+	Kit.box(_post, Vector3(1.15, 0.72, 0.04), Vector3.ZERO, Kit.paint(Color("fffaf0")))
 	for i in 9:
-		for y in [-0.33, 0.33]: Kit.box(_letter, Vector3(0.07, 0.06, 0.05), Vector3(-0.5 + i * 0.125, y, 0.002), Kit.paint(Color("35506b") if i % 2 else Look.COURIER)).material_overlay = null
-	for s in [-1.0, 1.0]: Kit.box(_letter, Vector3(0.62, 0.015, 0.05), Vector3(0.27 * s, 0.1, 0.004), Kit.paint(Color("c9b48a"))).rotation.z = 0.62 * s
-	Kit.box(_letter, Vector3(0.15, 0.18, 0.05), Vector3(0.42, 0.16, 0.006), Kit.paint(Color("6fae8d")))
-	Kit.ball(_letter, 0.06, Vector3(0, 0.36, 0.05), Kit.paint(Look.GOLD))
-	Kit.join(_letter)
+		for y in [-0.33, 0.33]: Kit.box(_post, Vector3(0.07, 0.06, 0.05), Vector3(-0.5 + i * 0.125, y, 0.002), Kit.paint(Color("35506b") if i % 2 else Look.COURIER)).material_overlay = null
+	Kit.box(_post, Vector3(0.15, 0.18, 0.05), Vector3(0.42, 0.16, 0.006), Kit.paint(Color("6fae8d")))
+	Kit.join(_post)
+	_letter.add_child(_wages)
+	Kit.box(_wages, Vector3(0.66, 0.72, 0.10), Vector3(0, -0.02, 0.05), Kit.paint(Packet.KRAFT))
+	Kit.box(_wages, Vector3(0.60, 0.26, 0.05), Vector3(0, 0.40, 0.03), Kit.paint(Packet.KRAFT_DARK))
+	Kit.box(_wages, Vector3(0.44, 0.03, 0.02), Vector3(-0.04, 0.20, 0.11), Kit.paint(Packet.KRAFT_DARK)).material_overlay = null
+	for i in 3: Kit.cyl(_wages, 0.11, 0.05, Vector3(-0.19 + 0.19 * i, 0.38 + 0.05 * (i % 2), 0.06), Kit.paint(Look.GOLD)).rotation.x = PI / 2
+	Kit.join(_wages)
+	_wage_label = Kit.words(_wages, "", 0.40, Vector3(-0.02, -0.14, 0.106), Look.INK, Look.number)
+
+## What's on the gate for him, if this is a Bait.
+func hang(yes: bool, years: int, post: bool) -> void:
+	pinned = yes
+	if not yes: return
+	_post.visible = post
+	_wages.visible = years > 0 or not post
+	_wage_label.text = "+%d" % years if years > 0 else ""
+	var fat := clampf(years / 12.0, 0.0, 1.0)
+	_wages.scale = Vector3(1.0 + 0.25 * fat, 1.0 + 0.15 * fat, 1.0 + 2.2 * fat)
 
 func clear_marks() -> void:
 	for m in _marks: m.queue_free()
@@ -325,8 +350,9 @@ func reset(new_sim: FloorSim) -> void:
 	_lost.clear()
 	if _bea: _bea.queue_free(); _bea = null
 	_bea_gone = 0.0
+	_staff_in = 0; _open_up = false
 	_letter.scale = Vector3.ONE
-	_letter.position = building.gate_at() + Vector3(-0.42, 1.15, 0)
+	_letter.position = building.gate_at() + PINNED
 	_courier.reading = 0.0
 	_built = [null]
 	for room in _gifts: _gifts[room].visible = true; _gifts[room].scale = Vector3.ONE * 1.35
@@ -403,12 +429,14 @@ func open_gift(room: int) -> void:
 func earn() -> void:
 	_coins.append({"p": _courier.hand() + Vector3(0, 0.2, 0), "v": Vector3(0, 3, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
 
-## The whip-round: coins from everyone who works here, thrown to him from all over the floor.
-func collection(n: int) -> void:
-	for i in mini(n, 40):
-		var from := center(_rng.randi_range(0, 8)) + Vector3(_rng.randf_range(-1.5, 1.5), 0.6, _rng.randf_range(-1.5, 1.5))
-		_coins.append({"p": from, "v": Vector3(0, _rng.randf_range(7, 13), 0), "t": -_rng.randf_range(0.0, 0.8), "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
-	say("+%d" % n, Look.INK, 34)
+## The people who work here saw what you took. A few coins from each room, over the walls and into his gate.
+func whip_round(n: int, now: int, filled: bool) -> void:
+	_staff_in = n
+	_open_up = filled
+	for i in n:
+		var room := (i * 5 + 2) % 9
+		var from := center(room) + Vector3(_rng.randf_range(-1.5, 1.5), 0.6, _rng.randf_range(-1.5, 1.5))
+		_coins.append({"p": from, "v": Vector3(0, _rng.randf_range(9, 15), 0), "t": -0.9 - i * minf(0.09, 1.6 / n), "spin": 0.0, "axis": Vector3.RIGHT, "mode": 3, "slot": clampi(now - n + i, 0, building.slots.size() - 1)})
 
 ## Fills the gate with the coins that are in it.
 func show_gate() -> void: building.set_gate(gate_total, gate_paid)
@@ -490,7 +518,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			var gone := minf(_end_t * 1.5, 3.4)
 			at += Vector3(gone, maxf(0.0, gone - 0.9) * 0.56, 0)
 			face = Vector3.RIGHT
-		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t)
+		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t) if _landing == null else 0.0
 		elif sim.at_gate(): face = Vector3(1, 0, 0.75)           # half turned, so you can see what it does to him
 		elif sim.moment == "nap" and sim.still_t > 0.0: face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
 	if _landing:
@@ -518,6 +546,9 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	(line.next_pass as ShaderMaterial).set_shader_parameter("width", lerpf(3.6, 2.4, smoothstep(22.0, 42.0, _dist)))
 	RenderingServer.global_shader_parameter_set("him", Vector4(at.x, at.y, at.z, 0.62 * _courier.scale.x))
 	_courier.rotation.y = lerp_angle(_courier.rotation.y, atan2(face.x, face.z), 1.0 - exp(-dt * 11.0))
+	# His tray goes on whichever side of him we aren't.
+	var from_us := wrapf(atan2(-_toward_cam.x, -_toward_cam.z) - _courier.rotation.y, -PI, PI)
+	_courier.ahead = move_toward(_courier.ahead, 1.0 if absf(from_us) < PI * 0.5 else 0.0, dt * 2.6)
 	_courier.pose(sim, carried if _landing else (sim.coins if sim else start_coins), sim_dt, time, _hurt, _sit)
 	var debt: float = sim.debt if sim and not sim.over else 0.0
 	_ball.visible = debt > 0.6
@@ -650,13 +681,14 @@ func _advance_rooms(dt: float) -> void:
 		var goal: float = 1.0 if sim.doors[r] >= 1.0 else sim.doors[r] * 0.12 + (0.03 * sin(time * 30.0) if sim.prying and r == sim.room else 0.0)
 		_open[d] = lerpf(_open.get(d, 0.0), goal, minf(1.0, dt * 12.0))
 		building.open_door(d, _open[d])
-	building.bars.position.y = lerpf(building.bars.position.y, -1.2 if sim.escaped else 1.0, minf(1.0, dt * 6.0))
+	building.bars.position.y = lerpf(building.bars.position.y, -1.2 if sim.escaped or (_open_up and _staff_in <= 0) else 1.0, minf(1.0, dt * 6.0))
 
 func _advance_coins(dt: float, real_dt: float) -> void:
 	var mm := _coin_draw.multimesh
 	for i in range(_coins.size() - 1, -1, -1):
 		var c := _coins[i]
 		c.t += dt
+		if c.mode == 3 and c.t < 0.0: continue        # still in somebody's pocket
 		c.spin += dt * 11.0
 		if c.mode == 0:
 			c.v.y -= 13.0 * dt
@@ -674,11 +706,18 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 			c.p += c.v * dt
 			if c.t > 0.5 or c.p.distance_to(goal) < 0.15:
 				if c.mode == 2: show_gate()
+				if c.mode == 3:
+					gate_paid = mini(gate_total, gate_paid + 1)
+					building.beat = 1.0
+					show_gate()
+					_staff_in -= 1
+					if _staff_in == 0 and _open_up and on_filled.is_valid(): on_filled.call()
 				_coins.remove_at(i)
 	mm.visible_instance_count = mini(_coins.size(), mm.instance_count)
 	for i in mm.visible_instance_count:
 		var c := _coins[i]
-		mm.set_instance_transform(i, Transform3D(Basis(c.axis, c.spin), c.p))
+		var hidden: bool = c.mode == 3 and c.t < 0.0
+		mm.set_instance_transform(i, Transform3D(Basis(c.axis, c.spin) if not hidden else Basis.from_scale(Vector3.ONE * 0.001), c.p))
 		mm.set_instance_color(i, Look.GOLD)
 	for i in range(_to_vault.size() - 1, -1, -1):
 		_to_vault[i].t += real_dt * 2.2
@@ -697,7 +736,7 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		want = here.lerp(center(sim.cell), 0.3) + Vector3(0, 0.95, 0)
 		dist = lerpf(17.5, 13.0, zoom)
 		if sim.looking(): dist = 15.5
-		if sim.still_t > 0.0 and not sim.over:
+		if (sim.still_t > 0.0 or sim.scratching()) and not sim.over:
 			want = here + Vector3(0, 1.1, 0)      # he's stopped for something that isn't us, so we go and look
 			dist = 10.5
 		if sim.at_gate():
@@ -930,6 +969,7 @@ func _draw_route() -> void:
 	_dots(last, spot(sim.x) + Vector3(0, 0.05, 0))
 	for cell in _room_taken:
 		_tag(on_screen(center(cell) + Vector3(0, 0.1, 0)), "%d taken" % _room_taken[cell], 20, Look.INK)
+	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.6, 0)) - Vector2(20, 0), Story.UI.gate_wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
 
 func _dots(a: Vector3, b: Vector3) -> void:
 	var n := int(a.distance_to(b) / 0.6)

@@ -15,6 +15,7 @@ var panels := Panels.new()
 var press := Press.new()
 var letter := LetterView.new()
 var landing := Landing.new()
+var card := ScratchCard.new()
 var front := FrontNote.new()      # the title, the pause menu and the endings, all on one big note
 var sound := Sound.new()
 
@@ -31,6 +32,9 @@ var _mouse := Vector2.ZERO
 var _their_pick := ""
 var _said := {}
 var _said_at := 0.0
+var e_stirs := false              # something happened that could change how this ends
+
+const STIRS := ["room", "choose", "slam", "scratch_over", "gift", "strike", "perk", "queue", "hustle_stopped"]
 
 func _ready() -> void:
 	_rng.randomize()
@@ -41,6 +45,8 @@ func _ready() -> void:
 	add_child(ui)
 	panels.game = self
 	ui.add_child(panels)
+	card.game = self
+	ui.add_child(card)
 	press.game = self
 	ui.add_child(press)
 	letter.game = self
@@ -52,6 +58,7 @@ func _ready() -> void:
 	ui.add_child(front)
 	panels.pick_started.connect(_pick)
 	panels.called.connect(press_play)
+	panels.packet_changed.connect(_packet)
 	panels.next_pressed.connect(next)
 	panels.speed_chosen.connect(_set_speed)
 	press.picked.connect(_drafted)
@@ -121,6 +128,7 @@ func _open_floor() -> void:
 	view.dept = run.dept
 	view.age = run.age()
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
+	view.on_filled = func(): sound.play("filled")
 	view.on_step = func(): if phase == Phase.WATCH and speed < 4: sound.step(sim.coins)
 	add_child(view)
 	_zoom = 0.0
@@ -161,6 +169,17 @@ func _to_build() -> void:
 	sound.dept = run.dept
 	sound.tension = 0.0
 	sound.scene("build")
+	_changed()
+	var was: int = run.result.get("packet_was", run.packet) if run.result.get("wages", 0) > 0 else run.packet
+	panels.packet.open(was if run.result.get("right", false) else run.packet, run.result.get("wages", 0) if run.packet > was else 0)
+
+## A year of your own in his packet, or one of them back out.
+func _packet(by: int) -> void:
+	if phase != Phase.BUILD: return
+	if not (run.stuff() if by > 0 else run.unstuff()): return
+	panels.packet.bump()
+	if by > 0: sound.packet(run.packet)
+	else: sound.play("packet_gone", -4.0)
 	_changed()
 
 ## Something on the floor moved, so the odds did too.
@@ -229,7 +248,7 @@ func _input(e: InputEvent) -> void:
 					_changed()
 
 func _over_panel(p: Vector2) -> bool:
-	return Rect2(16, 460, 260, 242).has_point(p) or Rect2(824, 522, 456, 198).has_point(p)
+	return Rect2(16, 460, 260, 242).has_point(p) or Rect2(732, 532, 548, 188).has_point(p) or panels.packet.covers(p)
 
 func _key(code: int) -> void:
 	match code:
@@ -257,7 +276,8 @@ func press_play(call := "hold") -> void:
 	phase = Phase.WATCH
 	sim = run.start_attempt(_rng.randi(), call)
 	view.reset(sim)
-	view.pinned = call == "bait" and not run.letter().is_empty()
+	view.hang(call == "bait", run.packet, not run.letter().is_empty())
+	panels.men.start()
 	if call == "bait": sound.play("envelope_pin")
 	paused = false
 	_said.clear()
@@ -265,11 +285,7 @@ func press_play(call := "hold") -> void:
 	_acc = 0.0; _slow = 1.0; _freeze = 0.0; _heart = 0.0; _after = 0.0
 	sound.scene("watch")
 	sound.play("door")
-	if run.whip_round() > 0:
-		view.collection(run.whip_round())
-		_say("whip")
-		sound.play("whip", -3.0)
-	else: _say("start")
+	_say("start")
 
 func _set_speed(n: int) -> void:
 	if phase != Phase.WATCH: return
@@ -284,7 +300,7 @@ func _say(trigger: String) -> void:
 	if _said.has(trigger): return
 	_said[trigger] = true
 	_said_at = sim.t if sim else 0.0
-	if trigger in ["start", "whip"]: view.speak(Story.opening(run, _rng.randi_range(0, 99)))
+	if trigger == "start": view.speak(Story.opening(run, _rng.randi_range(0, 99)))
 	else: view.speak(Story.says(trigger, run.age(), _rng.randi_range(0, 99), sim.short_by() if sim else 0))
 
 ## 0 = nothing at stake right now, 1 = this could go either way any second.
@@ -310,12 +326,15 @@ func _process(delta: float) -> void:
 			sim.step()
 			for e in sim.events: _on_event(e)
 			sim.events.clear()
+			if e_stirs: panels.men.stir()
+			e_stirs = false
 		_score(d)
 		if d > 0.35:
 			_heart -= dt
 			if _heart <= 0.0:
 				_heart = lerpf(1.0, 0.6, d)
 				sound.play("heart", lerpf(-8.0, 0.0, d))
+		if sim.scratching(): sim_dt = 0.0           # everything holds its breath but the card
 		if sim.over:
 			_after += dt
 			sim_dt = dt
@@ -323,7 +342,7 @@ func _process(delta: float) -> void:
 	elif phase != Phase.BUILD: sim_dt = dt
 	if phase == Phase.BUILD:
 		if practice.call != _leaning(): practice.start(run, _leaning())
-		view.pinned = _leaning() == "bait" and not run.letter().is_empty()
+		view.hang(_leaning() == "bait" and run.calls().has("bait"), run.packet, not run.letter().is_empty())
 		practice.advance(dt, view, sound)
 	view.advance(0.0 if held_up and phase == Phase.WATCH else dt, sim_dt)
 	_camera(dt, d)
@@ -346,6 +365,7 @@ func _camera(dt: float, d: float) -> void:
 func jolt(n: float) -> void: _shake = maxf(_shake, n)
 
 func _on_event(e: Dictionary) -> void:
+	if e.type in STIRS: e_stirs = true
 	match e.type:
 		"take":
 			view.take(e)
@@ -424,6 +444,22 @@ func _on_event(e: Dictionary) -> void:
 			view.say("+%d" % e.n, Look.INK, 30)
 			_say("gift")
 		"letter_seen": _say("bait")
+		"scratch":
+			card.open(e.panels, e.n)
+			sound.scratching = true
+			sound.play("scratch_card")
+			_say("scratch")
+		"scratch_panel":
+			card.uncovered(e.i)
+			if e.i == 2: sound.play("scratch_match" if e.match else "scratch_no")
+			elif e.match:
+				sound.play("scratch_same")
+				_say("scratch_match")
+			jolt(0.25 if e.i < 2 or not e.match else 0.6)
+		"scratch_over":
+			card.finish()
+			sound.scratching = false
+			_say("scratch_win" if e.n > 0 else "scratch_no")
 		"year":
 			# The count stops on the year he'd be too old to leave. After that there's nothing left to win.
 			var left := run.end_age - run.age()
@@ -456,6 +492,7 @@ func _on_event(e: Dictionary) -> void:
 			sound.whistle = 1.0 if e.escaped else 0.0
 			sound.play("gate_open" if e.escaped else "held", -2.0)
 			if e.escaped and view.pinned: view.give_letter()
+			sound.lean = 0.0
 			_said.erase(sim.end)
 			_say(sim.end)
 
@@ -463,14 +500,20 @@ func _on_event(e: Dictionary) -> void:
 
 func _report() -> void:
 	phase = Phase.REPORT
-	var gate_was := run.in_gate
 	run.finish_attempt(sim)
 	panels.start_report()
 	panels.portrait.maybe = 0.0
 	panels.portrait.years = run.age()
 	view.age = run.age()
-	view.gate_paid = view.gate_total if sim.escaped else run.in_gate
-	if gate_was != view.gate_paid: view.show_gate()
+	panels.men.stop()
+	view.gate_paid = view.gate_total if sim.escaped else sim.paid
+	view.show_gate()
+	if not run.result.staff.is_empty() and run.result.staff.n > 0:
+		view.whip_round(run.result.staff.n, run.result.gate_now, run.result.filled)
+		sound.play("whip_round", -6.0)
+	elif not sim.escaped:
+		view.gate_paid = run.result.gate_now
+		view.show_gate()
 	sound.age = run.age()
 	sound.tension = 0.0
 	sound.scene("build")
@@ -481,8 +524,8 @@ func next_word() -> String:
 	if phase != Phase.REPORT or run.result.is_empty(): return ""
 	if not run.result.letter.is_empty(): return Story.UI.next_letter
 	if run.lost() or run.won(): return Story.UI.finish
-	if sim.escaped and run.next_depts().size() > 1: return Story.UI.upstairs
-	return Story.UI.next_floor % run.here().name if sim.escaped else Story.UI.next_draw
+	if not sim.escaped: return Story.UI.next_draw
+	return Story.UI.upstairs if run.next_depts().size() > 1 else Story.UI.next_floor % run.here().name
 
 ## The report's button: his letter, the next floor, the press, or the ending.
 func next() -> void:
@@ -511,14 +554,16 @@ func _letter_read() -> void:
 
 func _move_on() -> void:
 	if run.lost() or run.won(): _end()
-	elif sim.escaped:
-		if run.next_depts().size() > 1:
-			_at_the_sign()
-			return
-		_open_floor()
-		_to_build()
-		sound.play("door")
+	elif sim.escaped: _upstairs()
 	else: _to_press()
+
+func _upstairs() -> void:
+	if run.next_depts().size() > 1:
+		_at_the_sign()
+		return
+	_open_floor()
+	_to_build()
+	sound.play("door")
 
 ## At the top of the stairs there's a sign, and you're the one who points it.
 func _at_the_sign() -> void:
@@ -548,7 +593,8 @@ func _drafted(id: String) -> void:
 	if _their_pick != "": run.take(_their_pick)
 	if id != "": run.take(id)
 	else: run.leave_press()
-	_to_build()
+	if run.result.get("filled", false): _upstairs()      # they paid his way, so he's off up the stairs
+	else: _to_build()
 
 func _end() -> void:
 	phase = Phase.ENDING
