@@ -12,9 +12,8 @@ signal speed_chosen(n: int)
 const CHIP := 40.0
 const MINI := Vector2(58, 36)
 const COLUMN := Rect2(5, 236, 238, 178)      # what's known about him, under his face
-const TOP := Vector2(800, 48)
 const PURSE := 98.0               # as far down it as his money goes. The ten men have the rest
-const BOTH: Array[Rect2] = [Rect2(732, 540, 246, 162), Rect2(988, 540, 274, 162)]      # the two calls
+const BOTH: Array[Rect2] = [Rect2(690, 534, 288, 168), Rect2(988, 534, 274, 168)]      # the two calls
 const SLIP := Rect2(872, 110, 388, 592)         # the report
 
 var game: Node
@@ -60,8 +59,7 @@ func _ready() -> void:
 	for i in 2:
 		var id: String = ["hold", "bait"][i]
 		var b := BetTicket.new(Story.CALLS[id].name, BOTH[i])
-		b.line = Story.CALLS[id].line
-		if id == "bait": b.pinned_color = Look.COURIER
+		b.airmail = id == "bait"
 		b.pressed.connect(func(): called.emit(id))
 		add_child(b)
 		calls[id] = b
@@ -107,10 +105,11 @@ func _process(delta: float) -> void:
 		b.position = b.position.lerp(home.position, 1.0 - exp(-delta * 9.0))
 		b.size = home.size
 		var bet: Dictionary = game.bets[id]
-		b.amount = str(bet.adds) if id == "hold" else str(bet.years_top)
-		b.before = Story.UI.up_to
-		b.after = (Story.UI.get("in_packet", "years in|his packet") as String).split("|") if id == "hold" else ["years"]
+		b.amount = bet.big
+		b.before = bet.before
+		b.after = bet.after
 		b.line = bet.line
+		b.small = bet.small
 		b.only = on_offer.size() == 1
 	packet.advance(delta, build and on_offer.has("bait"), run)
 	if build: men.settle(delta, true)
@@ -160,9 +159,11 @@ func _draw_frame() -> void:
 func _draw_floor_name() -> void:
 	var worth: String = Look.NOTES[game.view.floor_no].worth
 	var at := Vector2(238, 62)
-	var big := 46 if worth.length() < 3 else 34
+	var big := _worth_size()
 	_halo(Look.title, at, worth, big, Look.NOTES[game.view.floor_no].ink)
 	_halo(Look.number, at + Vector2(Look.wide(Look.title, worth, big) + 14, -8), Defs.DEPTS[game.view.dept].name, 24, Look.INK)
+
+func _worth_size() -> int: return 46 if game.view.floor_no < 4 else 34
 
 ## Everything about him hangs under his face, in the same place while you build and while he walks: what
 ## he's got, which is his health, what the gate still wants, and the ten men on their line.
@@ -227,16 +228,44 @@ func _draw_build() -> void:
 		_say_at_top(info.does, info.tip)
 	else:
 		var hint := Story.hint(run)
-		_say_at_top(hint if hint != "" else run.here().rule_text)
+		if run.attempt == 1 and run.layout.is_empty(): _say_on_the_floor(hint)
+		else: _say_at_top(hint if hint != "" else run.here().rule_text)
 	_draw_notice(run)
 	_draw_price_list(Rect2(16, 460, 260, 242))
 	_draw_policies(Vector2(1252, 110))
 	_draw_moves(Vector2(1256, 420 if run.calls().size() > 1 else 520), true)
 
+## The very first thing anyone's told, in the middle of the empty building it's about.
+func _say_on_the_floor(words: String) -> void:
+	if game.view.ghost != "": return
+	var lines := words.split(". ")
+	var wide := 64.0
+	for l in lines: wide = maxf(wide, Look.wide(Look.hand, l, 24) + 64.0)
+	Look.slip(self, Rect2(640 - wide * 0.5, 306, wide, 34 + lines.size() * 36), Look.INK, Color("fffaf0"))
+	for i in lines.size(): Look.text(self, Look.hand, Vector2(640, 349 + i * 36), lines[i].trim_suffix(".") + ".", 24, Look.INK, 1)
+
+## In the space between the floor's name and your money, on two lines if it needs them.
 func _say_at_top(words: String, small := "") -> void:
 	if words == "": return
-	_halo(Look.hand, Vector2(TOP.x, 48), words, 20, Look.INK, 1)
-	if small != "": _halo(Look.head, Vector2(TOP.x, 74), small, 16, Look.INK, 1)
+	var left := 270.0 + Look.wide(Look.title, Look.NOTES[game.view.floor_no].worth, _worth_size()) + Look.wide(Look.number, Defs.DEPTS[game.view.dept].name, 24)
+	var right: float = game.view.vault_at.x - 44.0
+	var size := 20 if Look.wide(Look.hand, words, 20) < 2.0 * (right - left) else 18
+	var lines := _broken(Look.hand, words, size, right - left)
+	var mid := (left + right) * 0.5
+	var y := 52 if lines.size() == 1 else 38
+	for i in lines.size(): _halo(Look.hand, Vector2(mid, y + i * (size + 6)), lines[i], size, Look.INK, 1)
+	if small != "": _halo(Look.head, Vector2(mid, y + lines.size() * 27), small, 16, Look.INK, 1)
+
+## A sentence in lines of much the same length, so nothing's left on its own at the end.
+static func _broken(font: Font, words: String, size: int, wide: float) -> PackedStringArray:
+	var n := ceili(Look.wide(font, words, size) / wide)
+	if n < 2: return [words]
+	var out := PackedStringArray([""])
+	for w in words.split(" "):
+		var longer := (out[-1] + " " + w).strip_edges()
+		if out.size() < n and Look.wide(font, longer, size) > Look.wide(font, words, size) / n * 1.06: out.append(w)
+		else: out[-1] = longer
+	return out
 
 ## What somebody who works here has pinned up on this floor. It drops into place when the floor opens.
 func _draw_notice(run: RunState) -> void:

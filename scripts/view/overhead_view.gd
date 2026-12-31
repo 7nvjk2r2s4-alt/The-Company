@@ -782,7 +782,7 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 ## Building shows the whole block. Watching stays close to him. The report steps back.
 ## The letter comes right up to where he is sitting.
 func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
-	var want := Vector3(0.4, 0.3 - floor_no * 0.25, -0.4)
+	var want := Vector3(0.4, -0.7 - floor_no * 0.25, -0.4)
 	var dist := 45.0
 	if view == Shot.WATCH and sim:
 		var here := _courier.position

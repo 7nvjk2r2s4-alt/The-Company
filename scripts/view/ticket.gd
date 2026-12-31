@@ -7,7 +7,6 @@ var line := ""                    # one short line under it
 var note := ""                    # smaller print under that
 var size_big := 26
 var heavy := false                # printed solid black, for the thing you came to press
-var pinned_color := Color.TRANSPARENT      # a stripe of real color, for things that are his
 var flat_style := false           # just words, for menus and small controls
 var on := false                   # the chosen one of a group
 var middle := true
@@ -45,8 +44,6 @@ func _draw() -> void:
 	Look.slip(self, r, ink, Look.INK if heavy else Look.PAPER_LIGHT, 5.0 + 3.0 * _up)
 	if heavy: draw_rect(r.grow(-4.0), Color(Look.PAPER, 0.6), false, 1.0)
 	var word := Color(Look.PAPER_LIGHT, a) if heavy else ink
-	if pinned_color.a > 0.0:
-		for i in 12: draw_rect(Rect2(r.position + Vector2(6 + i * (r.size.x - 12) / 12.0, 6), Vector2((r.size.x - 12) / 12.0 - 4.0, 6)), pinned_color if i % 2 else Color("35506b"))
 	var cx := r.position.x + r.size.x * 0.5
 	if line == "":
 		Look.text(self, Look.head, Vector2(cx, r.position.y + r.size.y * 0.5 + size_big * 0.34), big, size_big, word, 1)
