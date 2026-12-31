@@ -34,7 +34,7 @@ const DEPTS := [
 	{"name": "The Showroom", "shut": [],
 		"rule": "gift", "rule_name": "Free gifts", "rule_text": "Two rooms have a gift worth 10 coins. He'll go out of his way for one."},
 	{"name": "The Executive Suite", "shut": [Vector2i(1, 2), Vector2i(3, 6)],
-		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "It slows him down. This gate is the front desk."},
+		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "The carpet slows him down. This gate is the front desk."},
 ]
 const FLOORS := DEPTS            # the old name; goes when the view reads run.here()
 const BADGE_FEE := 3

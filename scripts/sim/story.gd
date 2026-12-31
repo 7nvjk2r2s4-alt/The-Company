@@ -238,6 +238,14 @@ static func years(n: int) -> String: return "1 year" if n == 1 else "%d years" %
 ## Who puts coins in his gate on each floor.
 const KIND := ["Bea", "Two people from the reading room", "The night shift", "Everyone on the tills", "Ms Osei on the front desk"]
 
+## What he did when the gate still wanted a few, a tenth, up to half, or more.
+const SHORT := [
+	["He turned his pockets out twice.", "He looked under the mat.", "He checked the coin return."],
+	["He asked if they'd do it for a bit less.", "He counted it again, out loud.", "He tried a button."],
+	["He put in everything he had.", "He thought it was cheaper than that.", "He'd brought the right money for last time."],
+	["He was never going to manage it, but he queued.", "He read the price and paid what he could.", "He put in what he had and said it was a start."],
+]
+
 ## What the people who work there did about it.
 static func staff_line(run: RunState, sim: FloorSim) -> String:
 	var staff: Dictionary = run.result.staff
@@ -268,7 +276,8 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			line += " His letter goes back unopened." if r.returned else back
 		["bait", "short"]:
 			head = "%d short" % r.short_by
-			line = "He gave it %s." % years(r.years)
+			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3]
+			if r.packet_was > 0: line += " His packet goes back unopened."
 		["bait", "broke"]:
 			head = "Too much"
 			line = "You took it all by room %d, so he never got there." % (sim.room + 1) + back
@@ -276,7 +285,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
 			line = "He filled the gate and took his packet with him." if r.packet_was > 0 else "He filled the gate."
 	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" His wages stay in the packet." if r.right and r.hours > 0 else back)
-	if run.kept > 0 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of it on lunch and took %d upstairs." % run.kept
+	if run.kept >= 5 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
 	var kind := staff_line(run, sim)
 	if not r.staff.is_empty(): r.staff.line = kind
