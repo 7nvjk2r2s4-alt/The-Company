@@ -16,11 +16,11 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 ## `wage` is the years a right Hold puts in his packet and `wages` is the coins. `note` is the
 ## banknote the floor is printed on.
 const STAKES := [
-	{"note": 1, "toll": 65, "year": 1, "hope": 6, "wage": 2, "wages": 20},
-	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wage": 2, "wages": 30},
-	{"note": 20, "toll": 185, "year": 2, "hope": 7, "wage": 3, "wages": 40},
-	{"note": 50, "toll": 250, "year": 2, "hope": 7, "wage": 3, "wages": 55},
-	{"note": 100, "toll": 340, "year": 3, "hope": 8, "wage": 4, "wages": 80},
+	{"note": 1, "toll": 65, "year": 1, "hope": 6, "wage": 3, "wages": 20},
+	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wage": 3, "wages": 30},
+	{"note": 20, "toll": 185, "year": 2, "hope": 6, "wage": 4, "wages": 40},
+	{"note": 50, "toll": 250, "year": 2, "hope": 6, "wage": 4, "wages": 55},
+	{"note": 100, "toll": 340, "year": 3, "hope": 8, "wage": 5, "wages": 80},
 ]
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.
@@ -45,12 +45,13 @@ const CARPET := 0.87
 # --- The call --------------------------------------------------------------
 const WASTED_YEARS := 1          # a Bait he never got close enough to see
 const CLIMB_YEARS := 2           # getting through a gate
-const HOPE_CURVE := 1.6          # above 1, the last few coins cost him the most years
+const HOPE_CURVE := 2.0          # above 1, the last few coins cost him the most years
 const HURRY := 1.12              # how much faster he walks when his packet is on the gate
-const HURRY_EACH := 0.025        # and this much more for every year that's in it
+const BORROW := 0.03             # and what he borrows on the strength of it, for every year that's in it, as a share of the toll
 const STUFF_COST := 20           # putting a year in the packet yourself
 const STUFF_RISE := 1.25         # and how much dearer each one after it gets, all run
 const WHIP_ROUND := 5            # one coin in this many that you take, the people who work there put in his gate
+const NEARLY := 0.9              # and once it's this full they find the rest between them
 
 # --- The scratch card ------------------------------------------------------
 const CARD_FROM := 2             # he has to have got this many rooms before he finds one
@@ -73,6 +74,7 @@ const PRESS_STREAK_MAX := 5
 const ROOMS := 5                 # rooms on any route
 const ROOM_W := 312.0            # 52 to a metre
 const START_X := 64.0            # where the first room begins
+const CLOSING := 120.0            # seconds until the building shuts and he has to go home
 const DOOR_TIME := 2.8           # seconds to pry a door open
 const DOOR_LUCK := [0.6, 1.7]    # some days a door sticks
 const PAY_FIRST := 0.24          # seconds before his first coin goes in the gate
@@ -89,9 +91,14 @@ const COINS_GROWTH := 0.8         # and this much more each time, so late attemp
 
 const PACE_YOUNG := 1.06         # he walks this much faster at 22
 const PACE_OLD := 0.9           # and this much slower by 70
-## Most attempts, one small thing happens to him on the way. The number is the youngest he can be.
-const MOMENT_ODDS := 0.75
+## Most attempts, one small thing happens to him on the way, and it can turn the day round. The
+## number is the youngest he can be. What it's worth is a share of what he came in with.
+const MOMENT_ODDS := 0.85
 const MOMENTS := {"chat": 0, "sofa": 0, "snack": 0, "pocket": 0, "knack": 30, "nap": 52}
+const SOFA := [0.08, 0.26]       # what's down the back of it
+const POCKET := 0.2              # what he loses through the hole before he notices
+const SNACK := 0.1               # what crisps cost these days...
+const SNACK_PACE := 1.35         # ...and how much faster he goes on them
 
 const DASH_SPEED := 340.0
 const DASH_TIME := 0.34
@@ -111,6 +118,8 @@ const SUB_EVERY := 0.5           # Subscription: 1 coin this often
 const BILL_FROM := 4             # Surprise Bill: coins per slam, and you never know which
 const BILL_TO := 24
 const BILL_AMOUNT := 14          # the middle of that
+const BILL_FINAL := 0.08         # how often it's a Final Demand
+const BILL_FINAL_TIMES := 3      # and how many times bigger that is
 const BILL_EVERY := 3.6
 const BILL_WINDUP := 0.75        # the warning before it lands
 const BILL_HALF_WIDTH := 44.0

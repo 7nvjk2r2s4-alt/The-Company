@@ -60,6 +60,7 @@ var cooldowns := {"dash": 0.0, "insurance": 0.0, "hustle": 0.0, "strike": 0.0}
 var over := false
 var escaped := false             # the gate is full, so they climb to the next floor
 var at_gate_when_over := false
+var closed := false              # they shut the building with him still in it
 var end := ""                    # "broke" on the way, "short" at the gate, or "through"
 
 # For the report
@@ -87,6 +88,7 @@ var _goodwill := false
 var _queued := false
 var _moment_done := false
 var _pocket := 0.0
+var _hole := 0                   # coins he has still to lose through the hole in it
 var _pace := 1.0                 # his walking speed for his age, and for what he's eaten
 var _letter_seen := false
 var _gifts: Array = []
@@ -126,7 +128,7 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"t": 0.0, "state": "idle", "aim": 0.0, "slams": 0, "second": false,
 			"off": 0.0, "rem": 0.0, "taken": 0, "blocked": 0, "missed": 0,
 			"woke": -9, "following": false, "linger": 0.0, "drip": 0.0,
-			"power": 1.0, "near": false, "grip": 1.0, "next": 0,
+			"power": 1.0, "near": false, "grip": 1.0, "next": 0, "final": false,
 		})
 	_enter()
 
@@ -222,6 +224,11 @@ func step() -> void:
 		return
 	for k in cooldowns: cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
 
+	if t >= Defs.CLOSING and not at_gate():
+		closed = true
+		_emit("closing")
+		_finish(false)
+		return
 	if called == "bait" and not _letter_seen and x > Defs.START_X:
 		_letter_seen = true
 		_emit("letter_seen")
@@ -235,10 +242,11 @@ func step() -> void:
 	_act(brain.think(self))
 	_move_room()
 	if not over: _run_tools()
-	if not over and _pocket > 0.0 and not at_gate():
-		_pocket -= STEP
-		if _pocket <= 0.0:
-			_pocket = 2.5
+	if not over and _hole > 0 and not at_gate():
+		_pocket += STEP
+		if _pocket >= 0.22:
+			_pocket = 0.0
+			_hole -= 1
 			_fee(1)
 	if not over and has("time") > 0 and x > Defs.START_X:
 		_second += STEP
@@ -311,7 +319,7 @@ func _act(act: Dictionary) -> void:
 		return
 	elif act.dir != 0:
 		var speed := Defs.WALK_SPEED * _pace * (1.0 + 0.12 * has("shoes"))
-		if called == "bait": speed *= Defs.HURRY + Defs.HURRY_EACH * packet
+		if called == "bait": speed *= Defs.HURRY
 		if rule == "carpet": speed *= red_tape(Defs.CARPET)
 		if slowed: speed *= slow
 		if coins <= Defs.DESPERATE_AT and not at_gate(): speed *= Defs.DESPERATE_SPEED
@@ -340,13 +348,15 @@ func _have_moment() -> void:
 	_moment_done = true
 	_emit("moment", {"id": moment})
 	match moment:
-		"chat": still_t = 5.0
+		"chat":
+			still_t = 5.0      # she's got the key to the next one
+			if next_cell >= 0 or plan.ways(cell).size() == 1: doors[room] = 1.0
 		"nap": still_t = 7.0
-		"sofa": _find(luck.randi_range(6, 16), "")
+		"sofa": _find(maxi(6, roundi(start_coins * luck.randf_range(Defs.SOFA[0], Defs.SOFA[1]))), "")
 		"snack":
-			_pace *= 1.25
-			_fee(6)
-		"pocket": _pocket = 2.5
+			_pace *= Defs.SNACK_PACE
+			_fee(maxi(4, roundi(start_coins * Defs.SNACK)))
+		"pocket": _hole = maxi(5, roundi(start_coins * Defs.POCKET))
 		"knack": if next_cell >= 0 or plan.ways(cell).size() == 1: doors[room] = maxf(doors[room], 0.9)
 
 func _hustle() -> void:
@@ -488,7 +498,7 @@ func _run_bill(tool: Dictionary) -> void:
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
 			var hit: bool = tool.near and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
 			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.7, has("reflexes")) - 1.2
-			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash})
+			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash, "n": tool.next, "final": tool.final})
 			if hit:
 				_charge(tool, tool.next, true)
 				if has("cross_sell") > 0 and not over: _cross_sell(tool)
@@ -511,10 +521,12 @@ func _wind_up(tool: Dictionary, time: float) -> void:
 	tool.t = time
 	tool.slams += 1
 	tool.next = luck.randi_range(Defs.BILL_FROM, Defs.BILL_TO)
+	tool.final = luck.randf() < Defs.BILL_FINAL
+	if tool.final: tool.next *= Defs.BILL_FINAL_TIMES
 	var lead := x + vel * time
 	if dash_t > 0.0: lead = x + vel * dash_t + Defs.WALK_SPEED * (time - dash_t)      # where the dash will leave them
 	tool.aim = clampf(lead, Defs.room_left(room) + 40.0, minf(stop_x(), Defs.room_right(room) - 14.0))
-	_emit("windup", {"tool": tool.id, "x": tool.aim, "n": tool.next})
+	_emit("windup", {"tool": tool.id, "x": tool.aim, "n": tool.next, "final": tool.final})
 
 func _cross_sell(from: Dictionary) -> void:
 	var any := false

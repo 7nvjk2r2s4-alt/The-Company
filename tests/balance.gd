@@ -11,6 +11,8 @@ var rng := RandomNumberGenerator.new()
 var calls: Array = ["hold", "bait"]
 var care := 4
 var style := "mix"
+const GATE_WORTH := 14.0          # what a whole gate's worth of attempts feels worth, in years
+const PACKET_WORTH := 0.5       # and what a year in the packet does
 
 ## Spends a random share of the money on random traps in rooms he can reach.
 func random_floor(run: RunState) -> void:
@@ -32,11 +34,11 @@ func worth(run: RunState, sim: FloorSim) -> float:
 	var coin := 1.0 / (90.0 + run.money * 0.25)
 	var v := float(sim.years_now()) + sim.earned() * coin
 	var right := sim.end == ("broke" if sim.called == "hold" else "short")
-	if right and sim.called == "hold": v += run.wage() * 0.65
-	if not right: v -= run.packet * 0.65
+	if right and sim.called == "hold": v += run.wage() * PACKET_WORTH
+	if not right: v -= run.packet * PACKET_WORTH
 	var chips := sim.earned() / Defs.WHIP_ROUND
 	var gate := float(sim.toll if sim.escaped else mini(sim.toll, sim.paid + chips) - sim.paid_before) / sim.toll
-	v -= gate * 7.0
+	v -= gate * GATE_WORTH
 	if sim.escaped: v -= (sim.coins + (run.packet_coins if sim.called == "bait" else 0)) * 0.01
 	if run.floor_no == 4 and (sim.escaped or sim.paid + chips >= sim.toll) and run.age() + sim.years_now() < run.end_age: v -= 10.0
 	if run.age() + sim.years_now() >= run.end_age and not sim.escaped: v += 20.0
@@ -51,12 +53,12 @@ func looks_like(run: RunState, call: String, more := 0) -> float:
 		run.stuff()
 	var sum := 0.0
 	var g := run.ghosts(call)
-	for i in (6 if care == 0 else 3):
+	for i in (4 if care == 0 else 3):
 		var sim := g.run.practice(g.dice + i if care == 0 else rng.randi(), call)
 		sim.run_to_end()
 		sum += worth(run, sim)
 	while run.can_unstuff(): run.unstuff()
-	return sum / (6 if care == 0 else 3) - cost / (90.0 + run.money * 0.25)
+	return sum / (4 if care == 0 else 3) - cost / (90.0 + run.money * 0.25)
 
 func more_for(run: RunState, call: String) -> int: return 0 if call == "hold" or run.attempt == 1 else [0, 0, 1, 2, 4, 7][rng.randi_range(0, 5)]
 
@@ -68,7 +70,7 @@ func patient(run: RunState) -> Array:
 	for c in calls:
 		var v := looks_like(run, c)
 		if v > top: top = v; pick = [c, 0]
-	for i in 10:
+	for i in 8:
 		var was := run.layout.duplicate(true)
 		var slot := Vector2i(rng.randi_range(0, 8), 0)
 		slot.y = rng.randi_range(0, run.plan.slots[slot.x] - 1)

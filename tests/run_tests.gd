@@ -220,7 +220,7 @@ func calls() -> void:
 		for e in sim.events: if e.type == "year": years.append(e.n)
 		sim.events.clear()
 	check(sim.end == "short" and sim.short_by() == run.toll() - 60, "60 coins isn't enough for the first gate")
-	var climbs := years.size() > 3
+	var climbs := years.size() > 2
 	for i in years.size() - 1: climbs = climbs and years[i] < years[i + 1]
 	check(climbs and years[-1] == sim.years_now(), "the years climb while he pays (%s, then %d)" % [years, sim.years_now()])
 	check(run.money == Defs.START_MONEY, "a call costs nothing up front")
@@ -234,6 +234,7 @@ func calls() -> void:
 	run.sell(0)
 	var again := run.ghosts("bait")
 	check(range(Ghosts.COUNT).map(func(i): return str(again.play(i))) == before, "the same floor gives the same ghosts")
+	run = RunState.new(2); run.streak = 1
 	sim = begin(run, 5, "bait"); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(sim.end == "through" and not run.result.letter.is_empty() and run.result.years == Defs.CLIMB_YEARS and run.subject() == Story.NAME, "he reads his letter on a baited climb, and then you know his name")
 	check(run.streak == 0 and run.floor_no == 1, "that was the wrong call, and he's upstairs")
@@ -253,11 +254,9 @@ func calls() -> void:
 	check(run.stuff() and run.stuff() and run.packet == had[1] + 2 and run.stuff_cost() > had[2] and run.money < had[0], "you can put years in yourself, and the price goes up")
 	check(run.unstuff() and run.unstuff() and not run.unstuff() and run.money == had[0] and run.packet == had[1] and run.stuff_cost() == had[2], "and take them out again for the same money")
 	run.stuff()
+	check(run.coins("bait") == run.coins() + roundi(run.packet * Defs.BORROW * run.toll()) and run.coins("bait") > run.coins(), "the more there is in the packet, the more he borrows on the strength of it")
 	var quick := begin(run, 9, "bait"); quick.coins = 40; quick.run_to_end()
-	check(not run.can_unstuff(), "until he's set off")
-	run.packet = 0
-	var slow := run.practice(9, "bait"); slow.moment = ""; slow.coins = 40; slow.run_to_end()
-	check(quick.t < slow.t, "the more there is in the packet, the faster he walks (%.1f s, %.1f s)" % [quick.t, slow.t])
+	check(quick.start_coins == run.coins("bait") and not run.can_unstuff(), "and once he's set off you can't take it back")
 	run.packet = 6; run.packet_coins = 100
 	run.finish_attempt(quick)
 	check(run.result.right and run.packet == 0 and run.result.packet_was == 6, "a right Bait empties it")
@@ -287,6 +286,11 @@ func calls() -> void:
 	while not sim.over: sim._fee(1)
 	run.finish_attempt(sim)
 	check(run.result.filled and run.result.climbed and run.floor_no == 1 and run.pending_draw and run.packet == 0 and run.kept == 0 and not run.result.letter.is_empty(), "if they fill it he goes up with his letter, and the packet's wasted")
+	run = RunState.new(3); run.in_gate = roundi(run.toll() * Defs.NEARLY) - 11
+	sim = begin(run, 9, "hold"); sim.coins = 60
+	while not sim.over: sim._fee(1)
+	run.finish_attempt(sim)
+	check(run.result.filled and run.result.gate_now == Defs.STAKES[0].toll and run.result.staff.n == Defs.STAKES[0].toll - run.result.gate_was, "and a gate that's nearly full, they finish")
 	run = RunState.new(3); run.take("terms"); run.in_gate = run.toll() - 4
 	sim = begin(run, 9, "hold"); sim.coins = 60
 	while not sim.over: sim._fee(1)

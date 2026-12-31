@@ -34,6 +34,7 @@ var presses := 0                 # notes you have put back under the press this 
 var hand: Array[String] = []     # the notes on the table right now
 var post := {}                   # the sealed letter on this floor
 var delivered: Array = []        # letters he has read in this run
+var calling := "hold"            # what you called for the attempt he's on
 var pending_draw := false        # an attempt has ended and nobody has chosen a power-up yet
 var result := {}                 # how the last attempt went; see finish_attempt
 var rng := RandomNumberGenerator.new()
@@ -47,7 +48,9 @@ func _init(run_seed := -1) -> void:
 func age() -> int: return mini(Defs.START_AGE + years, end_age)
 func toll() -> int: return Defs.toll_for(floor_no, yours)
 func price(kind: String) -> int: return Defs.price(kind, layout.size())
-func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0)
+func coins(call := "hold") -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0) + borrowed(call)
+## Hang his packet on the gate and he borrows on the strength of it.
+func borrowed(call := "bait") -> int: return roundi(packet * Defs.BORROW * here().toll) if call == "bait" else 0
 func whip_round() -> int: return 0      # goes when the view stops asking
 func won() -> bool: return age() >= end_age and not lost()
 func lost() -> bool: return floor_no >= Defs.STAKES.size()
@@ -130,7 +133,7 @@ func _chips(taken: int) -> int: return taken / Defs.WHIP_ROUND
 func _skim(chips: int) -> int: return ceili(chips * 0.5) if yours.has("admin") else 0
 
 ## What to print on each slip. `adds` is what a right Hold puts in the packet, `years` is what a call
-## costs him at the least, and `years_top` is what a Bait costs him if he falls one coin short.
+## costs him at the least, and `years_top` is the most a Bait could cost him with what he's carrying tonight.
 func bet(call: String) -> Dictionary:
 	var sim := practice(0, call)
 	var out: Dictionary = Story.CALLS[call].duplicate()
@@ -139,7 +142,7 @@ func bet(call: String) -> Dictionary:
 	out.can = can_call(call)
 	out.adds = wage() if call == "hold" else 0
 	out.years = here().year if call == "hold" else sim.years_at(in_gate)
-	out.years_top = sim.years_top()
+	out.years_top = sim.years_top() if call == "hold" else sim.years_at(mini(in_gate + sim.coins * (2 if theirs.has("loophole") else 1), toll() - 1))
 	out.detail = out.detail % (out.adds if call == "hold" else out.years_top)
 	return out
 
@@ -171,6 +174,7 @@ var _dice := randi()
 func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
 	money -= rent()
 	stuffed.clear()
+	calling = call
 	return practice(rng_seed, call)
 
 ## The same attempt with nothing at stake.
@@ -183,7 +187,7 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 	sim.packet = packet
 	sim.may_card = not last_card
 	sim.age = age()
-	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
+	sim.setup(layout, coins(call), rng_seed, plan, yours, theirs)
 	sim.toll = toll()
 	sim.paid = in_gate
 	sim.paid_before = in_gate
@@ -239,15 +243,17 @@ func finish_attempt(sim: FloorSim) -> void:
 func _whip_round(sim: FloorSim) -> void:
 	var taken := sim.fee_taken
 	for tool in sim.tools: taken += tool.taken
+	if sim.closed: taken = maxi(taken, sim.start_coins)      # they felt bad about it
 	var chips := _chips(taken)
 	var skim := _skim(chips)
 	in_gate = sim.paid + chips - skim + 6 * theirs.get("autopay", 0)
 	money += skim
 	result.staff = {"n": mini(in_gate, toll()) - sim.paid, "skim": skim}
-	if in_gate >= toll() and yours.has("terms") and not asked_again:
+	if in_gate >= toll() * Defs.NEARLY and yours.has("terms") and not asked_again:
 		asked_again = true
 		in_gate = 0
-	elif in_gate >= toll():
+	elif in_gate >= toll() * Defs.NEARLY:
+		result.staff.n = toll() - sim.paid
 		result.filled = true
 		result.climbed = true
 	var fee := mini(in_gate, 5 * yours.get("service", 0)) if not result.climbed else 0
