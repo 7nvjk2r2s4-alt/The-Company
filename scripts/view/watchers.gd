@@ -28,6 +28,7 @@ func setup(building: Building) -> void:
 	_ink = Kit.sewn_ink(PackedColorArray([Look.PAPER, Look.PAPER_DARK, Look.PAPER.lerp(Look.NOTES[building.floor_no].ink, 0.95), Look.PAPER_LIGHT]))
 	_ink.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[building.floor_no].ink, 0.95))
 	_ink.set_shader_parameter("spacing", 6.0)
+	_ink.set_shader_parameter("yields", true)      # none of them gets to stand in front of him
 	match _kind:
 		"desk": _add(_chair())
 		"shelf": _add(_ladder())
@@ -98,13 +99,21 @@ func advance(dt: float, him: Vector3, walking: bool) -> void:
 				_place(1, i, box * Transform3D(Basis(Vector3.RIGHT, sway).scaled(Vector3(1, maxf(0.02, 0.95 * k), 1)), Vector3(0, 0.2, 0)))
 				var top := box * Transform3D(Basis.IDENTITY, Vector3(0, up, 0))
 				var facing := Transform3D(Basis(Vector3.UP, OverheadView.FACE_CAM) * Basis(Vector3.BACK, 0.12 + sway), top.origin)
-				_place(2, i, facing if k > 0.05 else facing * Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
-				_tags[i].visible = k > 0.05
+				var shown := k > 0.05 and not _in_the_way(facing.origin, him)
+				_place(2, i, facing if shown else facing * Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
+				_tags[i].visible = shown
 				_tags[i].transform = facing * Transform3D(Basis.IDENTITY, Vector3(0.09, -0.05, 0.04))
 			"bust":
 				_turn[i] = lerp_angle(_turn[i], atan2(to.x, to.z), 1.0 - exp(-dt * (0.4 + 2.2 * close)))
 				if walking and close > 0.45 and absf(angle_difference(was, _turn[i])) > 0.35 * dt: _say("heads")
 				_place(0, i, h * Transform3D(Basis(Vector3.UP, _turn[i]), Vector3(0, 1.58, 0)))
+
+## The same rule the inks use to cut things away in front of him (shaders/engrave.gdshaderinc), for a card and its words.
+func _in_the_way(p: Vector3, him: Vector3) -> bool:
+	var eye := get_viewport().get_camera_3d().global_position
+	var aim := him + Vector3.UP * 1.05 - eye
+	var along := (p - eye).dot(aim.normalized())
+	return along < aim.length() and (p - eye - aim.normalized() * along).length() * aim.length() / along < 1.9
 
 func _add(mesh: Mesh) -> void:
 	var places := []
