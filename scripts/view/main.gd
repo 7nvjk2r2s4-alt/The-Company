@@ -259,7 +259,7 @@ func _key(code: int) -> void:
 		KEY_M: sound.toggle_mute()
 		KEY_ESCAPE:
 			if phase == Phase.TITLE or phase == Phase.ENDING: front.back()
-			elif front.visible: front.close()
+			elif front.visible: front.back()
 			else: front.show_pause()
 		KEY_SPACE:
 			if front.visible: return
