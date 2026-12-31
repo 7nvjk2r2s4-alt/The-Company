@@ -247,7 +247,7 @@ func calls() -> void:
 		if PowerUps.YOURS[id].rarity != PowerUps.COMMON: continue
 		var res := run.reprint(id)
 		tried += 1; ok += int(res.ok)
-		check(run.money == 100 - Defs.PRESS_COST and run.reprint_cost() == Defs.PRESS_COST + Defs.PRESS_STEP, "the press charges you, and then charges more")
+		check(run.money == 100 - Defs.PRESS_COST and run.reprint_cost() > Defs.PRESS_COST, "the press charges you, and then charges more")
 		if res.ok: check(PowerUps.YOURS[res.id].rarity == PowerUps.RARE and run.hand[0] == res.id and run.hand.size() == 3, "a better note takes its place")
 		else: check(res.id == "" and run.hand.size() == 2 and not run.hand.has(id), "a ruined note is gone")
 	check(absf(ok / float(tried) - Defs.PRESS_ODDS[0]) < 0.07, "a common comes out better %d%% of the time" % (100 * ok / tried))

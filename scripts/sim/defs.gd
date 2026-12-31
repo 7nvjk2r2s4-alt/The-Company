@@ -42,7 +42,7 @@ const HURRY := 1.15              # how much faster he walks when his post is on 
 
 # --- The press -------------------------------------------------------------
 const PRESS_COST := 20           # the first note you put back under the press
-const PRESS_STEP := 15           # and how much more each one after it costs, all run
+const PRESS_RISE := 1.45         # and how much dearer each one after it gets, all run
 const PRESS_ODDS := [0.60, 0.35, 0.12]      # common to rare, rare to epic, epic to legendary
 const PRESS_STREAK := 0.04       # added for every right call in a row
 const PRESS_STREAK_MAX := 5

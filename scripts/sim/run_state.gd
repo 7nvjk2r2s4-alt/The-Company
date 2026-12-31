@@ -224,7 +224,7 @@ func deal_theirs() -> Dictionary:
 	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, [], clampi(pity - 1, 0, PowerUps.EPIC))
 	return {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}
 
-func reprint_cost() -> int: return Defs.PRESS_COST + Defs.PRESS_STEP * presses
+func reprint_cost() -> int: return roundi(Defs.PRESS_COST * pow(Defs.PRESS_RISE, presses) / 5.0) * 5
 
 ## The chance that this note comes out one rarity higher. It falls with every step up.
 func reprint_odds(id: String) -> float:
