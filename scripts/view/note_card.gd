@@ -30,9 +30,13 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	Vignettes.big(ci, n.id, pic, 78.0)
 	var name: String = info.name
 	var s := 25
-	while Look.wide(Look.number, name, s) > size.x - 34: s -= 1
+	while Look.wide(Look.number, name, s) > size.x - (34 if strikes < 3 else 84): s -= 1
 	Look.text(ci, Look.number, Vector2(0, r.position.y + 196), name, s, Look.INK, 1)
-	Look.block(ci, Look.body, Vector2(r.position.x + 26, r.position.y + 224), PowerUps.words(n.id, owned), size.x - 52, 16, Look.INK, true)
+	var side := 26.0 if strikes < 3 else 40.0
+	var words := PowerUps.words(n.id, owned)
+	var small := 15
+	while small > 12 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, size.x - side * 2.0, small).y > r.size.y - 27 - 13 - 208: small -= 1
+	Look.block(ci, Look.body, Vector2(r.position.x + side, r.position.y + 221), words, size.x - side * 2.0, small, Look.INK, true)
 	var kind: String = PowerUps.RARITY[info.rarity].name
 	Look.text(ci, Look.hand, Vector2(0, r.end.y - 27), kind if owned == 0 else "%s. You have %d." % [kind, owned], 15, Look.INK, 1)
 	if strikes == 3 and n.thread > 0.0: _thread(ci, r, n.thread, t)
@@ -41,7 +45,7 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 
 ## A silver strip woven in and out of the paper.
 static func _thread(ci: CanvasItem, r: Rect2, k: float, t: float) -> void:
-	var x := r.end.x - 46.0
+	var x := r.end.x - 33.0
 	var high := r.size.y * k
 	var step := 26.0
 	var y := 0.0

@@ -2,7 +2,7 @@ shader_type spatial;
 // The heavy line round anything printed in intaglio: the same shape, a little fatter, seen from inside.
 render_mode unshaded, cull_front, shadows_disabled;
 
-global uniform float blacklight;
+#include "res://shaders/engrave.gdshaderinc"
 uniform vec3 ink : source_color = vec3(0.09, 0.12, 0.12);
 uniform vec3 hidden : source_color = vec3(0.0);
 uniform float width = 1.6;                 // pixels, at 720 high
@@ -19,4 +19,4 @@ void vertex() {
 	if (PROJECTION_MATRIX[3][3] > 0.5) VERTEX = vec3(0.0);      // the sun's own camera: outlines cast no shadow
 }
 
-void fragment() { ALBEDO = mix(ink, hidden, blacklight); }
+void fragment() { ALBEDO = mix(ink, hidden * glowing(SCREEN_UV), blacklight); }

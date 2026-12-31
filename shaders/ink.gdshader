@@ -8,7 +8,6 @@ render_mode ambient_light_disabled, specular_disabled, cull_back;
 
 #include "res://shaders/engrave.gdshaderinc"
 
-global uniform float blacklight;                    // 1 = lights out, only the hidden ink shows
 
 uniform vec3 paper : source_color = vec3(0.94, 0.89, 0.80);
 uniform vec3 ink : source_color = vec3(0.11, 0.17, 0.165);
@@ -52,7 +51,7 @@ void fragment() {
 	fill = (0.16 + 0.10 * n.y) * crease + lift;
 	vec3 low = dark_of(tint);
 	vec3 day = mix(mix(low, tint, bare(fill, weight, lines) * (1.0 - paint_left())), tint, flash);
-	vec3 night = low * 0.03 + hidden * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
+	vec3 night = low * 0.03 + hidden * glowing(SCREEN_UV) * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
 	EMISSION = mix(day, night, blacklight);

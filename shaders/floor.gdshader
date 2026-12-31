@@ -3,7 +3,6 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
 #include "res://shaders/engrave.gdshaderinc"
 
-global uniform float blacklight;
 uniform vec3 paper : source_color = vec3(0.94, 0.89, 0.80);
 uniform vec3 ink : source_color = vec3(0.4, 0.5, 0.45);
 uniform vec3 hidden : source_color = vec3(0.2, 0.9, 0.7);
@@ -84,7 +83,7 @@ void fragment() {
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
 	vec3 day = mix(ink, paper, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
-	vec3 night = ink * 0.02 + hidden * (stroke * 0.5 + 0.35 * (1.0 - bare(tone, 0.8, lines)));
+	vec3 night = ink * 0.02 + hidden * glowing(SCREEN_UV) * (stroke * 0.5 + 0.35 * (1.0 - bare(tone, 0.8, lines)));
 	EMISSION = mix(day, night, blacklight);
 }
 

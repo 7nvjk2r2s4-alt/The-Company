@@ -3,7 +3,6 @@ shader_type spatial;
 render_mode unshaded;
 #include "res://shaders/engrave.gdshaderinc"
 
-global uniform float blacklight;
 uniform vec3 paper : source_color = vec3(0.94, 0.89, 0.80);
 uniform vec3 ink : source_color = vec3(0.4, 0.5, 0.45);
 uniform vec3 hidden : source_color = vec3(0.1, 0.5, 0.9);
@@ -44,5 +43,5 @@ void fragment() {
 	vec4 lines = vec4(a * freq, b * freq, fwidth(a) * freq * 1.3, fwidth(b) * freq * 1.3);
 	float open = mix(1.0, bare(0.28, 0.66, lines), shadow(at.xz));
 	vec3 day = mix(ink, mix(paper, ink, net * 0.42), open);
-	ALBEDO = mix(day, paper * 0.012 + hidden * net * 0.6, blacklight);
+	ALBEDO = mix(day, paper * 0.012 + hidden * net * 0.6 * glowing(SCREEN_UV), blacklight);
 }

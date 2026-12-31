@@ -25,3 +25,9 @@ vec3 sun_adds(vec3 unlit, vec3 sunlit) {
 	vec3 c = max(sunlit - unlit, vec3(0.0));
 	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
 }
+
+// Lights out: hidden ink shows only where the blacklight points. lamp.x is where across the screen,
+// lamp.y how wide the pool is, and 0 means the lamp is off.
+global uniform float blacklight;
+global uniform vec2 lamp;
+float glowing(vec2 screen) { return lamp.y <= 0.0 ? 0.0 : exp(-pow((screen.x - lamp.x) / lamp.y, 2.0)); }

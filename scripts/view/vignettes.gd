@@ -1,13 +1,273 @@
 class_name Vignettes
 extends RefCounted
-## The picture on every card. Yours are engraved. His are painted.
+## The picture on every card, one drawing each. Yours are engraved: bare paper, hatching and a dark outline.
+## His are painted: flat shapes, no lines. Coordinates run from -0.5 to 0.5 across the picture.
 
-static func small(ci: CanvasItem, id: String, c: Vector2, s: float, ink := Look.INK) -> void:
-	Look.power_icon(ci, PowerUps.info(id).icon, c, s, ink)
+class Pen:
+	var ci: CanvasItem
+	var c: Vector2
+	var s: float
+	var ink: Color
+	var paper := Look.PAPER_LIGHT
+	var fine := true              # too small for hatching, so shade becomes solid
 
+	func _init(on: CanvasItem, at: Vector2, size: float, color: Color) -> void:
+		ci = on
+		c = at
+		s = size
+		ink = color
+		fine = size > 50.0
+
+	func at(x: float, y: float) -> Vector2: return c + Vector2(x, y) * s
+
+	func many(xy: Array) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for i in range(0, xy.size(), 2): out.append(at(xy[i], xy[i + 1]))
+		return out
+
+	## A filled shape. `tone` is how dark it is.
+	func shape(pts: PackedVector2Array, tone := 0.0, slant := -0.6) -> void:
+		ci.draw_colored_polygon(pts, paper if fine or tone < 0.5 else ink)
+		if fine: Look.hatch(ci, pts, tone, ink, 3.2, slant)
+		Look.outline(ci, pts, ink, maxf(1.4, s * 0.028))
+
+	func poly(xy: Array, tone := 0.0, slant := -0.6) -> void: shape(many(xy), tone, slant)
+	func box(x: float, y: float, w: float, h: float, tone := 0.0) -> void: poly([x, y, x + w, y, x + w, y + h, x, y + h], tone)
+	func oval(x: float, y: float, rx: float, ry: float, tone := 0.0, slant := -0.6) -> void: shape(Look.round_shape(at(x, y), Vector2(rx, ry) * s, 26), tone, slant)
+	func line(xy: Array, w := 0.03) -> void: ci.draw_polyline(many(xy), ink, maxf(1.2, w * s), true)
+	func arc(x: float, y: float, r: float, from: float, to: float, w := 0.03) -> void: ci.draw_arc(at(x, y), r * s, from, to, 24, ink, maxf(1.2, w * s), true)
+	func dot(x: float, y: float, r: float, color := Color.TRANSPARENT) -> void: ci.draw_circle(at(x, y), r * s, ink if color.a == 0.0 else color, true, -1.0, true)
+	func fill(xy: Array, color := Color.TRANSPARENT) -> void: ci.draw_colored_polygon(many(xy), ink if color.a == 0.0 else color)
+	func coin(x: float, y: float, r := 0.09, turn := 1.0) -> void: Look.coin(ci, at(x, y), r * s, turn)
+	func word(t: String, x: float, y: float, size: float) -> void: Look.text(ci, Look.number, at(x, y), t, maxi(6, int(size * s)), ink, 1)
+
+	func stamp(x: float, y: float, k: float, tone := 0.55) -> void:
+		oval(x, y - 0.27 * k, 0.11 * k, 0.11 * k, tone)
+		poly([x - 0.05 * k, y - 0.17 * k, x + 0.05 * k, y - 0.17 * k, x + 0.08 * k, y, x - 0.08 * k, y], tone)
+		box(x - 0.26 * k, y, 0.52 * k, 0.16 * k)
+		box(x - 0.23 * k, y + 0.16 * k, 0.46 * k, 0.05 * k, 0.8)
+
+	func meter(x: float, y: float, k: float) -> void:
+		box(x - 0.03 * k, y + 0.1 * k, 0.06 * k, 0.40 * k, 0.6)
+		var head := PackedVector2Array()
+		for i in 13: head.append(at(x + cos(PI + PI * i / 12.0) * 0.2 * k, y - 0.12 * k + sin(PI + PI * i / 12.0) * 0.2 * k))
+		head.append(at(x + 0.2 * k, y + 0.12 * k)); head.append(at(x - 0.2 * k, y + 0.12 * k))
+		shape(head, 0.25)
+		oval(x, y - 0.12 * k, 0.13 * k, 0.13 * k)
+		line([x, y - 0.12 * k, x + 0.07 * k, y - 0.2 * k], 0.025)
+		line([x - 0.06 * k, y + 0.06 * k, x + 0.06 * k, y + 0.06 * k], 0.03)
+
+static func small(ci: CanvasItem, id: String, c: Vector2, s: float, ink := Look.INK) -> void: _engrave(Pen.new(ci, c, s, ink), id)
 static func big(ci: CanvasItem, id: String, c: Vector2, s: float, ink := Look.INK) -> void:
-	Look.power_icon(ci, PowerUps.info(id).icon, c, s, ink)
+	var p := Pen.new(ci, c, s, ink)
+	if ink != Look.INK: p.paper = Color(Look.NIGHT, ink.a)
+	_engrave(p, id)
+
+static func _engrave(p: Pen, id: String) -> void:
+	match id:
+		"sticky":           # a door handle with his change stuck to it
+			p.box(-0.34, -0.42, 0.24, 0.84, 0.35)
+			p.poly([-0.22, -0.16, 0.36, -0.14, 0.40, -0.06, 0.34, 0.0, -0.22, 0.0], 0.1)
+			p.oval(-0.22, -0.08, 0.09, 0.09, 0.6)
+			for d in [[-0.02, 0.20], [0.14, 0.34], [0.28, 0.24]]: p.line([d[0], 0.0, d[0], d[1] - 0.05], 0.035)
+			p.coin(-0.02, 0.22, 0.075); p.coin(0.14, 0.36, 0.075); p.coin(0.28, 0.26, 0.075)
+		"compound":         # the same ball, three times
+			p.line([-0.44, 0.24, 0.40, -0.02], 0.03)
+			p.oval(-0.36, 0.22, 0.08, 0.08, 0.5)
+			p.oval(-0.13, 0.12, 0.14, 0.14, 0.6)
+			p.oval(0.23, -0.06, 0.25, 0.25, 0.75)
+			p.coin(0.13, -0.17, 0.05)
+		"toll":             # yesterday's price, crossed out
+			p.poly([-0.44, 0.0, -0.22, -0.32, 0.44, -0.32, 0.44, 0.32, -0.22, 0.32], 0.0)
+			p.oval(-0.28, 0.0, 0.045, 0.045, 0.9)
+			p.word("60", 0.10, -0.05, 0.24)
+			p.line([-0.08, -0.13, 0.28, -0.13], 0.04)
+			p.word("75", 0.12, 0.25, 0.34)
+			p.line([-0.28, 0.0, -0.46, -0.24, -0.38, -0.42], 0.022)
+		"service":          # tweezers, going back for a coin
+			p.box(-0.42, 0.14, 0.84, 0.28, 0.45)
+			p.line([-0.14, 0.26, 0.14, 0.26], 0.07)
+			p.coin(0.0, 0.10, 0.12)
+			p.poly([-0.12, 0.02, -0.07, 0.0, 0.02, -0.46, -0.10, -0.46], 0.15)
+			p.poly([0.12, 0.02, 0.07, 0.0, 0.02, -0.46, 0.14, -0.46], 0.55)
+		"rounding":         # nearly the hour is the hour
+			p.oval(0, 0.02, 0.42, 0.42)
+			var wedge := PackedVector2Array([p.at(0, 0.02)])
+			for i in 9: wedge.append(p.at(0, 0.02) + Vector2.from_angle(-PI * 0.5 - 0.7 * i / 8.0) * 0.40 * p.s)
+			p.shape(wedge, 0.85)
+			for i in 12: p.ci.draw_line(p.at(0, 0.02) + Vector2.from_angle(i * TAU / 12) * 0.36 * p.s, p.at(0, 0.02) + Vector2.from_angle(i * TAU / 12) * 0.41 * p.s, p.ink, maxf(1.0, p.s * 0.02), true)
+			p.line([0, 0.02, -0.22, -0.24], 0.04)
+			p.line([0, 0.02, 0, -0.18], 0.055)
+			p.box(-0.06, -0.50, 0.12, 0.08, 0.6)
+		"bundle":           # three things tied up as one
+			p.box(-0.40, 0.02, 0.38, 0.36, 0.3)
+			p.box(0.0, 0.02, 0.38, 0.36, 0.55)
+			p.box(-0.24, -0.32, 0.44, 0.34, 0.1)
+			p.line([-0.42, 0.20, 0.40, 0.20], 0.035)
+			p.line([-0.01, -0.34, -0.01, 0.40], 0.035)
+			for s in [-1.0, 1.0]: p.line([-0.01, -0.34, 0.16 * s, -0.48, 0.18 * s, -0.36, -0.01, -0.34], 0.03)
+		"renew":            # a meter that goes round again
+			p.meter(0.0, 0.0, 0.82)
+			p.arc(0, 0, 0.44, -0.4, PI * 1.25, 0.05)
+			p.fill([0.32, -0.24, 0.50, -0.22, 0.42, -0.06])
+		"cross_sell":       # one stamp lands and two more follow it down
+			p.stamp(0.0, -0.10, 0.98)
+			p.stamp(-0.30, 0.24, 0.56, 0.3)
+			p.stamp(0.30, 0.24, 0.56, 0.3)
+		"branch":           # head office and its branches
+			for q in [[-0.36, -0.30], [0.36, -0.30], [-0.36, 0.34], [0.36, 0.34]]:
+				p.line([0, 0.02, q[0], q[1]], 0.03)
+				p.box(q[0] - 0.09, q[1] - 0.07, 0.18, 0.14, 0.5)
+			p.box(-0.18, -0.10, 0.36, 0.30, 0.15)
+			p.poly([-0.23, -0.10, 0.0, -0.27, 0.23, -0.10], 0.6)
+			for i in 3: p.line([-0.11 + i * 0.11, -0.05, -0.11 + i * 0.11, 0.16], 0.04)
+		"sunk":             # a steamer that kept going
+			p.poly([-0.34, 0.12, 0.26, -0.24, 0.40, -0.04, 0.10, 0.30, -0.22, 0.32], 0.6)
+			p.poly([-0.12, -0.10, 0.10, -0.23, 0.02, -0.40, -0.20, -0.28], 0.1)
+			p.poly([-0.16, -0.30, -0.02, -0.38, -0.08, -0.48, -0.22, -0.40], 0.8)
+			for i in 3:
+				var w := []
+				for k in 9: w.append_array([-0.46 + k * 0.115, 0.20 + i * 0.11 + (0.035 if k % 2 else -0.02)])
+				p.line(w, 0.04)
+		"goodwill":         # the last eight, under glass
+			for i in 4: p.coin(-0.07 + 0.14 * (i % 2), 0.22 - 0.09 * (i / 2), 0.085)
+			var dome := PackedVector2Array()
+			for i in 15: dome.append(p.at(cos(PI + PI * i / 14.0) * 0.32, -0.06 + sin(PI + PI * i / 14.0) * 0.32))
+			dome.append(p.at(0.32, 0.32)); dome.append(p.at(-0.32, 0.32))
+			Look.outline(p.ci, dome, p.ink, maxf(1.4, p.s * 0.03))
+			p.arc(-0.02, -0.06, 0.24, PI * 1.05, PI * 1.4, 0.025)
+			p.box(-0.42, 0.32, 0.84, 0.10, 0.6)
+			p.oval(0, -0.43, 0.05, 0.05, 0.5)
+		"lock":             # a door nobody is coming to fix
+			p.box(-0.26, -0.44, 0.52, 0.90, 0.35)
+			p.poly([-0.40, -0.26, 0.36, 0.06, 0.40, -0.06, -0.36, -0.38])
+			p.poly([-0.40, 0.30, 0.36, -0.02, 0.40, 0.10, -0.36, 0.42])
+			p.oval(0.16, 0.24, 0.04, 0.04, 0.9)
+		"double_bill":
+			p.stamp(-0.13, -0.06, 0.92, 0.75)
+			p.stamp(0.13, 0.14, 0.92, 0.45)
+		"rock_bottom":      # an open purse, and what lives in it
+			p.poly([-0.36, 0.02, 0.36, 0.02, 0.42, 0.30, 0.26, 0.44, -0.26, 0.44, -0.42, 0.30], 0.5)
+			p.line([-0.38, 0.0, -0.20, -0.10, 0.20, -0.10, 0.38, 0.0], 0.05)
+			for s in [-1.0, 1.0]: p.poly([0.02, -0.28, 0.02 + 0.20 * s, -0.44, 0.02 + 0.24 * s, -0.26, 0.02 + 0.10 * s, -0.20], 0.25)
+			p.line([0.02, -0.34, 0.02, -0.17], 0.045)
+			p.line([0.02, -0.14, -0.05, -0.06, 0.03, 0.0], 0.018)
+		"postage":          # a letter with money due on it
+			p.box(-0.44, -0.24, 0.88, 0.56, 0.0)
+			p.line([-0.44, -0.24, 0.0, 0.08, 0.44, -0.24], 0.03)
+			p.box(0.18, -0.16, 0.20, 0.22, 0.6)
+			p.coin(-0.14, 0.18, 0.12); p.coin(0.02, 0.22, 0.12)
+			for i in 3: p.line([-0.38, -0.34 - i * 0.05, -0.02, -0.34 - i * 0.05], 0.02)
+		"terms":            # and one asterisk
+			p.poly([-0.30, -0.46, 0.30, -0.46, 0.30, 0.40, 0.18, 0.46, 0.06, 0.40, -0.06, 0.46, -0.18, 0.40, -0.30, 0.46])
+			for i in 8: p.line([-0.22, -0.36 + i * 0.095, 0.22 - 0.06 * (i % 3), -0.36 + i * 0.095], 0.018)
+			p.oval(0.16, 0.10, 0.25, 0.25)
+			for i in 3: p.ci.draw_line(p.at(0.16, 0.10) + Vector2.from_angle(i * PI / 3.0 + PI / 2) * 0.17 * p.s, p.at(0.16, 0.10) - Vector2.from_angle(i * PI / 3.0 + PI / 2) * 0.17 * p.s, p.ink, maxf(1.5, 0.07 * p.s), true)
+		"everything":       # even the kettle
+			p.arc(0, -0.12, 0.28, PI * 1.1, PI * 1.9, 0.05)
+			p.poly([0.24, 0.02, 0.46, -0.18, 0.48, -0.08, 0.30, 0.22], 0.4)
+			p.poly([-0.20, -0.18, 0.20, -0.18, 0.32, 0.34, -0.32, 0.34], 0.25)
+			p.box(-0.35, 0.34, 0.70, 0.08, 0.8)
+			p.oval(0, -0.21, 0.05, 0.04, 0.8)
+			p.line([-0.08, 0.10, 0.08, 0.10], 0.06)
+			p.coin(0.0, 0.0, 0.10)
+		"global":           # the world, with a handle on it
+			p.oval(0, -0.40, 0.09, 0.09, 0.7)
+			p.box(-0.04, -0.33, 0.08, 0.12, 0.7)
+			p.oval(0, 0.10, 0.34, 0.34, 0.12)
+			p.shape(Look.round_shape(p.at(0, 0.10), Vector2(0.14, 0.34) * p.s, 26), 0.35)
+			p.line([-0.34, 0.10, 0.34, 0.10], 0.025)
+			for y in [-0.08, 0.28]: p.line([-0.28, y, 0.28, y], 0.02)
+			p.box(-0.34, 0.42, 0.68, 0.06, 0.9)
+		"time":             # an hourglass with his money in it
+			p.box(-0.30, -0.46, 0.60, 0.08, 0.7)
+			p.box(-0.30, 0.38, 0.60, 0.08, 0.7)
+			p.poly([-0.24, -0.38, 0.24, -0.38, 0.22, -0.18, 0.03, 0.0, 0.22, 0.18, 0.24, 0.38, -0.24, 0.38, -0.22, 0.18, -0.03, 0.0, -0.22, -0.18])
+			for q in [[-0.10, -0.22], [0.04, -0.24], [0.0, -0.13], [0.0, 0.08], [-0.11, 0.30], [0.02, 0.30], [0.13, 0.30], [-0.04, 0.21], [0.07, 0.21]]: p.coin(q[0], q[1], 0.055)
+		_: Look.power_icon(p.ci, PowerUps.info(id).icon, p.c, p.s, p.ink)
+
+const SNOW := Color("fffaf0")
+const SUN := Color("f3c64b")
+const SKY := Color("9cc7d8")
+const DARK := Color("2b2230")
 
 static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void:
-	var icon: String = PowerUps.THEIRS[id].icon if PowerUps.THEIRS.has(id) else id
-	Look.power_icon(ci, icon, c, s, Look.PAPER_LIGHT)
+	var p := Pen.new(ci, c, s, SNOW)
+	match id:
+		"raise":            # cake
+			p.fill([-0.40, 0.36, -0.40, 0.04, 0.40, 0.04, 0.40, 0.36])
+			p.fill([-0.40, 0.04, -0.40, -0.08, 0.40, -0.08, 0.40, 0.04, 0.28, 0.14, 0.14, 0.05, 0.0, 0.15, -0.14, 0.05, -0.28, 0.13], SUN)
+			for x in [-0.2, 0.0, 0.2]:
+				p.fill([x - 0.03, -0.08, x - 0.03, -0.28, x + 0.03, -0.28, x + 0.03, -0.08], SKY)
+				p.dot(x, -0.35, 0.05, SUN)
+		"shoes":
+			p.fill([-0.44, -0.24, -0.12, -0.24, 0.06, 0.0, 0.40, 0.08, 0.46, 0.22, -0.44, 0.22])
+			p.fill([-0.46, 0.22, 0.48, 0.22, 0.46, 0.34, -0.44, 0.34], SUN)
+			for i in 3: p.ci.draw_line(p.at(-0.10 + i * 0.09, -0.16 + i * 0.09), p.at(-0.22 + i * 0.09, -0.06 + i * 0.09), DARK, maxf(1.0, 0.035 * s), true)
+		"crowbar":
+			p.line([-0.36, 0.40, 0.22, -0.28], 0.12)
+			p.line([0.20, -0.26, 0.30, -0.38, 0.42, -0.32, 0.44, -0.20], 0.10)
+			p.line([-0.42, 0.34, -0.30, 0.44], 0.10)
+		"credit":           # a book, open
+			p.fill([-0.46, -0.24, -0.04, -0.16, -0.04, 0.30, -0.46, 0.22])
+			p.fill([0.46, -0.24, 0.04, -0.16, 0.04, 0.30, 0.46, 0.22])
+			for i in 3:
+				p.ci.draw_line(p.at(-0.38, -0.10 + i * 0.1), p.at(-0.12, -0.05 + i * 0.1), DARK, maxf(1.0, 0.03 * s), true)
+				p.ci.draw_line(p.at(0.38, -0.10 + i * 0.1), p.at(0.12, -0.05 + i * 0.1), DARK, maxf(1.0, 0.03 * s), true)
+		"reflexes":         # the back of a bus
+			p.fill([-0.38, -0.34, 0.38, -0.34, 0.38, 0.28, -0.38, 0.28], SUN)
+			p.fill([-0.30, -0.24, 0.30, -0.24, 0.30, 0.0, -0.30, 0.0], SKY)
+			p.dot(-0.22, 0.30, 0.10, DARK); p.dot(0.22, 0.30, 0.10, DARK)
+			Look.text(ci, Look.number, p.at(0, 0.19), "14", int(0.2 * s), DARK, 1)
+		"insurance":
+			var top := PackedVector2Array()
+			for i in 15: top.append(p.at(cos(PI + PI * i / 14.0) * 0.46, 0.02 + sin(PI + PI * i / 14.0) * 0.42))
+			ci.draw_colored_polygon(top, SNOW)
+			p.line([0, 0.0, 0, 0.36, 0.08, 0.42, 0.14, 0.34], 0.06)
+			p.dot(0, -0.42, 0.04)
+		"hustle":           # a laptop, open, with a coin on it
+			p.fill([-0.34, -0.34, 0.34, -0.34, 0.34, 0.14, -0.34, 0.14], DARK)
+			p.fill([-0.28, -0.28, 0.28, -0.28, 0.28, 0.08, -0.28, 0.08], SKY)
+			p.fill([-0.46, 0.16, 0.46, 0.16, 0.40, 0.30, -0.40, 0.30])
+			p.coin(0.0, -0.10, 0.13)
+		"strike", "walkout":
+			var spots := [0.0] if id == "strike" else [-0.28, 0.0, 0.28]
+			for x: float in spots:
+				var k := 1.0 if id == "strike" else 0.62
+				p.line([x, 0.0, x, 0.46], 0.06)
+				p.fill([x - 0.38 * k, -0.40 * k, x + 0.38 * k, -0.40 * k, x + 0.38 * k, 0.10 * k, x - 0.38 * k, 0.10 * k], SNOW if x == 0.0 else SUN)
+				p.ci.draw_line(p.at(x - 0.24 * k, -0.15 * k), p.at(x + 0.24 * k, -0.15 * k), DARK, maxf(1.5, 0.08 * s * k), true)
+		"limit":            # he said it out loud
+			p.fill([-0.44, -0.36, 0.44, -0.36, 0.44, 0.16, 0.0, 0.16, -0.20, 0.40, -0.18, 0.16, -0.44, 0.16])
+			Look.text(ci, Look.number, p.at(0, 0.03), "No", int(0.40 * s), DARK, 1)
+		"smarts":
+			ci.draw_arc(p.at(-0.08, -0.08), 0.26 * s, 0, TAU, 28, SNOW, maxf(2.0, 0.10 * s), true)
+			p.line([0.12, 0.12, 0.38, 0.38], 0.13)
+			p.dot(-0.08, -0.08, 0.10, SUN)
+		"cash_back":        # a biscuit tin
+			p.fill([-0.30, -0.38, -0.14, -0.44, -0.08, -0.10, -0.26, -0.08])
+			p.fill([0.0, -0.44, 0.18, -0.40, 0.16, -0.08, 0.0, -0.10], SUN)
+			p.fill([-0.42, -0.10, 0.42, -0.10, 0.38, 0.38, -0.38, 0.38], SKY)
+			p.fill([-0.42, -0.10, 0.42, -0.10, 0.41, 0.0, -0.41, 0.0])
+		"fund":             # a sock
+			p.fill([-0.20, -0.44, 0.14, -0.44, 0.16, 0.06, 0.38, 0.24, 0.34, 0.42, 0.06, 0.42, -0.18, 0.18])
+			p.fill([-0.20, -0.44, 0.14, -0.44, 0.14, -0.30, -0.20, -0.30], SUN)
+			p.coin(0.20, 0.27, 0.10)
+		"autopay":          # the first of the month
+			p.fill([-0.36, -0.32, 0.36, -0.32, 0.36, 0.40, -0.36, 0.40])
+			p.fill([-0.36, -0.40, 0.36, -0.40, 0.36, -0.20, -0.36, -0.20], SUN)
+			Look.text(ci, Look.number, p.at(0, 0.30), "1", int(0.48 * s), DARK, 1)
+		"master_key":
+			ci.draw_arc(p.at(0, -0.26), 0.18 * s, 0, TAU, 24, SNOW, maxf(1.5, 0.05 * s), true)
+			for a in [-0.55, 0.0, 0.55]:
+				var d := Vector2.from_angle(PI / 2 + a) * s
+				var root := p.at(0, -0.12)
+				ci.draw_line(root, root + d * 0.50, SUN if a == 0.0 else SNOW, maxf(1.5, 0.08 * s), true)
+				ci.draw_line(root + d * 0.40, root + d * 0.40 + d.orthogonal() * 0.13, SUN if a == 0.0 else SNOW, maxf(1.5, 0.07 * s), true)
+		"loophole":         # a cup of tea with someone who can help
+			p.fill([-0.36, -0.10, 0.24, -0.10, 0.18, 0.30, -0.28, 0.30])
+			ci.draw_arc(p.at(0.24, 0.06), 0.12 * s, -PI / 2, PI / 2, 14, SNOW, maxf(1.5, 0.07 * s), true)
+			p.fill([-0.44, 0.32, 0.34, 0.32, 0.28, 0.40, -0.38, 0.40], SUN)
+			for x in [-0.18, 0.04]: ci.draw_polyline(p.many([x, -0.18, x + 0.06, -0.26, x, -0.34, x + 0.06, -0.42]), SNOW, maxf(1.2, 0.045 * s), true)
+		"dash": Look.move_icon(ci, "dash", c, s, SNOW)
+		_: Look.power_icon(ci, PowerUps.info(id).icon if PowerUps.THEIRS.has(id) else id, c, s, SNOW)

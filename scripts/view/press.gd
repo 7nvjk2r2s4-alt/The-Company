@@ -120,11 +120,12 @@ func _legendary(go: int, n: Dictionary) -> void:
 	game.sound.hush(8.0)
 	n.plate = 0.0
 	_dark = 1.0
+	_aim(-400.0, 0.0)
 	_lights(1.0)
 	await _wait(0.6)
 	if go != _go: return
 	game.sound.play("lamp_click")
-	_lamp = -120.0
+	_aim(-120.0, 0.13)
 	await _wait(0.15)
 	game.sound.play("uv_hum")
 	var x := _rect(n).get_center().x
@@ -133,6 +134,8 @@ func _legendary(go: int, n: Dictionary) -> void:
 	await _sweep(x, 0.5)
 	if go != _go: return
 	_found = 0.01
+	var spread := create_tween()
+	spread.tween_method(func(w): _aim(_lamp, w), 0.13, 1.6, 0.6)
 	await _wait(0.75)
 	if go != _go: return
 	# Gold.
@@ -149,12 +152,18 @@ func _legendary(go: int, n: Dictionary) -> void:
 	for i in 120:
 		_bits.append({"p": _gold_at, "v": Vector2.from_angle(randf() * TAU) * randf_range(140, 760) + Vector2(0, -300), "t": randf_range(-0.25, 0.0)})
 	var fade := create_tween()
-	fade.tween_method(_lights, 1.0, 0.0, 0.5)
+	fade.tween_method(_lights, 1.0, 0.0, 0.22)
 	await _wait(1.6)
 
 func _lights(k: float) -> void:
 	RenderingServer.global_shader_parameter_set("blacklight", k)
+	if k <= 0.0: _aim(-400.0, 0.0)
 	game.view.env.background_color = Look.PAPER.lerp(Look.NIGHT, k)
+
+## Points the blacklight at the building behind as well as at the notes.
+func _aim(x: float, wide: float) -> void:
+	_lamp = x
+	RenderingServer.global_shader_parameter_set("lamp", Vector2(x / 1280.0, wide))
 
 func _sweep(to: float, seconds: float) -> void:
 	var from := _lamp
@@ -162,8 +171,8 @@ func _sweep(to: float, seconds: float) -> void:
 	while t < seconds and not _fast:
 		await get_tree().process_frame
 		t += get_process_delta_time()
-		_lamp = lerpf(from, to, smoothstep(0.0, 1.0, t / seconds))
-	_lamp = to
+		_aim(lerpf(from, to, smoothstep(0.0, 1.0, t / seconds)), 0.13)
+	_aim(to, 0.13)
 
 func _wait(seconds: float) -> void:
 	var t := 0.0
@@ -304,7 +313,7 @@ func _draw() -> void:
 	var shake := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _jolt * _jolt * 9.0
 	draw_set_transform(shake)
 	if _dark <= 0.0:
-		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.PAPER, 0.93 * (1.0 - 0.6 * _gold)))
+		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.PAPER, 0.93))
 		var ink: Color = Look.NOTES[game.view.floor_no].ink
 		draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8), false, 2.0)
 		draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
@@ -379,7 +388,7 @@ func _draw_gold() -> void:
 	if _gold <= 0.0: return
 	var k := 1.0 - _gold
 	var a := minf(1.0, _gold * 2.0)
-	for i in 4:
-		var r := (180.0 + i * 130.0) * (0.35 + 1.1 * (1.0 - pow(1.0 - minf(1.0, k * 2.2), 3.0)))
-		Look.rosette(self, _gold_at, r * 0.72, r * 1.12, 18 + i * 6, Color(Look.GOLD, a * (0.9 - i * 0.12)), _t * (0.12 if i % 2 else -0.10), 3, 2.4)
+	for i in 2:
+		var r := (230.0 + i * 260.0) * (0.3 + 1.2 * (1.0 - pow(1.0 - minf(1.0, k * 2.2), 3.0)))
+		Look.rosette(self, _gold_at, r * 0.70, r * 1.15, 24 + i * 12, Color(Look.GOLD, a), _t * (0.12 if i else -0.10), 3, 3.0)
 	if _gold > 0.9: draw_rect(Rect2(-20, -20, 1320, 760), Color(1, 1, 1, (_gold - 0.9) * 9.0))

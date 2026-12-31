@@ -105,7 +105,7 @@ static func rosette(ci: CanvasItem, c: Vector2, r0: float, r1: float, petals: in
 	var swing := (r1 - r0) * 0.5
 	for t in threads:
 		var line := PackedVector2Array()
-		var n := petals * 10
+		var n := petals * (10 if r1 < 130.0 else 22)
 		for i in n + 1:
 			var a := TAU * i / n
 			line.append(c + Vector2.from_angle(a + turn) * (mid + swing * sin(a * petals + t * TAU / threads)))

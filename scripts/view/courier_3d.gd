@@ -77,7 +77,8 @@ func _build() -> void:
 	_wear(neck, ["mouthFlat", "mouthSmile", "mouthOpen"], "mouth", Color("7a2a22"))
 	_wear(neck, ["glasses"], "black", Look.INK)
 	model.free()
-	_coins = Kit.many(torso, Kit.coin_mesh(0.09, 0.042), COINS, Kit.paint(Color.WHITE))
+	var pack := _joint("pack", torso, STACK, Vector3.ZERO)
+	_coins = Kit.many(pack, Kit.coin_mesh(0.09, 0.042), COINS, Kit.paint(Color.WHITE))
 	var half := SphereMesh.new()
 	half.radius = 0.62; half.height = 0.5; half.is_hemisphere = true
 	_dome = Kit.add(body, half, Vector3.ZERO, _dome_mat)
@@ -144,7 +145,7 @@ func set_disguise(on: bool) -> void:
 
 func lose_shield() -> void: _blown = 1.0
 func squash() -> void: _squash = 1.0
-func top() -> Vector3: return _joints.torso.to_global(STACK + Vector3(0, tower + 0.05, 0))
+func top() -> Vector3: return _joints.pack.to_global(Vector3(0, tower + 0.05, 0))
 func hand() -> Vector3: return to_global(Vector3(0, 0.85, 0.45))
 func face_point() -> Vector3: return _joints.neck.to_global(Vector3(0, 0.22, 0.05))
 
@@ -168,12 +169,15 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	body.scale = Vector3(1.0 + 0.2 * _squash, 1.0 - 0.4 * _squash, 1.0 + 0.2 * _squash)
 	body.rotation.z = sin(_phase) * lerpf(0.03, 0.09, old) if walking else 0.0
 	# The older they are, the further they lean into it.
-	var lean := lerpf(0.02, 0.34, old * old) + (lerpf(0.12, 0.05, old) if walking else 0.0)
+	var lean := lerpf(-0.04, 0.52, old * old) + (lerpf(0.12, 0.05, old) if walking else 0.0)
 	if sim and sim.prying: lean += 0.22 + sin(time * 16.0) * 0.04
 	_joints.torso.rotation.x = lean + 0.25 * sit
+	_joints.pack.rotation.x = -lean * 0.8         # the load stays upright; only he bends
 	_joints.torso.rotation.y = sin(_phase) * 0.10 if walking else 0.0
 	var breath := sin(time * 1.9) * 0.018
-	_joints.neck.rotation = Vector3(-lean * 0.75 + 0.45 * sit + 0.35 * reading + breath, sin(time * 0.7) * 0.16 if not walking else 0.0, sin(_phase) * 0.05 if walking else sin(time * 0.5) * 0.05)
+	if not _joints.neck.has_meta("home"): _joints.neck.set_meta("home", _joints.neck.position)
+	_joints.neck.position = _joints.neck.get_meta("home") + Vector3(0, -0.055, 0.085) * old * old
+	_joints.neck.rotation = Vector3(-lean * lerpf(0.9, 0.42, old) + 0.45 * sit + 0.35 * reading + breath, sin(time * 0.7) * 0.16 if not walking else 0.0, sin(_phase) * 0.05 if walking else sin(time * 0.5) * 0.05)
 	for i in 2:
 		var s: String = ["L", "R"][i]
 		var swing := sin(_phase + i * PI)
@@ -215,8 +219,10 @@ func _make_face(sim: FloorSim, dt: float, hurt: float, sit: float) -> void:
 	_parts.mouthOpen.visible = now == "shock"
 	_parts.mouthSmile.visible = now == "glad"
 	_parts.mouthFlat.visible = now == "sad" or now == "calm"
-	var up: float = {"shock": 0.030, "sad": 0.014, "glad": 0.008}.get(now, 0.0)
-	var tip: float = {"shock": 0.25, "sad": 0.42}.get(now, 0.0)
+	# At 22 his eyebrows still expect good news. By 60 they have come down.
+	var young := 1.0 - clampf((age - 22.0) / 30.0, 0.0, 1.0)
+	var up: float = {"shock": 0.032, "sad": 0.014, "glad": 0.020}.get(now, 0.0) + 0.016 * young
+	var tip: float = {"shock": 0.25, "sad": 0.42, "glad": 0.16}.get(now, 0.0) + (0.20 * young if now == "calm" else 0.0)
 	for s in ["L", "R"]:
 		var side := 1.0 if s == "L" else -1.0
 		_parts["eye" + s].scale.y = 0.12 if _blink < 0.0 else (1.25 if now == "shock" else 1.0)
@@ -235,6 +241,6 @@ func _stack(coins: int, speed: float, dt: float, time: float) -> void:
 		@warning_ignore("integer_division")
 		var row := i / 3
 		var k := row / 30.0
-		var p := STACK + Vector3((i % 3 - 1) * 0.185 + sin(time * 5.0 + row * 0.2) * k * 0.03, row * LAYER + 0.02, -_sway * k * k * 0.7)
+		var p := Vector3((i % 3 - 1) * 0.185 + sin(time * 5.0 + row * 0.2) * k * 0.03, row * LAYER + 0.02, -_sway * k * k * 0.7)
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, p))
 		mm.set_instance_color(i, Look.GOLD if (row + i) % 2 == 0 else Look.GOLD.darkened(0.16))

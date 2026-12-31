@@ -30,5 +30,8 @@ static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float) -> 
 	Vignettes.his(ci, id, r.position + Vector2(32, 34), 34.0)
 	var paper := Color("fffaf0", a)
 	Look.block(ci, Look.head, r.position + Vector2(60, 24), info.name, r.size.x - 66, 16, paper)
-	Look.block(ci, Look.body, r.position + Vector2(12, 68), PowerUps.words(id, owned), r.size.x - 22, 13, paper)
+	var words := PowerUps.words(id, owned)
+	var small := 13
+	while small > 11 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 22, small).y > r.size.y - 60: small -= 1
+	Look.block(ci, Look.body, r.position + Vector2(12, 68), words, r.size.x - 22, small, paper)
 	Look.text(ci, Look.hand, Vector2(r.end.x - 9, r.end.y + 15), info.from, 13, Color(Look.INK, a), 2)
