@@ -172,7 +172,7 @@ def door(i):
     lay(x, .1, band(hinge, 380, 2400) * np.sin(np.pi * t / .4), .20 if i == 0 else .12)
     lay(x, .52, wood(98, .35, .8), 1.4); lay(x, .52, thud(130, 58, .3, .08), .9); lay(x, .55, iron(690, .1, .3), .25)
     return big(x, .18, .6)
-@sound("heart", 1, .95)
+@sound("heart", 1, .68)
 def heart(i):
     x = buf(.62)
     for at, g, f in ((0, 1, 52), (.17, .72, 60)):
@@ -274,6 +274,37 @@ def click(i):
     return room(x, .2, .12)
 @sound("tick", 3, .32)
 def tick(i): return room(np.concatenate([wood(1700 * rng.uniform(.96, 1.04), .05, 2.6), buf(.02)]), .2, .1)
+@sound("tray", 4, .5)
+def tray(i):
+    """His wages shift on the tray, once for every step he takes."""
+    x = buf(.42)
+    lay(x, 0, wood(240 + 12 * i, .07, 2.2), .18)
+    for k in range(int(rng.integers(4, 7))):
+        at = abs(rng.normal(.02, .035)) + k * .011
+        lay(x, at, coin_ring(rng.choice([2489, 2794, 3322, 3729, 4186]) * rng.uniform(.985, 1.015), .16, .5), rng.uniform(.12, .34))
+    return room(x, .3, .15)
+@sound("sign", 2, .6)
+def sign(i):
+    """The arm on the landing sign swings round on a dry pin and knocks against its stop."""
+    x = buf(1.05)
+    d = .34 if i == 0 else .28
+    t = T(d)
+    turn = np.sin(np.pi * t / d)
+    creak = np.tanh(5 * np.sin(2 * np.pi * np.cumsum(92 + 55 * turn + 18 * wander(len(t), 22)) / SR))
+    lay(x, 0, band(creak, 600, 3200) * turn ** .7, .22)
+    lay(x, d, wood(330, .16, 1.3), 1.1); lay(x, d, wood(128, .2, 1.0), .8); lay(x, d + .11, wood(345, .1, 1.8), .35); lay(x, d + .18, wood(350, .08, 2.0), .14)
+    return big(x, .22, .5)
+@sound("retire", 1, .75)
+def retire(i):
+    """The clock they give you. It draws breath, and strikes once."""
+    x = buf(4.2)
+    n = int(SR * .5)
+    lay(x, 0, wood(900, .04, 2.5), .5)
+    lay(x, .04, band(noise(n), 700, 2600) * np.linspace(.15, 1, n) * (.6 + .4 * np.sin(2 * np.pi * 31 * np.arange(n) / SR)), .3)
+    f = 349.23
+    bell = modes(3.4, [(f, 1.0, 1.25), (f * 2.0, .62, .9), (f * 2.41, .34, .6), (f * 3.0, .3, .5), (f * 4.52, .18, .25), (f * 5.9, .1, .14), (f / 2, .5, 1.5)])
+    lay(x, .58, bell, 1.0); lay(x, .58, wood(520, .05, 2), .35)
+    return big(x, .35, .9)
 @sound("reel", 1, .3)
 def reel(i):
     x = buf(.09)

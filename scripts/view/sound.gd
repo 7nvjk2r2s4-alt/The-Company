@@ -26,7 +26,7 @@ const MIX := {
 const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
 const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "badge": 2, "press_1": 2,
-	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2}
+	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2, "tray": 4, "sign": 2}
 ## Sounds with a chord of their own. The band stops for them, or the two would fight.
 const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4}
 ## What to play until a sound exists.
@@ -198,10 +198,18 @@ func pay(n: int) -> void:
 	if beat == 99: _put("tick", -12.0, 0.8)
 	else: _put("pay", (-16.0 if held else -7.0) + randf_range(-1.0, 0.5), _pace() * pow(2.0, (beat - 100 if held else beat) / 12.0))
 
-func step() -> void: play("step", -17.0 + randf_range(-2.0, 1.0), randf_range(0.95, 1.05) * (1.0 - 0.0022 * (age - 22)))
+## A step, and what he's carrying shifts with it: you can hear how much he has left.
+func step(coins := 0) -> void:
+	play("step", -17.0 + randf_range(-2.0, 1.0), randf_range(0.95, 1.05) * (1.0 - 0.0022 * (age - 22)))
+	if coins > 4: play("tray", minf(-15.0, -34.0 + 8.0 * log(coins / 5.0) / log(3.0)) + randf_range(-3.0, 0.0), randf_range(0.96, 1.05))
 
 ## One more year on the counter at the gate. The nth one is higher and closer to the bell.
 func year(n: int) -> void: play("year", -5.0 + minf(n, 10) * 0.3, _pace() * pow(2.0, CLIMB[mini(maxi(n - 1, 0), CLIMB.size() - 1)] / 12.0))
+
+## The year he's kept to. The count stops, and so does everything else for a moment.
+func retire() -> void:
+	hush(1.6)
+	play("retire", -5.0, _pace())
 
 func toggle_mute() -> void:
 	muted = not muted
