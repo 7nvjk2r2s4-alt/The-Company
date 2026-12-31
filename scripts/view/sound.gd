@@ -7,7 +7,8 @@ extends Node
 ## nothing ever starts late or out of step. tools/make_audio.py writes every file.
 ##
 ## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1), `floor_no`, `dept` and `scene()`,
-## and calls play(), coin(), step(), year() and hush().
+## `lean` (0 to 1: how evenly the ten little men are split) and `scratching`, and calls play(), coin(),
+## step(), year(), man(), packet(), scratch() and hush().
 
 const MUSIC := "res://audio/music/"
 const SILENT := -60.0
@@ -29,13 +30,14 @@ const MIX := {
 const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
 const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "badge": 2, "press_1": 2,
-	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2, "tray": 4, "sign": 2}
+	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2, "tray": 4, "sign": 2, "man_down": 3, "man_up": 3,
+	"chair": 3, "ladder": 2, "spring_box": 2, "heads": 2, "page": 2, "whip_round": 2}
+## The furniture can be asked to notice him many times a second. It's only heard this often.
+const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7}
 ## Sounds with a chord of their own. The band stops for them, or the two would fight.
-const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4}
-## What to play until a sound exists.
-const STAND_IN := {"press_1": "place", "press_2": "place", "press_3": "slam", "press_ready": "windup", "spoiled": "paper",
-	"note_slide": "paper", "lamp_click": "click", "lamp_dim": "click", "pen": "tick", "envelope_pin": "place", "letter_open": "paper",
-	"ghost": "tick", "year": "tick", "year_pop": "strike_broken", "step": "tick", "till": "pay", "gate_open": "door", "look": "click"}
+const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "filled": 3.0}
+## The drum roll, when it's five men against five.
+const ROLL := -9.0
 ## The waltz one beat at a time, for the gate to play. Semitones above C; 100 more means the note
 ## is being held over, and 99 is a rest.
 const TUNE := [
@@ -53,6 +55,8 @@ var whistle := 0.0
 var band := 0.0
 var age := 22
 var tension := 0.0
+var lean := 0.0
+var scratching := false           # everything holds its breath
 var floor_no := 0                 # a year goes faster upstairs, and so does the waltz
 var dept := -1                    # whose room you can hear: 0 to 4, or -1 for the floor's usual one
 var muted := false
@@ -66,6 +70,9 @@ var _next := 0
 var _music := AudioStreamPlayer.new()
 var _solo := AudioStreamPlayer.new()             # the piano under a letter, and the endings
 var _air := AudioStreamPlayer.new()
+var _roll := AudioStreamPlayer.new()
+var _rolling := 0.0
+var _heard := {}
 var _air_floor := -1
 var _air_level := 0.0
 var _score := AudioStreamSynchronized.new()
@@ -98,13 +105,15 @@ func _ready() -> void:
 		if s is AudioStreamOggVorbis: s.loop = true
 		if s != null: _score.set_sync_stream(i, s)
 		_score.set_sync_stream_volume(i, SILENT)
-	for p in [_music, _solo]:
+	for p in [_music, _solo, _roll]:
 		p.bus = "Music"
 		add_child(p)
 	_air.bus = "Effects"
 	add_child(_air)
 	_music.stream = _score
 	_music.play()
+	_roll.stream = _open(MUSIC + "roll")
+	if _roll.stream is AudioStreamOggVorbis: _roll.stream.loop = true
 
 func _process(delta: float) -> void:
 	_hush = maxf(0.0, _hush - delta)
@@ -112,6 +121,7 @@ func _process(delta: float) -> void:
 	_paying = maxf(0.0, _paying - delta)
 	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
 	_breathe(delta)
+	_drum(delta)
 	if _solo.playing and not _scene in ["letter", "end"]:          # whoever was playing takes their hands off slowly
 		_solo.volume_db -= 32.0 * delta
 		if _solo.volume_db < -48.0: _solo.stop()
@@ -119,17 +129,17 @@ func _process(delta: float) -> void:
 	var i := 0
 	for part in PARTS:
 		var to: float = want.get(part, 0.0)
-		if _hush > 0.0 or _solo.playing and _scene in ["letter", "end"]: to = 0.0
+		if _hush > 0.0 or scratching or _solo.playing and _scene in ["letter", "end"]: to = 0.0
 		elif _duck > 0.0: to *= 0.45
 		# Parts leave faster than they arrive: a hush is a slammed door, a new player walks in.
-		var rate := 30.0 if _hush > 0.0 else (9.0 if to < _level[i] else 2.2)
+		var rate := 30.0 if _hush > 0.0 or scratching else (9.0 if to < _level[i] else 2.2)
 		_level[i] = lerpf(_level[i], to, minf(1.0, delta * rate))
 		_score.set_sync_stream_volume(i, PARTS[part] + linear_to_db(maxf(0.001, _level[i])))
 		i += 1
 
 ## The room tone fades out, changes floor while nobody can hear it, and fades back.
 func _breathe(delta: float) -> void:
-	var to := 0.0 if _hush > 0.0 else float({"build": 1.0, "watch": 1.0, "draft": 0.3}.get(_scene, 0.0))
+	var to := 0.0 if _hush > 0.0 or scratching else float({"build": 1.0, "watch": 1.0, "draft": 0.3}.get(_scene, 0.0))
 	var here := _here()
 	if _air_floor != here:
 		if _air_level < 0.02:
@@ -139,8 +149,19 @@ func _breathe(delta: float) -> void:
 			if s != null: _air.play()
 			_air_floor = here
 		to = 0.0
-	_air_level = lerpf(_air_level, to, minf(1.0, delta * (30.0 if _hush > 0.0 else 2.0)))
+	_air_level = lerpf(_air_level, to, minf(1.0, delta * (30.0 if _hush > 0.0 or scratching else 2.0)))
 	_air.volume_db = AIR[clampi(_air_floor, 0, AIR.size() - 1)] + linear_to_db(maxf(0.001, _air_level))
+
+## Up quickly, and off with a knock: the moment the ten men agree there's nothing left to roll for.
+func _drum(delta: float) -> void:
+	var to := lean if _scene == "watch" and _hush <= 0.0 and _paying <= 0.0 and not scratching else 0.0
+	if _rolling > 0.3 and lean < 0.05 and not scratching:
+		if _hush <= 0.0 and _scene == "watch": _put("settled", -5.0, 1.0)
+		_rolling = 0.0
+	_rolling = lerpf(_rolling, to, minf(1.0, delta * (3.0 if to > _rolling else 6.0)))
+	if _rolling > 0.02 and not _roll.playing: _roll.play()
+	elif _rolling <= 0.01 and _roll.playing: _roll.stop()
+	_roll.volume_db = ROLL + linear_to_db(maxf(0.001, _rolling))
 
 ## Every floor up plays 3.5% faster. The coins and the bells follow, so they stay in key.
 func _pace() -> float: return 1.0 + 0.035 * floor_no if _scene in ["build", "watch", "draft"] else 1.0
@@ -156,6 +177,7 @@ func _wanted() -> Dictionary:
 	var joins := {"press": 0.5, "winds": 1.2, "full": 1.9}
 	for part in joins: out[part] = clampf((band - joins[part]) * 5.0, 0.0, 1.0) * (1.0 - 0.6 * tension)
 	if desk != "": out[desk] = 1.0 - tension
+	for part in out: out[part] *= 1.0 - 0.35 * lean            # the band watches too
 	out["whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")] = whistle
 	return out
 
@@ -182,6 +204,10 @@ func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
 	_put(sound, volume, pitch)
 
 func _put(sound: String, volume: float, pitch: float) -> void:
+	if GAP.has(sound):
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - float(_heard.get(sound, -9.0)) < GAP[sound]: return
+		_heard[sound] = now
 	var s := _take(sound)
 	if s == null: return
 	var p := _voices[_next]
@@ -212,6 +238,17 @@ func pay(n: int) -> void:
 func step(coins := 0) -> void:
 	play("step", -17.0 + randf_range(-2.0, 1.0), randf_range(0.95, 1.05) * (1.0 - 0.0022 * (age - 22)))
 	if coins > 4: play("tray", minf(-15.0, -34.0 + 8.0 * log(coins / 5.0) / log(3.0)) + randf_range(-3.0, 0.0), randf_range(0.96, 1.05))
+
+## One of the ten little men falls over or gets up. The more of them standing, the higher it rings.
+func man(up: bool, standing: int) -> void:
+	_put("man_up" if up else "man_down", -4.0 + randf_range(-1.0, 0.5), 0.84 + 0.035 * standing)
+
+## Coins into his pay packet. Three sizes of packet, and the last one doesn't close.
+func packet(years: int) -> void:
+	_put(["packet", "packet_2", "packet_3"][clampi((years - 1) / 4, 0, 2)], -7.0, randf_range(0.97, 1.03))
+
+## The nth panel of the scratch card, 0 to 2. They take longer as they go.
+func scratch(n: int) -> void: _put(["scratch", "scratch_2", "scratch_3"][clampi(n, 0, 2)], -1.0, 1.0)
 
 ## One more year on the counter at the gate. The nth one is higher and closer to the bell.
 func year(n: int) -> void: play("year", -5.0 + minf(n, 10) * 0.3, _pace() * pow(2.0, CLIMB[mini(maxi(n - 1, 0), CLIMB.size() - 1)] / 12.0))
@@ -264,5 +301,4 @@ func _take(sound: String) -> AudioStream:
 		name = "%s_%d" % [sound, n] if n > 1 else sound
 	var s := _open("res://audio/" + name)
 	if s == null and name != sound: s = _open("res://audio/" + sound)
-	if s == null and STAND_IN.has(sound): s = _open("res://audio/" + STAND_IN[sound])
 	return s

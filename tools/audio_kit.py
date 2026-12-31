@@ -259,19 +259,26 @@ def whistle(line, total, old=0.0, seed=8):
     return .5 * x
 
 # --- Writing files ----------------------------------------------------------------
-def save_wav(path, x, peak=.8):
-    """16-bit mono with a little dither. Silence at the end is cut off."""
+def save_effect(path, x, peak=.8):
+    """16-bit mono with a little dither. Silence at the end is cut off. Short ones stay WAV, because dozens
+    of them play a second; anything longer than a second is Vorbis, at a tenth of the size."""
     heard = np.nonzero(np.abs(x) > np.abs(x).max() * .0012)[0]
     x = x[:min(len(x), heard[-1] + 1200)]
     x = x / (np.abs(x).max() + 1e-9) * peak
     x = fade(x, .0004, min(.03, len(x) / SR * .2))
     pcm = np.clip(x * 32767 + rng.uniform(-.5, .5, len(x)), -32767, 32767).astype("<i2")
-    with wave.open(path, "wb") as w:
+    for end in (".wav", ".ogg"):
+        if os.path.exists(path + end): os.remove(path + end)
+    if len(x) > SR: return vorbis(path + ".ogg", pcm.tobytes(), 1, 5)
+    with wave.open(path + ".wav", "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes(pcm.tobytes())
-def save_ogg(path, x, gain):
-    """Stereo Vorbis, through ffmpeg. The gain is given, so the parts of the score keep their balance."""
+def vorbis(path, pcm, channels, quality):
     import subprocess
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", str(channels), "-i", "-",
+        "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", str(quality), path], input=pcm, check=True)
+def save_ogg(path, x, gain, quality=2):
+    """Stereo Vorbis, through ffmpeg. The gain is given, so the parts of the score keep their balance.
+    Every part stays at 44,100: Godot's resampler rounds, and parts at different rates would drift apart."""
     x = np.tanh(x * gain * 1.05) / 1.05
-    pcm = (x.T * 32767).astype("<i2").tobytes()
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", path], input=pcm, check=True)
+    vorbis(path, (x.T * 32767).astype("<i2").tobytes(), 2, quality)

@@ -11,6 +11,7 @@ from audio_kit import *
 BEAT, BARS = .5, 64
 BAR = BEAT * 3
 LENGTH = BAR * BARS
+ROLL = 7.5                                  # seconds of drum roll, joined end to end
 # (beats, midi note) for each bar; None is a breath
 TUNE = [
     [(1, 72), (1, 72), (1, 72)], [(2, 81), (1, 79)], [(2, 77), (1, 76)], [(3, 74)],
@@ -173,6 +174,18 @@ def clock_part():
             put(x, i * BAR + k * BEAT / 2, tick, .62 if k % 2 == 0 else .4, .1)
     return loop_room(x, OFFICE, .35)
 
+def roll_part():
+    """A brushed drum roll with a bass drum breathing under it: a man is crossing an office on a tightrope.
+    It isn't in step with anything on purpose, so it can start and stop on him and not on the bar."""
+    x = np.zeros((2, int(SR * ROLL)))
+    n = int(ROLL * 23)
+    for k in range(n):                                           # two hands, never quite even
+        v = (.72 if k % 2 else .58) * (1 + .22 * np.sin(2 * np.pi * k * 5 / n)) * rng.uniform(.85, 1.12)
+        put(x, (k + rng.normal(0, .07)) * ROLL / n, snare(v, .07), .30, .12 if k % 2 else -.12)
+    for k in range(10): put(x, k * ROLL / 10, thud(70, 44, .5, .16), .55 if k % 2 == 0 else .38, 0)
+    x = np.stack([band(np.tile(c, 2), 45, 7500)[len(c):] for c in x])     # filtered twice round, so the join has no click
+    return loop_room(x, OFFICE, .35)
+
 def whistle_part(old, up):
     x = blank()
     line = [q for q in tune(range(BARS), up=up) if not any(a * BAR <= q[0] < b * BAR for a, b in LISTENS)]
@@ -251,7 +264,7 @@ def ending_free():
     return fade(one_room(x, OFFICE, .30)[:, :x.shape[1]], .001, 1.5)
 
 PARTS = {
-    "harmonium": harmonium_part, "pizzicato": pizzicato_part, "press": press_part, "winds": winds_part, "full": full_part, "clock": clock_part,
+    "harmonium": harmonium_part, "pizzicato": pizzicato_part, "press": press_part, "winds": winds_part, "full": full_part, "clock": clock_part, "roll": roll_part,
     "whistle_young": lambda: whistle_part(0.0, 12), "whistle_middle": lambda: whistle_part(.45, 12), "whistle_old": lambda: whistle_part(1.0, 0),
     "letter": letter, "ending_held": ending_held, "ending_free": ending_free,
 }

@@ -83,7 +83,7 @@ def suite_part():
         if under == m: under = chord[0] - 12
         put(x, i * BAR + .05 + late(.02), strings(under, BAR * .98, .8), .7, .25)
         if i % 4 == 0: put(x, i * BAR, thud(74, 41, 1.0, .35), .6, 0)               # something heavy, put down gently
-    x = np.stack([band(c, None, 1500) for c in x])                                 # through the door
+    x = np.stack([band(np.tile(c, 2), None, 1500)[len(c):] for c in x])            # through the door, twice round so the loop has no click
     return loop_room(x, BANK, .38)
 
 DESKS = {"archive": archive_part, "servers": servers_part, "showroom": showroom_part, "suite": suite_part}

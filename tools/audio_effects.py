@@ -512,3 +512,216 @@ def lost(i):
     lay(x, .2, lips([(.02, .14, 84, .7), (.22, .14, 84, .8), (.42, .14, 84, .85), (.62, 1.15, 93, 1)], 2.2, .1, 77), 1.2)
     for m in (53, 60, 65): lay(x, .82, pluck(m, 1.0), .5); lay(x, .82, strings(m + 12, 1.1, .7), .5)
     return big(x, .35, .8)
+
+# --- The packet, and what goes in it ---------------------------------------------------
+@sound("packet", 3, .55)
+def packet(i):
+    """His wages going into a brown packet: a little, a good deal, and one that won't close."""
+    n = (3, 7, 13)[i]
+    x = buf(1.25)
+    lay(x, 0, paper(.12, 1.0, 600, 5000), .5)
+    at = .08
+    for k in range(n):                                       # each coin lands on the ones before it, so it gets duller and closer
+        full = k / 13
+        lay(x, at, band(coin_ring(rng.choice([2489, 2794, 3322, 3729]) * rng.uniform(.98, 1.02), .16, .9 - .5 * full), 500, 7000 - 3500 * full), .55 - .2 * full)
+        lay(x, at, thud(260 - 90 * full, 150, .07, .018), .35 + .5 * full)
+        at += rng.uniform(.03, .07) * (1 - .45 * full)
+    lay(x, at + .06, paper(.16, 1.4, 500, 4500), .75)
+    lay(x, at + .20, thud(150 - 25 * i, 78, .16, .045), .5 + .25 * i)      # a thumb along the flap, and down on the desk
+    lay(x, at + .20, wood(230 - 30 * i, .12, 1.7), .4)
+    return room(x[:int(SR * (at + .5))], .28, .2)
+@sound("packet_gone", 1, .62)
+def packet_gone(i):
+    """You called it wrong. The packet's torn open, there's nothing in it, and one coin has the manners to roll away."""
+    x = buf(1.7)
+    n = int(SR * .20)
+    lay(x, 0, band(noise(n) * (rng.random(n) < .3), 1100, 7500) * np.linspace(.3, 1, n), 1.9)
+    lay(x, .20, paper(.16, 1.6, 600), .8)
+    for k, m in enumerate((65, 64)): lay(x, .30 + .26 * k, tuba(m - 24, .22 + .24 * k, .9), .42)
+    lay(x, .92, pocket(1)[:int(SR * .75)], .4)
+    return room(x, .35, .25)
+@sound("whip_round", 2, .5)
+def staff_round(i):
+    """After you've gone home. Different hands, different coins, one at a time through the gate's slot,
+    and Bea humming. It's the only warm thing the building ever does."""
+    x = buf(2.9)
+    for k, at in enumerate((.02, .34, .52, .97, 1.13, 1.62) if i == 0 else (.02, .22, .62, .83, 1.31, 1.50)):
+        f = rng.choice([1980, 2349, 2637, 3136])
+        lay(x, at, iron(1050 * rng.uniform(.93, 1.06), .08, .25), .13)
+        lay(x, at + .012, coin_ring(f, .24, .6), .42 * rng.uniform(.7, 1))
+        lay(x, at + .13 + rng.uniform(0, .03), wood(205 * rng.uniform(.9, 1.1), .12, 1.4), .30)
+    t = .55
+    for m, d in (((65, .30), (65, .30), (65, .34), (74, .85)) if i == 0 else ((72, .30), (70, .30), (69, .34), (65, .85))):
+        lay(x, t, band(clarinet(m, d * .92, .6), None, 1500), .42)
+        t += d
+    return room(x, .5, .4)
+@sound("filled", 1, .66)
+def filled(i):
+    """They've done it: the last coin, the lock goes, and somebody whistles up the stairs. He goes up on the leap."""
+    x = buf(3.4)
+    for k, at in enumerate((0, .13, .24)): lay(x, at, coin_ring((2349, 2637, 3136)[k], .3, .8), .45)
+    lay(x, .42, iron(311, .4, .7), .6); lay(x, .44, thud(118, 62, .3), .7)
+    for k, (m, d) in enumerate(((72, .15), (72, .15), (72, .15), (81, 1.1))): lay(x, .72 + .17 * k, clarinet(m, d, .9), .55)
+    lay(x, .72, lips([(.02, .13, 84, .7), (.19, .13, 84, .8), (.36, .13, 84, .85), (.53, 1.05, 93, 1)], 2.0, .12, 78), .8)
+    for m in (53, 60, 65, 69): lay(x, 1.23, pluck(m, 1.2), .5); lay(x, 1.23, harmonium(m, 1.0, .7), .5)
+    for k in range(5): lay(x, 1.5 + .2 * k, footstep(.9 - .13 * k), .45)
+    return big(x, .32, .7)
+
+# --- Ten little men ----------------------------------------------------------------------
+@sound("man_down", 3, .42)
+def man_down(i):
+    """A tin target at a fairground, knocked flat."""
+    x = buf(.34)
+    f = (988, 1047, 932)[i]
+    lay(x, 0, modes(.2, [(f, 1, .035), (f * 1.71, .7, .028), (f * 2.63, .5, .02), (f * 4.2, .3, .011)]), .9)
+    lay(x, .052, wood(300, .08, 2.0), .7); lay(x, .055, iron(f * .8, .08, .2), .28); lay(x, .098, wood(320, .05, 2.4), .22)
+    return room(x, .22, .12)
+@sound("man_up", 3, .32)
+def man_up(i):
+    """And back up on his wire."""
+    x = buf(.24)
+    f = (1397, 1480, 1319)[i]
+    lay(x, 0, ratchet([0, .016, .030], 2100, .004), .35)
+    lay(x, .040, modes(.16, [(f, 1, .05), (f * 1.71, .5, .03), (f * 2.63, .25, .018)]), .8)
+    return room(x, .22, .12)
+@sound("settled", 1, .5)
+def settled(i):
+    """All ten agree. The drummer stops with one knock on the rim."""
+    x = buf(.3)
+    lay(x, 0, wood(870, .09, 1.7), 1.0); lay(x, 0, wood(1630, .05, 2.2), .5); lay(x, .001, iron(2500, .05, .12), .15)
+    return room(x, .4, .25)
+
+# --- The scratch card ----------------------------------------------------------------------
+@sound("scratch", 3, .5)
+def scratch(i):
+    """The edge of his last coin on foil: three goes, and it's off."""
+    x = buf(.95)
+    at = .02
+    for k in range(4 + i):
+        d = rng.uniform(.07, .11) * (1.35 if k == 3 + i else 1)
+        n = int(SR * d)
+        t = np.arange(n) / n
+        grit = band(noise(n) * (1 + 1.6 * (rng.random(n) < .05)), 2100 + 500 * (k % 2), 9500)
+        lay(x, at, grit * np.sin(np.pi * t ** .8) * .9, 1.0)
+        lay(x, at, band(noise(n), 350, 900) * np.sin(np.pi * t), .30)                     # the card underneath is hollow
+        at += d + rng.uniform(.012, .035)
+    lay(x, at, swish(.09, 1800, 8000, 1.0), .22)                                           # blow
+    return room(x[:int(SR * (at + .16))], .2, .15)
+@sound("scratch_card", 1, .5)
+def scratch_card(i):
+    """Hang on. What's this in the lining?"""
+    x = buf(1.35)
+    lay(x, 0, scrape(.16, 700, 40), .3); lay(x, .20, paper(.14, 1.6, 1400), .8); lay(x, .36, swish(.1, 1500, 7000), .3)
+    lay(x, .50, lips([(.02, .12, 84, .7), (.17, .40, 93, .85)], .7, .15, 141), .75)
+    return room(x, .35, .3)
+@sound("scratch_same", 1, .5)
+def scratch_same(i):
+    """Two the same. He stops breathing, and so does the drum: one high note, held, and nothing under it."""
+    x = buf(1.6)
+    lay(x, 0, celesta(84, 1.2, .8), .8)
+    s = strings(96, 1.35, .8, 8)
+    lay(x, .05, s * np.linspace(.1, 1, len(s)), .9)
+    return big(x, .3, .4)
+@sound("scratch_match", 1, .72)
+def scratch_match(i):
+    """Three bikes. A bicycle bell, a run up the celesta, and he can't whistle it fast enough. All his: no brass anywhere near it."""
+    x = buf(2.7)
+    for r in range(2):
+        for k in range(7): lay(x, .02 + .24 * r + .024 * k, modes(.8, [(2093, 1, .22), (2093 * 1.49, .5, .16), (2093 * 2.7, .4, .09), (2093 * 5.1, .2, .03)]), .20)
+    for k, m in enumerate((77, 81, 84, 89, 93, 96, 101)): lay(x, .50 + .065 * k, celesta(m, 1.2, .9), .5)
+    lay(x, .55, lips([(.02, .10, 84, .8), (.13, .10, 84, .8), (.24, .10, 84, .85), (.35, .30, 93, 1), (.67, .10, 91, .9), (.78, .60, 89, 1)], 1.7, .1, 142), .9)
+    for k, at in enumerate(np.sort(rng.uniform(.5, 1.5, 16))): lay(x, at, coin_ring(rng.choice([2794, 3492, 4186, 5274]), .25, .8), .2)
+    for m in (65, 69, 72, 77): lay(x, .90, pluck(m, 1.2), .5)
+    return room(x, .4, .35)
+@sound("scratch_no", 1, .45)
+def scratch_no(i):
+    """A cat. He puts it in his pocket, because there might be a second-chance draw."""
+    x = buf(1.3)
+    lay(x, 0, wood(420, .08, 1.8), .5)
+    lay(x, .10, lips([(.02, .20, 81, .7), (.24, .62, 76, .55)], 1.0, .35, 143), .8)
+    lay(x, .95, paper(.12, 1.3, 900, 6000), .4)
+    return room(x, .4, .3)
+
+# --- The building notices ---------------------------------------------------------------------
+@sound("chair", 3, .19)
+def chair(i):
+    """An empty swivel chair turns to watch him go by."""
+    d = (.42, .55, .36)[i]
+    x = buf(d + .25)
+    t = T(d)
+    turn = np.sin(np.pi * t / d) ** .8
+    squeak = np.tanh(3.5 * np.sin(2 * np.pi * np.cumsum((410, 365, 455)[i] + 130 * turn + 22 * wander(len(t), 18)) / SR))
+    lay(x, 0, band(squeak, 700, 3600) * turn * (.55 + .45 * np.sin(2 * np.pi * 13 * t)), .30)
+    lay(x, 0, band(noise(len(t)), 200, 900) * turn, .25); lay(x, d * .96, wood(280, .08, 2), .35)
+    return room(x, .45, .25)
+@sound("ladder", 2, .24)
+def ladder(i):
+    """A library ladder on its rail, keeping up."""
+    d = (1.15, .85)[i]
+    x = buf(d + .3)
+    t = T(d)
+    roll = ramp(t, .16) * ramp(t[::-1], .22)
+    lay(x, 0, band(noise(len(t)), 110, 520) * roll * (.7 + .3 * np.sin(2 * np.pi * 9 * t)), .9)
+    lay(x, 0, band(noise(len(t)), 1500, 4000) * roll * np.maximum(0, np.sin(2 * np.pi * 9 * t)) ** 6, .22)
+    for k in range(int(d / .13)): lay(x, .05 + .13 * k, iron(620 * rng.uniform(.96, 1.04), .06, .14), .10 * roll[min(len(roll) - 1, int((.05 + .13 * k) * SR))])
+    lay(x, d, wood(165, .18, 1.1), .6); lay(x, d + .07, wood(172, .1, 1.6), .2)
+    return room(x, .4, .3)
+@sound("reels", 1, .17)
+def reels(i):
+    """Tape reels coming up to speed. They've heard of him."""
+    x = buf(1.7)
+    t = T(1.6)
+    up = 1 - np.exp(-t / .45)
+    whirr = np.sin(2 * np.pi * np.cumsum(70 + 165 * up) / SR) + .4 * np.sin(4 * np.pi * np.cumsum(70 + 165 * up) / SR)
+    out = ramp(t, .1) * ramp(t[::-1], .5)
+    lay(x, 0, wood(700, .06, 2.2), .5)
+    lay(x, 0, band(whirr, 100, 1500) * out, .22); lay(x, 0, band(noise(len(t)), 1800, 5200) * out * up * (.6 + .4 * np.sin(2 * np.pi * np.cumsum(3 + 11 * up) / SR)), .35)
+    return room(x, .3, .25)
+@sound("reels_stop", 1, .34)
+def reels_stop(i):
+    """All of them at once, dead."""
+    x = buf(.6)
+    lay(x, 0, iron(480, .16, .35), .7); lay(x, .001, wood(240, .15, 1.3), .9); lay(x, .012, iron(515, .12, .3), .4); lay(x, .03, scrape(.12, 1300, 90), .3)
+    return room(x, .4, .25)
+@sound("spring_box", 2, .30)
+def spring_box(i):
+    """The lid goes, and there's a price on a spring."""
+    x = buf(1.25)
+    lay(x, 0, wood(540, .07, 1.9), .8); lay(x, .01, iron(1300, .06, .2), .3)
+    t = T(1.1)
+    wob = 11.5 * (1 + .25 * i)
+    f = (196 + 30 * i) * (1 + .30 * np.exp(-t / .3) * np.sin(2 * np.pi * wob * t))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    boing = sum(np.sin(k * ph) / k ** .8 for k in (1, 2, 3, 5, 7))
+    lay(x, .035, band(boing, 180, 3800) * np.exp(-t / .26) * ramp(t, .004), .38)
+    return room(x, .3, .25)
+@sound("heads", 2, .30)
+def heads(i):
+    """Two hundredweight of founder, turning to look."""
+    d = (1.0, .8)[i]
+    x = buf(d + .35)
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    grit = np.maximum(0, np.sin(2 * np.pi * np.cumsum(27 * (1 + .35 * wander(n, 7))) / SR)) ** 4
+    lay(x, 0, band(noise(n) * (.3 + 1.6 * grit), 70, 700) * ramp(t, .12) * ramp(t[::-1], .1), 1.4)
+    lay(x, 0, band(noise(n) * grit, 1200, 3600) * ramp(t, .12) * ramp(t[::-1], .1), .20)
+    lay(x, d, thud(82, 44, .3, .08), .9)
+    return big(x, .22, .5)
+
+# --- The specimen book ---------------------------------------------------------------------------
+@sound("page", 2, .42)
+def page(i):
+    """A ledger page: heavy paper, one big slow curl, and it lies down."""
+    x = buf(.85)
+    n = int(SR * .42)
+    lay(x, 0, band(noise(n), 350, 4200) * np.sin(np.pi * np.linspace(0, 1, n) ** (1.3 if i == 0 else 1.0)) ** 1.4, .9)
+    lay(x, .02, paper(.34, .5, 700, 6500), .45); lay(x, .42, thud(125, 74, .16, .04), .55); lay(x, .42, paper(.10, .8, 500, 3500), .45)
+    return room(x, .3, .2)
+@sound("corner", 1, .42)
+def corner(i):
+    """A note slides under four paper corners, and a thumb makes sure."""
+    x = buf(.75)
+    lay(x, 0, swish(.2, 900, 6000, 1.2), .55)
+    for k in range(2): lay(x, .22 + .11 * k, paper(.05, 2.0, 1200, 7000), .5); lay(x, .24 + .11 * k, wood(480 + 40 * k, .05, 2.4), .35)
+    lay(x, .50, thud(140, 90, .1, .03), .5)
+    return room(x, .3, .2)
