@@ -92,6 +92,7 @@ func lock_door(door: Vector2i) -> bool:
 func postage(call: String) -> int: return here().postage if call == "bait" else 0
 ## The Company pays less each time you do the same thing twice.
 func bounty() -> int: return here().bounty >> mini(pity, 6)
+func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
 func can_call(call: String) -> bool: return money >= postage(call)
 
 ## What to print on each button. `pays` and `costs` are coins, `years` is what it costs him at the
@@ -128,6 +129,7 @@ var _dice := randi()
 ## Starts the attempt for real, so a Bait is paid for here. Check can_call first.
 func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
 	money -= postage(call)
+	money -= rent()
 	return practice(rng_seed, call)
 
 ## The same attempt with nothing at stake.

@@ -63,7 +63,7 @@ static func postmark(l: Dictionary, age: int) -> String:
 ## Trigger -> lines for each part of his life: under 35, under 55, and after.
 const SAYS := {
 	"start": [
-		["Parcel for the top floor.", "I'm only parked for ten minutes.", "In and out.", "Which way's the lift?", "Is there a form for this?"],
+		["Parcel for the top floor.", "I'm only parked for ten minutes.", "In and out.", "Is there a form for this?"],
 		["Parcel. Top floor.", "Has anyone moved a van?", "I've brought sandwiches this time.", "Still needs a signature.", "They know me on the door now."],
 		["Morning. Parcel for the top floor.", "Don't get up, I know the way.", "Is the lift still broken?", "This used to weigh nothing.", "New carpet? No? My mistake."],
 	],
@@ -136,6 +136,11 @@ const SAYS := {
 		["I'll just rest my eyes.", "Two minutes."],
 		["I'll just rest my eyes.", "Two minutes."],
 		["I'll just rest my eyes.", "Two minutes. Wake me if they come."],
+	],
+	"sign": [
+		["Which way's the lift?", "The woman downstairs said there was a lift.", "Is it quicker by the lift?"],
+		["It doesn't say which one's got the lift.", "They've put a sign up. No lift on it.", "I was told there'd be a lift by now."],
+		["Still no lift, then.", "I'd have liked a go in the lift.", "Stairs. Good for the heart."],
 	],
 	"queue": [
 		["Hang on. Wasn't I just here?", "This is the front door."],

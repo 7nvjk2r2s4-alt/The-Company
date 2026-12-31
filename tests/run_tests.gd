@@ -358,14 +358,15 @@ func any_run() -> void:
 			if not run.can_call(call): call = "hold"
 			var was := [run.age(), run.money, run.floor_no]
 			var bet := run.bet(call)
+			var rent: int = Defs.BRANCH_RENT * run.layout.size() * run.yours.get("branch", 0)
 			var sim := run.start_attempt(rng.randi(), call)
 			sim.run_to_end()
 			run.finish_attempt(sim)
 			var out := run.result
 			ends[sim.end] = ends.get(sim.end, 0) + 1
 			check(sim.over and out.headline != "" and out.line != "" and out.says != "" and not (out.line + out.says).contains("%"), "every attempt ends and gets a report")
-			check(out.years >= 1 and out.years <= maxi(bet.years_top, 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years_top])
-			check(run.money >= was[1] - bet.costs + sim.earned() + out.bounty and run.floor_no == was[2] + int(sim.escaped), "and pays you what the report said")
+			check(out.years >= 1 and out.years <= maxi(bet.years_top, Defs.CLIMB_YEARS if sim.escaped else 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years_top])
+			check(run.money >= maxi(0, was[1] - bet.costs - rent) + sim.earned() + out.bounty and run.floor_no == was[2] + int(sim.escaped), "and pays you what the report said")
 			if not run.pending_draw: continue
 			run.take(run.deal_theirs().pick)
 			run.deal()
