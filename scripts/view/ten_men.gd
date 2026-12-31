@@ -1,11 +1,17 @@
 class_name TenMen
 extends RefCounted
-## Ten paper men under his coins, cut from one strip and holding hands. Each is a practice run from
-## exactly where he's standing, played on a spare thread, and again whenever something happens to him.
-## Each keeps his own luck, so when one goes over it's because of what just happened. One who goes broke
-## folds in half. One who gets away is torn off. The red ones make your call right.
+## Ten paper men on a line that leads out of the building: five rooms, the gate, ten coins' worth of paying
+## it, and a step up for the ones who get away. Each is a practice run from exactly where he's standing,
+## played on a spare thread, and again whenever something happens to him. Each stands where he'd stop, and
+## keeps his own luck, so when one shuffles along it's because of what just happened. The red ones make
+## your call right, and on both calls you want them as near the next mark as you dare.
 
 const FALL := 0.055               # between one man and the next
+const ROOMS_FROM := -114.0        # along the strip, from its middle
+const ROOMS_TO := -10.0
+const COINS_FROM := 12.0
+const COINS_TO := 76.0
+const STEP := 84.0
 
 var open := 0.0                   # how much of their strip has rolled out
 var _men: Array[Dictionary] = []
@@ -14,14 +20,14 @@ var _due := 0.0
 var _found: Array = []
 var _shown := 0
 var _gap := 0.0
-var _sure := 0.0                  # how long they've all agreed
+var _walked := 0.0                # how far along the line he really is
 var _lock := Mutex.new()
 
 func start() -> void:
 	_men.clear()
-	for i in 10: _men.append({"end": "", "out": {}, "right": false, "t": 9.0})
+	for i in 10: _men.append({"end": "", "out": {}, "right": false, "along": 0.0, "at": Vector2(ROOMS_FROM, 0), "to": Vector2(ROOMS_FROM, 0), "t": 9.0})
 	open = 0.0
-	_sure = 0.0
+	_walked = 0.0
 	_due = 0.0
 	stop()
 
@@ -31,8 +37,6 @@ func stop() -> void:
 
 ## Something happened to him, so ask again.
 func stir() -> void: _due = minf(_due, 0.12)
-
-func count() -> int: return _men.filter(func(m): return m.right).size()
 
 func advance(dt: float, run: RunState, sim: FloorSim, sound: Sound) -> void:
 	_due -= dt
@@ -50,27 +54,50 @@ func advance(dt: float, run: RunState, sim: FloorSim, sound: Sound) -> void:
 	if not ready.is_empty() and _gap <= 0.0:
 		var m := _men[_shown]
 		_shown += 1
-		if m.end != ready.end:
-			var was: String = m.end
-			m.end = ready.end
-			if was != "": sound.man(m.end != "broke", _men.filter(func(q): return q.end != "broke").size())
+		var was: float = m.along
+		m.along = _along(ready.end, ready.x, ready.paid, ready.paid + ready.short)
+		if absf(m.along - was) > 0.1 or m.end != ready.end:
+			if m.end != "": sound.man(m.along > was, roundi(m.along * 10.0))
 			m.t = 0.0
 			_gap = FALL
+		m.end = ready.end
 		m.right = ready.right
 		m.out = ready
-	# When all ten agree there's nothing to watch, so it rolls away until they don't.
-	var asked := _men.all(func(q): return q.end != "")
-	var middle := _middle() if sim.called == "bait" else 0
-	_sure = _sure + dt if asked and count() in [0, 10] and not middle in range(1, 121) else 0.0
-	open = move_toward(open, 1.0 if asked and _sure < 1.6 and not sim.over else 0.0, dt * 4.0)
-	sound.lean = open * (1.0 - (absf(count() - 5) / 5.0 if sim.called == "hold" else clampf(middle / 60.0, 0.0, 1.0)))
+		_stand()
+	for m in _men: m.at = (m.at as Vector2).lerp(m.to, 1.0 - exp(-dt * 9.0))
+	_walked = move_toward(_walked, _along("short" if sim.at_gate() else "broke", sim.x, sim.paid - sim.paid_before, sim.toll - sim.paid_before), dt * 0.5)
+	open = move_toward(open, 1.0 if not sim.over and _men.all(func(q): return q.end != "") else 0.0, dt * 4.0)
+	# The band leans in as the nearest of the red ones comes up to the mark he mustn't pass.
+	var mark := 0.5 if sim.called == "hold" else 1.0
+	var nearest: float = _men.reduce(func(best, m): return maxf(best, m.along) if m.right else best, 0.0)
+	sound.lean = open * clampf(1.0 - (mark - nearest) / 0.3, 0.0, 1.0)
 
-## How far short the fifth best of them falls. 0 for up the stairs.
-func _middle() -> int:
-	var by: Array = _men.filter(func(m): return m.end != "").map(func(m): return 0 if m.end == "through" else int(m.out.short))
-	by.sort()
-	@warning_ignore("integer_division")
-	return by[by.size() / 2] if not by.is_empty() else 0
+## 0 at the front door, a half at the gate, 1 when it's full.
+static func _along(end: String, x: float, paid: float, wanted: float) -> float:
+	if end == "through": return 1.0
+	if end == "short": return 0.5 + 0.49 * clampf(paid / maxf(1.0, wanted), 0.0, 1.0)
+	return 0.49 * clampf((x - Defs.START_X) / (Defs.ROOM_W * Defs.ROOMS), 0.0, 1.0)
+
+static func _place(along: float) -> float:
+	return lerpf(ROOMS_FROM, ROOMS_TO, along * 2.0) if along < 0.5 else lerpf(COINS_FROM, COINS_TO, along * 2.0 - 1.0)
+
+## Finds everyone room to stand. Where they bunch up they stand three deep.
+func _stand() -> void:
+	var line := _men.filter(func(m): return m.end != "")
+	line.sort_custom(func(a, b): return a.along < b.along)
+	var last := [-999.0, -999.0, -999.0]
+	for m in line:
+		var out: bool = m.end == "through"
+		var x := STEP + 4.0 if out else _place(m.along)
+		var row := 0
+		for r in 3: if last[r] < last[row] - 0.1: row = r
+		for r in 3:
+			if last[r] <= x - (8.5 if out else 10.0):
+				row = r
+				break
+		x = maxf(x, last[row] + (8.5 if out else 10.0))
+		last[row] = x
+		m.to = Vector2(x, -5.0 * row - (7.0 if out else 0.0))
 
 func _play(g: Ghosts, batch: int) -> void:
 	for i in 10:
@@ -80,37 +107,49 @@ func _play(g: Ghosts, batch: int) -> void:
 		if batch == _batch: _found.append([batch, out])
 		_lock.unlock()
 
-## Drawn on the till roll, with `at` in the middle of the ground they stand on.
+## Drawn on the till roll, with `at` in the middle of the line they stand on.
 func draw(ci: CanvasItem, at: Vector2, call: String) -> void:
 	var sheet := Look.Sheet.new()
-	for i in _men.size(): _man(sheet, at + Vector2((i - 4.5) * WIDE, 0), _men[i])
+	sheet.move = Transform2D(0.0, at)
+	_ground(sheet)
+	var back := _men.duplicate()
+	back.sort_custom(func(a, b): return a.at.y < b.at.y)
+	for m in back: _man(sheet, at + m.at, m)
 	sheet.print_on(ci)
-	Look.text(ci, Look.hand, at + Vector2(0, 24), Story.ten(call, _men.filter(func(m): return m.end != "").map(func(m): return m.out)), 18, Look.INK, 1)
+	Look.text(ci, Look.hand, at + Vector2(0, 25), Story.ten(call, _men.filter(func(m): return m.end != "").map(func(m): return m.out)), 18, Look.INK, 1)
 
-const WIDE := 23.6
+func _ground(sheet: Look.Sheet) -> void:
+	var pale := Color(Look.INK, 0.5)
+	for i in 6:
+		var x := lerpf(ROOMS_FROM, ROOMS_TO, i / 5.0)
+		sheet.line(PackedVector2Array([Vector2(x, 1), Vector2(x, 7)]), pale, 1.2)
+	sheet.line(PackedVector2Array([Vector2(ROOMS_FROM, 1), Vector2(ROOMS_TO, 1)]), pale, 1.2)
+	sheet.line(PackedVector2Array([Vector2(ROOMS_FROM, 1), Vector2(_place(minf(_walked, 0.499)), 1)]), Look.INK, 3.4)
+	# the gate
+	for x in [-6.0, 0.0, 6.0]: sheet.line(PackedVector2Array([Vector2(x, 7), Vector2(x, -21)]), Look.INK, 2.4)
+	sheet.poly(PackedVector2Array([Vector2(-10, -21), Vector2(10, -21), Vector2(0, -29)]), Look.INK)
+	sheet.line(PackedVector2Array([Vector2(-10, 7), Vector2(10, 7)]), Look.INK, 2.0)
+	for i in 10:
+		var c := Vector2(lerpf(COINS_FROM, COINS_TO, (i + 0.5) / 10.0), 4)
+		sheet.disc(c, Vector2(3.4, 3.4), Look.INK if _walked > 0.5 + 0.049 * (i + 0.5) else pale, 14)
+		sheet.disc(c, Vector2(2.3, 2.3), Look.GOLD if _walked > 0.5 + 0.049 * (i + 0.5) else Look.PAPER_LIGHT, 14)
+	# and the way out
+	sheet.line(PackedVector2Array([Vector2(STEP - 4, 7), Vector2(STEP - 4, -6), Vector2(118, -6)]), Look.INK, 2.0)
+
 const LEGS := [Vector2(5.4, -10), Vector2(6.6, 0), Vector2(1.7, 0), Vector2(0, -7), Vector2(-1.7, 0), Vector2(-6.6, 0), Vector2(-5.4, -10)]
-const ARMS := [Vector2(-5.4, -10), Vector2(-4.9, -15.6), Vector2(-11.8, -12.8), Vector2(-11.8, -16.4), Vector2(-3.0, -21.4), Vector2(3.0, -21.4), Vector2(11.8, -16.4), Vector2(11.8, -12.8), Vector2(4.9, -15.6), Vector2(5.4, -10)]
+const ARMS := [Vector2(-5.4, -10), Vector2(-4.9, -15.6), Vector2(-9.6, -11.4), Vector2(-10.6, -14.6), Vector2(-3.0, -21.4), Vector2(3.0, -21.4), Vector2(10.6, -14.6), Vector2(9.6, -11.4), Vector2(4.9, -15.6), Vector2(5.4, -10)]
+const CHEER := [Vector2(-5.4, -10), Vector2(-4.9, -16.4), Vector2(-11.6, -25.4), Vector2(-8.4, -27.0), Vector2(-3.0, -21.4), Vector2(3.0, -21.4), Vector2(8.4, -27.0), Vector2(11.6, -25.4), Vector2(4.9, -16.4), Vector2(5.4, -10)]
 
 func _man(sheet: Look.Sheet, at: Vector2, m: Dictionary) -> void:
 	if m.end == "": return
-	var k := clampf(m.t * 6.0, 0.0, 1.0)
 	var paper := Look.COURIER if m.right else Look.PAPER_LIGHT
-	if m.end == "through":
-		# Gone: the hole he was cut from, and him, going up.
-		sheet.move = Transform2D(0.0, at)
-		for path in [LEGS, ARMS.slice(3, 7)]:
-			for i in path.size() - 1:
-				var n := maxi(1, int((path[i] as Vector2).distance_to(path[i + 1]) / 5.0))
-				for q in n: sheet.line(PackedVector2Array([(path[i] as Vector2).lerp(path[i + 1], (q + 0.2) / n), (path[i] as Vector2).lerp(path[i + 1], (q + 0.75) / n)]), Color(Look.INK, 0.45), 1.0)
-		if m.t > 1.2: return
-		paper.a = 1.0 - m.t / 1.2
-		at -= Vector2(-10.0 * m.t, 26.0 * m.t)
-	var ink := Color(Look.INK, paper.a)
-	sheet.move = Transform2D(0.0, at)
-	sheet.poly(PackedVector2Array(LEGS), paper)
-	sheet.line(PackedVector2Array(LEGS), ink, 1.4)
-	if m.end == "broke": sheet.move = Transform2D(0.0, at) * Transform2D(0.0, Vector2(0, -10)) * Transform2D(2.55 * k * (1.0 + 0.15 * sin(m.t * 14.0) * exp(-m.t * 4.0)), Vector2.ZERO) * Transform2D(0.0, Vector2(0, 10))
-	sheet.poly(PackedVector2Array(ARMS), paper)
-	for part in [ARMS.slice(0, 3), ARMS.slice(3, 7), ARMS.slice(7)]: sheet.line(PackedVector2Array(part), ink, 1.4)
-	sheet.disc(Vector2(0, -25.2), Vector2(5.8, 5.8), ink)
-	sheet.disc(Vector2(0, -25.2), Vector2(4.3, 4.3), paper)
+	# Small feet: he rocks and hops until he's where he's going.
+	var going := clampf((m.at as Vector2).distance_to(m.to) / 8.0, 0.0, 1.0)
+	at.y -= going * 3.5 * absf(sin(m.t * 16.0))
+	sheet.move = Transform2D(going * 0.16 * sin(m.t * 16.0), Vector2.ONE * 0.76, 0.0, at)
+	var body := PackedVector2Array(CHEER if m.end == "through" else ARMS)
+	body.append_array(PackedVector2Array(LEGS))
+	for part in [LEGS, CHEER if m.end == "through" else ARMS]: sheet.poly(PackedVector2Array(part), paper)
+	sheet.line(body, Look.INK, 1.7)
+	sheet.disc(Vector2(0, -25.2), Vector2(6.0, 6.0), Look.INK)
+	sheet.disc(Vector2(0, -25.2), Vector2(4.2, 4.2), paper)
