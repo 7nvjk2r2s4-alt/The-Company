@@ -224,12 +224,12 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
 			line = "He filled the gate."
-	if run.kept > 0 and sim.escaped and run.floor_no + 1 < Defs.FLOORS.size(): line += " He spent half of what he had left on lunch and took %d upstairs." % run.kept
+	if run.kept > 0 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
 	return {"headline": head, "line": line, "advice": advice(sim) if run.pity == 0 and not (sim.end == "short" and sim.called == "bait") else ("There was a whip-round. He'll be back with %s more." % coins(run.whip_round()) if run.pity > 0 else ""), "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
-	var n: String = Defs.FLOORS[sim.floor_no].name
+	var n: String = Defs.DEPTS[sim.dept].name
 	return n.replace("The ", "the ")
 
 ## Names the one thing that cost you the most coins, and what would have stopped it.
@@ -301,7 +301,7 @@ const UI := {
 	"ghosts": "Ten practice runs. X is where he drops.", "sealed": "There's a letter for him on this floor.", "pinned": "His post is on the gate.",
 	"years_at_gate": "%d years",
 	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back", "no_postage": "Sell a trap to pay the postage.",
-	"next_draw": "To the press", "next_floor": "Up to %s", "next_letter": "What does it say?", "finish": "Finish",
+	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "send_to": "Who gets him next?", "next_letter": "What does it say?", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
 	"best_short": "Closest he's come: %d short", "runs": "Runs", "held": "Kept to 70", "out": "Signed for",
 }
@@ -311,7 +311,7 @@ static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
 	if run.attempt == 1: return "Drag a trap into a room. What it takes from him is yours to spend."
 	if run.attempt == 2 and run.near_misses == 0: return "Bait pins his letter to the gate. The closer he gets to paying it off, the more years he loses."
-	if run.in_gate * 4 >= run.toll() * 3 and run.floor_no + 1 < Defs.FLOORS.size(): return "The gate's nearly full. One more visit and he's upstairs, where a year goes faster."
+	if run.in_gate * 4 >= run.toll() * 3 and run.floor_no + 1 < Defs.STAKES.size(): return "The gate's nearly full. One more visit and he's upstairs, where a year goes faster."
 	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
 	return ""
 
@@ -336,5 +336,5 @@ const NOTICES := [
 ]
 static func notice(run: RunState) -> Dictionary:
 	if run.floor_no == 0 and Records.held > 0: return {"from": "Personnel", "text": "The retirement age is now %d. Congratulations to everyone affected." % run.end_age}
-	var n: Array = NOTICES[Records.runs % NOTICES.size()][mini(run.floor_no, 4)]
+	var n: Array = NOTICES[Records.runs % NOTICES.size()][run.dept]
 	return {"from": n[0], "text": n[1]}

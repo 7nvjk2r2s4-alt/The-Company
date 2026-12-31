@@ -112,6 +112,7 @@ func _init() -> void:
 				for t in run.layout: kinds[t.kind] = kinds.get(t.kind, 0) + 1
 				line += " [%s %s, debt %d]" % [run.yours, kinds, sim.peak_debt]
 			if not sim.escaped and not run.won(): draft(run)
+			if sim.escaped and not run.lost(): run.send_to(run.next_depts()[rng.randi_range(0, run.next_depts().size() - 1)])
 		tally["out" if run.lost() else "held"] += 1
 		if run.lost(): tally.outs.append(run.age())
 		tally.floors += mini(run.floor_no + 1, 5)

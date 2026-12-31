@@ -26,8 +26,9 @@ var coins := 0
 var start_coins := 0
 var debt := 0.0
 var peak_debt := 0.0
-var floor_no := 0
-var rule := ""                   # this floor's one rule, from Defs.FLOORS
+var floor_no := 0                # how high up, which sets the stakes
+var dept := 0                    # whose floor it is
+var rule := ""                   # this floor's one rule, from Defs.DEPTS
 var called := "hold"               # what you said would happen: "hold" or "bait"
 var near_misses := 0             # how often he has come up short on this floor before now
 var age := Defs.START_AGE
@@ -171,19 +172,19 @@ func short_by() -> int: return maxi(0, toll - paid)
 ## What this attempt would cost him if it ended right now.
 func years_now() -> int:
 	if end == "through": return Defs.CLIMB_YEARS
-	var f: Dictionary = Defs.FLOORS[floor_no]
+	var f: Dictionary = Defs.STAKES[floor_no]
 	if called == "hold": return f.year
 	if not at_gate() and paid <= paid_before: return Defs.WASTED_YEARS
 	return years_at(paid)
 
 ## A Bait's price in years with this many coins in the gate.
 func years_at(in_gate: int) -> int:
-	var f: Dictionary = Defs.FLOORS[floor_no]
+	var f: Dictionary = Defs.STAKES[floor_no]
 	var n: int = f.year + 1 + int((f.hope - 1) * pow(float(in_gate) / toll, Defs.HOPE_CURVE)) + 2 * has("sunk") * near_misses
 	if toll - in_gate <= 5: n += 3 * has("rounding")
 	return n
 
-func years_top() -> int: return Defs.FLOORS[floor_no].year if called == "hold" else years_at(toll - 1)
+func years_top() -> int: return Defs.STAKES[floor_no].year if called == "hold" else years_at(toll - 1)
 
 func step() -> void:
 	if over: return

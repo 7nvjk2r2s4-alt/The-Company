@@ -10,6 +10,9 @@ var sent_back := 0               # letters returned unread
 var ruined := 0                  # notes the press spoiled
 var closest := 0                 # the fewest coins he fell short by, 0 for never
 var floor_no := 0
+var dept := 0                    # whose floor it is, from Defs.DEPTS
+var offer: Array = []            # the departments you could have sent him to
+var been: Array = [0]            # departments that have had him
 var floor_attempts := 0          # how many attempts this floor has held
 var near_misses := 0             # how many of those were Baits that came up short
 var pity := 0                    # times in a row he went broke before he saw the gate
@@ -46,8 +49,8 @@ func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0
 ## It grows each time in a row, and it's spent once he's reached the gate.
 func whip_round() -> int: return Defs.WHIP_ROUND[mini(pity, Defs.WHIP_ROUND.size() - 1)]
 func won() -> bool: return age() >= end_age and not lost()
-func lost() -> bool: return floor_no >= Defs.FLOORS.size()
-func here() -> Dictionary: return Defs.FLOORS[mini(floor_no, Defs.FLOORS.size() - 1)]
+func lost() -> bool: return floor_no >= Defs.STAKES.size()
+func here() -> Dictionary: return Defs.STAKES[mini(floor_no, Defs.STAKES.size() - 1)].merged(Defs.DEPTS[dept])
 func rule() -> Dictionary: return {"name": here().rule_name, "text": here().rule_text}
 func gift_rooms() -> Array: return plan.gifts
 func letter() -> Dictionary: return post
@@ -109,7 +112,7 @@ func bet(call: String) -> Dictionary:
 func ghosts(call: String) -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "floor_no", "floor_attempts", "kept", "near_misses", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "floor_no", "dept", "floor_attempts", "kept", "near_misses", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
@@ -131,6 +134,7 @@ func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
 func practice(rng_seed: int, call: String) -> FloorSim:
 	var sim := FloorSim.new()
 	sim.floor_no = floor_no
+	sim.dept = dept
 	sim.rule = here().rule
 	sim.called = call
 	sim.near_misses = near_misses
@@ -185,14 +189,33 @@ func finish_attempt(sim: FloorSim) -> void:
 		Records.runs += 1
 		if won(): Records.held += 1
 		else: Records.out += 1
-		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.FLOORS.size()), "attempts": attempt - 1, "letters": delivered.size()})
+		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.STAKES.size()), "attempts": attempt - 1, "letters": delivered.size()})
 	Records.write()
 	save()
 
 func _climb() -> void:
 	while layout.size() > 0: sell(0)      # you pack up and get it all back
 	floor_no += 1
-	if not lost(): _open_floor()
+	if lost(): return
+	var last := Defs.STAKES.size() - 1
+	var left := range(1, last).filter(func(d): return not been.has(d))
+	offer = [last] if floor_no >= last else ([left[0]] if left.size() == 1 else [left[0], left[rng.randi_range(1, left.size() - 1)]])
+	dept = offer[0]
+	been.append(dept)
+	_open_floor()
+
+## Who could have him next. Ask this right after he climbs, when he has only just been sent to the
+## first of them. Two departments is a choice, one isn't.
+func next_depts() -> Array: return offer
+
+## Send him to another department instead, before anything is built there.
+func send_to(which: int) -> void:
+	if floor_attempts > 0 or not offer.has(which) or which == dept: return
+	while layout.size() > 0: sell(0)
+	dept = which
+	been[-1] = which
+	plan = FloorPlan.new(here().shut, here().rule)
+	save()
 
 func _open_floor() -> void:
 	floor_attempts = 0
@@ -270,7 +293,7 @@ func leave_press() -> void:
 
 # --- Stopping and carrying on -------------------------------------------------
 
-const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "floor_attempts", "near_misses", "pity", "kept",
+const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "dept", "been", "offer", "floor_attempts", "near_misses", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "post", "delivered", "pending_draw", "_dice"]
 
 ## Writes the run down so it can be picked up later. The rules do this after every attempt; the

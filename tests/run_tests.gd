@@ -164,7 +164,7 @@ func forks() -> void:
 	plan = FloorPlan.new()
 	plan.locked.append(Vector2i(0, 1))
 	check(not plan.can_lock(Vector2i(0, 3)) and not plan.can_lock(Vector2i(2, 5)) and plan.can_lock(Vector2i(3, 4)), "a lock never leaves a room with no way on")
-	for f in Defs.FLOORS:
+	for f in Defs.DEPTS:
 		for cell in 8: check(FloorPlan.new(f.shut).ways(cell).size() > 0, "%s has a way through" % f.name)
 
 func whole_run() -> void:
@@ -180,7 +180,7 @@ func whole_run() -> void:
 	check(run.money == purse, "selling everything returns every coin")
 	run = RunState.new(1)
 	var sim := begin(run, 1); sim.coins = 20; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.in_gate == 20 and run.age() == Defs.START_AGE + Defs.FLOORS[0].year and run.floor_no == 0, "coins stay in the gate, and a failed attempt ages him")
+	check(run.in_gate == 20 and run.age() == Defs.START_AGE + Defs.STAKES[0].year and run.floor_no == 0, "coins stay in the gate, and a failed attempt ages him")
 	check(run.result.end == "short" and not run.result.right and run.result.bounty == 0, "Hold is wrong if he reaches the gate")
 	run.take("service"); run.take("autopay"); run.take("raise")
 	check(run.coins() == Defs.coins_for(2) + 10, "Birthday Money adds coins")
@@ -195,9 +195,9 @@ func whole_run() -> void:
 	check(not run.result.letter.is_empty() and Records.letters.size() == 1, "the first letter ever sent finds him, whatever you called")
 	sim = begin(run, 1); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.result.returned and run.result.outside != "" and Records.letters.size() == 1, "after that it goes back if you called Hold, and you see the outside")
-	run.floor_no = 1; run._open_floor()
+	run.floor_no = 1; run.dept = 1; run._open_floor()
 	run.take("toll")
-	check(run.toll() == Defs.FLOORS[1].toll + 15, "Price Increase raises the gate")
+	check(run.toll() == Defs.STAKES[1].toll + 15, "Price Increase raises the gate")
 	run.take("lock")
 	check(run.lock_door(Vector2i(0, 1)) and not run.lock_door(Vector2i(1, 2)), "Out of Order locks one door")
 
@@ -234,7 +234,7 @@ func calls() -> void:
 	run = RunState.new(3)
 	sim = begin(run, 1, "hold"); sim.coins = 2; run.layout = [at("bill", 0, 0)]
 	sim = begin(run, 1, "hold"); sim.coins = 2; sim.run_to_end(); var purse := run.money; run.finish_attempt(sim)
-	check(run.result.right and run.money == purse + sim.earned() + Defs.FLOORS[0].bounty, "Hold pays a bounty when he never gets there")
+	check(run.result.right and run.money == purse + sim.earned() + Defs.STAKES[0].bounty, "Hold pays a bounty when he never gets there")
 	check(run.whip_round() == Defs.WHIP_ROUND[1] and run.coins() == Defs.coins_for(2) + Defs.WHIP_ROUND[1], "and then there's a whip-round for him")
 	sim = begin(run, 1, "bait"); sim.coins = 2; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.whip_round() == Defs.WHIP_ROUND[2], "a bigger one each time")
@@ -282,6 +282,23 @@ func calls() -> void:
 	check(run.lost() and not RunState.has_saved() and Records.past.size() == 1 and Story.past_line(0).begins_with("Proof 1. Signed for"), "a finished run is filed, not kept")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Records.path))
 	Records.clear(); Records.path = ""
+
+	# Who gets him next.
+	var orders := {}
+	for i in 12:
+		run = RunState.new(i)
+		for f in 4:
+			sim = begin(run, i); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
+			var offer := run.next_depts()
+			check(offer.size() == (2 if f < 2 else 1) and run.dept == offer[0], "climbing offers two departments until there's one left")
+			if i % 2: run.send_to(offer[-1])
+			check(run.plan.locked == Defs.DEPTS[run.dept].shut and run.here().toll == Defs.STAKES[f + 1].toll and run.start_attempt(1).rule == Defs.DEPTS[run.dept].rule, "the department brings its doors and its rule, the floor sets the stakes")
+			run.send_to(0)
+			check(run.dept != 0, "you can't send him back to the Office")
+		check(run.dept == 4 and run.been.size() == 5 and range(5).all(func(d): return run.been.has(d)), "everybody gets him once, and the front desk is last")
+		orders[str(run.been)] = true
+	check(orders.size() > 2, "so the order changes from run to run (%s)" % [orders.keys()])
+	Records.letters = []
 
 	# Floor rules.
 	check(FloorPlan.new([], "blind").exit_odds([at("bill", 1, 0)], 0) == [0.5, 0.5], "he picks blind in the Archive")

@@ -11,22 +11,31 @@ const LATEST_AGE := 80
 const START_MONEY := 460         # what you can spend before the first attempt
 const PRICE_STEP := 8            # every tool you own makes the next one cost this much more
 
-## Each floor: its name, what its gate costs, the doors that are shut for good, and its one rule.
-## `year` is what any failed attempt costs him there. `hope` is how many more a Bait can add
-## when he comes up just short. `bounty` is what the Company pays when you call Hold and he
-## never reaches the gate, and `postage` is what a Bait costs you up front. `note` is the banknote the floor is printed on.
-const FLOORS := [
-	{"name": "The Office", "note": 1, "toll": 65, "shut": [], "year": 1, "hope": 8, "bounty": 50, "postage": 30,
-		"rule": "", "rule_name": "", "rule_text": ""},
-	{"name": "The Archive", "note": 5, "toll": 140, "shut": [Vector2i(4, 5)], "year": 1, "hope": 9, "bounty": 80, "postage": 50,
+## What each floor up is worth. `toll` is what its gate costs. `year` is what any failed attempt
+## costs him there, and `hope` is how many more a Bait can add when he comes up just short.
+## `bounty` is what the Company pays when you call Hold and he never reaches the gate, and
+## `postage` is what a Bait costs you up front. `note` is the banknote the floor is printed on.
+const STAKES := [
+	{"note": 1, "toll": 65, "year": 1, "hope": 8, "bounty": 50, "postage": 30},
+	{"note": 5, "toll": 140, "year": 1, "hope": 9, "bounty": 80, "postage": 50},
+	{"note": 20, "toll": 185, "year": 2, "hope": 10, "bounty": 120, "postage": 80},
+	{"note": 50, "toll": 235, "year": 2, "hope": 10, "bounty": 160, "postage": 120},
+	{"note": 100, "toll": 290, "year": 3, "hope": 12, "bounty": 220, "postage": 160},
+]
+## Who works there: the doors that are shut for good, and the one rule. The Office is always first
+## and the Executive Suite always last. You choose the order of the ones between.
+const DEPTS := [
+	{"name": "The Office", "shut": [], "rule": "", "rule_name": "", "rule_text": ""},
+	{"name": "The Archive", "shut": [Vector2i(4, 5)],
 		"rule": "blind", "rule_name": "Tall shelves", "rule_text": "He can't see what's in the next room, so he picks doors blind."},
-	{"name": "The Server Room", "note": 20, "toll": 185, "shut": [Vector2i(0, 1)], "year": 2, "hope": 10, "bounty": 120, "postage": 80,
+	{"name": "The Server Room", "shut": [Vector2i(0, 1)],
 		"rule": "badge", "rule_name": "Badge readers", "rule_text": "Every door charges him 3 coins."},
-	{"name": "The Showroom", "note": 50, "toll": 235, "shut": [], "year": 2, "hope": 10, "bounty": 160, "postage": 120,
+	{"name": "The Showroom", "shut": [],
 		"rule": "gift", "rule_name": "Free gifts", "rule_text": "Two rooms have a gift worth 10 coins. He'll go out of his way for one."},
-	{"name": "The Executive Suite", "note": 100, "toll": 290, "shut": [Vector2i(1, 2), Vector2i(3, 6)], "year": 3, "hope": 12, "bounty": 220, "postage": 160,
+	{"name": "The Executive Suite", "shut": [Vector2i(1, 2), Vector2i(3, 6)],
 		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "It slows him down. This gate is the front desk."},
 ]
+const FLOORS := DEPTS            # the old name; goes when the view reads run.here()
 const BADGE_FEE := 3
 const GIFT_ROOMS := [2, 6]
 const GIFT_COINS := 10
@@ -129,7 +138,7 @@ static func price(kind: String, owned: int) -> int:
 	return TOOLS[kind].price + PRICE_STEP * owned
 
 static func toll_for(floor_no: int, yours: Dictionary) -> int:
-	return FLOORS[floor_no].toll + 15 * yours.get("toll", 0)
+	return STAKES[floor_no].toll + 15 * yours.get("toll", 0)
 
 static func room_left(r: int) -> float: return START_X + r * ROOM_W
 static func room_right(r: int) -> float: return START_X + (r + 1) * ROOM_W
