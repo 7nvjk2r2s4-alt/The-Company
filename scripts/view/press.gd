@@ -364,9 +364,10 @@ func _process(delta: float) -> void:
 		for half in ["a", "b"]: if n[half] > 0.0: n[half] = minf(1.0, n[half] + dt * 2.4)
 		if n.chosen > 0.0: n.chosen += dt
 	var open := ready_to_choose()
+	var first_ever: bool = Records.runs == 0 and game.run.attempt <= 2      # one thing at a time
 	for i in 3:
 		var b := _again[i]
-		var there: bool = i < _notes.size() and _notes[i].spoiled <= 0.0 and open
+		var there: bool = i < _notes.size() and _notes[i].spoiled <= 0.0 and open and not first_ever
 		b.visible = (there and _rarity(_notes[i]) < PowerUps.LEGENDARY) or b._pull > 0.0
 		if b.visible and there:
 			b.disabled = not game.run.can_reprint(_notes[i].id)
@@ -473,14 +474,13 @@ func _draw_slot(n: Dictionary, shake: Vector2) -> void:
 	elif _dark > 0.0: NoteCard.under_blacklight(self, NOTE, n, 0.0 if n.done else _found, _glow_at(c.x), _t)
 	else:
 		NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, hot)
-		var goes_with := Story.merge_line(game.run, n.id) if n.done and n.spoiled <= 0.0 and n.chosen <= 0.0 else ""
-		if goes_with != "":            # on a stub along the bottom edge, for whoever reads the small print
-			var held := not goes_with.begins_with("Merges")
+		var goes_with := Story.merge_line(game.run, n.id) if game.run.yours.has(PowerUps.other_half(n.id)) and n.done and n.spoiled <= 0.0 and n.chosen <= 0.0 else ""
+		if goes_with != "":            # on a stub along the bottom edge
 			var w := Look.wide(Look.hand, goes_with, 16) + 28.0
 			var stub := Rect2(-w * 0.5, NOTE.y * 0.5, w, 25)
-			draw_rect(stub, NoteCard.TWO_INKS[0] if held else Look.PAPER_DARK)
+			draw_rect(stub, NoteCard.TWO_INKS[0])
 			draw_rect(stub, Look.INK, false, 1.5)
-			Look.text(self, Look.hand, Vector2(0, stub.end.y - 7.5), goes_with, 16, Look.PAPER_LIGHT if held else Look.INK, 1)
+			Look.text(self, Look.hand, Vector2(0, stub.end.y - 7.5), goes_with, 16, Look.PAPER_LIGHT, 1)
 	draw_set_transform(shake)
 
 ## The two notes on their way to being one. They come out of your own row, and every strike shoves them closer.

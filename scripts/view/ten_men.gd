@@ -32,6 +32,9 @@ func start() -> void:
 	_due = 0.0
 	stop()
 
+## Nothing to show, so they go, and their paper rolls up.
+func leave() -> void: for m in _men: m.end = ""
+
 func stop() -> void:
 	_batch += 1
 	_shown = 99

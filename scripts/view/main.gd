@@ -132,6 +132,9 @@ func _open_floor() -> void:
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
 	view.watchers.sound = func(what: String): if phase == Phase.WATCH and not sim.over: sound.play(what, -8.0)
 	view.on_filled = func(): sound.play("filled")
+	view.on_all_at_once = func():
+		sound.play("epic", -2.0)
+		jolt(0.6)
 	view.on_step = func(): if phase == Phase.WATCH and speed < 4: sound.step(sim.coins)
 	add_child(view)
 	_zoom = 0.0
@@ -158,8 +161,7 @@ func _to_build() -> void:
 	sim = null
 	view.layout = run.layout
 	view.start_coins = run.coins()
-	view.explain = run.attempt <= 2 and Records.runs == 0
-	view.reach = "global" if run.yours.has("global") else ("branch" if run.yours.has("branch") else "")
+	view.yours = run.yours
 	view.gate_total = run.toll()
 	view.gate_paid = run.in_gate
 	view.age = run.age()
@@ -190,8 +192,16 @@ func _packet(by: int) -> void:
 func _changed() -> void:
 	bets.clear()
 	for call in run.calls(): bets[call] = run.bet(call)
-	practice.start(run, _leaning())
+	_rehearse()
 	run.save()                                     # there's nothing you can do in here that closing the window loses
+
+## Ten goes at the floor as it stands. An empty one has nothing to tell you.
+func _rehearse() -> void:
+	practice.start(run, _leaning())
+	if not run.layout.is_empty(): return
+	practice.stop()
+	view.clear_marks()
+	panels.men.leave()
 
 ## The call the mouse is over. The practice runs show that one.
 func _leaning() -> String: return "bait" if panels.calls.has("bait") and panels.calls.bait.is_hovered() else "hold"
@@ -356,7 +366,7 @@ func _process(delta: float) -> void:
 	elif phase != Phase.BUILD: sim_dt = dt
 	if phase == Phase.BUILD:
 		view.start_coins = run.coins(_leaning())      # lean on Bait and he borrows against the years
-		if practice.call != _leaning(): practice.start(run, _leaning())
+		if practice.call != _leaning(): _rehearse()
 		view.hang(_leaning() == "bait" and run.calls().has("bait"), run.packet, not run.letter().is_empty())
 		practice.advance(dt, view, sound, panels.men)
 	view.advance(0.0 if held_up and phase == Phase.WATCH else dt, sim_dt)
@@ -404,6 +414,9 @@ func _on_event(e: Dictionary) -> void:
 		"dash":
 			sound.play("whoosh", -3.0)
 			panels.used["dash"] = 1.0
+		"cooling":
+			view.cooling()
+			sound.play("cooling", -2.0)
 		"insure":
 			sound.play("umbrella", -6.0)
 			panels.used["insurance"] = 1.0
@@ -509,6 +522,9 @@ func _on_event(e: Dictionary) -> void:
 			sound.play(e.id)
 			_say(e.id)
 			view.moment(e.id)
+		"closing_soon":
+			view.dusk = true
+			sound.play("closing_soon")
 		"closing": view.closing = true
 		"queue":
 			view.cut()

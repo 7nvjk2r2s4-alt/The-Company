@@ -176,12 +176,7 @@ func _draw_column() -> void:
 	Look.coin(self, Vector2(mid - wide * 0.5 - 4, 283), 17 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	Look.text(self, Look.number, Vector2(mid + 18, 302), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
-	var caption: String = Story.UI.gate_wants % more
-	if game.phase == game.Phase.BUILD and calls.bait.is_hovered():
-		# Leaning on Bait: do the sum for them.
-		var spare: int = game.run.coins("bait") * (2 if game.run.theirs.has("loophole") else 1) - more
-		caption = "%d short at best" % -spare if spare < 0 else "%d to spare at best" % spare
-	if more > 0: Look.text(self, Look.hand, Vector2(mid, 325), caption, 17, Look.INK, 1)
+	if more > 0: Look.text(self, Look.hand, Vector2(mid, 325), Story.UI.gate_wants % more, 17, Look.INK, 1)
 
 func _men_open() -> float: return smoothstep(0.0, 1.0, men.open)
 

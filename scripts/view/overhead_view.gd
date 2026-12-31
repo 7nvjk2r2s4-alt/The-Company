@@ -34,6 +34,7 @@ var vault := 0
 var chain := 0
 var on_pipe_coin: Callable
 var on_step: Callable
+var on_all_at_once: Callable      # Going Global: every trap in the building has just reached for him
 var on_filled: Callable           # the last coin of a whip-round has filled the gate
 var _staff_in := 0
 var _open_up := false             # they filled it, so the bars go down
@@ -44,7 +45,8 @@ var vault_at := Vector2(1128, 36) # where the vault counter sits on screen
 
 var cam := Camera3D.new()
 var env := Environment.new()
-var closing := false              # they've started turning the lights off
+var dusk := false                 # ten seconds to closing time
+var closing := false              # and they've started turning the lights off
 var _sun := DirectionalLight3D.new()
 var _over := Node2D.new()         # flat labels drawn over the 3D picture
 var _toward_cam := Vector3(-cos(TILT) * sqrt(0.5), sin(TILT), cos(TILT) * sqrt(0.5))
@@ -75,7 +77,6 @@ var _coins: Array[Dictionary] = []
 var _to_vault: Array[Dictionary] = []
 var _pops: Array[Dictionary] = []
 var _room_taken := {}
-var explain := false              # the first time the crosses land, say what they are
 var _tally := 0                   # what he has lost in the last second, as one number
 var _tally_t := 9.0
 var _dodges := 0
@@ -97,7 +98,11 @@ var _speech_t := 9.0
 var _landing: Node3D             # the top of the stairs, once he's paid his way there
 var _climb := -1                  # which flight he's been sent up
 var _climb_t := 0.0
-var reach := ""                   # "branch" or "global", if your traps work outside their own rooms
+var yours := {}                   # your power-ups, for the ones you can see working
+var reach: String:                # "branch" or "global", if your traps work outside their own rooms
+	get: return "global" if yours.has("global") else ("branch" if yours.has("branch") else "")
+var _tongs := LongArm.new()
+var _showed_off := false          # every arm in the building has reached for him once, on his way in
 var carried := 0                 # what he still had after lunch
 var _pick := {}                   # the door they just chose: {to, odds, t}
 
@@ -139,6 +144,7 @@ func _ready() -> void:
 	_coin_draw = Kit.many(self, Kit.coin_mesh(0.11, 0.045), 260, Kit.paint(Color.WHITE))
 	_coin_draw.custom_aabb = AABB(Vector3(-15, -5, -15), Vector3(30, 20, 30))
 	_make_letter()
+	add_child(_tongs)
 	add_child(_over)
 	_over.draw.connect(_draw_over)
 	reset(null)
@@ -244,6 +250,10 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 	add_child(root)
 	var p := TrapProps.build(root, tool.kind)
 	p.merge({"root": root, "home": home, "pulse": 0.0, "slam_t": 9.0, "drop": 0.0})
+	if yours.has("everything") and tool.kind != "subscription":      # it's one now, whatever it looks like
+		p.gilt = Kit.ring(self, 0.95, 0.05, home + Vector3(0, 0.03, 0), Kit.flat(Look.GOLD))
+		p.drain = Kit.box(self, Vector3.ONE, Vector3.ZERO, Kit.flat(Look.GOLD))
+		root.tree_exiting.connect(func(): p.gilt.queue_free(); p.drain.queue_free())
 	match tool.kind:
 		"subscription":
 			p.zone = Kit.ring(self, 2.7, 0.045, center(tool.room) + Vector3(0, 0.03, 0), Kit.flat(Look.INK, 0.5))
@@ -369,6 +379,10 @@ func reset(new_sim: FloorSim) -> void:
 	for i in Defs.ROOMS * 2: _weave.append(_rng.randf_range(0.45, 1.0) * (1.0 if _rng.randf() < 0.5 else -1.0))
 	if sim: gate_total = sim.toll; gate_paid = sim.paid
 	show_gate()
+	_tongs.fold()
+	_tongs.golden = reach == "global"
+	_showed_off = false
+	dusk = false
 
 func flash(id: int) -> void: if _props.has(id): _props[id].pulse = 1.0
 
@@ -377,6 +391,9 @@ func dodged() -> void:
 	_dodges = _dodges + 1 if _pops.any(func(q): return q.s.begins_with("Dodged")) else 1
 	_pops = _pops.filter(func(q): return not q.s.begins_with("Dodged"))
 	_pop(_courier.position + Vector3(0, -0.55, 0), "Dodged" if _dodges == 1 else "Dodged %d" % _dodges, Look.INK, 24)
+
+## The law's on his side for a moment.
+func cooling() -> void: _pop(_courier.position + Vector3(0, -0.55, 0), "Cooling-off period", Look.INK, 24)
 
 func say(s: String, color: Color, size := 20) -> void: _pop(_courier.top() + Vector3(0, 0.35, 0), s, color, size)
 
@@ -388,6 +405,7 @@ func _pop(p: Vector3, s: String, color: Color, size: int) -> void:
 func take(e: Dictionary) -> void:
 	var kind: String = e.kind
 	flash(e.tool)
+	if e.get("far", false) and kind != "bill": _tongs.grab(_shelf(_props[e.tool]))      # a bill comes over the wall by itself
 	chain += 1
 	_chain_t = 1.1
 	_hurt = minf(1.0, _hurt + 0.2 + e.n * 0.06)
@@ -514,7 +532,14 @@ func advance(dt: float, sim_dt: float) -> void:
 		if _pops[i].t > 1.1: _pops.remove_at(i)
 	_tally_t += dt
 	building.dance(dt)
-	_sun.light_energy = move_toward(_sun.light_energy, 0.3 if closing else 1.0, dt * 0.5)
+	if reach == "global" and sim and not _showed_off and sim.x > Defs.START_X:
+		_showed_off = true
+		for id in _props:
+			_tongs.grab(_shelf(_props[id]), 0.55)
+			flash(id)
+		if on_all_at_once.is_valid(): on_all_at_once.call()
+	_tongs.advance(sim_dt, _courier.top(), _toward_cam, clampf(_dist / 19.0, 1.0, 2.0))
+	_sun.light_energy = move_toward(_sun.light_energy, 0.3 if closing else (0.66 if dusk else 1.0), dt * (0.5 if closing else 0.05))
 	_year_t += dt; _pop_t += dt; _speech_t += dt
 	_letter.visible = pinned and _letter_t < 0.5
 	if pinned and _letter_t < 0.0: _letter.rotation.z = 0.06 + sin(time * 2.2) * 0.03
@@ -622,6 +647,9 @@ func _clear_the_step() -> void:
 
 func _over_his_shoulder() -> Vector3: return building.gate_at() + Vector3(-1.75, 0.12, 0.35) + Vector3(0.52, -0.1, -1.02)
 
+## The top of a trap, where its arm folds out from.
+func _shelf(p: Dictionary) -> Vector3: return (p.home as Vector3) + Vector3(0, 1.7 * TOOL_SCALE, 0)
+
 func _live(tool: Dictionary) -> bool:
 	return sim != null and not sim.over and tool.off <= 0.0 and sim.reaches(tool) and sim.x > Defs.START_X
 
@@ -634,13 +662,17 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 	for m in p.inks: m.set_shader_parameter("lift", bright)
 	p.root.scale = Vector3.ONE * TOOL_SCALE * (0.86 if tool.kind == "loan" else 1.0) * (1.0 + p.pulse * 0.08)
 	var chest := _courier.position + Vector3(0, 1.0, 0)
+	var here: bool = sim != null and (tool.room == sim.cell or tool.following)      # from anywhere else it uses the tongs
+	if p.has("drain"):
+		p.drain.visible = on and here
+		if p.drain.visible: Kit.beam(p.drain, _shelf(p), chest, 0.025 + p.pulse * 0.09)
 	match tool.kind:
 		"subscription":
 			p.needle.rotation.z = sin(time * 9.0) * (0.9 if on else 0.05) - 0.5
 			p.zone.visible = tool.off <= 0.0
 			(p.zone.material_override as StandardMaterial3D).albedo_color.a = (0.35 if not on else 0.75) + p.pulse * 0.25
-			p.beam.visible = on
-			if on: Kit.beam(p.beam, p.tip, chest, 0.025 + p.pulse * 0.09)
+			p.beam.visible = on and here
+			if p.beam.visible: Kit.beam(p.beam, p.tip, chest, 0.025 + p.pulse * 0.09)
 		"bill":
 			var at: Vector3 = p.home + Vector3(0, 2.5 + sin(time * 2.0 + tool.id) * 0.05, 0)
 			p.mark.visible = tool.state == "windup"
@@ -677,14 +709,14 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 			else:
 				p.head.rotation.y = FACE_CAM + sin(time * 0.8 + tool.id) * 0.25
 				p.face.rotation.y = sin(time * 0.5 + tool.id * 1.7) * 0.5
-			p.beam.visible = p.pulse > 0.3
+			p.beam.visible = p.pulse > 0.3 and (here or sim == null)
 			if p.beam.visible: Kit.beam(p.beam, p.face.global_position, chest, 0.05 * p.pulse)
 		"paperwork":
-			var here: int = sim.cell if on else tool.room      # it follows them when it reaches past its own room
-			if not _papers.has(here): _papers[here] = _paper_fall(here)
+			var over: int = sim.cell if on else tool.room      # it follows them when it reaches past its own room
+			if not _papers.has(over): _papers[over] = _paper_fall(over)
 			for i in _papers:
-				if on or i == tool.room: _papers[i].emitting = on and i == here
-			_papers[here].speed_scale = maxf(0.05, sim_dt / maxf(dt, 0.001))
+				if on or i == tool.room: _papers[i].emitting = on and i == over
+			_papers[over].speed_scale = maxf(0.05, sim_dt / maxf(dt, 0.001))
 
 func _advance_rooms(dt: float) -> void:
 	building.board_up()
@@ -757,6 +789,9 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		want = here.lerp(center(sim.cell), 0.3) + Vector3(0, 0.95, 0)
 		dist = lerpf(17.5, 13.0, zoom)
 		if sim.looking(): dist = 15.5
+		if reach == "global" and sim.t < 2.4:      # you've earned a look at all of it
+			want = Vector3(-0.6, 0.6, 0.2)
+			dist = 38.0
 		if (sim.still_t > 0.0 or sim.scratching()) and not sim.over:
 			want = here + Vector3(0, 1.1, 0)      # he's stopped for something that isn't us, so we go and look
 			dist = 10.5
@@ -799,13 +834,6 @@ func _draw_over() -> void:
 	if sim == null:
 		_draw_reach()
 		_draw_slots()
-		if explain and not _marks.is_empty():
-			var words: String = Story.UI.ghosts
-			var w := Look.wide(Look.hand, words, 18)
-			var at := Vector2(716, 124)                 # where the ten little men will stand
-			_over.draw_rect(Rect2(at.x - w * 0.5 - 10, at.y - 19, w + 20, 27), Look.PAPER_LIGHT)
-			_over.draw_rect(Rect2(at.x - w * 0.5 - 10, at.y - 19, w + 20, 27), Look.COURIER, false, 1.5)
-			Look.text(_over, Look.hand, at, words, 18, Look.COURIER.darkened(0.1), 1)
 	else:
 		if not sim.over: _draw_fork()
 		if sim.prying and not sim.over:
@@ -816,6 +844,7 @@ func _draw_over() -> void:
 		for tool in sim.tools:
 			if tool.off > 0.0 and not sim.over: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER_LIGHT)
 		if sim.debt > 5.0 and not sim.over: Look.text(_over, Look.head, on_screen(_ball.position) + Vector2(0, 6), str(int(sim.debt)), 18, Look.INK, 1)
+		if yours.has("time") and not sim.over and sim.x > Defs.START_X and _shot == Shot.WATCH: _draw_watch_hand()
 		if _shot == Shot.REPORT: _draw_route()
 	_draw_speech()
 	_draw_years()
@@ -834,27 +863,29 @@ func _draw_over() -> void:
 
 func _gets(from: int, to: int) -> bool: return from != to and (reach == "global" or (reach == "branch" and plan.next_to(from, to)))
 
-## With Branch Offices or Going Global, every trap is stencilled on the floor of every other room it can get into.
+## With Branch Offices or Going Global, point at a room and you see stencilled on its floor what gets at him
+## there from somewhere else. Point at a trap, or carry one, and it shows you where else it will get him.
 func _draw_reach() -> void:
-	if reach == "": return
-	for room in plan.exits.size():
-		var kinds := layout.filter(func(q): return _gets(q.room, room)).map(func(q): return q.kind)
-		if kinds.is_empty(): continue
-		var c := center(room) + Vector3(0, 0.02, 0)
-		var o := on_screen(c)
-		var per := 40.0                            # stencil units to a metre
-		_over.draw_set_transform_matrix(Transform2D((on_screen(c + Vector3(0.7071, 0, 0.7071)) - o) / per, (on_screen(c + Vector3(-0.7071, 0, 0.7071)) - o) / per, o))
-		var across := mini(kinds.size(), 4)
-		@warning_ignore("integer_division")
-		var rows := (kinds.size() + 3) / 4
-		for i in kinds.size():
-			@warning_ignore("integer_division")
-			var at := Vector2((i % 4 - (across - 1) * 0.5) * 46.0, (i / 4 - (rows - 1) * 0.5) * 50.0)
-			Look.tool_icon(_over, kinds[i], at, 38, Color(Look.INK, 0.62) if reach == "branch" else Color(Look.GOLD_DARK, 0.5))
-	_over.draw_set_transform(Vector2.ZERO)
-	# Lean on a trap, or hold one over a room, and it shows you where else it will get him.
+	if reach == "" or hover.x < 0: return
 	var held := ghost != "" or layout.any(func(q): return q.room == hover.x and q.slot == hover.y)
-	if hover.x < 0 or not held: return
+	if not held: _draw_stencils(layout.filter(func(q): return _gets(q.room, hover.x)).map(func(q): return q.kind))
+	else: _draw_ways_out()
+
+func _draw_stencils(kinds: Array) -> void:
+	var c := center(hover.x) + Vector3(0, 0.02, 0)
+	var o := on_screen(c)
+	var per := 40.0                            # stencil units to a metre
+	_over.draw_set_transform_matrix(Transform2D((on_screen(c + Vector3(0.7071, 0, 0.7071)) - o) / per, (on_screen(c + Vector3(-0.7071, 0, 0.7071)) - o) / per, o))
+	var across := mini(kinds.size(), 4)
+	@warning_ignore("integer_division")
+	var rows := (kinds.size() + 3) / 4
+	for i in kinds.size():
+		@warning_ignore("integer_division")
+		var at := Vector2((i % 4 - (across - 1) * 0.5) * 46.0, (i / 4 - (rows - 1) * 0.5) * 50.0)
+		Look.tool_icon(_over, kinds[i], at, 38, Color(Look.INK, 0.7))
+	_over.draw_set_transform(Vector2.ZERO)
+
+func _draw_ways_out() -> void:
 	var from := slot_pos(hover.x, hover.y) + Vector3(0, 0.03, 0)
 	for room in plan.exits.size():
 		if not _gets(hover.x, room): continue
@@ -882,7 +913,19 @@ func _draw_slots() -> void:
 		if hover.x >= 0: m = slot_point(hover.x, hover.y) - Vector2(0, 14)
 		Look.tool_icon(_over, ghost, m, 46, Look.INK)
 
-## What he says, over his head.
+## Time Is Money: a gold watch over his shoulder, and every tick of it is a coin.
+func _draw_watch_hand() -> void:
+	var c := on_screen(_courier.top()) + Vector2(-64, -6)
+	var beat := fposmod(sim.t, 1.0)
+	var r := 23.0 + 4.0 * exp(-beat * 9.0)
+	_over.draw_circle(c, r + 2.5, Look.INK, true, -1.0, true)
+	_over.draw_circle(c, r, Look.GOLD, true, -1.0, true)
+	_over.draw_circle(c, r - 5.0, Look.PAPER_LIGHT, true, -1.0, true)
+	for i in 12: _over.draw_line(c + Vector2.from_angle(i * TAU / 12.0) * (r - 9.0), c + Vector2.from_angle(i * TAU / 12.0) * (r - 6.0), Look.INK, 1.5, true)
+	var at := (floorf(sim.t) + smoothstep(0.0, 0.12, beat)) * TAU / 12.0 - PI * 0.5
+	_over.draw_line(c, c + Vector2.from_angle(at) * (r - 8.0), Look.INK, 3.0, true)
+
+## What he's lost in the last second, over his head.
 func _draw_tally() -> void:
 	if _tally <= 0 or _tally_t > 0.9: return
 	var a := clampf((0.9 - _tally_t) * 4.0, 0.0, 1.0)
@@ -894,6 +937,7 @@ func _draw_tally() -> void:
 	_over.draw_string_outline(Look.number, at - Vector2(w * 0.5, 0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Color(Look.PAPER_LIGHT, a))
 	Look.text(_over, Look.number, at, words, size, Color(Look.INK, a), 1)
 
+## What he says.
 func _draw_speech() -> void:
 	if _speech == "" or _speech_t > 2.8: return
 	var a := clampf(minf(_speech_t * 8.0, (2.8 - _speech_t) * 4.0), 0.0, 1.0)
