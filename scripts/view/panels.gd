@@ -145,14 +145,14 @@ func _draw_him() -> void:
 	# which note this floor is, and what's odd about it
 	var x := portrait.position.x + portrait.size.x + 12.0
 	var worth: String = Look.NOTES[f].worth
-	var big := 46 if worth.length() < 3 else 34
+	var big := 46 if worth.length() < 3 else 28
 	var wide := Look.wide(Look.title, worth, big)
 	var size_name := 24
 	var room := (520.0 if game.phase != game.Phase.WATCH else 502.0) - x - wide - 18.0
 	var dept: Dictionary = Defs.DEPTS[game.view.dept]
 	var title: String = dept.name
 	var second := ""
-	if Look.wide(Look.number, title, 21) > room:       # a long name takes two lines before it takes small print
+	if Look.wide(Look.number, title, 18) > room:       # a long name takes two lines before it takes small print
 		second = title.get_slice(" ", title.get_slice_count(" ") - 1)
 		title = title.trim_suffix(" " + second)
 	while maxf(Look.wide(Look.number, title, size_name), Look.wide(Look.number, second, size_name)) > room: size_name -= 1

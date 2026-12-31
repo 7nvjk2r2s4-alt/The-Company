@@ -291,6 +291,12 @@ static func set_coats(m: ShaderMaterial, coats: PackedColorArray) -> void:
 	all.resize(12)
 	m.set_shader_parameter("coats", all)
 
+## The shadow of a stamp on its way down.
+static func coming() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/coming.gdshader")
+	return m
+
 ## A sewn mesh, standing somewhere, with its outline.
 static func stand(parent: Node, mesh: Mesh, pos: Vector3, m: ShaderMaterial, width := 1.6) -> MeshInstance3D:
 	var node := MeshInstance3D.new()

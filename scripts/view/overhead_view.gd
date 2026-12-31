@@ -250,7 +250,7 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 			root.tree_exiting.connect(func(): p.zone.queue_free(); p.beam.queue_free())
 		"paperwork": _papers[tool.room] = _paper_fall(tool.room) if not _papers.has(tool.room) else _papers[tool.room]
 		"bill":
-			p.mark = Kit.cyl(self, Defs.BILL_HALF_WIDTH / PX, 0.02, home + Vector3(0, 0.03, 0), Kit.flat(Look.INK, 0.3))
+			p.mark = Kit.cyl(self, Defs.BILL_HALF_WIDTH / PX, 0.02, home + Vector3(0, 0.03, 0), Kit.coming())
 			root.tree_exiting.connect(func(): p.mark.queue_free())
 		"collector":
 			p.beam = Kit.box(self, Vector3.ONE, Vector3.ZERO, Kit.flat(Look.INK))
@@ -455,11 +455,11 @@ func pay() -> void:
 func wind_up(e: Dictionary) -> void:
 	var p: Dictionary = _props[e.tool]
 	p.words.text = "FINAL DEMAND" if e.final else "PAST DUE"
-	p.words.pixel_size = (0.132 if e.final else 0.21) / 96.0
+	p.words.pixel_size = (0.12 if e.final else 0.21) / 96.0
 	p.words.modulate = Look.PAPER_LIGHT if e.final else Look.INK
 	p.final = 1.0 if e.final else 0.0
 	Kit.set_coats(p.inks[0], PackedColorArray([Color(Look.OXBLOOD, 0.0) if e.final else Look.PAPER_LIGHT, Color(Look.OXBLOOD, 0.0) if e.final else Color("fffaf0"), Look.INK]))
-	(p.mark.material_override as StandardMaterial3D).albedo_color = Look.OXBLOOD if e.final else Look.INK
+	(p.mark.material_override as ShaderMaterial).set_shader_parameter("ink", Look.OXBLOOD if e.final else Look.INK)
 
 func slam(e: Dictionary) -> void:
 	var p: Dictionary = _props[e.tool]
@@ -647,7 +647,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 				p.aim = under
 				at = p.home.lerp(under, smoothstep(0.0, 0.45, k)) + Vector3(0, 2.5 + 0.8 * k, 0)
 				p.mark.position = under + Vector3(0, 0.03, 0)
-				(p.mark.material_override as StandardMaterial3D).albedo_color.a = 0.35 + 0.35 * sin(k * 28.0)
+				(p.mark.material_override as ShaderMaterial).set_shader_parameter("nearly", k)
 			elif p.slam_t < 1.0 and p.has("aim"):
 				var low: Vector3 = p.aim + Vector3(0, p.drop, 0)
 				at = low if p.slam_t < 0.3 else low.lerp(at, smoothstep(0.3, 1.0, p.slam_t))

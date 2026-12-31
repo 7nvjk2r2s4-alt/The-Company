@@ -19,7 +19,7 @@ var _lock := Mutex.new()
 
 func start() -> void:
 	_men.clear()
-	for i in 10: _men.append({"end": "", "right": false, "t": 9.0})
+	for i in 10: _men.append({"end": "", "out": {}, "right": false, "t": 9.0})
 	open = 0.0
 	_sure = 0.0
 	_due = 0.0
@@ -57,11 +57,20 @@ func advance(dt: float, run: RunState, sim: FloorSim, sound: Sound) -> void:
 			m.t = 0.0
 			_gap = FALL
 		m.right = ready.right
+		m.out = ready
 	# When all ten agree there's nothing to watch, so it rolls away until they don't.
 	var asked := _men.all(func(q): return q.end != "")
-	_sure = _sure + dt if asked and count() in [0, 10] else 0.0
+	var middle := _middle() if sim.called == "bait" else 0
+	_sure = _sure + dt if asked and count() in [0, 10] and not middle in range(1, 121) else 0.0
 	open = move_toward(open, 1.0 if asked and _sure < 1.6 and not sim.over else 0.0, dt * 4.0)
-	sound.lean = open * (1.0 - absf(count() - 5) / 5.0)
+	sound.lean = open * (1.0 - (absf(count() - 5) / 5.0 if sim.called == "hold" else clampf(middle / 60.0, 0.0, 1.0)))
+
+## How far short the fifth best of them falls. 0 for up the stairs.
+func _middle() -> int:
+	var by: Array = _men.filter(func(m): return m.end != "").map(func(m): return 0 if m.end == "through" else int(m.out.short))
+	by.sort()
+	@warning_ignore("integer_division")
+	return by[by.size() / 2] if not by.is_empty() else 0
 
 func _play(g: Ghosts, batch: int) -> void:
 	for i in 10:
@@ -75,7 +84,7 @@ func _play(g: Ghosts, batch: int) -> void:
 func draw(ci: CanvasItem, at: Vector2, call: String) -> void:
 	for i in _men.size(): _man(ci, at + Vector2((i - 4.5) * WIDE, 0), _men[i])
 	ci.draw_set_transform(Vector2.ZERO)
-	Look.text(ci, Look.hand, at + Vector2(0, 24), Story.ten(call, count()), 18, Look.INK, 1)
+	Look.text(ci, Look.hand, at + Vector2(0, 24), Story.ten(call, _men.filter(func(m): return m.end != "").map(func(m): return m.out)), 18, Look.INK, 1)
 
 const WIDE := 23.6
 const LEGS := [Vector2(5.4, -10), Vector2(6.6, 0), Vector2(1.7, 0), Vector2(0, -7), Vector2(-1.7, 0), Vector2(-6.6, 0), Vector2(-5.4, -10)]
