@@ -363,7 +363,7 @@ func _draw() -> void:
 
 ## The first draw of a run comes before he does, so the floor he's about to walk into has the top of the page.
 func _draw_floor(ink: Color) -> void:
-	var f: Dictionary = Defs.FLOORS[game.view.floor_no]
+	var f: Dictionary = Defs.DEPTS[game.view.dept]
 	var worth: String = Look.NOTES[game.view.floor_no].worth
 	Look.rosette(self, Vector2(640, 74), 30.0, 52.0, 14, Color(ink, 0.7 * _sheet), _t * 0.05)
 	Look.text(self, Look.title, Vector2(640, 92), worth, 48, Color(Look.INK, _sheet), 1)

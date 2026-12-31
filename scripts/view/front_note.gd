@@ -196,7 +196,8 @@ func _draw_note(ink: Color) -> void:
 	for c in [Vector2(84, 84), Vector2(1196, 84), Vector2(84, 636), Vector2(1196, 636)]:
 		Look.rosette(self, c, 24.0, 44.0, 14, Color(ink, 0.8), _t * 0.05)
 		var worth: String = Look.NOTES[0 if _mode == "title" else game.view.floor_no].worth
-		Look.text(self, Look.title, c + Vector2(0, 15), worth, 40, Look.INK, 1)
+		var big := 40 if worth.length() < 3 else 27       # a hundred has to stay inside its rosette
+		Look.text(self, Look.title, c + Vector2(0, big * 0.37), worth, big, Look.INK, 1)
 	if _mode == "post": return
 	var at := FACE_AT if _mode != "ending" else LAST_AT
 	var k := 1.0 if _mode != "ending" else 0.76

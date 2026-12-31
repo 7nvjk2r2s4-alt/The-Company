@@ -18,7 +18,8 @@ var plan: FloorPlan
 var layout: Array = []            # what the player has placed
 var hover := Vector2i(-1, -1)     # room, slot
 var ghost := ""                   # tool being carried
-var floor_no := 0                 # picks the look: walls, tiles and furniture
+var floor_no := 0                 # how high up he is: the color everything is printed in
+var dept := 0                     # whose floor it is: furniture, tiles, card readers
 var lock_hover := Vector2i(-1, -1)     # the door you are about to lock
 var locking := false
 var gate_total := 60
@@ -106,6 +107,7 @@ func _ready() -> void:
 	cam.make_current()
 	building.plan = plan
 	building.floor_no = floor_no
+	building.dept = dept
 	add_child(building)
 	for i in 9: _lit.append(0.0)
 	_dress()
@@ -365,7 +367,7 @@ func _dress() -> void:
 		add_child(g)
 		TrapProps.gift(g)
 		_gifts[room] = g
-	if Defs.FLOORS[floor_no].rule != "badge": return
+	if Defs.DEPTS[dept].rule != "badge": return
 	for cell in plan.exits.size():
 		for to in plan.exits[cell]:
 			var along := (center(to) - center(cell)).normalized()
@@ -476,6 +478,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			at += Vector3(gone, maxf(0.0, gone - 0.9) * 0.56, 0)
 			face = Vector3.RIGHT
 		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t)
+		elif sim.at_gate(): face = Vector3(1, 0, 0.75)           # half turned, so you can see what it does to him
 		elif sim.moment == "nap" and sim.still_t > 0.0: face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
 	if read_letter:
 		at = building.gate_at() + Vector3(-1.75, 0.12, 0.35)
@@ -651,8 +654,8 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 			dist = 10.5
 		if sim.at_gate():
 			# A step to the side and a little lower, so you see his face while he counts it out.
-			want = building.gate_at() + Vector3(-1.0, 2.75, 0)
-			dist = lerpf(16.5, 14.0, zoom)
+			want = building.gate_at() + Vector3(-1.15, 2.55, 0)
+			dist = lerpf(12.5, 11.0, zoom)
 	elif view == Shot.REPORT:
 		want += cam.basis.x * 6.2
 		dist = 47.0
@@ -738,10 +741,11 @@ func _draw_slots() -> void:
 
 ## What he says, over his head.
 func _draw_tally() -> void:
-	if _tally <= 0 or _tally_t > 0.9 or (sim != null and sim.at_gate()): return
+	if _tally <= 0 or _tally_t > 0.9: return
 	var a := clampf((0.9 - _tally_t) * 4.0, 0.0, 1.0)
 	var size := int(clampf(28.0 + _tally * 1.1, 28.0, 62.0) * (1.0 + 0.35 * maxf(0.0, 1.0 - _tally_t * 9.0)))
 	var at := on_screen(_courier.top()) + Vector2(0, -16 - 22.0 * maxf(0.0, _tally_t - 0.5))
+	if sim and sim.at_gate(): at = on_screen(_courier.position) + Vector2(-96, 18)      # over the gate belongs to the years
 	var words := "-%d" % _tally
 	var w := Look.wide(Look.number, words, size)
 	_over.draw_string_outline(Look.number, at - Vector2(w * 0.5, 0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Color(Look.PAPER_LIGHT, a))

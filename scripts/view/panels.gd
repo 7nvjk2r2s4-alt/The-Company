@@ -28,6 +28,7 @@ var _notice_floor := -1
 var _notice_run: RunState
 var _notice_t := 0.0
 var _notice_heard := false
+var _stamped := false             # RETURNED has landed on his letter
 var _roll := 0.0                  # how much of the receipt has printed
 
 func _ready() -> void:
@@ -63,7 +64,9 @@ func _ready() -> void:
 		add_child(b)
 		speed_btns.append(b)
 
-func start_report() -> void: _roll = 0.0
+func start_report() -> void:
+	_roll = 0.0
+	_stamped = false
 func knock(n: int) -> void: _hit = minf(1.0, _hit + 0.25 + n * 0.08)
 
 func _process(delta: float) -> void:
@@ -131,7 +134,8 @@ func _draw_him() -> void:
 	var wide := Look.wide(Look.title, worth, big)
 	var size_name := 24
 	var room := (520.0 if game.phase != game.Phase.WATCH else 502.0) - x - wide - 18.0
-	var title: String = Defs.FLOORS[f].name
+	var dept: Dictionary = Defs.DEPTS[game.view.dept]
+	var title: String = dept.name
 	var second := ""
 	if Look.wide(Look.number, title, 21) > room:       # a long name takes two lines before it takes small print
 		second = title.get_slice(" ", title.get_slice_count(" ") - 1)
@@ -143,7 +147,7 @@ func _draw_him() -> void:
 		drop = 14.0
 		_halo(Look.number, Vector2(x + wide + 18, 68), second, size_name, Look.INK)
 	_halo(Look.number, Vector2(x + wide + 18, 54 - drop), title, size_name, Look.INK)
-	if game.phase == game.Phase.WATCH and Defs.FLOORS[f].rule_name != "": _halo(Look.hand, Vector2(x + wide + 18, 78 + drop), Defs.FLOORS[f].rule_name, 17, Look.INK)
+	if game.phase == game.Phase.WATCH and dept.rule_name != "": _halo(Look.hand, Vector2(x + wide + 18, 78 + drop), dept.rule_name, 17, Look.INK)
 	# his money, which is his health
 	var low: bool = game.sim != null and game.sim.coins <= Defs.DESPERATE_AT
 	var size := int(60 + 16 * _hit)
@@ -374,12 +378,54 @@ func _receipt_line(row: Array, x0: float, x1: float, y: float) -> void:
 
 # --- The report ------------------------------------------------------------------
 
+## A letter he never got. You don't get to read it, only what's written on the outside.
+func _draw_returned(outside: String) -> void:
+	var k := clampf((_roll - 0.7) * 2.2, 0.0, 1.0)
+	if k <= 0.0: return
+	var size := Vector2(430, 236)
+	draw_set_transform(Vector2(268, 566 + 420.0 * pow(1.0 - k, 3.0)), -0.05)
+	var r := Rect2(-size * 0.5, size)
+	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(7, 9), r.size)), 0.5, Color(Look.INK, 0.7), 3.4, -0.5)
+	draw_rect(r, Color("fffaf0"))
+	for i in 24:
+		var c := Color("35506b") if i % 2 else Look.COURIER
+		var x := r.position.x + 5 + i * (r.size.x - 6) / 24.0
+		for y in [r.position.y + 4, r.end.y - 11]: draw_colored_polygon(PackedVector2Array([Vector2(x + 3, y), Vector2(x + 12, y), Vector2(x + 9, y + 7), Vector2(x, y + 7)]), c)
+	draw_rect(r, Look.INK, false, 1.5)
+	var typed := outside.ends_with("R.")
+	var hand: Font = LetterView.HANDS["" if typed else "Dot"]
+	var ink := Color("2a2622") if typed else Color("2b4a8c")
+	Look.text(self, hand, Vector2(4, -14), "Lyle", 34 if typed else 60, ink)
+	Look.text(self, hand, Vector2(4, 18), "at The Company", 21 if typed else 34, ink)
+	Look.block(self, hand, Vector2(r.position.x + 22, 62 if Look.wide(hand, outside, 20 if typed else 31) > size.x - 44 else 86), outside, size.x - 44, 20 if typed else 31, ink)
+	var stamp := Rect2(r.end.x - 70, r.position.y + 22, 48, 58)
+	draw_rect(stamp, Color("6fae8d"))
+	draw_rect(stamp.grow(-4), Look.PAPER_LIGHT, false, 1.5)
+	Look.coin(self, stamp.get_center(), 11)
+	draw_rect(stamp, Look.INK, false, 1.2)
+	# and the Company's stamp over the top of it
+	var hit := clampf((_roll - 1.45) * 7.0, 0.0, 1.0)
+	if hit > 0.0:
+		if not _stamped and hit >= 1.0:
+			_stamped = true
+			game.sound.play("returned")
+			game.jolt(0.35)
+		draw_set_transform(Vector2(162, 520), -0.17, Vector2.ONE * lerpf(1.9, 1.0, hit * hit))
+		var words: String = "RETURNED"
+		var w := Look.wide(Look.number, words, 32)
+		var dark := Color(Look.INK, 0.88 * hit)
+		draw_rect(Rect2(-w * 0.5 - 16, -29, w + 32, 52), dark, false, 4.0)
+		draw_rect(Rect2(-w * 0.5 - 10, -23, w + 20, 40), dark, false, 1.5)
+		Look.text(self, Look.number, Vector2(0, 9), words, 32, dark, 1)
+	draw_set_transform(Vector2.ZERO)
+
 func _draw_report() -> void:
 	var out: Dictionary = game.run.result
 	if out.is_empty(): return
 	var drop := (1.0 - pow(1.0 - clampf(_roll * 2.6, 0.0, 1.0), 3.0) - 1.0) * 660.0
 	next_btn.position.y = SLIP.end.y - 74 + drop
 	var r := Rect2(SLIP.position + Vector2(0, drop), SLIP.size)
+	if out.returned: _draw_returned(out.outside)
 	_till_roll(r)
 	var x := r.position.x + 24.0
 	var right := r.end.x - 24.0

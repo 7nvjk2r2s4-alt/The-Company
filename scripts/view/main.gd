@@ -109,7 +109,8 @@ func _open_floor() -> void:
 	if view: view.queue_free()
 	view = OverheadView.new()
 	view.plan = run.plan
-	view.floor_no = mini(run.floor_no, Defs.FLOORS.size() - 1)
+	view.floor_no = mini(run.floor_no, Defs.STAKES.size() - 1)
+	view.dept = run.dept
 	view.age = run.age()
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
 	view.on_step = func(): if phase == Phase.WATCH and speed < 4: sound.step()
@@ -148,6 +149,7 @@ func _to_build() -> void:
 	panels.portrait.mood = ""
 	sound.age = run.age()
 	sound.floor_no = run.floor_no
+	sound.dept = run.dept
 	sound.tension = 0.0
 	sound.scene("build")
 	_changed()
@@ -464,7 +466,6 @@ func _report() -> void:
 	sound.tension = 0.0
 	sound.scene("build")
 	sound.play("till", -4.0)
-	if run.result.returned: sound.play("returned")
 
 ## What the report's button says.
 func next_word() -> String:

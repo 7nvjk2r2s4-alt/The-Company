@@ -11,7 +11,8 @@ const STOREY := 2.8
 const STUFF := ["desk", "shelf", "rack", "stand", "bust"]
 
 var plan: FloorPlan
-var floor_no := 0
+var floor_no := 0                 # how high up: its color, and the storeys underneath
+var dept := 0                     # who works here: the furniture and the tiles
 var doors := {}                   # Vector2i(from, to) -> its hinge
 var floors: Array[ShaderMaterial] = []
 var bars: Array[MeshInstance3D] = []
@@ -92,7 +93,7 @@ func _rooms() -> void:
 		tiles.shader = preload("res://shaders/floor.gdshader")
 		tiles.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink, 0.62))
 		tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
-		tiles.set_shader_parameter("pattern", floor_no)
+		tiles.set_shader_parameter("pattern", dept)
 		Kit.box(self, Vector3(SIZE, 0.3, SIZE), c + Vector3(0, -0.15, 0), tiles)
 		floors.append(tiles)
 		for to in plan.exits[cell]:
@@ -228,10 +229,11 @@ func set_gate(total: int, paid: int) -> void:
 # --- Furniture -------------------------------------------------------------------
 
 func _furnish() -> void:
-	var kind: String = STUFF[floor_no]
+	var kind: String = STUFF[dept]
 	for cell in plan.exits.size():
 		var spots := [Vector3(-2.1, 0, -2.1)]
-		if plan.slots[cell] == 2: spots.append(Vector3(2.1, 0, 2.1))
+		var by_gate := center(cell).distance_to(gate_at()) < SIZE * 0.6      # nothing ever stands between you and the gate
+		if plan.slots[cell] == 2 and not by_gate: spots.append(Vector3(2.1, 0, 2.1))
 		for i in spots.size():
 			var n := Node3D.new()
 			n.position = center(cell) + spots[i]

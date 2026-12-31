@@ -41,6 +41,7 @@ var _chair: Node3D
 var _phase := 0.0
 var _sway := 0.0
 var _squash := 0.0
+var _down := 0.0            # 1 = his money is on the floor beside him
 var _blown := 0.0           # the umbrella flying off after a Surprise Bill
 var _blink := 2.0
 var stepped: Callable       # called on every footfall
@@ -229,6 +230,12 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	if upright: lean = -0.02
 	_joints.torso.rotation.x = lean + 0.25 * sit
 	_joints.pack.rotation.x = -lean * 0.8         # the load stays upright; only he bends
+	# At the gate he puts his money down beside him, on the far side from us, and counts it out.
+	_down = move_toward(_down, 1.0 if sim and sim.at_gate() and not sim.over else 0.0, dt * 2.5)
+	var ease_down := smoothstep(0.0, 1.0, _down)
+	var floor_spot := Basis(Vector3.RIGHT, -lean) * Vector3(0.50, 0.04 - _joints.torso.position.y, -0.30)
+	_joints.pack.position = STACK.lerp(floor_spot, ease_down) + Vector3(0, 0.25 * sin(PI * ease_down), 0)
+	_joints.pack.rotation.y = PI * 0.5 * ease_down
 	_joints.torso.rotation.y = sin(_phase) * 0.10 if walking else 0.0
 	var breath := sin(time * 1.9) * 0.018
 	if not _joints.neck.has_meta("home"): _joints.neck.set_meta("home", _joints.neck.position)
