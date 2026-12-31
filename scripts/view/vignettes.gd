@@ -281,14 +281,13 @@ static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void:
 			ci.draw_arc(p.at(-0.08, -0.08), 0.26 * s, 0, TAU, 28, SNOW, maxf(2.0, 0.10 * s), true)
 			p.line([0.12, 0.12, 0.38, 0.38], 0.13)
 			p.dot(-0.08, -0.08, 0.10, SUN)
-		"cards":            # a strip of them, one gone
-			p.fill([-0.46, -0.30, 0.40, -0.40, 0.44, -0.10, -0.42, 0.0], SUN)
-			p.fill([-0.42, 0.04, 0.44, -0.06, 0.48, 0.24, -0.38, 0.34], Color("ef4d8a"))
-			for row in 2:
-				for i in 3:
-					var at := Vector2(-0.27 + i * 0.27 + row * 0.04, -0.17 - i * 0.03 + row * 0.34)
-					p.fill([at.x - 0.09, at.y - 0.08, at.x + 0.09, at.y - 0.10, at.x + 0.10, at.y + 0.08, at.x - 0.08, at.y + 0.10], SNOW if row == 0 or i > 0 else Color("b7bcc0"))
-			p.coin(0.30, 0.36, 0.10)
+		"cards":            # one of them, two boxes rubbed off and the coin on the third
+			p.fill([-0.44, -0.30, 0.36, -0.42, 0.46, 0.26, -0.34, 0.38], SUN)
+			p.fill([-0.44, -0.30, 0.36, -0.42, 0.385, -0.25, -0.415, -0.13], Color("ef4d8a"))
+			for i in 3:
+				p.dot(-0.20 + i * 0.235, 0.13 - i * 0.035, 0.105, SNOW if i < 2 else Color("9aa2a8"))
+				if i < 2: p.dot(-0.20 + i * 0.235, 0.13 - i * 0.035, 0.045, Color("ef4d8a"))
+			p.coin(0.36, 0.20, 0.17)
 		"cash_back":        # a biscuit tin
 			p.fill([-0.30, -0.38, -0.14, -0.44, -0.08, -0.10, -0.26, -0.08])
 			p.fill([0.0, -0.44, 0.18, -0.40, 0.16, -0.08, 0.0, -0.10], SUN)

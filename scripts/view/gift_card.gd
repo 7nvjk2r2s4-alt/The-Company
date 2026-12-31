@@ -95,8 +95,8 @@ static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float, bri
 	while Look.wide(Look.head, info.name, s) > width - 44.0 and s > 13: s -= 1
 	Look.text(ci, Look.head, Vector2(left + 44, r.position.y + 36), info.name, s, paper)
 	var words := PowerUps.words(id, owned)
-	var small := 13
-	while small > 11 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 38.0: small -= 1
+	var small := 16
+	while small > 13 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 62.0: small -= 1
 	if not brief: Look.block(ci, Look.body, Vector2(left, r.position.y + 63), words, width, small, paper)
 	# Who it's from matters more than what it does.
 	var who := 18

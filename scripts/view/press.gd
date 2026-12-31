@@ -12,7 +12,7 @@ const NOTE := Vector2(380, 214)
 const APART := 402.0
 const TOP := 290.0
 const BEAM := 236.0                   # the beam the plates hang from
-const HIS := Vector2(238, 126)
+const HIS := Vector2(272, 148)
 
 var game: Node
 var _his: Array[Dictionary] = []      # {id, at, taken, fall}
@@ -374,7 +374,7 @@ func _draw_his(shake: Vector2) -> void:
 	for h in _his:
 		var k := clampf(h.at, 0.0, 1.0)
 		if k <= 0.0: continue
-		var c := Vector2(640 + h.side * 262.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 84.0 - 180.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
+		var c := Vector2(640 + h.side * 290.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 94.0 - 190.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
 		if h.fall > 0.9: continue
 		draw_set_transform(c + shake, h.side * 0.05 + h.fall * h.side * 0.6, Vector2.ONE * (1.0 + 0.08 * sin(PI * h.taken)))
 		GiftCard.face(self, Rect2(-HIS * 0.5, HIS), h.id, game.run.theirs.get(h.id, 0), 1.0 - clampf(h.fall * 1.4, 0.0, 1.0))

@@ -18,6 +18,7 @@ var landing := Landing.new()
 var card := ScratchCard.new()
 var front := FrontNote.new()      # the title, the pause menu and the endings, all on one big note
 var sound := Sound.new()
+var pace := Pace.new()
 
 var _rng := RandomNumberGenerator.new()
 var _acc := 0.0
@@ -41,6 +42,7 @@ func _ready() -> void:
 	Records.read()
 	_fit_window()
 	add_child(sound)
+	add_child(pace)
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	panels.game = self

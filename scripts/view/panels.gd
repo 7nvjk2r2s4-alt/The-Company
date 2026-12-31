@@ -19,6 +19,7 @@ var cards: Array[ShopLine] = []
 var calls := {}                   # "hold" and "bait" -> button
 var packet := Packet.new()
 var card := TimeCard.new()
+var _mid := 716.0                 # where his total hangs. It moves over while you build, to leave the floor's name room
 var men := TenMen.new()
 var next_btn: Ticket
 var speed_btns: Array[Ticket] = []
@@ -115,6 +116,7 @@ func _process(delta: float) -> void:
 	for k in used: used[k] = maxf(0.0, used[k] - delta * 1.2)
 	_hit = maxf(0.0, _hit - delta * 4.0)
 	_roll += delta
+	_mid = lerpf(_mid, 716.0 if build else 640.0, 1.0 - exp(-delta * 10.0))
 	if game.phase == game.Phase.BUILD and not game.front.visible: _notice_t += delta
 	portrait.until = run.end_age
 	portrait.name_of = run.subject()
@@ -151,11 +153,11 @@ func _draw_him() -> void:
 	var big := 46 if worth.length() < 3 else 28
 	var wide := Look.wide(Look.title, worth, big)
 	var size_name := 24
-	var room := (520.0 if game.phase != game.Phase.WATCH else 502.0) - x - wide - 18.0
+	var room := (_mid - 180.0 if game.phase != game.Phase.WATCH else 502.0) - x - wide - 18.0
 	var dept: Dictionary = Defs.DEPTS[game.view.dept]
 	var title: String = dept.name
 	var second := ""
-	if Look.wide(Look.number, title, 18) > room:       # a long name takes two lines before it takes small print
+	if Look.wide(Look.number, title, 17) > room:       # a long name takes two lines before it takes small print
 		second = title.get_slice(" ", title.get_slice_count(" ") - 1)
 		title = title.trim_suffix(" " + second)
 	while maxf(Look.wide(Look.number, title, size_name), Look.wide(Look.number, second, size_name)) > room: size_name -= 1
@@ -193,16 +195,16 @@ func _draw_him() -> void:
 		Look.outline(self, strip, Look.INK, 1.5)
 		if men.open > 0.95:
 			men.draw(self, Vector2(640, 142), game.sim.called)
-	Look.coin(self, Vector2(640 - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
-	_halo(Look.number, Vector2(640 + 18, 66), words, size, Look.INK, 1)
+	Look.coin(self, Vector2(_mid - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
+	_halo(Look.number, Vector2(_mid + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
 	var caption: String = Story.UI.gate_wants % more
-	if game.phase == game.Phase.BUILD: _halo(Look.hand, Vector2(640 - half - 34, 58), "He's got", 21, Look.INK, 2)
+	if game.phase == game.Phase.BUILD: _halo(Look.hand, Vector2(_mid - half - 34, 58), "He's got", 21, Look.INK, 2)
 	if game.phase == game.Phase.BUILD and calls.bait.is_hovered():
 		# Leaning on Bait: do the sum for them.
 		var spare: int = run.coins("bait") * (2 if run.theirs.has("loophole") else 1) - more
 		caption = "%d short if nothing takes a coin" % -spare if spare < 0 else "%d to spare if nothing takes a coin" % spare
-	if more > 0: _halo(Look.hand, Vector2(640, 92), caption, 19, Look.INK, 1)
+	if more > 0: _halo(Look.hand, Vector2(_mid, 92), caption, 19, Look.INK, 1)
 	_draw_till(1258.0)
 
 ## Words straight on the picture, with a little bare paper left round them.
@@ -420,7 +422,7 @@ func _receipt_line(row: Array, x0: float, x1: float, y: float) -> void:
 
 ## A letter he never got. You don't get to read it, only what's written on the outside.
 func _draw_returned(outside: String) -> void:
-	var k := clampf((_roll - 0.7) * 2.2, 0.0, 1.0)
+	var k := clampf((_roll - 2.2) * 2.2, 0.0, 1.0)      # once you've read the rest
 	if k <= 0.0: return
 	var size := Vector2(430, 236)
 	draw_set_transform(Vector2(268, 566 + 420.0 * pow(1.0 - k, 3.0)), -0.05)
@@ -438,15 +440,19 @@ func _draw_returned(outside: String) -> void:
 	Look.text(self, hand, Vector2(4, -14), "Lyle", 34 if typed else 60, ink)
 	Look.text(self, hand, Vector2(4, 18), "at The Company", 21 if typed else 34, ink)
 	var by := "R." if typed else "Dot"
-	Look.text(self, hand, Vector2(r.position.x + 22, 66), outside.trim_suffix(by).strip_edges(), 19 if typed else 29, ink)
-	Look.text(self, hand, Vector2(r.end.x - 26, 92), by, 21 if typed else 34, ink, 2)
+	var note := outside.trim_suffix(by).strip_edges()
+	var big := 19 if typed else 29
+	while big > (15 if typed else 22) and Look.wide(hand, note, big) > r.size.x - 44.0: big -= 1
+	var fits := Look.wide(hand, note, big) <= r.size.x - 44.0
+	Look.block(self, hand, Vector2(r.position.x + 22, 66 if fits else 54), note, r.size.x - 44.0, big, ink)
+	Look.text(self, hand, Vector2(r.end.x - 26, 94), by, 21 if typed else 34, ink, 2)
 	var stamp := Rect2(r.end.x - 70, r.position.y + 22, 48, 58)
 	draw_rect(stamp, Color("6fae8d"))
 	draw_rect(stamp.grow(-4), Look.PAPER_LIGHT, false, 1.5)
 	Look.coin(self, stamp.get_center(), 11)
 	draw_rect(stamp, Look.INK, false, 1.2)
 	# and the Company's stamp over the top of it
-	var hit := clampf((_roll - 1.45) * 7.0, 0.0, 1.0)
+	var hit := clampf((_roll - 2.95) * 7.0, 0.0, 1.0)
 	if hit > 0.0:
 		if not _stamped and hit >= 1.0:
 			_stamped = true

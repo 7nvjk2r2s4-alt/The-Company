@@ -92,6 +92,7 @@ var _letter_t := -1.0             # he has it: it flies to his hand
 var _year_t := 9.0
 var _pop_t := 9.0
 var _speech := ""
+var _speech_left := false
 var _speech_t := 9.0
 var _landing: Node3D             # the top of the stairs, once he's paid his way there
 var _climb := -1                  # which flight he's been sent up
@@ -203,6 +204,7 @@ func mark(i: int, g: Dictionary) -> void:
 
 func give_letter() -> void: _letter_t = 0.0
 func speak(s: String) -> void:
+	_speech_left = false
 	_speech = s
 	_speech_t = 0.0
 
@@ -459,6 +461,7 @@ func wind_up(e: Dictionary) -> void:
 	p.words.modulate = Look.PAPER_LIGHT if e.final else Look.INK
 	p.final = 1.0 if e.final else 0.0
 	Kit.set_coats(p.inks[0], PackedColorArray([Color(Look.OXBLOOD, 0.0) if e.final else Look.PAPER_LIGHT, Color(Look.OXBLOOD, 0.0) if e.final else Color("fffaf0"), Look.INK]))
+	_speech_left = true          # whatever he's saying goes to the other side of it
 	(p.mark.material_override as ShaderMaterial).set_shader_parameter("ink", Look.OXBLOOD if e.final else Look.INK)
 
 func slam(e: Dictionary) -> void:
@@ -799,7 +802,7 @@ func _draw_over() -> void:
 		if explain and not _marks.is_empty():
 			var words: String = Story.UI.ghosts
 			var w := Look.wide(Look.hand, words, 18)
-			var at := Vector2(712, 124)                 # where the ten little men will stand
+			var at := Vector2(716, 124)                 # where the ten little men will stand
 			_over.draw_rect(Rect2(at.x - w * 0.5 - 10, at.y - 19, w + 20, 27), Look.PAPER_LIGHT)
 			_over.draw_rect(Rect2(at.x - w * 0.5 - 10, at.y - 19, w + 20, 27), Look.COURIER, false, 1.5)
 			Look.text(_over, Look.hand, at, words, 18, Look.COURIER.darkened(0.1), 1)
@@ -897,8 +900,12 @@ func _draw_speech() -> void:
 	var at := on_screen(_courier.face_point()) + Vector2(74, -58 + 10.0 * (1.0 - a))
 	var w := Look.wide(Look.hand, _speech, 21) + 26.0
 	at.x = minf(at.x, 1262.0 - w)
+	var tail := [12.0, 34.0, -12.0]
+	if _speech_left:
+		at = Vector2(maxf(18.0, at.x - 212.0 - w), at.y + 46.0)
+		tail = [w - 12.0, w - 34.0, w + 12.0]
 	var r := Rect2(at.x, at.y - 30.0, w, 40.0)
-	_over.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + 12, r.end.y - 1), Vector2(r.position.x + 34, r.end.y - 1), Vector2(r.position.x - 12, r.end.y + 20)]), Color(Look.COURIER, a))
+	_over.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + tail[0], r.end.y - 1), Vector2(r.position.x + tail[1], r.end.y - 1), Vector2(r.position.x + tail[2], r.end.y + 20)]), Color(Look.COURIER, a))
 	_over.draw_rect(r, Color(Look.COURIER, a))
 	Look.text(_over, Look.hand, Vector2(r.position.x + 13, r.end.y - 13), _speech, 21, Color(Look.PAPER_LIGHT, a))
 

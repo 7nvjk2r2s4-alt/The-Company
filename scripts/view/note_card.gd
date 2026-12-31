@@ -59,13 +59,13 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 		# Too long for one line, so it gets two and stays big.
 		var cut: int = info.name.rfind(" ", int(info.name.length() * 0.6))
 		while Look.wide(Look.number, info.name.substr(cut + 1), s) > width: s -= 1
-		Look.text(ci, Look.number, Vector2(left, r.position.y + 68), info.name.substr(0, cut), s, Look.INK)
-		Look.text(ci, Look.number, Vector2(left, r.position.y + 91), info.name.substr(cut + 1), s, Look.INK)
-		down = 5.0
+		Look.text(ci, Look.number, Vector2(left, r.position.y + 74), info.name.substr(0, cut), s, Look.INK)
+		Look.text(ci, Look.number, Vector2(left, r.position.y + 97), info.name.substr(cut + 1), s, Look.INK)
+		down = 10.0
 	var words := PowerUps.words(n.id, owned)
 	if hot and info.has("small"): words += " " + info.small
 	var small := 16
-	while small > 12 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 74.0: small -= 1
+	while small > 12 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 78.0 - down: small -= 1
 	Look.block(ci, Look.body, Vector2(left, r.position.y + 110 + down), words, width, small, Look.INK)
 	if strikes == 3 and n.thread > 0.0: _thread(ci, r, pic.x + 73.0, n.thread, t)
 	if n.pop > 0.0: ci.draw_rect(r, Color(1, 1, 1, n.pop * 0.7))

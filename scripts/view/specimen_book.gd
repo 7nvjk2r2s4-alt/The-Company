@@ -224,7 +224,7 @@ class Specimen extends Ticket:
 			if loose > 0.45: return
 			draw_set_transform(c + Vector2(26, -44) * away * away, lean + 0.14 * away, Vector2.ONE * k * (1.0 + 0.10 * away))
 			NoteCard.face(self, Vector2(380, 214), plate(), 0, second(), 0.0, false)
-			if Records.kept_with.has(id): SpecimenBook.stamp(self, Transform2D(lean, Vector2.ONE * k, 0.0, c))
+			if Records.kept_with.has(id): SpecimenBook.stamp(self, Transform2D(lean, Vector2.ONE * k, 0.0, c), id)
 		else:
 			draw_set_transform(c, lean)
 			Look.outline(self, Look.shape_of(r), Color(Look.GOLD, 0.35) if black else Color("d9c9a4"), 1.0)
@@ -248,17 +248,44 @@ class Specimen extends Ticket:
 		var r := Rect2(-size * 0.5, size)
 		draw_set_transform(c, lean)
 		if not got:
-			var edge := GiftCard.outline_of(r.grow(-4.0), id)
-			for i in edge.size(): draw_dashed_line(edge[i], edge[(i + 1) % edge.size()], Color(Look.INK, 0.28), 1.2, 5.0)
+			# The paper's a little paler where something of that shape would go.
+			draw_colored_polygon(GiftCard.outline_of(r.grow(-5.0), id), Color(1.0, 0.95, 0.84, 0.09 + 0.025 * (id.hash() % 4)))
 		elif loose <= 0.45:
 			var away := clampf(loose / 0.45, 0.0, 1.0)
 			draw_set_transform(c + Vector2(20, -34) * away * away, lean + 0.12 * away)
 			GiftCard.face(self, r, id, 0, 1.0, true)
-			if loose <= 0.0:                       # stuck in with tape
-				draw_set_transform(c + Vector2(size.x * 0.30, -size.y * 0.5), lean - 0.5)
-				draw_rect(Rect2(-24, -9, 48, 18), Color("fff3cf", 0.62))
-				for x in [-24.0, 24.0]: draw_line(Vector2(x, -9), Vector2(x, 9), Color(Look.INK, 0.35), 1.0)
+			if loose <= 0.0: _stick(c)
 		draw_set_transform(Vector2.ZERO)
+
+	## Stuck in with whatever was in the drawer: tape, more tape, or a pin.
+	func _stick(c: Vector2) -> void:
+		var dice := RandomNumberGenerator.new()
+		dice.seed = id.hash() * 7
+		var corner := func(side: float) -> Vector2: return c + Vector2(size.x * side * dice.randf_range(0.34, 0.47), -size.y * dice.randf_range(0.40, 0.52))
+		match absi(id.hash() / 3) % 5:
+			0: _tape(corner.call(1.0), dice.randf_range(0.3, 0.8), dice)
+			1: _tape(corner.call(-1.0), dice.randf_range(-0.9, -0.35), dice)
+			2:
+				_tape(corner.call(-1.0), dice.randf_range(-0.9, -0.5), dice)
+				_tape(corner.call(1.0), dice.randf_range(0.5, 1.0), dice)
+			3: _tape(c + Vector2(dice.randf_range(-40, 40), -size.y * 0.48), dice.randf_range(-0.12, 0.12) + PI * 0.5, dice)
+			4:
+				draw_set_transform(Vector2.ZERO)
+				var pin := c + Vector2(dice.randf_range(-14, 14), -size.y * 0.5 + 9.0)
+				draw_line(pin + Vector2(2, 3), pin + Vector2(11, 15), Color(Look.INK, 0.4), 2.5, true)
+				draw_circle(pin, 6.5, Look.INK, true, -1.0, true)
+				draw_circle(pin, 5.0, Look.OXBLOOD.lightened(0.15), true, -1.0, true)
+				draw_circle(pin - Vector2(1.6, 1.6), 1.5, Look.PAPER_LIGHT, true, -1.0, true)
+
+	func _tape(at: Vector2, turn: float, dice: RandomNumberGenerator) -> void:
+		draw_set_transform(at, turn)
+		var long := dice.randf_range(17.0, 34.0)
+		var old := dice.randf() < 0.35
+		var strip := PackedVector2Array()
+		for i in 6: strip.append(Vector2(-long + (dice.randf_range(0.0, 3.5) if i % 2 else 0.0), -9.0 + i * 3.6))      # torn, not cut
+		for i in 6: strip.append(Vector2(long - (dice.randf_range(0.0, 3.5) if i % 2 else 0.0), 9.0 - i * 3.6))
+		draw_colored_polygon(strip, Color("d9a94e", 0.66) if old else Color("fff3cf", 0.58))
+		for i in dice.randi_range(1, 3): draw_line(Vector2(dice.randf_range(-long, long) * 0.8, -9), Vector2(dice.randf_range(-long, long) * 0.8, 9), Color(1, 1, 1, 0.25), 1.0)
 
 ## What's in the paper where a note will go: what it's worth, and the shape of the picture. Not what it does.
 class Watermark extends Control:
@@ -280,10 +307,10 @@ class Watermark extends Control:
 		Look.text(self, Look.title, Vector2(70, 34), worth, [110, 110, 84, 66][PowerUps.info(of.id).rarity], Look.INK, 1)
 
 ## The rubber stamp on a note you were holding when you kept him to the end.
-static func stamp(ci: CanvasItem, note: Transform2D) -> void:
+static func stamp(ci: CanvasItem, note: Transform2D, id: String) -> void:
 	var words: String = Story.UI.kept_with
 	var w := Look.wide(Look.number, words, 21) + 22.0
-	ci.draw_set_transform_matrix(note * Transform2D(-0.16, Vector2(-86, 66)))
+	ci.draw_set_transform_matrix(note * Transform2D([-0.21, 0.07, -0.09, -0.30][id.hash() % 4], [Vector2(-84, 62), Vector2(-70, -78), Vector2(-88, 70), Vector2(-78, 48)][id.hash() % 4]))
 	ci.draw_rect(Rect2(-w * 0.5, -19, w, 38), Color(Look.PAPER_LIGHT, 0.75))
 	ci.draw_rect(Rect2(-w * 0.5, -19, w, 38), Look.OXBLOOD, false, 3.0)
 	Look.text(ci, Look.number, Vector2(0, 7), words, 21, Look.OXBLOOD, 1)
@@ -322,8 +349,8 @@ class Loupe extends Control:
 			var big := lerpf(_last.size.x / 380.0, 1.32, k)
 			draw_set_transform(at, _last.lean * (1.0 - k), Vector2.ONE * big)
 			NoteCard.face(self, Vector2(380, 214), _last.plate(), 0, _last.second(), 0.0, true)
-			if Records.kept_with.has(_last.id): SpecimenBook.stamp(self, Transform2D(0.0, Vector2.ONE * big, 0.0, at))
+			if Records.kept_with.has(_last.id): SpecimenBook.stamp(self, Transform2D(0.0, Vector2.ONE * big, 0.0, at), _last.id)
 		else:
-			draw_set_transform(at, _last.lean * (1.0 - k), Vector2.ONE * lerpf(1.0, 1.75, k))
-			GiftCard.face(self, Rect2(-124, -66, 248, 132), _last.id, 0, 1.0)
+			draw_set_transform(at, _last.lean * (1.0 - k), Vector2.ONE * lerpf(0.9, 1.6, k))
+			GiftCard.face(self, Rect2(-136, -74, 272, 148), _last.id, 0, 1.0)
 		draw_set_transform(Vector2.ZERO)

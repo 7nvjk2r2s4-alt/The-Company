@@ -36,6 +36,9 @@ const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4,
 const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7}
 ## Sounds with a chord of their own. The band stops for them, or the two would fight.
 const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "filled": 3.0, "final_slam": 1.3}
+## And things worth hearing over it: the band drops back while they happen. Mostly him.
+const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 0.7, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
+	"gift": 1.1, "hour": 0.7, "whip_round": 2.4, "packet_gone": 1.4, "shatter": 0.5, "envelope_pin": 0.5}
 ## The drum roll, when it's five men against five.
 const ROLL := -9.0
 ## The waltz one beat at a time, for the gate to play. Semitones above C; 100 more means the note
@@ -177,7 +180,7 @@ func _wanted() -> Dictionary:
 	var joins := {"press": 0.5, "winds": 1.2, "full": 1.9}
 	for part in joins: out[part] = clampf((band - joins[part]) * 5.0, 0.0, 1.0) * (1.0 - 0.6 * tension)
 	if desk != "": out[desk] = 1.0 - tension
-	for part in out: out[part] *= 1.0 - 0.35 * lean            # the band watches too
+	for part in out: out[part] *= 0.84 * (1.0 - 0.35 * lean)            # the band watches too
 	out["whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")] = whistle
 	return out
 
@@ -216,8 +219,8 @@ func _put(sound: String, volume: float, pitch: float) -> void:
 	p.volume_db = volume
 	p.pitch_scale = pitch
 	p.play()
-	if sound == "slam" or sound == "final_windup": _duck = 0.9
-	elif STOPS.has(sound) and volume > -9.0: hush(STOPS[sound])
+	_duck = maxf(_duck, OVER.get(sound, 0.0))
+	if STOPS.has(sound) and volume > -9.0: hush(STOPS[sound])
 
 ## A coin leaving them. The pitch climbs while a chain lasts.
 func coin(chain: int) -> void:

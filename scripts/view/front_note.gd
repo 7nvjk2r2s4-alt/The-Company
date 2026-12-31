@@ -311,6 +311,7 @@ func _toggle_full() -> void:
 func _save_settings() -> void:
 	if Records.path == "": return
 	var file := ConfigFile.new()
+	file.load("user://settings.cfg")
 	file.set_value("sound", "music", game.sound.volume_music)
 	file.set_value("sound", "effects", game.sound.volume_effects)
 	file.set_value("screen", "full", _is_full())
