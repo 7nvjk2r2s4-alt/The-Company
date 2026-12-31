@@ -1,53 +1,68 @@
 # The Company
 
-You are the AI that runs the Company's containment simulation. Buy money traps, press play, and watch whether the Courier can still afford the way out.
+A roguelite the wrong way round. You run the building. A courier walks in with a parcel and some coins, and you decide what the building charges for.
 
-One run is one lifetime. The Courier starts at 22, and every attempt costs them three years. Hold them until 70 and you win. If they pay their way through all five floors first, they get out.
+Buy traps, set them out, then make a call:
 
-- **Coins are their health.** Every trap costs them money, and whatever you take becomes yours to spend.
-- **The gate remembers.** Coins they put in the gate stay there for the next attempt, so you are slowing them down, not stopping them for good.
-- **Floors change.** When a gate is full they climb to the next floor. Your traps sell back at full price and you start again somewhere new.
-- **Both sides grow.** After each capture you and the Courier each choose one of three power-ups. They stack and last for the whole run. Legendary ones are 1.5% of cards.
-- **They choose a door at each fork** and usually take the one that looks cheaper. The number on each floor is the chance they walk through that room.
+- **Hold.** You're betting he won't reach the gate. Get it right and the Company pays you.
+- **Bait.** You pay the postage to pin a letter from home to the gate. He'll do anything to reach it. If he gets there and comes up a few coins short, it costs him years.
+
+Then you watch. There's nothing to press while he's walking.
+
+**One run is one life.** He starts at 22. Keep him until he's 70 and you win. If he pays his way through all five floors first, he gets out.
+
+- **His coins are his health.** What you take off him is yours to spend.
+- **The gate keeps what he puts in it,** so every try leaves him closer.
+- **Everyone gets something.** After each attempt he takes one of the things people gave him, and you take one note off the press. Notes are worth 1, 5, 20 or 100. The 100s are the ones you'll tell people about.
+- **A note can go through the press again.** It comes out better or it comes out ruined.
+- **Letters he gets are kept,** from one run to the next.
 
 ## Play it
 
-1. Open Godot 4.4 or newer (built and tested on 4.8).
+1. Open Godot 4.8 (it's built and tested on that version).
 2. In the Project Manager, click **Import** and choose this folder's `project.godot`.
 3. Press **F5** (**Cmd+B** on a Mac).
 
 | Control | What it does |
 | --- | --- |
-| Drag a shop line into a room, or click it and then the room | Buy a trap |
+| Drag a line of the price list into a room, or click it and then the room | Buy a trap |
 | Drag a trap to another room | Move it for free |
-| Right-click a trap | Sell it |
-| Click a door | Lock it, if you have the Out of Order power-up |
-| Hover a power-up | Read what it does |
-| Space | Press play, then pause |
+| Right-click a trap | Sell it for what you'd pay now |
+| Click a door | Lock it, if you have Out of Order |
+| Hover anything you or he owns | Read what it does |
+| Click while the press is running | Hurry it up |
+| Space | Pause while he's walking, carry on from the report |
 | 1, 2, 4 | Speed |
 | M | Sound on or off |
-| N | New run |
+| Esc | Pause menu |
+
+A run is saved when you leave it from the shop, and the title page offers to carry on with it.
 
 ## Change it
 
-Ages, floors, gates, prices and trap text are in `scripts/sim/defs.gd`. Every power-up, its text and the rarity odds are in `scripts/sim/power_ups.gd`.
+Ages, floors, gates and prices are in `scripts/sim/defs.gd`. Every power-up, its words and the odds are in `scripts/sim/power_ups.gd`. Everything anybody says or writes is in `scripts/sim/story.gd`.
 
 | Folder | What's inside |
 | --- | --- |
-| `scripts/sim` | The rules. Nothing here draws or makes sound. `floor_sim.gd` plays one attempt, `run_state.gd` holds everything that lasts between attempts, and `subject_brain.gd` decides what the Courier does (it can later be swapped for a player). |
-| `scripts/view` | Everything you see and hear. `overhead_view.gd` draws the floors, `panels.gd` the shop and reports, and `draft.gd` the power-up screen. |
-| `tests` | Rule and control checks, a bot that plays whole runs, and a script that takes screenshots. |
-| `tools` | The Python script that made the sounds. |
+| `scripts/sim` | The rules and the words. Nothing here draws or makes sound. `floor_sim.gd` plays one attempt, `run_state.gd` holds what lasts between attempts, `subject_brain.gd` decides what he does, and `records.gd` remembers things between runs. |
+| `scripts/view` | Everything you see and hear. `main.gd` ties it together, `overhead_view.gd` is the building and the camera, `panels.gd` the shop and the report, `press.gd` the power-up screen, `front_note.gd` the title, menus and endings, and `letter_view.gd` his post. The rules of the look are at the top of `look.gd`. |
+| `shaders` | How things are printed: pale for the building, dark for traps, solid paint for him. |
+| `art` | Models exported from Blender by `tools/blender`. |
+| `tests` | Checks for the rules and the controls, a bot that plays whole runs, and a script that takes screenshots. |
+| `tools` | Python scripts that make the music, the sounds and the models. |
 
 ```
 godot --headless --path . --fixed-fps 60 -s tests/run_tests.gd
 godot --headless --path . -s tests/balance.gd -- 4 1
 ```
 
-The tests come in three parts that can run at the same time: add `-- rules`, `-- powers` or `-- controls`.
+The checks come in three parts that can run at the same time: add `-- rules`, `-- powers` or `-- controls`.
 
-## Not in this version
+To rebuild a model and see a picture of it, using Python with `bpy` installed:
 
-Hold or Bait bets, other subjects, and playing as the subject. The first version's side view is in the history at commit `aea78f3`.
+```
+python tools/blender/lyle.py art/lyle.glb lyle.png
+python tools/blender/traps.py art/traps.glb traps.png
+```
 
-Fonts: Barlow Semi Condensed and B612 Mono, both under the SIL Open Font License (see `fonts`).
+Typefaces, music and everything else are credited in `CREDITS.md`.
