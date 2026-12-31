@@ -489,7 +489,13 @@ func controls() -> void:
 		for i in 3:
 			await press(Vector2(900, 400))
 			for k in 40: await process_frame
+	check(g.phase == g.Phase.LANDING and g.landing.visible, "at the top of the stairs there's a sign with two arms")
+	for k in 80: await process_frame
+	var other: int = g.run.next_depts()[1]
+	await press(middle(g.landing._arms[1]))
+	for k in 120: await process_frame
 	check(g.phase == g.Phase.BUILD and g.view.floor_no == 1 and g.view.plan == g.run.plan, "the next floor opens")
+	check(g.run.dept == other and g.view.dept == other and not g.landing.visible, "and it's the department you pointed him to")
 
 	# Both endings.
 	for ending in ["old", "out"]:
