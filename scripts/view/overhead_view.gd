@@ -9,6 +9,7 @@ const TOOL_SCALE := 1.3
 const SLOTS: Array[Vector3] = [Vector3(2, 0, -2), Vector3(-2, 0, 2), Vector3(2, 0, 2)]      # corners, clear of the paths
 const PX := 52.0                  # sim units in a metre
 const TILT := deg_to_rad(40.0)
+const LOW_CAM := Vector3(-0.60, 0.34, 0.72)      # which way the camera is when it comes down to his height
 const POST := 4.5                 # the signpost at the top of the stairs
 const FACE_CAM := -PI / 4.0       # turns a prop to face the camera
 
@@ -250,7 +251,7 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 	root.scale = Vector3.ONE * TOOL_SCALE
 	add_child(root)
 	var p := TrapProps.build(root, tool.kind)
-	p.merge({"root": root, "home": home, "pulse": 0.0, "slam_t": 9.0, "drop": 0.0})
+	p.merge({"root": root, "home": home, "pulse": 0.0, "slam_t": 9.0, "drop": 0.0, "aside": 0.0})
 	if yours.has("everything") and tool.kind != "subscription":      # it's one now, whatever it looks like
 		p.gilt = Kit.ring(self, 0.95, 0.05, home + Vector3(0, 0.03, 0), Kit.flat(Look.GOLD))
 		p.drain = Kit.box(self, Vector3.ONE, Vector3.ZERO, Kit.flat(Look.GOLD))
@@ -654,6 +655,18 @@ func _over_his_shoulder() -> Vector3: return building.gate_at() + Vector3(-1.75,
 ## The top of a trap, where its arm folds out from.
 func _shelf(p: Dictionary) -> Vector3: return (p.home as Vector3) + Vector3(0, 1.7 * TOOL_SCALE, 0)
 
+## He's stopped for something that isn't us: Bea, a nap, a scratch card. The camera goes in to see.
+func _close_up() -> bool: return sim != null and not sim.over and (sim.still_t > 0.0 or sim.scratching())
+
+## Is this trap standing between him and the camera while it's in close? Then it makes room, unless it's busy hitting him.
+func _spoils_it(tool: Dictionary, p: Dictionary) -> bool:
+	if not _close_up() or tool.state != "idle" or p.slam_t < 1.0: return false
+	var him := _courier.position + Vector3(0, 1.1, 0)
+	var sight := _toward_cam.lerp(LOW_CAM, 0.55).normalized()
+	var off: Vector3 = (p.head.global_position if p.has("head") else p.home + Vector3(0, 1.2, 0)) - him
+	var near := off.dot(sight)
+	return near > 0.3 and (off - sight * near).length() < 3.2
+
 func _live(tool: Dictionary) -> bool:
 	return sim != null and not sim.over and tool.off <= 0.0 and sim.reaches(tool) and sim.x > Defs.START_X
 
@@ -665,6 +678,8 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 	var bright: float = p.pulse * 0.8 + (0.12 if on else 0.0) - (0.3 if tool.off > 0.0 else 0.0)
 	for m in p.inks: m.set_shader_parameter("lift", bright)
 	p.root.scale = Vector3.ONE * TOOL_SCALE * (0.86 if tool.kind == "loan" else 1.0) * (1.0 + p.pulse * 0.08)
+	p.aside = move_toward(p.aside, 1.0 if _spoils_it(tool, p) else 0.0, dt * 4.0)
+	p.root.scale *= maxf(0.001, 1.0 - p.aside)
 	var chest := _courier.position + Vector3(0, 1.0, 0)
 	var here: bool = sim != null and (tool.room == sim.cell or tool.following)      # from anywhere else it uses the tongs
 	if p.has("drain"):
@@ -796,7 +811,7 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		if reach == "global" and sim.t < 2.4:      # you've earned a look at all of it
 			want = Vector3(-0.6, 0.6, 0.2)
 			dist = 38.0
-		if (sim.still_t > 0.0 or sim.scratching()) and not sim.over:
+		if _close_up():
 			want = here + Vector3(0, 1.1, 0)      # he's stopped for something that isn't us, so we go and look
 			dist = 10.5
 		if sim.at_gate():
@@ -820,7 +835,7 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 	_shot = view
 	# Everything is seen from above, except this: for his post we come down to his height.
 	_low = lerpf(_low, 1.0 if view == Shot.LETTER else 0.82 if view == Shot.LANDING else (0.55 if view == Shot.WATCH and sim and (sim.at_gate() or sim.still_t > 0.0) else 0.0), k)
-	cam.look_at_from_position(_at + _toward_cam.lerp(Vector3(-0.60, 0.34, 0.72), _low).normalized() * _dist, _at)
+	cam.look_at_from_position(_at + _toward_cam.lerp(LOW_CAM, _low).normalized() * _dist, _at)
 	var per_px := 2.0 * _dist * tan(deg_to_rad(cam.fov * 0.5)) / 720.0
 	cam.h_offset = -jolt.x * per_px
 	cam.v_offset = jolt.y * per_px

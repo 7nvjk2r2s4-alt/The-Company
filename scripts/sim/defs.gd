@@ -16,7 +16,7 @@ const START_MONEY := 460         # what you can spend before the first attempt
 ## dearer every trap you own makes the next one. `note` is the banknote the floor is printed on.
 const STAKES := [
 	{"note": 1, "toll": 75, "year": 1, "hope": 5, "wages": 20, "step": 8},
-	{"note": 5, "toll": 140, "year": 2, "hope": 6, "wages": 30, "step": 9},
+	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wages": 30, "step": 9},
 	{"note": 20, "toll": 185, "year": 2, "hope": 7, "wages": 40, "step": 11},
 	{"note": 50, "toll": 250, "year": 3, "hope": 8, "wages": 55, "step": 13},
 	{"note": 100, "toll": 370, "year": 4, "hope": 11, "wages": 80, "step": 15},
@@ -147,7 +147,7 @@ const BRANCH_RENT := 2           # what each trap costs you every attempt once y
 const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
 const WAITING := 10.0            # Your Call Is Important: seconds of waiting he's paid a year for
 const SHRINK := 15               # Shrinkflation: coins on the gate after every whip-round
-const GLOBAL_GRIP := 0.34         # and anywhere at all, with Going Global
+const GLOBAL_GRIP := 0.5         # and anywhere at all, with Going Global
 
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
 const TOOLS := {
