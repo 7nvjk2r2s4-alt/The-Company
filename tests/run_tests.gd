@@ -226,7 +226,7 @@ func calls() -> void:
 	check(run.money == Defs.START_MONEY, "a call costs nothing up front")
 	run.finish_attempt(sim)
 	check(run.result.right and run.streak == 1 and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
-	check(run.bet("bait").years > run.here().year and run.bet("hold").adds == run.here().wage, "the slips say what each call is worth")
+	check(run.bet("bait").years > run.here().year and run.bet("hold").adds == run.here().wage + 4, "the slips say what each call is worth")
 	var g := run.ghosts("bait")
 	var before := range(Ghosts.COUNT).map(func(i): return str(g.play(i)))
 	run.buy("bill", Vector2i(0, 0))
@@ -244,9 +244,10 @@ func calls() -> void:
 	run = RunState.new(3)
 	check(run.calls() == ["hold"] and not run.can_stuff(), "the very first time there's only Hold")
 	sim = begin(run, 1, "hold"); sim.coins = 2; sim.toll = 900; run.layout = [at("bill", 0, 0)]; sim = begin(run, 1, "hold"); sim.coins = 2; run.layout = []
+	sim.hours = 3
 	while sim.coins > 0 and not sim.over: sim._fee(1)
 	run.finish_attempt(sim)
-	check(run.result.right and run.packet == Defs.STAKES[0].wage and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold puts his wages in the packet")
+	check(run.result.right and run.packet == Defs.STAKES[0].wage + 3 and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold puts a year in the packet for every door he got through")
 	check(run.calls().size() == 2 and run.bet("bait").years_top == run.here().year + 1 + int((run.here().hope + run.packet - 1) * pow((run.toll() - 1.0) / run.toll(), Defs.HOPE_CURVE)), "then Bait is dealt, and it's worth more")
 	for id in range(3): run.pity = 2
 	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "sent home often enough, somebody gives him something good")
@@ -549,7 +550,7 @@ func controls() -> void:
 	key(KEY_ESCAPE); await process_frame
 	check(g.front.visible, "Escape opens the menu")
 	key(KEY_ESCAPE)
-	for i in 50: await process_frame
+	await until(func(): return not g.front.visible)
 	check(not g.front.visible and g.phase == g.Phase.BUILD, "and closes it")
 
 	# A capture: the report, both power-ups, then the next attempt.
@@ -574,8 +575,8 @@ func controls() -> void:
 	var left: Array = g.press._notes.filter(func(n): return n.spoiled <= 0.0)
 	var want: String = left[-1].id
 	await press(g.press.note_rect(left[-1].slot).get_center())
-	for i in 60: await process_frame
-	check(g.phase == g.Phase.BUILD and g.run.yours.get(want, 0) >= 1 and g.run.theirs.size() == 1, "your pick and his both last (%s, wanted %s, phase %d, his %s)" % [g.run.yours, want, g.phase, g.run.theirs])
+	await until(func(): return not g.press.visible)
+	check(g.phase == g.Phase.BUILD and g.run.yours.get(want, 0) >= 1 and g.run.theirs.size() == 1, "your pick and his both last")
 
 	# An empty floor on a Bait: he climbs, and we read his letter with him.
 	g.run.layout.clear()
@@ -588,9 +589,10 @@ func controls() -> void:
 	await press(middle(g.panels.next_btn))
 	if not post.is_empty():
 		check(g.phase == g.Phase.LETTER and g.letter.visible, "a Bait that fills the gate gives him his letter")
-		for i in 3:
+		for i in 200:
+			if g.phase != g.Phase.LETTER: break
 			await press(Vector2(900, 400))
-			for k in 40: await process_frame
+			for k in 20: await process_frame
 	check(g.phase == g.Phase.LANDING and g.landing.visible, "at the top of the stairs there's a sign with two arms")
 	# Leave him standing there, and he's still standing there when you come back.
 	Records.path = "user://test_sign.cfg"
@@ -601,10 +603,10 @@ func controls() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_sign_run.cfg"))
 	Records.path = ""
 	check(g.phase == g.Phase.LANDING and g.landing.visible, "and it's still up to you when you carry on")
-	for k in 140: await process_frame
+	await until(func(): return g.landing.ready_to_choose())
 	var other: int = g.run.next_depts()[1]
 	await press(middle(g.landing._arms[1]))
-	for k in 120: await process_frame
+	await until(func(): return g.phase == g.Phase.BUILD)
 	check(g.phase == g.Phase.BUILD and g.view.floor_no == 1 and g.view.plan == g.run.plan, "the next floor opens")
 	check(g.run.dept == other and g.view.dept == other and not g.landing.visible, "and it's the department you pointed him to")
 
@@ -624,19 +626,24 @@ func controls() -> void:
 		await until_report(g)
 		await press(middle(g.panels.next_btn))
 		check(g.phase == g.Phase.ENDING and g.front._free == (ending == "out"), "the run ends when he turns 70 or leaves the last floor (%s)" % ending)
-		for i in 900:
-			await process_frame
-			if g.front._items.size() > 0: break
+		await until(func(): return g.front._items.size() > 0)
 		await press(middle(g.front._items[0]))
 		for i in 50: await process_frame
 		check(g.phase == g.Phase.DRAFT and g.run.attempt == 1 and g.run.yours.is_empty(), "the next run starts clean, at the press")
 		await until_ready(g)
 		await press(g.press.note_rect(0).get_center())
-		for i in 60: await process_frame
+		await until(func(): return not g.press.visible)
 		check(g.phase == g.Phase.BUILD and g.run.yours.size() == 1 and g.run.theirs.is_empty(), "with one note for you and nothing for him")
 	g.practice.stop()
 	g.queue_free()
 	for i in 3: await process_frame
+
+## However fast this machine is, wait for the game's own clock.
+func until(done: Callable) -> void:
+	for i in 6000:
+		if done.call(): break
+		await process_frame
+	await process_frame
 
 func key(code: int) -> void:
 	var e := InputEventKey.new()
@@ -650,6 +657,7 @@ func until_report(g: Node) -> void:
 	for i in 9000:
 		await process_frame
 		if g.phase == g.Phase.REPORT: break
+	await until(func(): return g.panels.next_btn.visible)
 	for i in 50: await process_frame      # the report slides in
 
 ## Click through the show until the notes can be picked.

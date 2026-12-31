@@ -4,6 +4,7 @@ extends SceneTree
 ## care:  how many floors it compares before each attempt (1 is careless, 6 is thoughtful).
 ##        0 plays like somebody patient: it moves one trap at a time and watches where the ghosts fall.
 ## calls: mix, hold or bait (always the same call), or beat (Hold, Hold, Bait for ever, whatever is going on).
+## power-ups: names with commas between. Put a number first and it gets them before that attempt.
 ## In the output, h and b are the calls, capital when right. The number is the years it cost him,
 ## and | means he got through the gate.
 
@@ -34,7 +35,7 @@ func worth(run: RunState, sim: FloorSim) -> float:
 	var coin := 1.0 / (90.0 + run.money * 0.25)
 	var v := float(sim.years_now()) + sim.earned() * coin
 	var right := sim.end == ("broke" if sim.called == "hold" else "short")
-	if right and sim.called == "hold": v += run.wage() * PACKET_WORTH
+	if right and sim.called == "hold": v += sim.wage_now() * PACKET_WORTH
 	if not right: v -= run.packet * PACKET_WORTH
 	var chips := sim.earned() / Defs.WHIP_ROUND
 	var gate := float(sim.toll if sim.escaped else mini(sim.toll, sim.paid + chips) - sim.paid_before) / sim.toll
@@ -120,10 +121,16 @@ func _init() -> void:
 	for n in runs:
 		Records.held = 0
 		var run := RunState.new(rng.randi())
-		if args.size() > 4: for id in args[4].split(","): run.take(id)
+		var given: Array = Array(args[4].split(",")) if args.size() > 4 else []
+		var from := 1
+		if given.size() > 0 and given[0].is_valid_int(): from = int(given.pop_front())
+		if from == 1: for id in given: run.take(id)
 		if n == 0: print("CALLS %s, care %d, starts with %s" % [style, care, run.yours if run.yours.size() > 0 else "nothing"])
 		var line := ""
 		while not run.won() and not run.lost():
+			if from > 1 and run.attempt == from and not run.pending_draw:
+				for id in given: run.take(id)
+				from = 0
 			calls = ["hold", "bait"] if style == "mix" else ([style] if style != "beat" else ["bait" if (run.attempt % 3) == 0 else "hold"])
 			calls = calls.filter(func(c): return run.can_call(c))
 			if calls.is_empty(): calls = ["hold"]

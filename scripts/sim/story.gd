@@ -7,7 +7,7 @@ const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 const CALLS := {
-	"hold": {"name": "Hold", "line": "Stop him before the gate.", "detail": "+%d years in his packet."},
+	"hold": {"name": "Hold", "line": "Stop him before the gate.", "detail": "Up to +%d years in his packet."},
 	"bait": {"name": "Bait", "line": "Let him get there, just short.", "detail": "He loses up to %d years."},
 }
 
@@ -257,7 +257,8 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	match [sim.called, sim.end]:
 		["hold", "broke"]:
 			head = "Held"
-			line = "He went broke in room %d of %d, so his wages stay in the packet." % [sim.room + 1, Defs.ROOMS]
+			line = "He went broke in room %d of %d. " % [sim.room + 1, Defs.ROOMS]
+			line += "He hadn't earned anything yet." if r.hours == 0 else ("A year of wages stays in the packet." if r.hours == 1 else "%d years of wages stay in the packet." % r.hours)
 		["hold", "short"]:
 			head = "Held at the gate"
 			line = "You said he wouldn't get there. He did, and he put in %s." % coins(maxi(put, 0)) + back
@@ -274,7 +275,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
 			line = "He filled the gate and took his packet with him." if r.packet_was > 0 else "He filled the gate."
-	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" His wages stay in the packet." if r.right else back)
+	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" His wages stay in the packet." if r.right and r.hours > 0 else back)
 	if run.kept > 0 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of it on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
 	var kind := staff_line(run, sim)

@@ -98,8 +98,8 @@ func calls() -> Array: return ["hold"] if attempt == 1 and Records.runs == 0 els
 func can_call(call: String) -> bool: return calls().has(call)
 func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
 
-## Years a right Hold puts in the packet.
-func wage() -> int: return here().wage + yours.get("sunk", 0)
+## The most a right Hold can put in the packet: he's paid for every door he gets through.
+func wage() -> int: return here().wage + yours.get("sunk", 0) + (Defs.ROOMS - 1) * (2 if yours.has("queue") else 1)
 
 ## Put a year in the packet yourself. It costs more every time, all run.
 func stuff_cost() -> int: return roundi(Defs.STUFF_COST * pow(Defs.STUFF_RISE, stuffs) / 5.0) * 5
@@ -132,7 +132,7 @@ func staff_tonight() -> int: return _chips(coins()) - _skim(_chips(coins()))
 func _chips(taken: int) -> int: return taken / Defs.WHIP_ROUND
 func _skim(chips: int) -> int: return ceili(chips * 0.5) if yours.has("admin") else 0
 
-## What to print on each slip. `adds` is what a right Hold puts in the packet, `years` is what a call
+## What to print on each slip. `adds` is the most a right Hold can put in the packet, `years` is what a call
 ## costs him at the least, and `years_top` is the most a Bait could cost him with what he's carrying tonight.
 func bet(call: String) -> Dictionary:
 	var sim := practice(0, call)
@@ -165,7 +165,7 @@ func ghosts_from(sim: FloorSim) -> Ghosts:
 	var g := Ghosts.new()
 	g.now = sim.fork(0)
 	g.called = sim.called
-	g.dice = randi() >> 1
+	g.dice = hash([attempt, floor_no, _dice, "walk"])
 	return g
 
 var _dice := randi()
@@ -201,7 +201,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	streak = streak + 1 if right else 0
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
 		"bounty": 0, "earned": sim.earned(), "streak": streak, "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age(),
-		"packet_was": packet, "wages": 0, "gate_was": sim.paid, "staff": {}, "filled": false, "climbed": sim.escaped}
+		"packet_was": packet, "wages": 0, "hours": 0, "gate_was": sim.paid, "staff": {}, "filled": false, "climbed": sim.escaped}
 	money += sim.earned()
 	years += result.years
 	asked_again = sim.asked_again
@@ -214,7 +214,8 @@ func finish_attempt(sim: FloorSim) -> void:
 		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
 	kept = sim.coins / 2
 	if right and sim.called == "hold":
-		packet += wage()
+		result.hours = sim.wage_now()
+		packet += sim.wage_now()
 		packet_coins += here().wages
 		result.wages = here().wages
 	else:

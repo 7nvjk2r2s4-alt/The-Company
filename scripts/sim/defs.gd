@@ -13,14 +13,15 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 
 ## What each floor up is worth. `toll` is what its gate costs. `year` is what any failed attempt
 ## costs him there, and `hope` is how many more a Bait can add when he comes up just short.
-## `wage` is the years a right Hold puts in his packet and `wages` is the coins. `note` is the
+## A right Hold puts a year in his packet for every door he got through, `wage` more on top, and
+## `wages` in coins. `note` is the
 ## banknote the floor is printed on.
 const STAKES := [
-	{"note": 1, "toll": 65, "year": 1, "hope": 6, "wage": 3, "wages": 20},
-	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wage": 3, "wages": 30},
-	{"note": 20, "toll": 185, "year": 2, "hope": 6, "wage": 4, "wages": 40},
-	{"note": 50, "toll": 250, "year": 2, "hope": 6, "wage": 4, "wages": 55},
-	{"note": 100, "toll": 340, "year": 3, "hope": 8, "wage": 5, "wages": 80},
+	{"note": 1, "toll": 65, "year": 1, "hope": 6, "wage": 0, "wages": 20},
+	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wage": 0, "wages": 30},
+	{"note": 20, "toll": 185, "year": 2, "hope": 6, "wage": 1, "wages": 40},
+	{"note": 50, "toll": 250, "year": 2, "hope": 6, "wage": 1, "wages": 55},
+	{"note": 100, "toll": 340, "year": 3, "hope": 8, "wage": 2, "wages": 80},
 ]
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.

@@ -22,6 +22,7 @@ var next_cell := -1              # the door they have picked, or -1 at an undeci
 var path: Array[int] = [0]
 var look_t := 0.0
 var room_time := 0.0
+var hours := 0                   # doors he's got through this time. On a Hold he's paid for each one
 var coins := 0
 var start_coins := 0
 var debt := 0.0
@@ -88,6 +89,7 @@ var _goodwill := false
 var _queued := false
 var _moment_done := false
 var _pocket := 0.0
+var _own_luck := -1              # set on a fork
 var _hole := 0                   # coins he has still to lose through the hole in it
 var _pace := 1.0                 # his walking speed for his age, and for what he's eaten
 var _letter_seen := false
@@ -189,9 +191,13 @@ func years_at(in_gate: int) -> int:
 	if toll - in_gate <= 5: n += 3 * has("rounding")
 	return n
 
+## Years a Hold puts in his packet if he goes broke right now.
+func wage_now() -> int: return Defs.STAKES[floor_no].wage + hours + has("sunk")
+
 func years_top() -> int: return Defs.STAKES[floor_no].year if called == "hold" else years_at(toll - 1)
 
 ## The same moment with other dice, for asking what happens next. Nothing it does reaches this one.
+## Each number has his own luck in each room, so he only ends up somewhere new if something happened.
 func fork(dice: int) -> FloorSim:
 	var twin := FloorSim.new()
 	for field in _fields():
@@ -204,9 +210,16 @@ func fork(dice: int) -> FloorSim:
 	for tool in live: twin.live.append(twin.tools[tool.id])
 	twin.brain = brain.copy(dice)
 	twin.luck = RandomNumberGenerator.new()
-	twin.luck.seed = hash(dice)
-	for r in range(room + 1, twin.sticks.size()): twin.sticks[r] = twin.luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1])
+	twin._own_luck = dice
+	for r in range(room + 1, twin.sticks.size()):
+		twin.luck.seed = hash([dice, r, "door"])
+		twin.sticks[r] = twin.luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1])
+	twin._new_luck()
 	return twin
+
+func _new_luck() -> void:
+	luck.seed = hash([_own_luck, hours])
+	brain.rng.seed = hash([_own_luck, hours, "mind"])
 
 static var _names: Array = []
 func _fields() -> Array:
@@ -390,6 +403,8 @@ func _move_room() -> void:
 	if r > room:
 		room = r
 		room_time = 0.0
+		hours += 1
+		if _own_luck >= 0: _new_luck()
 		cell = next_cell
 		path.append(cell)
 		_hits.clear()
@@ -397,6 +412,7 @@ func _move_room() -> void:
 		_plan_next()
 		debt *= 1.0 + 0.25 * has("compound")
 		_emit("room", {"room": r, "cell": cell})
+		if called == "hold": _emit("hour", {"n": wage_now()})
 		if rule == "badge":
 			_emit("badge", {"n": Defs.BADGE_FEE})
 			_fee(Defs.BADGE_FEE)
@@ -411,6 +427,7 @@ func _move_room() -> void:
 ## The door to the last room opens onto the first. Everything he hasn't met is still there, and so is everything he has.
 func _back_of_the_queue() -> void:
 	_queued = true
+	hours += 1
 	room = 0
 	room_time = 0.0
 	cell = 0
@@ -429,6 +446,7 @@ func _back_of_the_queue() -> void:
 	_enter()
 	_plan_next()
 	_emit("queue")
+	if called == "hold": _emit("hour", {"n": wage_now()})
 
 func _plan_next() -> void:
 	look_t = 0.0
