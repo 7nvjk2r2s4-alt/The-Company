@@ -13,14 +13,16 @@ const STUFF := ["desk", "shelf", "rack", "stand", "bust"]
 var plan: FloorPlan
 var floor_no := 0                 # how high up: its color, and the storeys underneath
 var dept := 0                     # who works here: the furniture and the tiles
-var doors := {}                   # Vector2i(from, to) -> its hinge
-var floors: Array[ShaderMaterial] = []
-var bars: Array[MeshInstance3D] = []
+var doors := {}                   # Vector2i(from, to) -> where its hinge is
+var bars: MeshInstance3D          # they go down together
 var beat := 0.0                   # 1 when a coin has just gone in
 var slots: Array[Vector3] = []    # where each coin sits in the gate
 
 var _print: ShaderMaterial        # walls and furniture
 var _dark: ShaderMaterial         # skirting, frames, things that need to read a little stronger
+var _tiles := ShaderMaterial.new()
+var _leaves: Array[MultiMeshInstance3D] = []      # every door in the building, frame and panels
+var _which := {}                  # door -> which one it is in there
 var _set := Node3D.new()          # everything that never moves; joined into a few meshes at the end
 var _slots_empty: MultiMeshInstance3D
 var _slots_full: MultiMeshInstance3D
@@ -37,6 +39,7 @@ func _ready() -> void:
 	_rooms()
 	_furnish()
 	_gate()
+	_hang_doors()
 	Kit.merge(_set)
 
 func center(cell: int) -> Vector3:
@@ -87,20 +90,19 @@ func _flat(w: float, h: float, d: float, wide_x: bool) -> Vector3: return Vector
 # --- Rooms --------------------------------------------------------------------
 
 func _rooms() -> void:
+	_tiles.shader = preload("res://shaders/floor.gdshader")
+	_tiles.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink, 0.62))
+	_tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
+	_tiles.set_shader_parameter("pattern", dept)
+	Kit.box(self, Vector3(EDGE * 2.0, 0.3, EDGE * 2.0), Vector3(0, -0.15, 0), _tiles)
 	for cell in plan.exits.size():
 		var c := center(cell)
-		var tiles := ShaderMaterial.new()
-		tiles.shader = preload("res://shaders/floor.gdshader")
-		tiles.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink, 0.62))
-		tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
-		tiles.set_shader_parameter("pattern", dept)
-		Kit.box(self, Vector3(SIZE, 0.3, SIZE), c + Vector3(0, -0.15, 0), tiles)
-		floors.append(tiles)
 		for to in plan.exits[cell]:
 			var along := (center(to) - c).normalized()
 			var mid := c + along * SIZE * 0.5
 			_wall_with_door(mid, along, 0.7)
-			doors[Vector2i(cell, to)] = _door(mid, along)
+			var hinge := mid - Vector3(absf(along.z), 0, absf(along.x)) * GAP * 0.5
+			doors[Vector2i(cell, to)] = Transform3D(Basis(Vector3.UP, 0.0 if along.z > 0.5 else -PI / 2), hinge)
 	for i in 3:
 		var o := (i - 1) * SIZE
 		_back_wall(Vector3(o, 0, -EDGE), true)
@@ -138,21 +140,25 @@ func _wall_with_door(mid: Vector3, along: Vector3, h: float) -> void:
 		Kit.box(_set, size + Vector3(0.08, 0.08, 0.08), c + Vector3(0, h, 0), _dark)
 		Kit.box(_set, Vector3(0.22, DOOR_H + 0.12, 0.22), mid + side * s * (GAP * 0.5 + 0.1) + Vector3(0, DOOR_H * 0.5 + 0.06, 0), _dark)
 
-func _door(mid: Vector3, along: Vector3) -> Node3D:
-	var hinge := Node3D.new()
-	hinge.position = mid - Vector3(absf(along.z), 0, absf(along.x)) * GAP * 0.5
-	hinge.rotation.y = 0.0 if along.z > 0.5 else -PI / 2
-	add_child(hinge)
-	var swing := Node3D.new()
-	hinge.add_child(swing)
-	Kit.box(swing, Vector3(GAP, DOOR_H, 0.09), Vector3(GAP * 0.5, DOOR_H * 0.5, 0), _dark)
-	for y in [0.36, 0.95]: Kit.box(swing, Vector3(GAP * 0.72, 0.42, 0.13), Vector3(GAP * 0.5, y, 0), _print)
-	Kit.ball(swing, 0.07, Vector3(GAP * 0.88, 0.66, 0.09), _dark)
-	Kit.ball(swing, 0.07, Vector3(GAP * 0.88, 0.66, -0.09), _dark)
-	return swing
+func _hang_doors() -> void:
+	var one := Node3D.new()
+	Kit.box(one, Vector3(GAP, DOOR_H, 0.09), Vector3(GAP * 0.5, DOOR_H * 0.5, 0), _dark)
+	for y in [0.36, 0.95]: Kit.box(one, Vector3(GAP * 0.72, 0.42, 0.13), Vector3(GAP * 0.5, y, 0), _print)
+	for z in [0.09, -0.09]: Kit.ball(one, 0.07, Vector3(GAP * 0.88, 0.66, z), _dark)
+	Kit.merge(one)
+	for d in doors: _which[d] = _which.size()
+	for n in one.get_children(): if n is MeshInstance3D and not n.is_queued_for_deletion(): _leaves.append(Kit.crowd(self, n.mesh, doors.values(), n.material_override))
+	one.free()
 
 func open_door(d: Vector2i, open: float) -> void:
-	if doors.has(d): doors[d].rotation.y = -1.9 * open
+	if doors.has(d): for n in _leaves: n.multimesh.set_instance_transform(_which[d], doors[d] * Transform3D(Basis(Vector3.UP, -1.9 * open), Vector3.ZERO))
+
+## How brightly each room is printed: the one he's in is cleaner paper.
+func light(rooms: Array[float]) -> void:
+	var by_place := PackedFloat32Array()
+	by_place.resize(9)
+	for cell in rooms.size(): by_place[plan.grid[cell].y * 3 + plan.grid[cell].x] = rooms[cell]
+	_tiles.set_shader_parameter("lit", by_place)
 
 ## Boards over every door that is locked for good.
 func board_up() -> void:
@@ -165,6 +171,7 @@ func board_up() -> void:
 		_boards[d] = n
 		var plank := Kit.print_heavy()
 		for s in [-1.0, 1.0]: Kit.box(n, Vector3(GAP * 1.3, 0.2, 0.34), Vector3.ZERO, plank).rotation.z = s * 0.55
+		Kit.join(n)
 
 # --- The gate ------------------------------------------------------------------
 
@@ -173,22 +180,28 @@ func gate_at() -> Vector3: return Vector3(EDGE, 0, SIZE)
 func _gate() -> void:
 	var at := gate_at()
 	var heavy := Kit.print_heavy()
+	var front := Node3D.new()
+	add_child(front)
 	var part := (SIZE - GAP) * 0.5
 	for s in [-1.0, 1.0]:
 		Kit.box(_set, Vector3(0.2, 2.5, part), at + Vector3(0, 1.25, s * (GAP + part) * 0.5), _print)
 		var foot := at + Vector3(-0.25, 0, s * (GAP * 0.5 + 0.32))
-		Kit.box(self, Vector3(0.7, 0.22, 0.7), foot + Vector3(0, 0.11, 0), heavy)
-		Kit.cyl(self, 0.24, 1.75, foot + Vector3(0, 1.09, 0), heavy, 0.2)
-		Kit.box(self, Vector3(0.6, 0.16, 0.6), foot + Vector3(0, 2.03, 0), heavy)
-	Kit.box(self, Vector3(0.7, 0.24, 3.9), at + Vector3(-0.2, 2.23, 0), heavy)
-	Kit.box(self, Vector3(0.3, 1.3, 3.7), at + Vector3(-0.1, 3.0, 0), Kit.print_heavy(Look.PAPER_DARK))
-	Kit.box(self, Vector3(0.7, 0.14, 4.0), at + Vector3(-0.2, 3.72, 0), heavy)
+		Kit.box(front, Vector3(0.7, 0.22, 0.7), foot + Vector3(0, 0.11, 0), heavy)
+		Kit.cyl(front, 0.24, 1.75, foot + Vector3(0, 1.09, 0), heavy, 0.2)
+		Kit.box(front, Vector3(0.6, 0.16, 0.6), foot + Vector3(0, 2.03, 0), heavy)
+	Kit.box(front, Vector3(0.7, 0.24, 3.9), at + Vector3(-0.2, 2.23, 0), heavy)
+	Kit.box(front, Vector3(0.3, 1.3, 3.7), at + Vector3(-0.1, 3.0, 0), Kit.print_heavy(Look.PAPER_DARK))
+	Kit.box(front, Vector3(0.7, 0.14, 4.0), at + Vector3(-0.2, 3.72, 0), heavy)
 	var gable := PrismMesh.new()
 	gable.size = Vector3(4.0, 0.8, 0.6)
-	var g := Kit.add(self, gable, at + Vector3(-0.2, 4.18, 0), heavy, Kit.BOX)
+	var g := Kit.add(front, gable, at + Vector3(-0.2, 4.18, 0), heavy, Kit.BOX)
 	g.rotation.y = PI / 2
-	for i in 6:
-		bars.append(Kit.cyl(self, 0.05, 2.0, at + Vector3(0, 1.0, -0.6 + i * 0.24), heavy))
+	Kit.join(front)
+	var row := Node3D.new()
+	add_child(row)
+	for i in 6: Kit.cyl(row, 0.05, 2.0, at + Vector3(0, 0, -0.6 + i * 0.24), heavy)
+	bars = Kit.join(row)
+	bars.position.y = 1.0
 	for i in 10: Kit.box(_set, Vector3(0.45, 0.25 * (i + 1), 2.2), at + Vector3(0.6 + i * 0.45, 0.125 * (i + 1) - 0.1, 0), _print)
 
 ## A slot for every coin the gate wants. The coins you can see in it are the coins they paid.

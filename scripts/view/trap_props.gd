@@ -5,72 +5,68 @@ extends RefCounted
 
 const MODEL := preload("res://art/traps.glb")
 
-static var _meshes := {}          # part name -> {mesh, at}
+static var _parts := {}           # part name -> {mesh, at}
+static var _sewn := {}            # which parts -> one mesh
 
-## Adds every part of one thing under `root`. Returns the parts by the last word of their names.
-static func assemble(root: Node3D, thing: String, inks: Dictionary) -> Dictionary:
-	if _meshes.is_empty():
-		var model: Node = MODEL.instantiate()
-		for n: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false): _meshes[String(n.name)] = {"mesh": n.mesh, "at": n.position}
-		model.free()
-	var out := {}
-	for n: String in _meshes:
+## What each kind of part is made of, by the second word of its name: weight, deep, lift, coat, line.
+const MADE_OF := {"paper": [1.05, 0.0, 0.0, 0, 1.0], "dark": [1.7, 1.0, 0.0, 0, 1.0], "plain": [1.05, 0.0, 0.9, 1, 1.0], "ink": [1.05, 0.0, 0.0, 2, 0.0], "gift": [1.0, 0.0, 0.0, 0, 1.0]}
+
+static func _load() -> void:
+	if not _parts.is_empty(): return
+	var model: Node = MODEL.instantiate()
+	for n: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false): _parts[String(n.name)] = {"mesh": n.mesh, "at": n.position}
+	model.free()
+
+## One mesh out of every part of a thing whose name ends in one of `only` (or in none of `but`), around `middle`.
+static func sewn(thing: String, only: Array = [], but: Array = [], middle := Vector3.ZERO) -> ArrayMesh:
+	var key := [thing, only, but]
+	if _sewn.has(key): return _sewn[key]
+	_load()
+	var pieces := []
+	for n: String in _parts:
 		var words := n.split("_")
-		if words[0] != thing: continue
-		var m := MeshInstance3D.new()
-		m.mesh = _meshes[n].mesh
-		m.position = _meshes[n].at
-		m.material_override = inks[words[1]]
-		if words[1] != "ink": m.material_overlay = Kit.outline(Kit.ROUND, inks[words[1]].get_meta("line"), 1.4)
-		root.add_child(m)
-		out[words[2]] = m
-	return out
+		if words[0] != thing or words[2] in but or not (only.is_empty() or words[2] in only): continue
+		var made: Array = MADE_OF[words[1]]
+		pieces.append({"mesh": _parts[n].mesh, "at": Transform3D(Basis.IDENTITY, _parts[n].at - middle), "weight": made[0], "deep": made[1], "lift": made[2], "coat": made[3], "line": made[4]})
+	_sewn[key] = Kit.sew(pieces)
+	return _sewn[key]
 
-static func _plain() -> ShaderMaterial:
-	var m := Kit.print_heavy(Color("fffaf0"), Look.INK, Color("5a4ad0"))
-	m.set_shader_parameter("lift", 0.9)
-	return m
-
-static func _inks() -> Dictionary:
-	return {"paper": Kit.print_heavy(Look.PAPER_LIGHT, Look.INK, Color("7a5cff")), "dark": Kit.print_dark(Color("3a2a9a")),
-		"plain": _plain(), "ink": Kit.flat(Look.INK), "gift": Kit.paint(Color("d98a2b"))}
+static func ink() -> ShaderMaterial: return Kit.sewn_ink(PackedColorArray([Look.PAPER_LIGHT, Color("fffaf0"), Look.INK]))
 
 ## Builds one trap under `root` and returns the parts that move, plus the inks that light up when it bites.
 static func build(root: Node3D, kind: String) -> Dictionary:
-	var inks := _inks()
-	var p := {"inks": [inks.paper, inks.dark]}
+	var m := ink()
+	var p := {"inks": [m]}
 	match kind:
 		"subscription":
 			root.rotation.y = OverheadView.FACE_CAM
-			p.needle = assemble(root, kind, inks).needle
+			Kit.stand(root, sewn(kind, [], ["needle"]), Vector3.ZERO, m, 1.4)
+			_load()
+			p.needle = Kit.add(root, _parts.subscription_ink_needle.mesh, _parts.subscription_ink_needle.at, Kit.flat(Look.INK))
 		"loan":
 			root.rotation.y = OverheadView.FACE_CAM
-			assemble(root, kind, inks)
+			Kit.stand(root, sewn(kind), Vector3.ZERO, m, 1.4)
 			Kit.words(root, "0%", 0.64, Vector3(0, 1.45, 0.05), Look.INK, Look.number)
 			Kit.words(root, "for now", 0.2, Vector3(0, 1.03, 0.05), Look.INK, Look.hand)
 		"paperwork":
 			root.rotation.y = OverheadView.FACE_CAM
-			assemble(root, kind, inks)
+			Kit.stand(root, sewn(kind), Vector3.ZERO, m, 1.4)
 		"bill":
 			p.head = Node3D.new()
 			root.add_child(p.head)
 			p.head.position.y = 2.1
 			p.head.rotation.y = OverheadView.FACE_CAM
-			assemble(p.head, kind, inks)
+			Kit.stand(p.head, sewn(kind), Vector3.ZERO, m, 1.4)
 			Kit.words(p.head, "PAST DUE", 0.21, Vector3(0, 0.20, 0.66), Look.INK, Look.number)
 		"collector":
 			p.head = Node3D.new()
 			root.add_child(p.head)
-			assemble(p.head, kind, inks)
+			Kit.stand(p.head, sewn(kind, ["coat", "buttons", "collar"]), Vector3.ZERO, m, 1.4)
 			# the face turns on its own, on top of the coat
-			p.face = Node3D.new()
-			p.head.add_child(p.face)
-			p.face.position = Vector3(0, 1.44, 0)
-			for m in p.head.get_children(): if m is MeshInstance3D and m.position.y > 1.3: m.reparent(p.face)
+			p.face = Kit.stand(p.head, sewn(kind, [], ["coat", "buttons", "collar"], Vector3(0, 1.44, 0)), Vector3(0, 1.44, 0), m, 1.4)
 	return p
 
-## A reader by a door that charges him, on the floor with badge readers.
-static func badge_reader(root: Node3D) -> void: assemble(root, "badge", _inks())
-
 ## A present with nobody's name on it.
-static func gift(root: Node3D) -> void: assemble(root, "gift", _inks())
+static func gift(root: Node3D) -> void:
+	Kit.stand(root, sewn("gift", ["ribbon"]), Vector3.ZERO, ink(), 1.4)
+	Kit.stand(root, sewn("gift", ["box"]), Vector3.ZERO, Kit.sewn_ink(PackedColorArray([Color("d98a2b")]), true), 1.4)

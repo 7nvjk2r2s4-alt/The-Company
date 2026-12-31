@@ -150,6 +150,7 @@ func _make_letter() -> void:
 	for s in [-1.0, 1.0]: Kit.box(_letter, Vector3(0.62, 0.015, 0.05), Vector3(0.27 * s, 0.1, 0.004), Kit.paint(Color("c9b48a"))).rotation.z = 0.62 * s
 	Kit.box(_letter, Vector3(0.15, 0.18, 0.05), Vector3(0.42, 0.16, 0.006), Kit.paint(Color("6fae8d")))
 	Kit.ball(_letter, 0.06, Vector3(0, 0.36, 0.05), Kit.paint(Look.GOLD))
+	Kit.join(_letter)
 
 func clear_marks() -> void:
 	for m in _marks: m.queue_free()
@@ -249,9 +250,9 @@ func _paper_fall(room: int) -> CPUParticles3D:
 	fall.particle_flag_rotate_y = true
 	fall.emitting = false
 	add_child(fall)
-	for i in 16:
-		var n := Kit.add(fall, sheet, Vector3(_rng.randf_range(-2.6, 2.6), -2.56 + i * 0.002, _rng.randf_range(-2.6, 2.6)), m)
-		n.rotation = Vector3(-PI / 2, _rng.randf() * 6.0, 0)
+	var lying := []
+	for i in 16: lying.append(Transform3D(Basis.from_euler(Vector3(-PI / 2, _rng.randf() * 6.0, 0)), Vector3(_rng.randf_range(-2.6, 2.6), -2.56 + i * 0.002, _rng.randf_range(-2.6, 2.6))))
+	Kit.crowd(fall, sheet, lying, m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return fall
 
 # --- Where things are --------------------------------------------------------
@@ -330,7 +331,7 @@ func reset(new_sim: FloorSim) -> void:
 	_built = [null]
 	for room in _gifts: _gifts[room].visible = true; _gifts[room].scale = Vector3.ONE * 1.35
 	for d in building.doors: building.open_door(d, 0.0)
-	for b in building.bars: b.position.y = 1.0
+	building.bars.position.y = 1.0
 	_weave.clear()
 	for i in Defs.ROOMS * 2: _weave.append(_rng.randf_range(0.45, 1.0) * (1.0 if _rng.randf() < 0.5 else -1.0))
 	if sim: gate_total = sim.toll; gate_paid = sim.paid
@@ -381,15 +382,13 @@ func _dress() -> void:
 		TrapProps.gift(g)
 		_gifts[room] = g
 	if Defs.DEPTS[dept].rule != "badge": return
+	var by_doors := []
 	for cell in plan.exits.size():
 		for to in plan.exits[cell]:
 			var along := (center(to) - center(cell)).normalized()
-			var r := Node3D.new()
-			r.position = (center(cell) + center(to)) * 0.5 - along * 0.42 + Vector3(along.z, 0, -along.x) * 1.15 * (1.0 if along.x > 0.5 else -1.0)
-			r.rotation.y = FACE_CAM
-			r.scale = Vector3.ONE * 1.3
-			add_child(r)
-			TrapProps.badge_reader(r)
+			var at := (center(cell) + center(to)) * 0.5 - along * 0.42 + Vector3(along.z, 0, -along.x) * 1.15 * (1.0 if along.x > 0.5 else -1.0)
+			by_doors.append(Transform3D(Basis(Vector3.UP, FACE_CAM).scaled(Vector3.ONE * 1.3), at))
+	Kit.crowd(self, TrapProps.sewn("badge"), by_doors, TrapProps.ink(), 1.4)
 
 ## He gets the present. It opens, and it's ten coins.
 func open_gift(room: int) -> void:
@@ -637,12 +636,12 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 
 func _advance_rooms(dt: float) -> void:
 	building.board_up()
-	for i in building.floors.size():
+	for i in _lit.size():
 		var want := 0.0
 		if sim: want = 1.0 if sim.cell == i and sim.x > Defs.START_X else 0.0
 		else: want = 0.6 if ghost != "" and hover.x == i else 0.3
 		_lit[i] = lerpf(_lit[i], want, minf(1.0, dt * 7.0))
-		building.floors[i].set_shader_parameter("lit", _lit[i])
+	building.light(_lit)
 	if sim == null: return
 	for r in sim.doors.size():
 		var to: int = sim.path[r + 1] if r + 1 < sim.path.size() else sim.next_cell
@@ -651,7 +650,7 @@ func _advance_rooms(dt: float) -> void:
 		var goal: float = 1.0 if sim.doors[r] >= 1.0 else sim.doors[r] * 0.12 + (0.03 * sin(time * 30.0) if sim.prying and r == sim.room else 0.0)
 		_open[d] = lerpf(_open.get(d, 0.0), goal, minf(1.0, dt * 12.0))
 		building.open_door(d, _open[d])
-	for b in building.bars: b.position.y = lerpf(b.position.y, -1.2 if sim.escaped else 1.0, minf(1.0, dt * 6.0))
+	building.bars.position.y = lerpf(building.bars.position.y, -1.2 if sim.escaped else 1.0, minf(1.0, dt * 6.0))
 
 func _advance_coins(dt: float, real_dt: float) -> void:
 	var mm := _coin_draw.multimesh
@@ -893,6 +892,7 @@ func land() -> void:
 	Kit.cyl(_landing, 0.30, 0.16, Vector3(1.35, 0.08, -1.35), trim)
 	Kit.cyl(_landing, 0.09, POST, Vector3(1.35, POST * 0.5, -1.35), trim)
 	Kit.ball(_landing, 0.19, Vector3(1.35, POST + 0.1, -1.35), trim)
+	Kit.merge(_landing)
 	for c in _coins: _to_vault.append({"p": on_screen(c.p), "t": 0.0})
 	_coins.clear()
 

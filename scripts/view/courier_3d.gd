@@ -27,9 +27,17 @@ var pure := false           # nothing left but ink
 var upright := false        # chin level, for the last portrait
 var seated := false         # sitting for a portrait, so he holds himself up straighter
 
-var _parts := {}            # name -> mesh
+## Everything of his is one mesh on one skeleton, so all of him costs a few draws instead of a hundred.
+var _cut := {}              # name -> {mesh, joint, coat, line, at}
+var _worn := {}             # name -> true if he has it on
+var _pegs := {}             # the parts of his face that move -> their joints
 var _joints := {}
-var _paints := {}           # what it colors -> material
+var _coats := {}            # what it colors -> which color
+var _colors := PackedColorArray()      # and alpha is how far it has turned into an engraving
+var _skin := Kit.sewn_ink(PackedColorArray([Color.WHITE]), true)
+var _bones := Skeleton3D.new()
+var _him := MeshInstance3D.new()
+var _sewn_as := []
 var _look := -1
 var _coins: MultiMeshInstance3D
 var _spots: Array[Vector3] = []             # where each coin goes: across, which layer, back
@@ -56,41 +64,62 @@ func _ready() -> void:
 
 func _build() -> void:
 	var model: Node = MODEL.instantiate()
+	var parts := {}
 	var at := {}
 	for n: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		_parts[String(n.name)] = n
+		parts[String(n.name)] = n.mesh
 		at[String(n.name)] = n.position
+	model.free()
 	var body := _joint("body", self, Vector3.ZERO, Vector3.ZERO)
 	var waist: Vector3 = at.torso
 	var torso := _joint("torso", body, waist, Vector3.ZERO)
 	var neck := _joint("neck", torso, at.head0, waist)
+	# Each part hangs from a joint, in a color. The ones that move by themselves get a joint of their own.
+	var wear := func(joint: String, names: Array, coat: String, color: Color, line := 1.0) -> void:
+		if not _coats.has(coat):
+			_coats[coat] = _colors.size()
+			_colors.append(Color(color, 0.0))
+		for n in names: _cut[n] = {"mesh": parts[n], "joint": joint, "coat": _coats[coat], "line": line, "at": at[n]}
 	for s in ["L", "R"]:
 		var arm := _joint("arm" + s, torso, at["arm" + s], waist)
-		var fore := _joint("fore" + s, arm, at["fore" + s], at["arm" + s])
+		_joint("fore" + s, arm, at["fore" + s], at["arm" + s])
 		var leg := _joint("leg" + s, body, at["leg" + s], Vector3.ZERO)
-		var shin := _joint("shin" + s, leg, at["shin" + s], at["leg" + s])
-		_wear(arm, ["arm" + s], "jacket", Look.COURIER)
-		_wear(fore, ["fore" + s], "jacket", Look.COURIER)
-		_wear(fore, ["hand" + s], "skin", SKIN)
-		_wear(leg, ["leg" + s], "trousers", Color("35506b"))
-		_wear(shin, ["shin" + s], "trousers", Color("35506b"))
-		_wear(shin, ["sock" + s, "shoe" + s], "cloth", Look.PAPER_LIGHT)
-		_wear(shin, ["sole" + s], "black", Look.INK)
-		_wear(neck, ["eye" + s], "black", Look.INK)
-		_wear(neck, ["brow" + s], "brow", Color("3a2418"))
-	_wear(torso, ["torso"], "jacket", Look.COURIER)
-	_wear(torso, ["pockets"], "pockets", Look.COURIER.darkened(0.25))
-	_wear(torso, ["zip"], "cloth", Look.PAPER_LIGHT)
-	_wear(torso, ["strap"], "trousers", Color("35506b"))
-	_wear(torso, ["parcel"], "parcel", Color("c0935c"))
-	_wear(torso, ["string", "label"], "cloth", Look.PAPER_LIGHT)
+		_joint("shin" + s, leg, at["shin" + s], at["leg" + s])
+		wear.call("arm" + s, ["arm" + s], "jacket", Look.COURIER)
+		wear.call("fore" + s, ["fore" + s], "jacket", Look.COURIER)
+		wear.call("fore" + s, ["hand" + s], "skin", SKIN)
+		wear.call("leg" + s, ["leg" + s], "trousers", Color("35506b"))
+		wear.call("shin" + s, ["shin" + s], "trousers", Color("35506b"))
+		wear.call("shin" + s, ["sock" + s, "shoe" + s], "cloth", Look.PAPER_LIGHT)
+		wear.call("shin" + s, ["sole" + s], "black", Look.INK)
+		_pegs["eye" + s] = _joint("eye" + s, neck, at["eye" + s], at.head0)
+		_pegs["brow" + s] = _joint("brow" + s, neck, at["brow" + s], at.head0)
+		wear.call("eye" + s, ["eye" + s], "black", Look.INK, 0.0)
+		wear.call("brow" + s, ["brow" + s], "brow", Color("3a2418"))
+	wear.call("torso", ["torso"], "jacket", Look.COURIER)
+	wear.call("torso", ["pockets"], "pockets", Look.COURIER.darkened(0.25))
+	wear.call("torso", ["zip"], "cloth", Look.PAPER_LIGHT)
+	wear.call("torso", ["strap"], "trousers", Color("35506b"))
+	wear.call("torso", ["parcel"], "parcel", Color("c0935c"))
+	wear.call("torso", ["string", "label"], "cloth", Look.PAPER_LIGHT)
 	for i in 5:
-		_wear(neck, ["head%d" % i], "skin", SKIN)
-		_wear(neck, ["hair%d" % i], "hair", HAIR[0])
-		if i > 0: _wear(neck, ["tash%d" % i], "hair", HAIR[0])
-	_wear(neck, ["mouthFlat", "mouthSmile", "mouthOpen"], "mouth", Color("7a2a22"))
-	_wear(neck, ["glasses"], "black", Look.INK)
-	model.free()
+		wear.call("neck", ["head%d" % i], "skin", SKIN)
+		wear.call("neck", ["hair%d" % i], "hair", HAIR[0])
+		if i > 0: wear.call("neck", ["tash%d" % i], "hair", HAIR[0])
+	for n in ["mouthFlat", "mouthSmile", "mouthOpen"]:
+		_pegs[n] = _joint(n, neck, at.head0, at.head0)
+		wear.call(n, [n], "mouth", Color("7a2a22"), 0.0)
+	wear.call("neck", ["glasses"], "black", Look.INK)
+	for n in _cut: _worn[n] = true
+	add_child(_bones)
+	for n in _joints: _bones.add_bone(n)      # his coins aren't one of them
+	_bones.add_child(_him)
+	_him.skeleton = ^".."
+	_him.material_override = _skin
+	_him.material_overlay = Kit.his_outline() if not seated else Kit.outline(Kit.ROUND, Color.BLACK, 1.3, true)
+	_him.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3.6, 3))
+	_him.skin = Skin.new()
+	for i in _joints.size(): _him.skin.add_bind(i, Transform3D.IDENTITY)
 	var pack := _joint("pack", torso, STACK, Vector3.ZERO)
 	_coins = Kit.many(pack, Kit.coin_mesh(0.09, 0.042), COINS, Kit.paint(Color.WHITE))
 	for group in PILES:
@@ -107,6 +136,7 @@ func _build() -> void:
 	body.add_child(_laptop)
 	Kit.box(_laptop, Vector3(0.42, 0.03, 0.28), Vector3.ZERO, Kit.paint(Color("35506b")))
 	Kit.box(_laptop, Vector3(0.42, 0.28, 0.02), Vector3(0, 0.15, 0.15), Kit.paint(Color("35506b"))).rotation.x = 0.25
+	Kit.join(_laptop)
 	_chair = Node3D.new()
 	add_child(_chair)
 	Kit.box(_chair, Vector3(0.50, 0.06, 0.46), Vector3(0, 0.30, -0.04), Kit.print_heavy())
@@ -114,6 +144,7 @@ func _build() -> void:
 	for x in [-0.21, 0.21]:
 		for z in [-0.24, 0.15]: Kit.cyl(_chair, 0.022, 0.30, Vector3(x, 0.15, z), Kit.print_dark())
 		Kit.cyl(_chair, 0.02, 0.5, Vector3(x, 0.42, -0.38), Kit.print_dark())
+	Kit.join(_chair)
 	_chair.visible = false
 	_letter = Kit.box(torso, Vector3(0.26, 0.34, 0.012), Vector3(0, 0.24, 0.40), Kit.paint(Look.PAPER_LIGHT))
 	_letter.rotation.x = -0.7
@@ -122,47 +153,61 @@ func _build() -> void:
 func _joint(n: String, parent: Node3D, at: Vector3, parent_at: Vector3) -> Node3D:
 	var j := Node3D.new()
 	j.position = at - parent_at
+	j.set_meta("at", at)
 	parent.add_child(j)
 	_joints[n] = j
 	return j
 
-func _wear(joint: Node3D, names: Array, paint: String, color: Color) -> void:
-	if not _paints.has(paint): _paints[paint] = Kit.paint(color)
-	var home := Vector3.ZERO
-	var up: Node = joint
-	while up != self:
-		home += (up as Node3D).position
-		up = up.get_parent()
-	for n in names:
-		var m: MeshInstance3D = _parts[n]
-		var at := m.position
-		m.owner = null
-		m.reparent(joint, false)
-		m.position = at - home
-		m.material_override = _paints[paint]
-		if not n.begins_with("eye") and not n.begins_with("mouth"): m.material_overlay = Kit.his_outline() if not seated else Kit.outline(Kit.ROUND, Color.BLACK, 1.3)
+## Sews together whatever he has on. Only happens when something about him has changed.
+func _dress() -> void:
+	var now := _cut.keys().filter(func(n): return _worn[n])
+	if now == _sewn_as: return
+	_sewn_as = now
+	var home := {}
+	for j in _joints: home[j] = _joints[j].get_meta("at")
+	var bone := _joints.keys()
+	var pieces := []
+	for n in now:
+		var p: Dictionary = _cut[n]
+		pieces.append({"mesh": p.mesh, "at": Transform3D(Basis.IDENTITY, p.at - home[p.joint]), "coat": p.coat, "line": p.line, "bone": bone.find(p.joint),
+			"lift": 1.0 if p.coat in [_coats.jacket, _coats.skin, _coats.trousers] else 0.0})      # what goes white when he's hit
+	_him.mesh = Kit.sew(pieces, true, 0.0026)
+	Kit.set_coats(_skin, _colors)
+
+func _paint(coat: String, color: Color) -> void: _colors[_coats[coat]] = Color(color, _colors[_coats[coat]].a)
+
+## The skeleton follows the joints.
+func _move_bones() -> void:
+	var at := {}
+	for i in _bones.get_bone_count():
+		var j: Node3D = _joints[_bones.get_bone_name(i)]
+		var to: Transform3D = at.get(j.get_parent(), Transform3D.IDENTITY) * j.transform
+		at[j] = to
+		_bones.set_bone_pose(i, to if j.visible else Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), to.origin))
 
 func set_age(years: float) -> void:
 	age = years
-	if _parts.is_empty(): return
+	if _cut.is_empty(): return
 	var look := 0
 	for i in LOOKS.size(): if years >= LOOKS[i] - (6.0 if i < 4 else 0.0): look = i
 	var t := clampf((years - 22.0) / 48.0, 0.0, 1.0)
-	for p in _paints:
+	if seated: _skin.set_shader_parameter("broad", 0.25)
+	for p in _coats:
 		if p in ["black", "mouth"]: continue           # his eyes stay his
-		if seated: _paints[p].set_shader_parameter("broad", 0.25)
 		var late: float = {"trousers": 0.0, "parcel": 0.12, "jacket": 0.18, "pockets": 0.18, "skin": 0.45, "hair": 0.3}.get(p, 0.3)
 		var drawn := 0.0 if painted else clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" or pure else 0.8)
 		if not seated and p in ["jacket", "pockets"]: drawn = minf(drawn, 0.66)      # out on the floor there's always enough red to find him by
-		_paints[p].set_shader_parameter("drawn", drawn)
-	if look == _look: return
-	_look = look
-	for i in 5:
-		for n in ["head", "hair", "tash"]:
-			if _parts.has(n + str(i)): _parts[n + str(i)].visible = i == look
-	_parts.glasses.visible = look >= 3
-	_paints.hair.set_shader_parameter("paper", HAIR[look])
-	_paints.brow.set_shader_parameter("paper", HAIR[look].darkened(0.15) if look > 1 else Color("3a2418"))
+		_colors[_coats[p]].a = drawn
+	if look != _look:
+		_look = look
+		for i in 5:
+			for n in ["head", "hair", "tash"]:
+				if _worn.has(n + str(i)): _worn[n + str(i)] = i == look
+		_worn.glasses = look >= 3
+		_paint("hair", HAIR[look])
+		_paint("brow", HAIR[look].darkened(0.15) if look > 1 else Color("3a2418"))
+		_dress()
+	Kit.set_coats(_skin, _colors)
 
 ## The same bones with another man's hair and moustache, all in ink. The last one who carried a parcel.
 func set_disguise(on: bool) -> void:
@@ -171,35 +216,36 @@ func set_disguise(on: bool) -> void:
 	set_age(age if not on else 70.0)
 	if not on: return
 	for i in 5:
-		_parts["head%d" % i].visible = i == 2
-		_parts["hair%d" % i].visible = i == 1
-		if i > 0: _parts["tash%d" % i].visible = i == 4
-	_parts.glasses.visible = false
-	_paints.hair.set_shader_parameter("paper", Color("8a8378"))
+		_worn["head%d" % i] = i == 2
+		_worn["hair%d" % i] = i == 1
+		if i > 0: _worn["tash%d" % i] = i == 4
+	_worn.glasses = false
+	_paint("hair", Color("8a8378"))
+	_dress()
+	Kit.set_coats(_skin, _colors)
 
 ## Bea, who cleans floor 2. The same clay as him, in a green tabard, with a mop.
 func as_bea() -> void:
 	set_age(34.0)
 	_look = 9
 	for i in 5:
-		_parts["head%d" % i].visible = i == 3
-		_parts["hair%d" % i].visible = i == 0
-		if i > 0: _parts["tash%d" % i].visible = false
-	for n in ["glasses", "parcel", "string", "label", "strap", "zip"]: _parts[n].visible = false
-	for p in _paints: _paints[p].set_shader_parameter("drawn", 0.0)
-	_paints.hair.set_shader_parameter("paper", Color("d9d3c6"))
-	_paints.brow.set_shader_parameter("paper", Color("a8a29a"))
-	_paints.jacket.set_shader_parameter("paper", Color("6fae8d"))
-	_paints.pockets.set_shader_parameter("paper", Color("558f72"))
-	_paints.trousers.set_shader_parameter("paper", Color("5b4a63"))
+		_worn["head%d" % i] = i == 3
+		_worn["hair%d" % i] = i == 0
+		if i > 0: _worn["tash%d" % i] = false
+	for n in ["glasses", "parcel", "string", "label", "strap", "zip"]: _worn[n] = false
+	for i in _colors.size(): _colors[i].a = 0.0
+	for c in [["hair", "d9d3c6"], ["brow", "a8a29a"], ["jacket", "6fae8d"], ["pockets", "558f72"], ["trousers", "5b4a63"]]: _paint(c[0], Color(c[1]))
+	_dress()
+	Kit.set_coats(_skin, _colors)
 	mood = "glad"
-	for n in _parts: if _parts[n].material_overlay: _parts[n].material_overlay = Kit.outline(Kit.ROUND, Color.BLACK, 1.3)
+	_him.material_overlay = Kit.outline(Kit.ROUND, Color.BLACK, 1.3, true)
 	var mop := Node3D.new()
 	_joints.foreR.add_child(mop)
 	mop.position = Vector3(0.0, -0.18, 0.06)
 	mop.rotation.x = 1.0
 	Kit.cyl(mop, 0.018, 1.5, Vector3(0, 0.05, 0), Kit.paint(Color("c0935c")))
 	for i in 7: Kit.ball(mop, 0.07, Vector3(sin(i * 0.9) * 0.10, -0.70 + 0.02 * (i % 2), cos(i * 0.9) * 0.10), Kit.paint(Look.PAPER_LIGHT))
+	Kit.join(mop)
 
 func lose_shield() -> void: _blown = 1.0
 func squash() -> void: _squash = 1.0
@@ -219,7 +265,7 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 		_foot = foot
 		if walking and stepped.is_valid(): stepped.call()
 	_squash = maxf(0.0, _squash - dt * 4.0)
-	for p in ["jacket", "skin", "trousers"]: _paints[p].set_shader_parameter("flash", hurt * 0.55)
+	_skin.set_shader_parameter("flash", hurt * 0.55)
 	var busy := sim != null and stroll < 0.0 and (sim.prying or sim.paying or sim.hustle_t > 0.0)
 	var stride := lerpf(0.75, 0.36, old)
 	var hop := absf(sin(_phase)) * lerpf(0.075, 0.018, old)
@@ -280,6 +326,7 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 		_dome.rotation.x = -(1.0 - _blown) * 2.6
 		_dome_mat.albedo_color.a = 0.45 * _blown
 	_laptop.visible = sim != null and sim.hustle_t > 0.0
+	_move_bones()
 
 func _make_face(sim: FloorSim, dt: float, hurt: float, sit: float) -> void:
 	_blink -= dt
@@ -292,20 +339,20 @@ func _make_face(sim: FloorSim, dt: float, hurt: float, sit: float) -> void:
 		elif sim == null: now = "glad" if _look < 2 else "calm"
 		elif sim.escaped: now = "glad"
 		else: now = "sad" if sim.coins <= Defs.DESPERATE_AT else "calm"
-	_parts.mouthOpen.visible = now == "shock"
-	_parts.mouthSmile.visible = now == "glad"
-	_parts.mouthFlat.visible = now == "sad" or now == "calm"
+	_pegs.mouthOpen.visible = now == "shock"
+	_pegs.mouthSmile.visible = now == "glad"
+	_pegs.mouthFlat.visible = now == "sad" or now == "calm"
 	# At 22 his eyebrows still expect good news. By 60 they have come down.
 	var young := 1.0 - clampf((age - 22.0) / 30.0, 0.0, 1.0)
 	var up: float = {"shock": 0.032, "sad": 0.014, "glad": 0.020}.get(now, 0.0) + 0.016 * young
 	var tip: float = {"shock": 0.25, "sad": 0.42, "glad": 0.16}.get(now, 0.0) + (0.20 * young if now == "calm" else 0.0)
 	for s in ["L", "R"]:
 		var side := 1.0 if s == "L" else -1.0
-		_parts["eye" + s].scale.y = 0.12 if _blink < 0.0 else (1.25 if now == "shock" else 1.0)
-		_parts["brow" + s].rotation.z = -tip * side
-		var home: Vector3 = _parts["brow" + s].get_meta("home", _parts["brow" + s].position)
-		_parts["brow" + s].set_meta("home", home)
-		_parts["brow" + s].position = home + Vector3(0, up, 0)
+		_pegs["eye" + s].scale.y = 0.12 if _blink < 0.0 else (1.25 if now == "shock" else 1.0)
+		_pegs["brow" + s].rotation.z = -tip * side
+		var home: Vector3 = _pegs["brow" + s].get_meta("home", _pegs["brow" + s].position)
+		_pegs["brow" + s].set_meta("home", home)
+		_pegs["brow" + s].position = home + Vector3(0, up, 0)
 
 func _stack(coins: int, speed: float, dt: float, time: float) -> void:
 	_sway = lerpf(_sway, clampf(speed / 160.0, 0.0, 0.6) + sin(time * 2.1) * 0.04, minf(1.0, dt * 6.0))

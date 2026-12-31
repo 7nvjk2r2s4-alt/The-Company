@@ -7,8 +7,7 @@ uniform vec3 paper : source_color = vec3(0.94, 0.89, 0.80);
 uniform vec3 ink : source_color = vec3(0.4, 0.5, 0.45);
 uniform vec3 hidden : source_color = vec3(0.2, 0.9, 0.7);
 uniform int pattern = 0;       // 0 lino, 1 planks, 2 raised floor, 3 marquetry, 4 carpet
-uniform float lit = 0.0;       // the room they are in is cleaner paper
-uniform float seen = 1.0;      // rooms print in darker when they are out of play
+uniform float lit[9];          // the room he is in is cleaner paper; row by row, by where they are
 
 varying vec3 at;
 varying vec4 lines;
@@ -76,7 +75,8 @@ void fragment() {
 	// The room darkens towards its walls, the way a corner does.
 	float wall = 3.0 - max(abs(room.x), abs(room.y));
 	tone -= 0.16 * (1.0 - smoothstep(0.0, 0.9, wall));
-	tone = mix(tone - 0.10, tone + 0.10, lit);
+	ivec2 place = clamp(ivec2(floor(p / 6.0 + 1.5)), ivec2(0), ivec2(2));
+	tone = mix(tone - 0.10, tone + 0.10, lit[place.y * 3 + place.x]);
 	float freq = line_rate(7.0, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
 	lines = vec4(a * freq, b * freq, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.3, 0.02));
 	base_tone = tone;

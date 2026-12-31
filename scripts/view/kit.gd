@@ -9,7 +9,7 @@ extends RefCounted
 
 const INK_SHADER := preload("res://shaders/ink.gdshader")
 const LINE_SHADER := preload("res://shaders/outline.gdshader")
-enum { ROUND, BOX, UPRIGHT }
+enum { ROUND, BOX, UPRIGHT, BAKED }
 
 static var _pale := {}
 static var _outlines := {}
@@ -77,14 +77,15 @@ static func edges(ink: Color, strength := 0.8) -> MeshInstance3D:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
-static func outline(form: int, hidden := Color.BLACK, width := 1.6) -> ShaderMaterial:
-	var key := [form, hidden, width]
+static func outline(form: int, hidden := Color.BLACK, width := 1.6, sewn := false) -> ShaderMaterial:
+	var key := [form, hidden, width, sewn]
 	if not _outlines.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = LINE_SHADER
 		m.set_shader_parameter("form", form)
 		m.set_shader_parameter("hidden", hidden)
 		m.set_shader_parameter("width", width)
+		m.set_shader_parameter("sewn", sewn)
 		_outlines[key] = m
 	return _outlines[key]
 
@@ -92,7 +93,7 @@ static func outline(form: int, hidden := Color.BLACK, width := 1.6) -> ShaderMat
 ## in front of them. Nobody else gets this.
 static func his_outline() -> ShaderMaterial:
 	if _outlines.has("his"): return _outlines.his
-	var line := outline(ROUND, Color.BLACK, 1.3).duplicate() as ShaderMaterial
+	var line := outline(ROUND, Color.BLACK, 1.3, true).duplicate() as ShaderMaterial
 	var rim := line.duplicate() as ShaderMaterial
 	rim.set_shader_parameter("ink", Look.PAPER_LIGHT)
 	rim.set_shader_parameter("width", 3.6)
@@ -191,6 +192,164 @@ static func coin_mesh(r: float, h: float) -> CylinderMesh:
 	m.rings = 0
 	return m
 
+# --- Joining things up ----------------------------------------------------------
+# Every separate piece costs a draw for its paper, one for its outline, one for the sun and one for its
+# shadow. So anything that moves as one is sewn into one mesh, and the thread carries what each piece was
+# made of: ink.gdshader reads it back when `sewn` is on.
+
+const SEWN_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+const RIGGED_FORMAT := SEWN_FORMAT | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT
+
+## Sews pieces into one mesh. Each piece is {mesh, at: Transform3D, coat: which color, and optionally
+## weight, deep, lift, line (how thick its outline is, 0 to 1), form, bone}. `rough` is how far, in metres,
+## a surface may stray from its model: nobody can see half a millimetre from up here.
+static func sew(pieces: Array, rigged := false, rough := 0.006) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var ink := PackedFloat32Array()
+	var out := PackedFloat32Array()
+	var rest := PackedFloat32Array()
+	var rest_n := PackedFloat32Array()
+	var bones := PackedInt32Array()
+	var pull := PackedFloat32Array()
+	var tris := PackedInt32Array()
+	for p in pieces:
+		var to: Transform3D = p.at
+		var turn := to.basis.orthonormalized()
+		var form: int = p.get("form", ROUND)
+		var own := [p.get("weight", 1.0), p.get("deep", 0.0), p.get("lift", 0.0), p.get("line", 1.0)]
+		var coat := float(p.get("coat", 0))
+		for s in (p.mesh as Mesh).get_surface_count():
+			var a: Array = p.mesh.surface_get_arrays(s)
+			var pts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var base := v.size()
+			v.append_array(to * pts)
+			n.append_array(Transform3D(turn, Vector3.ZERO) * ns)
+			if a[Mesh.ARRAY_COLOR] != null: c.append_array(a[Mesh.ARRAY_COLOR])
+			else: for i in pts.size(): c.append(Color.WHITE)
+			if a[Mesh.ARRAY_TEX_UV] != null: uv.append_array(a[Mesh.ARRAY_TEX_UV])
+			else: for i in pts.size(): uv.append(Vector2.ZERO)
+			for i in pts.size():
+				var d := ns[i]
+				if form == BOX: d = pts[i].sign()
+				elif form == UPRIGHT:
+					var flat := Vector2(pts[i].x, pts[i].z + 0.00001).normalized()
+					d = Vector3(flat.x, signf(pts[i].y), flat.y)
+				d = turn * d
+				ink.append_array(own)
+				out.append_array([d.x, d.y, d.z, coat])
+				if rigged:
+					rest.append_array([pts[i].x, pts[i].y, pts[i].z])
+					rest_n.append_array([ns[i].x, ns[i].y, ns[i].z])
+					bones.append_array([p.bone, 0, 0, 0])
+					pull.append_array([1.0, 0.0, 0.0, 0.0])
+			for i in _corners(p.mesh, s, a[Mesh.ARRAY_INDEX], rough): tris.append(base + i)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_COLOR] = c
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_CUSTOM0] = ink
+	arrays[Mesh.ARRAY_CUSTOM1] = out
+	arrays[Mesh.ARRAY_INDEX] = tris
+	if rigged:
+		arrays[Mesh.ARRAY_CUSTOM2] = rest
+		arrays[Mesh.ARRAY_CUSTOM3] = rest_n
+		arrays[Mesh.ARRAY_BONES] = bones
+		arrays[Mesh.ARRAY_WEIGHTS] = pull
+	var whole := ArrayMesh.new()
+	whole.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, RIGGED_FORMAT if rigged else SEWN_FORMAT)
+	return whole
+
+## The roughest version of a surface that still looks the same. Blender's models come with a few.
+static func _corners(mesh: Mesh, s: int, full: PackedInt32Array, rough: float) -> PackedInt32Array:
+	if not mesh is ArrayMesh: return full
+	var info := RenderingServer.mesh_get_surface(mesh.get_rid(), s)
+	var best := PackedByteArray()
+	for l in info.get("lods", []): if l.edge_length <= rough: best = l.index_data
+	if best.is_empty() or info.vertex_count > 65535: return full
+	var out := PackedInt32Array()
+	@warning_ignore("integer_division")
+	for i in best.size() / 2: out.append(best.decode_u16(i * 2))
+	return out
+
+## The one material a sewn thing needs. `coats` are the colors its pieces are printed on or painted in.
+static func sewn_ink(coats: PackedColorArray, solid := false, hidden := Color("6a50e0")) -> ShaderMaterial:
+	var m := _ink(coats[0], Look.INK, 1.0, 4.4)
+	m.set_shader_parameter("sewn", true)
+	m.set_shader_parameter("solid", 1.0 if solid else 0.0)
+	m.set_shader_parameter("hidden", hidden if not solid else Color.BLACK)
+	set_coats(m, coats)
+	return m
+
+static func set_coats(m: ShaderMaterial, coats: PackedColorArray) -> void:
+	var all := coats.duplicate()
+	all.resize(12)
+	m.set_shader_parameter("coats", all)
+
+## A sewn mesh, standing somewhere, with its outline.
+static func stand(parent: Node, mesh: Mesh, pos: Vector3, m: ShaderMaterial, width := 1.6) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = pos
+	node.material_override = m
+	if width > 0.0: node.material_overlay = outline(BAKED, m.get_shader_parameter("hidden"), width, true)
+	parent.add_child(node)
+	return node
+
+## Takes everything under `root` that has an outline and sews it into one thing. All paint, or all engraving.
+static func join(root: Node3D, width := 1.6) -> MeshInstance3D:
+	var pieces := []
+	var coats := PackedColorArray()
+	var used: Array[MeshInstance3D] = []
+	var solid := false
+	for n: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var m := n.material_override as ShaderMaterial
+		if m == null or not m.has_meta("line"): continue
+		var paper: Color = m.get_shader_parameter("paper")
+		var coat := coats.find(paper)
+		if coat < 0:
+			coat = coats.size()
+			coats.append(paper)
+		var over := n.material_overlay as ShaderMaterial
+		solid = m.get_shader_parameter("solid") == 1.0
+		pieces.append({"mesh": n.mesh, "at": _down_to(n, root), "coat": coat, "weight": m.get_shader_parameter("weight"), "deep": _or0(m, "deep"), "lift": _or0(m, "lift"),
+			"line": 0.0 if over == null else 1.0, "form": ROUND if over == null else over.get_shader_parameter("form")})
+		used.append(n)
+	for n in used: n.get_parent().remove_child(n); n.queue_free()
+	var node := stand(root, sew(pieces), Vector3.ZERO, sewn_ink(coats, solid), width)
+	return node
+
+static func _or0(m: ShaderMaterial, what: String) -> float:
+	var x: Variant = m.get_shader_parameter(what)
+	return x if x != null else 0.0
+
+static func _down_to(n: Node3D, root: Node3D) -> Transform3D:
+	var to := Transform3D.IDENTITY
+	var up: Node = n
+	while up != root:
+		to = (up as Node3D).transform * to
+		up = up.get_parent()
+	return to
+
+## The same thing many times over in one go: doors, card readers, loose paper.
+static func crowd(parent: Node, mesh: Mesh, places: Array, m: Material, width := 0.0) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = places.size()
+	for i in places.size(): mm.set_instance_transform(i, places[i])
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = m
+	if width > 0.0: n.material_overlay = outline(BAKED, (m as ShaderMaterial).get_shader_parameter("hidden"), width, true)
+	parent.add_child(n)
+	return n
+
 ## Joins everything under a node that shares a material into one mesh, so the building draws in a few calls.
 static func merge(root: Node3D) -> void:
 	var tools := {}
@@ -202,12 +361,7 @@ static func merge(root: Node3D) -> void:
 			st = SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			tools[n.material_override] = st
-		var to := Transform3D.IDENTITY
-		var up: Node = n
-		while up != root:
-			to = (up as Node3D).transform * to
-			up = up.get_parent()
-		for s in n.mesh.get_surface_count(): st.append_from(n.mesh, s, to)
+		for s in n.mesh.get_surface_count(): st.append_from(n.mesh, s, _down_to(n, root))
 		used.append(n)
 	for n in used:
 		for c in n.get_children():
