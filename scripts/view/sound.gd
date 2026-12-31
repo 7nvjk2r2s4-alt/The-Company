@@ -123,6 +123,7 @@ func _process(delta: float) -> void:
 	_hush = maxf(0.0, _hush - delta)
 	_duck = maxf(0.0, _duck - delta)
 	_paying = maxf(0.0, _paying - delta)
+	rush = move_toward(rush, 1.0, delta * 6.0)                       # the view sets it every frame he's walking
 	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
 	_breathe(delta)
 	_drum(delta)
