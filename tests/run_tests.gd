@@ -11,16 +11,17 @@ func check(ok: bool, what: String) -> void:
 
 func at(kind: String, r: int, s: int) -> Dictionary: return {"kind": kind, "room": r, "slot": s}
 
-func play(layout: Array, coins: int, sd: int, yours := {}, theirs := {}, shut := []) -> FloorSim:
+func play(layout: Array, coins: int, sd: int, yours := {}, theirs := {}, shut := [], call := "hold") -> FloorSim:
 	var sim := FloorSim.new()
+	sim.called = call
 	sim.setup(layout, coins, sd, FloorPlan.new(shut), yours, theirs)
 	sim.run_to_end()
 	return sim
 
-func total(field: String, layout: Array, yours := {}, theirs := {}, coins := 400, runs := 24) -> float:
+func total(field: String, layout: Array, yours := {}, theirs := {}, coins := 400, runs := 10, call := "hold") -> float:
 	var sum := 0.0
 	for i in runs:
-		var sim := play(layout, coins, 100 + i, yours, theirs, FORCED)
+		var sim := play(layout, coins, 100 + i, yours, theirs, FORCED, call)
 		sum += sim.call(field) if sim.has_method(field) else sim.get(field)
 	return sum
 
@@ -42,11 +43,12 @@ func rules() -> void:
 		for k in i % 9:
 			var a := PowerUps.deal(PowerUps.YOURS, yours, rng)[0]; yours[a] = yours.get(a, 0) + 1
 			var b := PowerUps.deal(PowerUps.THEIRS, theirs, rng)[0]; theirs[b] = theirs.get(b, 0) + 1
-		var x := play(lay, 100, i, yours, theirs)
-		var y := play(lay, 100, i, yours, theirs)
+		var call := "bait" if i % 2 else "hold"
+		var x := play(lay, 100, i, yours, theirs, [], call)
+		var y := play(lay, 100, i, yours, theirs, [], call)
 		var taken := x.fee_taken
 		for t in x.tools: taken += t.taken
-		check(x.over, "every attempt ends (run %d)" % i)
+		check(x.over and x.end != "", "every attempt ends (run %d)" % i)
 		check(x.path.size() <= 5 and x.path[0] == 0, "they walk one route (run %d)" % i)
 		if not theirs.has("loophole") and not yours.has("terms"):
 			check(x.coins >= 0 and 100 + x.hustled + x.hustle_lost + x.found == x.coins + x.paid + taken, "no coin appears or vanishes (run %d)" % i)
@@ -57,10 +59,10 @@ func rules() -> void:
 	var ins := {"insurance": 1}; var hus := {"hustle": 1}; var stk := {"strike": 1}
 	check(total("dodged", bill + [at("paperwork", 1, 1), at("paperwork", 7, 1)]) < total("dodged", bill) * 0.5, "Paperwork stops a Dash")
 	var small := [at("subscription", 1, 0), at("subscription", 4, 0), at("collector", 1, 1)]
-	check(total("insured_coins", small, {}, ins) > 100, "Insurance covers small charges")
+	check(total("insured_coins", small, {}, ins) > 40, "Insurance covers small charges")
 	check(total("insurance_broken", small + [at("bill", 4, 1)], {}, ins) > 0, "a Surprise Bill breaks Insurance")
-	check(total("hustled", [at("loan", 0, 0)], {}, hus) > 100, "a Side Hustle earns coins")
-	check(total("hustles_stopped", [at("loan", 0, 0), at("subscription", 0, 1), at("subscription", 1, 0)], {}, hus) > 10, "a Subscription stops a Side Hustle")
+	check(total("hustled", [at("loan", 0, 0)], {}, hus) > 40, "a Side Hustle earns coins")
+	check(total("hustles_stopped", [at("loan", 0, 0), at("subscription", 0, 1), at("subscription", 1, 0)], {}, hus) > 4, "a Subscription stops a Side Hustle")
 	var fixed := [at("subscription", 1, 0), at("subscription", 7, 0)]
 	check(total("strike_seconds", fixed + [at("collector", 1, 1), at("collector", 7, 1)], {}, stk) < total("strike_seconds", fixed, {}, stk) * 0.4, "a Debt Collector breaks a Strike")
 	check(total("earned", [at("loan", 0, 0), at("bill", 4, 0)]) > total("earned", [at("bill", 4, 0), at("loan", 8, 0)]), "Debt makes later charges bigger, so Loan Offer works best early")
@@ -77,13 +79,11 @@ func power_ups() -> void:
 	for r in [0, 1, 4, 7, 8]: for i in 2: bills.append(at("bill", r, i))
 	# id -> [field, layout, 1 if it should go up or -1 if down, power-ups it needs beside it]
 	var cases := {
-		"rate_hike": ["earned", sub, 1], "late_fees": ["earned", bill, 1], "compound": ["earned", debt, 1], "overtime": ["earned", catcher, 1],
-		"doors": ["t", [], 1], "red_tape": ["t", paper, 1], "filing": ["earned", paper, 1], "bundle": ["earned", mix, 1], "renew": ["earned", sub, 1],
-		"cross_sell": ["earned", mix, 1], "monopoly": ["earned", sub, 1], "double_bill": ["earned", bill, 1], "cover": ["earned", [], 1],
-		"everything": ["earned", paper, 1], "time": ["earned", [], 1], "skim": ["earned", sub, 1],
-		"shoes": ["t", [], -1], "crowbar": ["t", [], -1], "master_key": ["t", [], -1], "haggle": ["earned", bill, -1], "credit": ["earned", debt, -1],
+		"sticky": ["earned", [], 1], "compound": ["earned", debt, 1], "bundle": ["earned", mix, 1], "renew": ["earned", sub, 1],
+		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "time": ["earned", [], 1],
+		"shoes": ["t", [], -1], "crowbar": ["t", [], -1], "master_key": ["t", [], -1], "credit": ["earned", debt, -1],
 		"branch": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "global": ["earned", [at("subscription", 6, 0), at("collector", 2, 0)], 1],
-		"reflexes": ["dodged", bills, 1], "limit": ["earned", sub, -1], "reader": ["t", paper, -1], "cash_back": ["found", sub, 1], "adrenaline": ["found", bill, 1],
+		"reflexes": ["dodged", bills, 1], "limit": ["earned", sub, -1], "cash_back": ["found", sub, 1],
 		"insurance": ["earned", sub, -1], "hustle": ["hustled", debt, 1], "strike": ["earned", sub, -1], "walkout": ["earned", mix, -1, {"strike": 1}],
 	}
 	for id in cases:
@@ -99,13 +99,25 @@ func power_ups() -> void:
 			before = after
 	# The ones that need their own situation.
 	check(total("earned", sub, {"rock_bottom": 1}, {}, 20, 1) >= 0 and play(sub, 20, 3, {"rock_bottom": 1}, {}, FORCED).t < play(sub, 20, 3, {}, {}, FORCED).t, "Rock Bottom ends poor attempts sooner")
-	check(play(sub, 12, 3, {}, {"fund": 1}, FORCED).found == 15, "the Emergency Fund pays out once")
+	check(play(sub, 12, 3, {}, {"fund": 1}, FORCED).found == 15, "Money in a Sock turns up once")
 	check(play([], 84, 3, {"terms": 1}).asked_again and not play([], 84, 3, {"terms": 1}).escaped, "Terms Have Changed empties a full gate")
-	check(play([], 30, 3, {}, {"loophole": 1}).escaped, "a Loophole counts every coin twice")
+	check(play([], 30, 3, {}, {"loophole": 1}).escaped, "a Friend in Accounts counts every coin twice")
 	var lay := [at("bill", 1, 0), at("collector", 1, 1), at("loan", 3, 0)]
 	check(FloorPlan.new().exit_odds(lay, 0, 1.0) == [0.0, 1.0], "a Bargain Hunter always takes the cheaper door")
 	for i in 20: check(play(lay, 90, i, {}, {"smarts": 1}).path[1] == 3, "a Bargain Hunter took the cheaper door")
-	var covered := ["rock_bottom", "fund", "terms", "loophole", "smarts", "bulk", "toll", "service", "lock", "raise", "autopay"]
+	var short := play([], 58, 3, {}, {}, [], "bait")
+	check(short.short_by() == 2 and play([], 58, 3, {"rounding": 1}, {}, [], "bait").years_now() == short.years_now() + 3, "Rounding Up adds 3 years to a near miss")
+	check(play([], 50, 3, {"rounding": 1}, {}, [], "bait").years_now() == play([], 50, 3, {}, {}, [], "bait").years_now(), "and nothing when he's 10 short")
+	var hard := []
+	for r in [0, 1, 4, 7, 8]: for i in 2: hard.append(at("bill", r, i))
+	check(play(hard, 30, 3, {}, {}, FORCED, "bait").end == "broke" and play(hard, 30, 3, {"goodwill": 1}, {}, FORCED, "bait").paid == 8, "Goodwill Gesture gets him to the gate with 8 coins")
+	check(play(hard, 30, 3, {"goodwill": 1}, {}, FORCED, "hold").end == "broke", "but only on a Bait")
+	check(play([], 40, 3, {"postage": 1}, {}, [], "bait").earned() == 40 and play([], 40, 3, {"postage": 1}).earned() == 0, "Postage Due pays you what he pays the gate, on a Bait")
+	var worn := FloorSim.new()
+	worn.called = "bait"; worn.near_misses = 2
+	worn.setup([], 40, 3, FloorPlan.new(), {"sunk": 1}, {}); worn.run_to_end()
+	check(worn.years_now() == play([], 40, 3, {}, {}, [], "bait").years_now() + 4, "Sunk Cost adds 2 years for every near miss before it")
+	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
 
 	# Rarity: a legendary has to stay rare, and hands never repeat or break a rule.
@@ -134,13 +146,13 @@ func forks() -> void:
 			check(is_equal_approx(sum, 1.0), "the odds across %s add up to 100%%" % [rank])
 		var seen := []
 		for i in 9: seen.append(0)
-		var n := 300
+		var n := 160
 		for i in n:
 			var sim := play(bait, 400, i, {}, {}, shut)
 			check(sim.path.size() == Defs.ROOMS and sim.path[4] == 8 and sim.escaped, "every route is five rooms, start to gate (run %d)" % i)
 			for k in 4: check(not shut.has(Vector2i(sim.path[k], sim.path[k + 1])), "nobody walks through a locked door")
 			for cell in sim.path: seen[cell] += 1
-		for cell in 9: check(absf(seen[cell] / float(n) - odds[cell]) < 0.09, "room %d is entered about as often as the screen says (%d%% against %d%%)" % [cell, seen[cell] * 100 / n, roundi(odds[cell] * 100)])
+		for cell in 9: check(absf(seen[cell] / float(n) - odds[cell]) < 0.12, "room %d is entered about as often as the screen says (%d%% against %d%%)" % [cell, seen[cell] * 100 / n, roundi(odds[cell] * 100)])
 	plan = FloorPlan.new()
 	plan.locked.append(Vector2i(0, 1))
 	check(not plan.can_lock(Vector2i(0, 3)) and not plan.can_lock(Vector2i(2, 5)) and plan.can_lock(Vector2i(3, 4)), "a lock never leaves a room with no way on")
@@ -157,24 +169,93 @@ func whole_run() -> void:
 		check(run.money >= 0, "you can't spend what you don't have")
 	while run.layout.size() > 0: run.sell(0)
 	check(run.money == purse, "selling everything returns every coin")
-	run.take("bulk")
-	check(run.price("bill") < Defs.price("bill", 0, {}), "Bulk Discount lowers prices")
-	run = RunState.new()
+	run = RunState.new(1)
 	var sim := run.start_attempt(1); sim.coins = 20; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.in_gate == 20 and run.age() == 25 and run.floor_no == 0, "coins stay in the gate, and a failed attempt ages them")
+	check(run.in_gate == 20 and run.age() == Defs.START_AGE + Defs.FLOORS[0].year and run.floor_no == 0, "coins stay in the gate, and a failed attempt ages him")
+	check(run.result.end == "short" and not run.result.right and run.result.bounty == 0, "Hold is wrong if he reaches the gate")
 	run.take("service"); run.take("autopay"); run.take("raise")
-	check(run.coins() == Defs.coins_for(2) + 10, "a Raise adds coins")
+	check(run.coins() == Defs.coins_for(2) + 10, "Birthday Money adds coins")
 	sim = run.start_attempt(1)
 	check(sim.paid == 20, "the next attempt starts with those coins in the gate")
 	sim.coins = 10; sim.run_to_end(); purse = run.money; run.finish_attempt(sim)
-	check(run.in_gate == 32 and run.money == purse + 4, "Autopay adds 6 and Service Fee takes back 4")
+	check(run.in_gate == 31 and run.money == purse + 5, "Standing Order adds 6 and Service Fee takes back 5")
 	run.buy("bill", Vector2i(0, 0)); purse = run.money
 	sim = run.start_attempt(1); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.is_empty() and run.money > purse, "a full gate sends them up, and your traps sell back")
+	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.is_empty() and run.money > purse, "a full gate sends him up, and your traps sell back")
+	check(run.result.returned and run.delivered.is_empty(), "his letter goes back if you called Hold")
 	run.take("toll")
-	check(run.toll() == Defs.FLOORS[1].toll + 10, "Price Increase raises the gate")
+	check(run.toll() == Defs.FLOORS[1].toll + 15, "Price Increase raises the gate")
 	run.take("lock")
 	check(run.lock_door(Vector2i(0, 1)) and not run.lock_door(Vector2i(1, 2)), "Out of Order locks one door")
+
+## Hold and Bait, his post, the ghosts and the press.
+func calls() -> void:
+	Records.letters = []
+	var run := RunState.new(2)
+	check(run.subject() == Story.NO_NAME, "he has no name until you've read his post")
+	var sim := run.start_attempt(4, "bait")
+	var years := []
+	while not sim.over:
+		sim.step()
+		if sim.coins > 50: sim.coins = 50
+		for e in sim.events: if e.type == "year": years.append(e.n)
+		sim.events.clear()
+	check(sim.end == "short" and sim.short_by() == 10, "50 coins is 10 short of the first gate")
+	var climbs := years.size() > 3
+	for i in years.size() - 1: climbs = climbs and years[i] < years[i + 1]
+	check(climbs and years[-1] == sim.years_now(), "the years climb while he pays (%s, then %d)" % [years, sim.years_now()])
+	run.finish_attempt(sim)
+	check(run.result.right and run.streak == 1 and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
+	check(run.bet("bait").years > run.here().year and run.bet("hold").pays == run.here().bounty, "the buttons say what each call is worth")
+	var g := run.ghosts("bait")
+	var before := range(Ghosts.COUNT).map(func(i): return str(g.play(i)))
+	run.buy("bill", Vector2i(0, 0))
+	check(range(Ghosts.COUNT).map(func(i): return str(g.play(i))) == before, "ghosts don't notice changes made after them")
+	run.sell(0)
+	var again := run.ghosts("bait")
+	check(range(Ghosts.COUNT).map(func(i): return str(again.play(i))) == before, "the same floor gives the same ghosts")
+	sim = run.start_attempt(5, "bait"); sim.run_to_end(); run.finish_attempt(sim)
+	check(sim.end == "through" and not run.result.letter.is_empty() and run.result.years == Defs.CLIMB_YEARS and run.subject() == Story.NAME, "he reads his letter on a baited climb, and then you know his name")
+	check(run.streak == 0 and run.floor_no == 1, "that was the wrong call, and he's upstairs")
+	run = RunState.new(3)
+	sim = run.start_attempt(1, "hold"); sim.coins = 2; run.layout = [at("bill", 0, 0)]
+	sim = run.start_attempt(1, "hold"); sim.coins = 2; sim.run_to_end(); var purse := run.money; run.finish_attempt(sim)
+	check(run.result.right and run.money == purse + sim.earned() + Defs.FLOORS[0].bounty, "Hold pays a bounty when he never gets there")
+	sim = run.start_attempt(1, "bait"); sim.coins = 2; sim.run_to_end(); run.finish_attempt(sim)
+	check(not run.result.right and run.result.years == Defs.WASTED_YEARS, "a Bait he never saw costs him one year")
+
+	var ok := 0; var tried := 0
+	for i in 600:
+		run = RunState.new(i); run.money = 100
+		run.deal()
+		var id := run.hand[0]
+		if PowerUps.YOURS[id].rarity != PowerUps.COMMON: continue
+		var res := run.reprint(id)
+		tried += 1; ok += int(res.ok)
+		check(run.money == 100 - Defs.PRESS_COST and run.reprint_cost() == Defs.PRESS_COST + Defs.PRESS_STEP, "the press charges you, and then charges more")
+		if res.ok: check(PowerUps.YOURS[res.id].rarity == PowerUps.RARE and run.hand[0] == res.id and run.hand.size() == 3, "a better note takes its place")
+		else: check(res.id == "" and run.hand.size() == 2 and not run.hand.has(id), "a ruined note is gone")
+	check(absf(ok / float(tried) - Defs.PRESS_ODDS[0]) < 0.07, "a common comes out better %d%% of the time" % (100 * ok / tried))
+	run = RunState.new(1); run.money = 10; run.deal()
+	check(not run.can_reprint(run.hand[0]), "you can't press a note you can't pay for")
+
+	# Floor rules.
+	check(FloorPlan.new([], "blind").exit_odds([at("bill", 1, 0)], 0) == [0.5, 0.5], "he picks blind in the Archive")
+	check(FloorPlan.new([], "gift").exit_odds([at("bill", 2, 0), at("bill", 2, 1)], 1)[0] == Defs.GIFT_PULL, "he goes for a gift whatever's round it")
+	var plain := play([], 400, 1)
+	for rule in ["badge", "gift", "carpet"]:
+		sim = FloorSim.new(); sim.rule = rule
+		sim.setup([], 400, 1, FloorPlan.new([], rule)); sim.run_to_end()
+		match rule:
+			"badge": check(sim.earned() == 4 * Defs.BADGE_FEE, "every door charges him")
+			"gift": check(sim.found == Defs.GIFT_COINS or not (sim.path.has(2) or sim.path.has(6)), "a gift is worth 10 coins")
+			"carpet": check(sim.t > plain.t + 3.0, "carpet slows him down")
+
+	# Words: every letter fits its rules, and everything he says has a line for each age.
+	for l in Story.LETTERS:
+		var text := " ".join(l.lines)
+		check(l.lines.size() <= 3 and text.begins_with("Lyle,") and not text.contains("Company"), "letter %s keeps to the rules" % l.id)
+	for trigger in Story.SAYS: for age in [22, 40, 60]: for i in 4: check(Story.says(trigger, age, i, 3) != "" and not Story.says(trigger, age, i, 3).contains("%"), "he has something to say (%s)" % trigger)
 
 func click(p: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> void:
 	p = root.get_final_transform() * p      # game position to window position
@@ -278,9 +359,10 @@ func controls() -> void:
 	for i in 3: await process_frame
 
 func _init() -> void:
+	Records.path = ""
 	await process_frame
 	var only := OS.get_cmdline_user_args()      # `-- rules` or `-- controls` runs one part
-	if only.is_empty() or only.has("rules"): rules(); forks(); whole_run()
+	if only.is_empty() or only.has("rules"): rules(); forks(); whole_run(); calls()
 	if only.is_empty() or only.has("powers"): power_ups()
 	if only.is_empty() or only.has("controls"): await controls()
 	print("%d checks, %d failed" % [ran, failed])

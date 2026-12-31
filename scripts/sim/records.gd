@@ -1,0 +1,36 @@
+class_name Records
+extends RefCounted
+## What outlives a run: the letters he has read, how runs ended, and the closest call.
+
+static var path := "user://records.cfg"      # tests and the bot set this to "" so nothing is saved
+static var letters: Array = []               # ids of letters he has read, oldest first
+static var seen: Array = []                  # power-ups you have been dealt at least once
+static var runs := 0
+static var held := 0                         # runs that ended at 70
+static var out := 0                          # runs that ended with a signature
+static var best_short := 0                   # the fewest coins he has ever fallen short by, 0 for never
+
+static func read() -> void:
+	var file := ConfigFile.new()
+	if path == "" or file.load(path) != OK: return
+	letters = file.get_value("him", "letters", [])
+	best_short = file.get_value("him", "best_short", 0)
+	seen = file.get_value("you", "seen", [])
+	runs = file.get_value("you", "runs", 0)
+	held = file.get_value("you", "held", 0)
+	out = file.get_value("you", "out", 0)
+
+static func write() -> void:
+	if path == "": return
+	var file := ConfigFile.new()
+	file.set_value("him", "letters", letters)
+	file.set_value("him", "best_short", best_short)
+	file.set_value("you", "seen", seen)
+	file.set_value("you", "runs", runs)
+	file.set_value("you", "held", held)
+	file.set_value("you", "out", out)
+	file.save(path)
+
+static func clear() -> void:
+	letters = []; seen = []; runs = 0; held = 0; out = 0; best_short = 0
+	write()

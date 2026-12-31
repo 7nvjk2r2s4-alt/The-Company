@@ -3,9 +3,11 @@ extends RefCounted
 ## Everything that lasts between attempts: age, floor, gate, money, tools and power-ups.
 ## The game and the balance check both play through this, so they follow the same rules.
 
-var attempt := 1                 # each one costs them years
+var attempt := 1
+var years := 0                   # how much of his life you have taken so far
 var floor_no := 0
 var floor_attempts := 0          # how many attempts this floor has held
+var near_misses := 0             # how many of those were Baits that came up short
 var in_gate := 0                 # coins sitting in this floor's gate
 var asked_again := false
 var money := Defs.START_MONEY
@@ -13,14 +15,33 @@ var layout: Array = []           # placed tools: {kind, room, slot}
 var yours := {}
 var theirs := {}
 var locks_left := 0              # doors you may still lock on this floor
-var plan := FloorPlan.new(Defs.FLOORS[0].shut)
+var plan: FloorPlan
+var streak := 0                  # right calls in a row
+var presses := 0                 # notes you have put back under the press this run
+var hand: Array[String] = []     # the notes on the table right now
+var post := {}                   # the sealed letter on this floor
+var delivered: Array = []        # letters he has read in this run
+var result := {}                 # how the last attempt went; see finish_attempt
+var rng := RandomNumberGenerator.new()
 
-func age() -> int: return Defs.age_for(attempt)
+func _init(run_seed := -1) -> void:
+	if run_seed < 0: rng.randomize()
+	else: rng.seed = run_seed
+	_open_floor()
+
+func age() -> int: return mini(Defs.START_AGE + years, Defs.END_AGE)
 func toll() -> int: return Defs.toll_for(floor_no, yours)
-func price(kind: String) -> int: return Defs.price(kind, layout.size(), yours)
+func price(kind: String) -> int: return Defs.price(kind, layout.size())
 func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0)
-func won() -> bool: return age() >= Defs.END_AGE
+func won() -> bool: return age() >= Defs.END_AGE and not lost()
 func lost() -> bool: return floor_no >= Defs.FLOORS.size()
+func here() -> Dictionary: return Defs.FLOORS[mini(floor_no, Defs.FLOORS.size() - 1)]
+func rule() -> Dictionary: return {"name": here().rule_name, "text": here().rule_text}
+func gift_rooms() -> Array: return plan.gifts
+func letter() -> Dictionary: return post
+func subject() -> String: return Story.NAME if Records.letters.size() > 0 else Story.NO_NAME
+
+# --- Shopping ---------------------------------------------------------------
 
 func placed_at(slot: Vector2i) -> int:
 	for i in layout.size():
@@ -50,8 +71,43 @@ func lock_door(door: Vector2i) -> bool:
 	locks_left -= 1
 	return true
 
-func start_attempt(rng_seed: int) -> FloorSim:
+# --- The call ---------------------------------------------------------------
+
+## What to print on each button. `pays` is coins, `years` is what it costs him at the least,
+## and `years_top` is what it costs him if he falls one coin short.
+func bet(call: String) -> Dictionary:
+	var sim := _sim(0, call)
+	var out: Dictionary = Story.CALLS[call].duplicate()
+	out.pays = here().bounty if call == "hold" else 0
+	out.years = here().year if call == "hold" else sim.years_at(in_gate)
+	out.years_top = sim.years_top()
+	out.detail = out.detail % ([out.pays] if call == "hold" else [out.years_top])
+	return out
+
+func ghosts(call: String) -> Ghosts:
+	var g := Ghosts.new()
+	var twin := RunState.new(1)
+	for field in ["attempt", "years", "floor_no", "near_misses", "in_gate", "asked_again"]: twin.set(field, get(field))
+	twin.layout = layout.duplicate(true)
+	twin.yours = yours.duplicate()
+	twin.theirs = theirs.duplicate()
+	twin.plan = FloorPlan.new(here().shut, here().rule)
+	twin.plan.locked = plan.locked.duplicate()
+	g.run = twin
+	g.called = call
+	g.dice = hash([attempt, floor_no, _dice])
+	return g
+
+var _dice := randi()
+
+func start_attempt(rng_seed: int, call := "hold") -> FloorSim: return _sim(rng_seed, call)
+
+func _sim(rng_seed: int, call: String) -> FloorSim:
 	var sim := FloorSim.new()
+	sim.floor_no = floor_no
+	sim.rule = here().rule
+	sim.called = call
+	sim.near_misses = near_misses
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
 	sim.toll = toll()
 	sim.paid = in_gate
@@ -59,32 +115,100 @@ func start_attempt(rng_seed: int) -> FloorSim:
 	sim.asked_again = asked_again
 	return sim
 
-## Banks what you took. Paid coins stay in the gate. A full gate sends them up a floor.
+## Banks what you took and ages him. Paid coins stay in the gate. A full gate sends him up a floor.
 func finish_attempt(sim: FloorSim) -> void:
-	money += sim.earned()
+	var right := sim.end == ("broke" if sim.called == "hold" else "short")
+	var bounty: int = here().bounty if right and sim.called == "hold" else 0
+	streak = streak + 1 if right else 0
+	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
+		"bounty": bounty, "earned": sim.earned(), "streak": streak, "letter": {}, "returned": false, "floor": floor_no, "age_was": age()}
+	money += sim.earned() + bounty
+	years += result.years
 	asked_again = sim.asked_again
 	attempt += 1
 	floor_attempts += 1
+	if sim.end == "short":
+		near_misses += 1
+		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
 	if sim.escaped:
+		if not post.is_empty():
+			if sim.called == "bait":
+				result.letter = post
+				delivered.append(post.id)
+				if not Records.letters.has(post.id): Records.letters.append(post.id)
+			else: result.returned = true
+		result.merge(Story.report(self, sim))
 		_climb()
-		return
-	in_gate = clampi(sim.paid + 6 * theirs.get("autopay", 0), 0, toll() - 1)
-	var fee := mini(in_gate, 4 * yours.get("service", 0))
-	in_gate -= fee
-	money += fee
+	else:
+		in_gate = clampi(sim.paid + 6 * theirs.get("autopay", 0), 0, toll() - 1)
+		var fee := mini(in_gate, 5 * yours.get("service", 0))
+		in_gate -= fee
+		money += fee
+		result.merge(Story.report(self, sim))
+	if won() or lost():
+		Records.runs += 1
+		if won(): Records.held += 1
+		else: Records.out += 1
+	Records.write()
 
 func _climb() -> void:
 	while layout.size() > 0: sell(0)      # you pack up and get it all back
 	floor_no += 1
+	if not lost(): _open_floor()
+
+func _open_floor() -> void:
 	floor_attempts = 0
+	near_misses = 0
 	in_gate = 0
 	asked_again = false
-	if lost(): return
-	plan = FloorPlan.new(Defs.FLOORS[floor_no].shut)
+	plan = FloorPlan.new(here().shut, here().rule)
 	locks_left = yours.get("lock", 0)
+	post = Story.next_letter(age(), delivered, rng)
+
+# --- The press --------------------------------------------------------------
+
+## Your three notes. Taking one, or spoiling them all, ends the draw.
+func deal() -> Array[String]:
+	hand = PowerUps.deal(PowerUps.YOURS, yours, rng)
+	for id in hand: if not Records.seen.has(id): Records.seen.append(id)
+	return hand
+
+func deal_theirs() -> Dictionary:
+	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng)
+	return {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}
+
+func reprint_cost() -> int: return Defs.PRESS_COST + Defs.PRESS_STEP * presses
+
+## The chance that this note comes out one rarity higher. It falls with every step up.
+func reprint_odds(id: String) -> float:
+	var rarity: int = PowerUps.YOURS[id].rarity
+	return Defs.PRESS_ODDS[rarity] + Defs.PRESS_STREAK * mini(streak, Defs.PRESS_STREAK_MAX) if rarity < PowerUps.LEGENDARY else 0.0
+
+func can_reprint(id: String) -> bool:
+	return hand.has(id) and money >= reprint_cost() and _above(id).size() > 0
+
+func _above(id: String) -> Array:
+	var rarity: int = PowerUps.YOURS[id].rarity
+	return PowerUps.at_rarity(PowerUps.YOURS, yours, rarity + 1, hand) if rarity < PowerUps.LEGENDARY else []
+
+## Pay to put a note back under the press. It comes out better, or it's ruined.
+func reprint(id: String) -> Dictionary:
+	if not can_reprint(id): return {"ok": false, "id": id, "cost": 0}
+	var cost := reprint_cost()
+	var better := _above(id)
+	money -= cost
+	presses += 1
+	var at := hand.find(id)
+	if rng.randf() >= reprint_odds(id):
+		hand.remove_at(at)
+		return {"ok": false, "id": "", "cost": cost}
+	hand[at] = better[rng.randi_range(0, better.size() - 1)]
+	if not Records.seen.has(hand[at]): Records.seen.append(hand[at])
+	return {"ok": true, "id": hand[at], "cost": cost}
 
 func take(id: String) -> void:
 	if PowerUps.YOURS.has(id):
 		yours[id] = yours.get(id, 0) + 1
 		if id == "lock": locks_left += 1
-	else: theirs[id] = theirs.get(id, 0) + 1
+		hand.clear()
+	elif PowerUps.THEIRS.has(id): theirs[id] = theirs.get(id, 0) + 1

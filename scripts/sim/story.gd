@@ -1,0 +1,188 @@
+class_name Story
+extends RefCounted
+## Every word that isn't a card or a trap: his post, what he says, what the report says,
+## the two endings, and the labels on the screen.
+
+const NAME := "Lyle"
+const NO_NAME := "The Courier"
+
+const CALLS := {
+	"hold": {"name": "Hold", "line": "He won't reach the gate.", "detail": "Right, and you're paid %d coins."},
+	"bait": {"name": "Bait", "line": "He'll reach it and come up short.", "detail": "Right, and he loses up to %d years."},
+}
+
+# --- His post ---------------------------------------------------------------
+## `age` is how old he was when it was posted. He may be a good deal older by the time he gets it.
+const LETTERS := [
+	{"id": "bike", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, I've borrowed your bike.", "I know you said not to, but it was raining and you weren't using it."]},
+	{"id": "keys", "from": "Raymond at the depot", "age": 23, "date": "19 June", "lines": ["Lyle, you've still got the van keys.", "Raymond's van is behind yours, and I'm Raymond."]},
+	{"id": "potatoes", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Lyle, Mum's sixty on the ninth and I've told her you're doing the potatoes.", "Bring the big pan.", "I've put a bell on your bike. You'll hate it."]},
+	{"id": "initials", "from": "Raymond at the depot", "age": 28, "date": "11 January", "lines": ["Lyle, we sold the van, so stop worrying about the keys.", "It has to be a full signature. They won't take initials."]},
+	{"id": "bakery", "from": "Dot", "age": 30, "date": "27 April", "lines": ["Lyle, I got the flat over the bakery.", "It smells of bread from four in the morning and I'm never leaving.", "Your boxes are in the back room, so I suppose it's your room."]},
+	{"id": "june", "from": "Dot", "age": 34, "date": "8 June", "lines": ["Lyle, it's a girl. She's very loud and she's called June.", "I've put you down to teach her to ride a bike, so you've got about five years."]},
+	{"id": "flat", "from": "Raymond at the depot", "age": 37, "date": "30 August", "lines": ["Lyle, the customer rang to ask if the parcel was getting heavier.", "I said I'd ask. They seemed pleased.", "Keep it flat."]},
+	{"id": "canal", "from": "Dot", "age": 40, "date": "14 May", "lines": ["Lyle, June went the whole length of the canal today and only fell in at the end.", "She says it's a good bike."]},
+	{"id": "scissors", "from": "Dot", "age": 44, "date": "6 February", "lines": ["Lyle, have you got the good scissors?", "I've looked everywhere and I've decided it's you.", "I bought new ones but they only cut paper."]},
+	{"id": "speech", "from": "Raymond at the depot", "age": 47, "date": "1 December", "lines": ["Lyle, you're up for Courier of the Year.", "It's you and a lad who only does Tuesdays, so I'd start on a speech."]},
+	{"id": "goodlad", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Lyle, Mum asked after you on Sunday. I said you were at work, and she said good lad.", "I did the potatoes your way and they stuck to the pan."]},
+	{"id": "yellow", "from": "Dot", "age": 55, "date": "9 September", "lines": ["Lyle, June's got a job two towns over and she goes there on your bike.", "I've painted your room yellow.", "If you don't like it you can come and say so."]},
+	{"id": "locker", "from": "Raymond at the depot", "age": 58, "date": "31 July", "lines": ["Lyle, it's my last day.", "I've left your locker how it was, mug and all.", "I never did ask you what was in the parcel."]},
+	{"id": "soup", "from": "Dot", "age": 61, "date": "17 November", "lines": ["Lyle, I've retired. They gave me a clock, so now I've got two.", "I do a soup on Thursdays if you're about."]},
+	{"id": "hall", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, you can have your bike back.", "I've oiled the chain and hung it in the hall, so you'll see it when you come in."]},
+]
+
+static func letter(id: String) -> Dictionary:
+	for l in LETTERS: if l.id == id: return l
+	return {}
+
+## The newest letter he hasn't read. Once he's read them all, old ones come round again.
+static func next_letter(age: int, had: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var sent := LETTERS.filter(func(l): return l.age <= age and not had.has(l.id))
+	var fresh := sent.filter(func(l): return not Records.letters.has(l.id))
+	if fresh.size() > 0: return fresh[-1] if age - fresh[-1].age <= 12 or fresh.size() == 1 else fresh[rng.randi_range(maxi(0, fresh.size() - 3), fresh.size() - 1)]
+	return sent[-1] if sent.size() > 0 else {}
+
+## The line under the letter. The gap is the whole point, so it only ever states it.
+static func postmark(l: Dictionary, age: int) -> String:
+	if age <= l.age: return "%s. Posted this year." % l.date
+	return "%s. Posted when he was %d. He's %d." % [l.date, l.age, age]
+
+# --- What he says -----------------------------------------------------------
+## Trigger -> lines for each part of his life: under 35, under 55, and after.
+const SAYS := {
+	"start": [
+		["Parcel for the top floor.", "It just needs a signature.", "I'm only parked for ten minutes.", "In and out."],
+		["Parcel. Top floor.", "Has anyone moved a van?", "I've brought sandwiches this time.", "Still needs a signature."],
+		["Morning. Parcel for the top floor.", "Don't get up, I know the way.", "Is the lift still broken?", "This used to weigh nothing."],
+	],
+	"bait": [
+		["Is that for me?", "That's my post."],
+		["Is that my post?", "That's got my name on it."],
+		["Someone's written.", "That's mine, is it?"],
+	],
+	"trap": [
+		["Oh, come on.", "I didn't order that.", "Is that every month?", "That was my lunch."],
+		["You again.", "I cancelled that.", "I did read it. I still don't get it.", "That was the good coat money."],
+		["I've paid for this floor twice.", "Take it, then.", "I had hair when I signed that.", "Which one was that for?"],
+	],
+	"gate": [
+		["How much?", "Do you take coins?"],
+		["It was less last time.", "I've got change somewhere."],
+		["Same as ever, is it?", "Bear with me. It's all small change."],
+	],
+	"broke": [
+		["I had it a minute ago.", "I'll come back."],
+		["Right. Tomorrow.", "I'll just get my breath."],
+		["I'll sit here for a bit.", "That's me done today."],
+	],
+	"short": [
+		["%d short. Can I owe you?", "%d more and I'd have had it."],
+		["%d short. Would you believe it.", "I'll bring the other %d tomorrow."],
+		["It's only %d.", "%d. After all that."],
+	],
+	"through": [
+		["Cheers.", "Is this the top?"],
+		["Thanks. Is there another one?", "Mind the parcel."],
+		["There we are.", "One more flight."],
+	],
+}
+
+static func says(trigger: String, age: int, pick: int, n := 0) -> String:
+	var lines: Array = SAYS[trigger][0 if age < 35 else (1 if age < 55 else 2)]
+	var line: String = lines[absi(pick) % lines.size()]
+	return line % n if line.contains("%d") else line
+
+# --- The report -------------------------------------------------------------
+static func coins(n: int) -> String: return "1 coin" if n == 1 else "%d coins" % n
+static func years(n: int) -> String: return "1 year" if n == 1 else "%d years" % n
+
+static func report(run: RunState, sim: FloorSim) -> Dictionary:
+	var r: Dictionary = run.result
+	var put := sim.paid - sim.paid_before
+	var head := ""
+	var line := ""
+	match [sim.called, sim.end]:
+		["hold", "broke"]:
+			head = "Held"
+			line = "He went broke in room %d of %d. You called it, so you're paid %s." % [sim.room + 1, Defs.ROOMS, coins(r.bounty)]
+		["hold", "short"]:
+			head = "Held at the gate"
+			line = "He got there with %s and it wasn't enough. You said he wouldn't get there, so there's no bonus." % coins(maxi(put, 0))
+		["hold", "through"]:
+			head = "He got through"
+			line = "You called Hold, and he walked out of %s." % sim_floor(sim)
+			if r.returned: line += " His letter goes back unopened."
+		["bait", "short"]:
+			head = "%d short" % r.short_by
+			line = "He gave it %s." % years(r.years)
+		["bait", "broke"]:
+			head = "Too much"
+			line = "He went broke in room %d and never saw the letter. It cost him %s." % [sim.room + 1, years(r.years)]
+		["bait", "through"]:
+			head = "He got his letter" if not r.letter.is_empty() else "He got through"
+			line = "He filled the gate with %s to spare." % coins(sim.coins)
+	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
+	return {"headline": head, "line": line, "advice": advice(sim) if sim.end != "short" or sim.called == "hold" else "", "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+
+static func sim_floor(sim: FloorSim) -> String:
+	var n: String = Defs.FLOORS[sim.floor_no].name
+	return n.replace("The ", "the ")
+
+## Names the one thing that cost you the most coins, and what would have stopped it.
+static func advice(sim: FloorSim) -> String:
+	if sim.tools.is_empty(): return "There was nothing on the floor."
+	var leaks := {
+		"He dashed past %d of your Surprise Bills. Paperwork in the same room stops that." % sim.dodged: sim.dodged * Defs.BILL_AMOUNT,
+		"Insurance covered %s. A Surprise Bill breaks it." % coins(sim.insured_coins): sim.insured_coins,
+		"His Side Hustle earned %s. A Subscription in that room stops it." % coins(sim.hustled): sim.hustled + int(sim.debt_cleared),
+		"Strikes shut your traps for %d seconds. A Debt Collector breaks them." % roundi(sim.strike_seconds): int(sim.strike_seconds * 1.2),
+		"He said no to %d charges. Fewer, bigger ones get past him." % sim.limited: sim.limited,
+	}
+	var skipped := sim.tools.filter(func(q): return not sim.path.has(q.room)).size()
+	if skipped > 0: leaks["He never went near %d of your %d traps." % [skipped, sim.tools.size()]] = skipped * 4
+	var best := ""
+	var worst := 5
+	for text in leaks:
+		if leaks[text] > worst:
+			worst = leaks[text]
+			best = text
+	return best
+
+# --- The endings ------------------------------------------------------------
+## Held to 70: somebody collects the parcel. Out through the front desk: he gets his signature.
+static func ending(run: RunState, sim: FloorSim) -> Dictionary:
+	var name := run.subject()
+	if run.won():
+		return {"title": "Delivered", "lines": [
+			"%s turned %d on floor %d, some time after lunch." % [name, Defs.END_AGE, run.floor_no + 1],
+			"He put the parcel down for a minute, because it had got so heavy.",
+			"Somebody came and collected it."]}
+	return {"title": "Signed for", "lines": [
+		"%s is %d. The woman at the front desk signed for it and gave him the pen." % [name, run.age()],
+		"He asked if she wanted to look inside. She said no, she knew who it was from." ,
+		"Outside it was raining. He had %s, which is plenty for the bus." % coins(sim.coins) if sim.coins > 1 else "Outside it was raining, and somebody had taken the van. He walked."]}
+
+# --- Labels -----------------------------------------------------------------
+const UI := {
+	"title": "The Company", "new_run": "New run", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
+	"resume": "Carry on", "to_title": "Leave this run", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "speed": "Speed",
+	"proof": "Proof %d", "post_empty": "Nothing's reached him yet.", "post_sealed": "Not delivered",
+	"floor": "Floor %d", "your_money": "Your money", "gate_wants": "The gate wants %d more", "age": "%s, %d",
+	"shop": "Shop", "shop_note": "Each one you own puts the price up", "your_cards": "Your policies", "his_cards": "What he's got", "beaten_by": "Beaten by",
+	"taken": "Taken", "bounty": "Called it", "postage": "Postage", "fees": "Fees", "total": "Yours",
+	"ghosts": "Ten practice runs", "sealed": "There's a letter for him on this floor.", "pinned": "His post is on the gate.",
+	"years_at_gate": "%d years",
+	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d%% better, or it's ruined", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without",
+	"next_draw": "To the press", "next_floor": "Up to %s", "next_letter": "What does it say?", "finish": "Finish",
+	"lock_door": "Click a door to lock it for good.",
+	"best_short": "Closest he's come: %d short", "runs": "Runs", "held": "Kept to 70", "out": "Signed for",
+}
+
+## One line of help while you build. It only ever says the thing you need next.
+static func hint(run: RunState) -> String:
+	if run.locks_left > 0: return UI.lock_door
+	if run.attempt == 1: return "Buy a trap and drag it into a room. What it takes from him is yours to spend."
+	if run.attempt == 2 and run.near_misses == 0: return "Bait pins his letter to the gate. The closer he gets to paying it off, the more years he loses."
+	if run.in_gate * 4 >= run.toll() * 3 and run.floor_no + 1 < Defs.FLOORS.size(): return "The gate's nearly full. One more visit and he's upstairs, where a year goes faster."
+	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
+	return ""

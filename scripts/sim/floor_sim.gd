@@ -26,6 +26,10 @@ var coins := 0
 var start_coins := 0
 var debt := 0.0
 var peak_debt := 0.0
+var floor_no := 0
+var rule := ""                   # this floor's one rule, from Defs.FLOORS
+var called := "hold"               # what you said would happen: "hold" or "bait"
+var near_misses := 0             # how often he has come up short on this floor before now
 var toll := 60                   # what this gate wants in total
 var paid := 0                    # what is in it, counting earlier attempts
 var paid_before := 0
@@ -45,6 +49,7 @@ var cooldowns := {"dash": 0.0, "insurance": 0.0, "hustle": 0.0, "strike": 0.0}
 var over := false
 var escaped := false             # the gate is full, so they climb to the next floor
 var at_gate_when_over := false
+var end := ""                    # "broke" on the way, "short" at the gate, or "through"
 
 # For the report
 var dodged := 0
@@ -58,10 +63,14 @@ var strike_seconds := 0.0
 var strikes_broken := 0
 var found := 0                   # coins from Adrenaline, Cash Back and the Emergency Fund
 var limited := 0                 # hits their Spending Limit stopped
-var fee_taken := 0               # coins your power-ups took without a tool
+var fee_taken := 0               # coins taken by floor rules and power-ups, not by a trap
+var postage := 0                 # coins he paid a gate that you were paid as well
 
 var _pay_t := 0.0
-var _full_slow := 1.0
+var _year_shown := 0
+var _goodwill := false
+var _letter_seen := false
+var _gifts: Array = []
 var _hustle_tick := 0.0
 var _second := 0.0
 var _cash_back := 0.0
@@ -80,13 +89,10 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 	start_coins = coin_count
 	_funds = has("fund")
 	for r in Defs.ROOMS - 1: doors.append(1.0 if has("master_key") > 0 else 0.0)
-	_full_slow = Defs.PAPER_SLOW / pow(2.0, has("red_tape"))
-	if has("reader") > 0: _full_slow = lerpf(1.0, _full_slow, 0.5)
+	_gifts = plan.gifts.duplicate()
 	_plan_next()
-	var copies := {}
 	var in_room := {}
 	for p in layout:
-		copies[p.kind] = copies.get(p.kind, 0) + 1
 		in_room[p.room] = in_room.get(p.room, 0) + 1
 	for i in layout.size():
 		var p: Dictionary = layout[i]
@@ -95,7 +101,7 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"t": 0.0, "state": "idle", "aim": 0.0, "slams": 0, "second": false,
 			"off": 0.0, "rem": 0.0, "taken": 0, "blocked": 0, "missed": 0,
 			"woke": -9, "following": false, "linger": 0.0, "drip": 0.0,
-			"power": (1.0 + 0.2 * has("bundle") * (in_room[p.room] - 1)) * (1.0 + 0.1 * has("monopoly") * (copies[p.kind] - 1)),
+			"power": 1.0 + 0.2 * has("bundle") * (in_room[p.room] - 1),
 		})
 
 static func moves_of(ups: Dictionary) -> Array[String]:
@@ -120,11 +126,31 @@ func stop_x() -> float:
 func gate_x() -> float: return Defs.room_right(Defs.ROOMS - 1) - 34.0
 func at_gate() -> bool: return room == Defs.ROOMS - 1 and x >= gate_x() - 1.0
 
-## What you earn from this attempt: the coins you took, plus your Processing Fee.
+## What you earn from this attempt, before any bounty.
 func earned() -> int:
-	var sum := fee_taken
+	var sum := fee_taken + postage
 	for tool in tools: sum += tool.taken
-	return int(sum * (1.0 + 0.2 * has("skim")))
+	return sum
+
+## How many coins the gate still wants.
+func short_by() -> int: return maxi(0, toll - paid)
+
+## What this attempt would cost him if it ended right now.
+func years_now() -> int:
+	if end == "through": return Defs.CLIMB_YEARS
+	var f: Dictionary = Defs.FLOORS[floor_no]
+	if called == "hold": return f.year
+	if not at_gate() and paid <= paid_before: return Defs.WASTED_YEARS
+	return years_at(paid)
+
+## A Bait's price in years with this many coins in the gate.
+func years_at(in_gate: int) -> int:
+	var f: Dictionary = Defs.FLOORS[floor_no]
+	var n: int = f.year + int(f.hope * float(in_gate) / toll) + 2 * has("sunk") * near_misses
+	if toll - in_gate <= 5: n += 3 * has("rounding")
+	return n
+
+func years_top() -> int: return Defs.FLOORS[floor_no].year if called == "hold" else years_at(toll - 1)
 
 func step() -> void:
 	if over: return
@@ -133,12 +159,15 @@ func step() -> void:
 	recent_small = maxf(0.0, recent_small - STEP)
 	for k in cooldowns: cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
 
+	if called == "bait" and not _letter_seen and x > Defs.START_X:
+		_letter_seen = true
+		_emit("letter_seen")
 	slowed = false
 	slow = 1.0
 	for tool in tools:
 		if tool.kind == "paperwork" and _active(tool):
 			slowed = true
-			slow = minf(slow, lerpf(1.0, _full_slow, grip(tool)))
+			slow = minf(slow, lerpf(1.0, Defs.PAPER_SLOW, grip(tool)))
 
 	_act(brain.think(self))
 	_move_room()
@@ -172,7 +201,7 @@ func _act(act: Dictionary) -> void:
 	paying = false
 
 	if act.dash != 0 and can("dash") and not slowed:
-		cooldowns.dash = Defs.DASH_COOLDOWN * pow(0.75, has("reflexes"))
+		cooldowns.dash = Defs.DASH_COOLDOWN * pow(0.7, has("reflexes"))
 		dash_t = Defs.DASH_TIME
 		dash_dir = act.dash
 		_emit("dash", {"dir": dash_dir})
@@ -205,6 +234,8 @@ func _act(act: Dictionary) -> void:
 		return
 	elif act.dir != 0:
 		var speed := Defs.WALK_SPEED * (1.0 + 0.12 * has("shoes"))
+		if called == "bait": speed *= Defs.HURRY
+		if rule == "carpet": speed *= Defs.CARPET
 		if slowed: speed *= slow
 		if coins <= Defs.DESPERATE_AT and not at_gate(): speed *= Defs.DESPERATE_SPEED
 		vel = speed * act.dir
@@ -224,7 +255,7 @@ func _act(act: Dictionary) -> void:
 				_emit("choose", {"cell": next_cell})
 		else:
 			prying = true
-			var time := Defs.DOOR_TIME * (1.0 + 0.3 * has("doors")) / (1.0 + 0.25 * has("crowbar"))
+			var time := Defs.DOOR_TIME / (1.0 + 0.3 * has("crowbar"))
 			doors[room] = minf(1.0, doors[room] + STEP / time * (slow if slowed else 1.0))
 			if doors[room] >= 1.0: _emit("door", {"room": room})
 
@@ -260,10 +291,18 @@ func _move_room() -> void:
 		path.append(cell)
 		_hits.clear()
 		_plan_next()
+		debt *= pow(1.35, has("compound"))
 		_emit("room", {"room": r, "cell": cell})
-		if has("cover") > 0:
-			_emit("perk", {"id": "cover"})
-			_fee(5 * has("cover"))
+		if rule == "badge":
+			_emit("badge", {"n": Defs.BADGE_FEE})
+			_fee(Defs.BADGE_FEE)
+		if has("sticky") > 0 and not over:
+			_emit("perk", {"id": "sticky"})
+			_fee(2 * has("sticky"))
+		if _gifts.has(cell) and not over:
+			_gifts.erase(cell)
+			_emit("gift", {"cell": cell, "n": Defs.GIFT_COINS})
+			_find(Defs.GIFT_COINS, "")
 
 func _plan_next() -> void:
 	look_t = 0.0
@@ -292,12 +331,6 @@ func _run_tools() -> void:
 				if _active(tool) or tool.linger > 0.0: _drain(tool, "t")
 			"loan":
 				if _active(tool): _add_debt(tool.power * grip(tool) * STEP)
-			"paperwork":
-				if _active(tool) and has("filing") > 0:
-					tool.t += STEP
-					if tool.t >= 1.0 / has("filing"):
-						tool.t = 0.0
-						_charge(tool, 1.0, false)
 			"collector":
 				_run_collector(tool)
 			"bill":
@@ -306,18 +339,18 @@ func _run_tools() -> void:
 
 func _drain(tool: Dictionary, clock: String) -> void:
 	tool[clock] += STEP
-	var every := Defs.SUB_EVERY / (1.0 + 0.25 * has("rate_hike"))
+	var every := Defs.SUB_EVERY
 	if tool[clock] >= every:
 		tool[clock] -= every
 		_charge(tool, 1.0, false)
 
 func _add_debt(amount: float) -> void:
-	debt += Defs.DEBT_PER_SEC * amount * pow(0.7, has("credit"))
+	debt += Defs.DEBT_PER_SEC * amount * pow(0.6, has("credit"))
 	peak_debt = maxf(peak_debt, debt)
 
 func _run_collector(tool: Dictionary) -> void:
 	if x > Defs.START_X and reaches(tool): tool.woke = room
-	var near: bool = tool.woke >= 0 and room <= tool.woke + 1 + has("overtime")
+	var near: bool = tool.woke >= 0 and room <= tool.woke + 1
 	if near and not tool.following:
 		tool.following = true
 		tool.t = 0.8
@@ -338,16 +371,14 @@ func _run_bill(tool: Dictionary) -> void:
 			tool.state = "idle"
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
 			var hit: bool = reaches(tool) and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
-			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.75, has("reflexes")) - 1.2
+			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.7, has("reflexes")) - 1.2
 			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash})
 			if hit:
-				_charge(tool, Defs.BILL_AMOUNT + 3 * has("late_fees") - 2 * has("haggle"), true)
+				_charge(tool, Defs.BILL_AMOUNT, true)
 				if has("cross_sell") > 0 and not over: _cross_sell(tool)
 			else:
 				tool.missed += 1
-				if by_dash:
-					dodged += 1
-					if has("adrenaline") > 0: _find(4 * has("adrenaline"), "adrenaline")
+				if by_dash: dodged += 1
 			if has("double_bill") > 0 and not tool.second and not over and reaches(tool):
 				tool.second = true
 				_wind_up(tool, 0.55)
@@ -378,7 +409,7 @@ func _cross_sell(from: Dictionary) -> void:
 		_charge(tool, 3.0 * has("cross_sell"), false)
 
 func _charge(tool: Dictionary, base: float, big: bool) -> void:
-	var amount: float = base * tool.power * (grip(tool) if reaches(tool) else 1.0) * (1.0 + Defs.DEBT_BONUS * (1.0 + 0.5 * has("compound")) * debt)
+	var amount: float = base * tool.power * (grip(tool) if reaches(tool) else 1.0) * (1.0 + Defs.DEBT_BONUS * debt)
 	if has("rock_bottom") > 0 and coins <= 20: amount *= 2.0
 	tool.rem += amount
 	var n := int(tool.rem)
@@ -404,7 +435,8 @@ func _charge(tool: Dictionary, base: float, big: bool) -> void:
 	_lose(tool, n)
 
 func _lose(tool: Dictionary, amount: int) -> void:
-	var n := mini(amount, coins)
+	var n := _spare(amount)
+	if n <= 0: return
 	coins -= n
 	tool.taken += n
 	_emit("take", {"tool": tool.id, "kind": tool.kind, "n": n})
@@ -417,11 +449,21 @@ func _lose(tool: Dictionary, amount: int) -> void:
 
 ## Coins one of your power-ups takes by itself.
 func _fee(amount: int) -> void:
-	var n := mini(amount, coins)
+	var n := _spare(amount)
+	if n <= 0: return
 	coins -= n
 	fee_taken += n
 	_emit("take", {"tool": -1, "kind": "fee", "n": n})
 	if coins <= 0: _broke()
+
+## Goodwill Gesture: on a Bait, nothing takes his last few coins until he has seen the gate.
+func _spare(amount: int) -> int:
+	if has("goodwill") == 0 or called != "bait": return mini(amount, coins)
+	var n := clampi(coins - 8 * has("goodwill"), 0, amount)
+	if n < amount and not _goodwill:
+		_goodwill = true
+		_emit("perk", {"id": "goodwill"})
+	return n
 
 func _find(n: int, id: String) -> void:
 	coins += n
@@ -433,10 +475,12 @@ func _pay() -> void:
 	if not paying:
 		_pay_t = 0.0
 		return
+	if _year_shown == 0: _count_years()
 	_pay_t += STEP
 	if _pay_t < Defs.TOLL_INTERVAL: return
 	_pay_t -= Defs.TOLL_INTERVAL
 	coins -= 1
+	if called == "bait": postage += has("postage")
 	paid += 2 if has("loophole") > 0 else 1
 	_emit("pay", {"paid": paid})
 	if paid >= toll:
@@ -447,7 +491,15 @@ func _pay() -> void:
 		else:
 			_finish(true)
 			return
+	_count_years()
 	if coins <= 0: _broke()
+
+## On a Bait the years climb while he pays.
+func _count_years() -> void:
+	if called != "bait": return
+	var n := years_now()
+	if n > _year_shown: _emit("year", {"n": n})
+	_year_shown = n
 
 func _broke() -> void:
 	if _funds > 0:
@@ -459,6 +511,8 @@ func _finish(did_escape: bool) -> void:
 	over = true
 	escaped = did_escape
 	at_gate_when_over = at_gate() or paid > paid_before
+	end = "through" if did_escape else ("short" if at_gate_when_over else "broke")
+	if did_escape and called == "bait": _emit("year_pop", {"n": _year_shown})
 	vel = 0.0
 	_emit("over", {"escaped": did_escape})
 

@@ -13,8 +13,12 @@ var exits: Array = []        # room -> rooms next to it on the way to the gate
 var slots: Array[int] = []   # room -> how many tools fit
 var grid: Array[Vector2i] = []
 var locked: Array[Vector2i] = []      # doors shut for good, as (from, to)
+var blind := false                    # he can't see ahead, so every fork is a coin toss
+var gifts: Array = []                 # rooms with a free gift in them
 
-func _init(shut: Array = []) -> void:
+func _init(shut: Array = [], rule := "") -> void:
+	blind = rule == "blind"
+	if rule == "gift": gifts = Defs.GIFT_ROOMS.duplicate()
 	for y in 3:
 		for x in 3:
 			var out := []
@@ -52,6 +56,9 @@ static func looks(layout: Array, cell: int) -> float:
 func exit_odds(layout: Array, cell: int, sense := SENSE) -> Array:
 	var out := ways(cell)
 	if out.size() < 2: return [1.0]
+	if blind: return [0.5, 0.5]
+	if gifts.has(out[0]) != gifts.has(out[1]):
+		return [Defs.GIFT_PULL, 1.0 - Defs.GIFT_PULL] if gifts.has(out[0]) else [1.0 - Defs.GIFT_PULL, Defs.GIFT_PULL]
 	var a := looks(layout, out[0])
 	var b := looks(layout, out[1])
 	if is_equal_approx(a, b): return [0.5, 0.5]
