@@ -571,7 +571,7 @@ func controls() -> void:
 	var want: String = left[-1].id
 	await press(g.press.note_rect(left[-1].slot).get_center())
 	for i in 60: await process_frame
-	check(g.phase == g.Phase.BUILD and g.run.yours.get(want, 0) >= 1 and g.run.theirs.size() == 1, "your pick and his both last")
+	check(g.phase == g.Phase.BUILD and g.run.yours.get(want, 0) >= 1 and g.run.theirs.size() == 1, "your pick and his both last (%s, wanted %s, phase %d, his %s)" % [g.run.yours, want, g.phase, g.run.theirs])
 
 	# An empty floor on a Bait: he climbs, and we read his letter with him.
 	g.run.layout.clear()

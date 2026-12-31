@@ -368,11 +368,12 @@ const UI := {
 static func ten(call: String, men: Variant) -> String:
 	if men is int: return ("%d in 10 stop before the gate" if call == "hold" else "%d in 10 fall short") % men      # goes when the view hands over the men
 	if men.is_empty(): return ""
-	var n := func(end: String) -> int: return men.filter(func(m): return m.end == end).size()
+	var all: Array = men
+	var n := func(end: String) -> int: return all.filter(func(m): return m.end == end).size()
 	if call == "hold": return "%d in 10 stop before the gate" % (n.call("broke") * 10 / men.size())
 	if n.call("broke") * 2 > men.size(): return "He won't get there"
 	if n.call("through") * 2 > men.size(): return "He's going to make it"
-	var gaps := men.filter(func(m): return m.end == "short").map(func(m): return m.short)
+	var gaps: Array = men.filter(func(m): return m.end == "short").map(func(m): return m.short)
 	gaps.sort()
 	return "About %d short" % gaps[gaps.size() / 2] if gaps.size() > 0 else "It could go either way"
 
