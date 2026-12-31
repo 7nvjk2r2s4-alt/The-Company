@@ -103,7 +103,7 @@ func can_call(call: String) -> bool: return calls().has(call)
 func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
 
 ## The most a right Hold can put in the packet: he's paid for every door he gets through.
-func wage() -> int: return here().wage + yours.get("sunk", 0) + (Defs.ROOMS - 1) * (2 if yours.has("queue") else 1) + (int(Defs.CLOSING / Defs.WAITING) if yours.has("important") else 0)
+func wage() -> int: return here().wage + yours.get("sunk", 0) + Defs.pay_for((Defs.ROOMS - 1) * (2 if yours.has("queue") else 1)) + (int(Defs.CLOSING / Defs.WAITING) if yours.has("important") else 0)
 
 ## Put a year in the packet yourself. It costs more every time, all run.
 func stuff_cost() -> int: return roundi(Defs.STUFF_COST * pow(Defs.STUFF_RISE, stuffs) / 5.0) * 5

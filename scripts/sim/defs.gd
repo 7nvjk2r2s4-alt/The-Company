@@ -13,8 +13,8 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 
 ## What each floor up is worth. `toll` is what its gate costs. `year` is what any failed attempt
 ## costs him there, and `hope` is how many more a Bait can add when he comes up just short.
-## A right Hold puts a year in his packet for every door he got through, `wage` more on top, and
-## `wages` in coins. `note` is the
+## A right Hold puts what pay_for() says in his packet for the doors he got through, `wage` more on
+## top, and `wages` in coins. `note` is the
 ## banknote the floor is printed on.
 const STAKES := [
 	{"note": 1, "toll": 65, "year": 1, "hope": 6, "wage": 0, "wages": 20},
@@ -49,7 +49,7 @@ const CLIMB_YEARS := 2           # getting through a gate
 const HOPE_CURVE := 2.0          # above 1, the last few coins cost him the most years
 const HURRY := 1.12              # how much faster he walks when his packet is on the gate
 const BORROW := 0.03             # and what he borrows on the strength of it, for every year that's in it, as a share of the toll
-const STUFF_COST := 20           # putting a year in the packet yourself
+const STUFF_COST := 30           # putting a year in the packet yourself
 const STUFF_RISE := 1.25         # and how much dearer each one after it gets, all run
 const WHIP_ROUND := 5            # one coin in this many that you take, the people who work there put in his gate
 const NEARLY := 0.9              # and once it's this full they find the rest between them
@@ -161,6 +161,8 @@ const MOVES := {
 	"strike": {"name": "Strike", "does": "Shuts off one trap for 6 seconds.", "beaten_by": "collector"},
 }
 
+## Years in his packet for getting through this many doors. The last two pay double.
+static func pay_for(doors: int) -> int: return doors + maxi(0, doors - 2)
 static func retire_at(wins: int) -> int: return mini(END_AGE + LATER_EACH_WIN * wins, LATEST_AGE)
 static func coins_for(attempt: int) -> int: return START_COINS + COINS_PER_ATTEMPT * (attempt - 1) + int(COINS_GROWTH * (attempt - 1) * (attempt - 1))
 

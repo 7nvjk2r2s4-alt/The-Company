@@ -195,7 +195,7 @@ func years_at(in_gate: int) -> int:
 	return n
 
 ## Years a Hold puts in his packet if he goes broke right now.
-func wage_now() -> int: return Defs.STAKES[floor_no].wage + hours + has("sunk") + (int(t / Defs.WAITING) if has("important") > 0 else 0)
+func wage_now() -> int: return Defs.STAKES[floor_no].wage + Defs.pay_for(hours) + has("sunk") + (int(t / Defs.WAITING) if has("important") > 0 else 0)
 
 func years_top() -> int: return Defs.STAKES[floor_no].year if called == "hold" else years_at(toll - 1)
 

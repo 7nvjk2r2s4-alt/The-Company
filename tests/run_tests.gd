@@ -226,7 +226,7 @@ func calls() -> void:
 	check(run.money == Defs.START_MONEY, "a call costs nothing up front")
 	run.finish_attempt(sim)
 	check(run.result.right and run.streak == 1 and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
-	check(run.bet("bait").years > run.here().year and run.bet("hold").adds == run.here().wage + 4, "the slips say what each call is worth")
+	check(run.bet("bait").years > run.here().year and run.bet("hold").adds == run.here().wage + 6, "the slips say what each call is worth")
 	var g := run.ghosts("bait")
 	var before := range(Ghosts.COUNT).map(func(i): return str(g.play(i)))
 	run.buy("bill", Vector2i(0, 0))
@@ -247,7 +247,7 @@ func calls() -> void:
 	sim.hours = 3
 	while sim.coins > 0 and not sim.over: sim._fee(1)
 	run.finish_attempt(sim)
-	check(run.result.right and run.packet == Defs.STAKES[0].wage + 3 and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold puts a year in the packet for every door he got through")
+	check(run.result.right and run.packet == Defs.STAKES[0].wage + 4 and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold pays him for every door he got through, and the last two pay double")
 	check(run.calls().size() == 2 and run.bet("bait").years_top == run.here().year + 1 + int((run.here().hope + run.packet - 1) * pow((run.toll() - 1.0) / run.toll(), Defs.HOPE_CURVE)), "then Bait is dealt, and it's worth more")
 	for id in range(3): run.pity = 2
 	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "sent home often enough, somebody gives him something good")
@@ -338,7 +338,7 @@ func calls() -> void:
 	run.finish_attempt(sim)
 	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Shrinkflation makes the gate bigger after a whip-round")
 	var waited := play([at("paperwork", 1, 0), at("paperwork", 3, 0), at("subscription", 4, 0)], 30, 5, {"red_tape": 2, "important": 1})
-	check(waited.wage_now() == waited.hours + int(waited.t / Defs.WAITING) and waited.t > 30.0, "Your Call Is Important pays him for waiting")
+	check(waited.wage_now() == Defs.pay_for(waited.hours) + int(waited.t / Defs.WAITING) and waited.t > 30.0, "Your Call Is Important pays him for waiting")
 
 	# Asking what happens next, halfway through.
 	run = RunState.new(5); run.money = 900
