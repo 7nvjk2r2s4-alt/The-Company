@@ -13,14 +13,14 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 
 ## What each floor up is worth. `toll` is what its gate costs. `year` is what any failed attempt
 ## costs him there, and `hope` is how many more a Bait can add when he comes up just short.
-## `bounty` is what the Company pays when you call Hold and he never reaches the gate, and
-## `postage` is what a Bait costs you up front. `note` is the banknote the floor is printed on.
+## `wage` is the years a right Hold puts in his packet and `wages` is the coins. `note` is the
+## banknote the floor is printed on.
 const STAKES := [
-	{"note": 1, "toll": 65, "year": 1, "hope": 8, "bounty": 50, "postage": 30},
-	{"note": 5, "toll": 140, "year": 1, "hope": 8, "bounty": 80, "postage": 50},
-	{"note": 20, "toll": 185, "year": 2, "hope": 9, "bounty": 120, "postage": 80},
-	{"note": 50, "toll": 250, "year": 2, "hope": 9, "bounty": 160, "postage": 120},
-	{"note": 100, "toll": 340, "year": 3, "hope": 11, "bounty": 220, "postage": 160},
+	{"note": 1, "toll": 65, "year": 1, "hope": 6, "wage": 2, "wages": 20},
+	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wage": 2, "wages": 30},
+	{"note": 20, "toll": 185, "year": 2, "hope": 7, "wage": 3, "wages": 40},
+	{"note": 50, "toll": 250, "year": 2, "hope": 7, "wage": 3, "wages": 55},
+	{"note": 100, "toll": 340, "year": 3, "hope": 8, "wage": 4, "wages": 80},
 ]
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.
@@ -43,15 +43,24 @@ const GIFT_PULL := 0.9           # how often he picks the door that leads to a g
 const CARPET := 0.87
 
 # --- The call --------------------------------------------------------------
-const WEARY_AFTER := 1           # after this many early captures in a row, each Hold costs him a year more than the last...
-const WEARY_MOST := 5            # ...up to this many more
 const WASTED_YEARS := 1          # a Bait he never got close enough to see
 const CLIMB_YEARS := 2           # getting through a gate
-const WHIP_ROUND := [0, 25, 75, 175, 350, 600, 950, 1400]      # what people chip in after 1, 2, 3... early captures in a row
 const HOPE_CURVE := 1.6          # above 1, the last few coins cost him the most years
-const WORN_HOPE := 3             # from his third near miss on a floor, each one can cost him this much less
-const LEAST_HOPE := 2
-const HURRY := 1.15              # how much faster he walks when his post is on the gate
+const HURRY := 1.12              # how much faster he walks when his packet is on the gate
+const HURRY_EACH := 0.025        # and this much more for every year that's in it
+const STUFF_COST := 20           # putting a year in the packet yourself
+const STUFF_RISE := 1.25         # and how much dearer each one after it gets, all run
+const WHIP_ROUND := 5            # one coin in this many that you take, the people who work there put in his gate
+
+# --- The scratch card ------------------------------------------------------
+const CARD_FROM := 2             # he has to have got this many rooms before he finds one
+const CARD_ODDS := 0.5           # how often there's one in his jacket when he goes broke
+const CARD_WIN := 0.35           # how often it wins
+const CARD_TEASE := 0.6          # how often a losing card matches the first two
+const CARD_PRIZE := 0.3          # what it pays, as a share of what he came in with
+const CARD_SHOWS := [1.2, 2.2, 4.0]      # when each panel is uncovered
+const CARD_TIME := 5.2
+const CARD_THINGS := ["bike", "pan", "keys", "scissors", "mug"]
 
 # --- The press -------------------------------------------------------------
 const PRESS_COST := 20           # the first note you put back under the press
@@ -107,13 +116,13 @@ const BILL_WINDUP := 0.75        # the warning before it lands
 const BILL_HALF_WIDTH := 44.0
 const COLLECTOR_AMOUNT := 2
 const COLLECTOR_EVERY := 1.5
-const PAPER_SLOW := 0.6          # walking and prying speed inside Paperwork
+const PAPER_SLOW := 0.6          # walking and prying speed inside Paperwork. Red Tape doubles the time it adds
 const DEBT_PER_SEC := 1.0
 const DEBT_BONUS := 0.1          # how much bigger Debt makes every charge
 const DEBT_CURVE := 0.75         # below 1, each new point of Debt matters a little less than the last
 
 const BRANCH_RENT := 2           # what each trap costs you every attempt once you have Branch Offices
-const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, with Branch Offices
+const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
 const GLOBAL_GRIP := 0.3         # and anywhere at all, with Going Global
 
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]

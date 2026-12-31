@@ -7,8 +7,8 @@ const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 const CALLS := {
-	"hold": {"name": "Hold", "line": "He won't reach the gate.", "detail": "Pays you %d. Costs him %s."},
-	"bait": {"name": "Bait", "line": "He'll reach it and come up short.", "detail": "Costs him up to %d years."},
+	"hold": {"name": "Hold", "line": "Stop him before the gate.", "detail": "+%d years in his packet."},
+	"bait": {"name": "Bait", "line": "Let him get there, just short.", "detail": "He loses up to %d years."},
 }
 
 # --- His post ---------------------------------------------------------------
@@ -68,9 +68,29 @@ const SAYS := {
 		["Morning. Parcel for the top floor.", "Don't get up, I know the way.", "Is the lift still broken?", "This used to weigh nothing.", "New carpet? No? My mistake."],
 	],
 	"bait": [
-		["Is that for me?", "That's my post."],
-		["Is that my post?", "That's got my name on it."],
-		["Someone's written.", "That's mine, is it?"],
+		["Is that for me?", "That's my wages!"],
+		["Is that my wages?", "That's got my name on it."],
+		["They've found my wages.", "That's mine, is it?"],
+	],
+	"scratch": [
+		["Hang on. I've got one of these.", "You never know."],
+		["There's one in here somewhere.", "Somebody has to win it."],
+		["I do one a week. It's a treat.", "Hold this a minute."],
+	],
+	"scratch_match": [
+		["Ooh.", "Hang on."],
+		["Hello.", "Don't look."],
+		["Now then.", "Where are my glasses?"],
+	],
+	"scratch_win": [
+		["I never win anything!", "Get in!"],
+		["Well, I'll be blowed.", "That's lunch. That's a week of lunches."],
+		["Would you look at that.", "I'll have to sit down. No, I won't."],
+	],
+	"scratch_no": [
+		["It was a nice picture, though.", "Two out of three!"],
+		["Next week, then.", "I nearly had it."],
+		["Ah, well.", "It's for charity, isn't it?"],
 	],
 	"whip": [
 		["Everyone's been very kind.", "They had a whip-round. For me!"],
@@ -190,7 +210,7 @@ const SINCE := {
 
 ## The first thing he says when he comes through the door.
 static func opening(run: RunState, pick: int) -> String:
-	if run.whip_round() > 0: return says("whip", run.age(), pick)
+	if run.pity > 0 and run.in_gate > 0 and pick % 3 == 0: return says("whip", run.age(), pick / 3)
 	if run.delivered.size() > 0 and run.floor_attempts == 0: return SINCE[run.delivered[-1]]
 	return says("start", run.age(), pick)
 
@@ -204,42 +224,50 @@ static func says(trigger: String, age: int, pick: int, n := 0) -> String:
 static func coins(n: int) -> String: return "1 coin" if n == 1 else "%d coins" % n
 static func years(n: int) -> String: return "1 year" if n == 1 else "%d years" % n
 
-## Why he has more coins than last time.
-static func whip_line(run: RunState) -> String:
-	if run.pity == 0: return ""
-	return ("There was a whip-round. He'll be back with %s more." if run.pity == 1 else "Another whip-round, %s more.") % coins(run.whip_round())
+## Who puts coins in his gate on each floor.
+const KIND := ["Bea", "Two people from the reading room", "The night shift", "Everyone on the tills", "Ms Osei on the front desk"]
+
+## What the people who work there did about it.
+static func staff_line(run: RunState, sim: FloorSim) -> String:
+	var staff: Dictionary = run.result.staff
+	if staff.is_empty() or staff.n <= 0: return ""
+	var who: String = KIND[sim.dept]
+	if run.result.filled:
+		if staff.n <= 5: return "It was %d short. %s had it." % [staff.n, who]
+		return "%s put in the last %d. He goes up in the morning." % [who, staff.n]
+	return "%s put %s in the gate for him." % [who, coins(staff.n)]
 
 static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var r: Dictionary = run.result
 	var put := sim.paid - sim.paid_before
 	var head := ""
 	var line := ""
+	var back: String = " His packet goes back to Accounts." if r.packet_was > 0 and not r.right else ""
 	match [sim.called, sim.end]:
 		["hold", "broke"]:
 			head = "Held"
-			line = "He went broke in room %d of %d. You called it, so you're paid %s." % [sim.room + 1, Defs.ROOMS, coins(r.bounty)]
-			if run.pity > Defs.WEARY_AFTER:
-				line = "He went broke in room %d of %d again." % [sim.room + 1, Defs.ROOMS]
-				if run.pity <= Defs.WEARY_AFTER + Defs.WEARY_MOST: line += " The next Hold takes a year longer."
+			line = "He went broke in room %d of %d, so his wages stay in the packet." % [sim.room + 1, Defs.ROOMS]
 		["hold", "short"]:
 			head = "Held at the gate"
-			line = "He got there with %s and it wasn't enough. You said he wouldn't get there, so there's no bonus." % coins(maxi(put, 0))
+			line = "You said he wouldn't get there. He did, and he put in %s." % coins(maxi(put, 0)) + back
 		["hold", "through"]:
 			head = "He got through"
 			line = "You called Hold, and he walked out of %s." % sim_floor(sim)
-			if r.returned: line += " His letter goes back unopened."
+			line += " His letter goes back unopened." if r.returned else back
 		["bait", "short"]:
 			head = "%d short" % r.short_by
 			line = "He gave it %s." % years(r.years)
 		["bait", "broke"]:
 			head = "Too much"
-			line = "You took it all by room %d, so he never saw his letter." % (sim.room + 1)
+			line = "You took it all by room %d, so he never got there." % (sim.room + 1) + back
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
-			line = "He filled the gate."
-	if run.kept > 0 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on lunch and took %d upstairs." % run.kept
+			line = "He filled the gate and took his packet with him." if r.packet_was > 0 else "He filled the gate."
+	if run.kept > 0 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of it on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
-	return {"headline": head, "line": line, "advice": advice(sim) if run.pity == 0 and not (sim.end == "short" and sim.called == "bait") else whip_line(run), "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	var kind := staff_line(run, sim)
+	if not r.staff.is_empty(): r.staff.line = kind
+	return {"headline": head, "line": line, "advice": kind if kind != "" else advice(sim), "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.DEPTS[sim.dept].name
@@ -278,6 +306,10 @@ static func ending(run: RunState, sim: FloorSim) -> Dictionary:
 			"%s turned %d on floor %d, some time after lunch." % [name, run.end_age, run.floor_no + 1],
 			"He put the parcel down for a minute, because it had got so heavy.",
 			"Somebody came and collected it."]}
+	if run.result.get("filled", false): return {"title": "Signed for", "lines": [
+		"The gate was %d short at closing time, so they had a whip-round. Bea did the last bit in coppers." % run.result.staff.n,
+		"%s is %d. The woman at the front desk signed for it and gave him the pen." % [name, run.age()],
+		_outside(sim)]}
 	return {"title": "Signed for", "lines": [
 		"%s is %d. The woman at the front desk signed for it and gave him the pen." % [name, run.age()],
 		"He asked if she wanted to look inside. She said no, she knew who it was from." ,
@@ -316,16 +348,23 @@ const UI := {
 	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back", "no_postage": "Sell a trap to pay the postage.",
 	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "send_to": "Who gets him next?", "next_letter": "What does it say?", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
+	"packet": "His packet", "add_year": "+1 year", "up_to": "up to", "staff": "Whip-round", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
 	"best_short": "Closest he's come: %d short", "runs": "Runs", "held": "Kept to 70", "out": "Signed for",
 }
+
+## What the ten practice men under his coins are about to do.
+static func ten(call: String, n: int) -> String:
+	return "%d in 10 stop before the gate" % n if call == "hold" else "%d in 10 fall just short" % n
 
 ## One line of help while you build. It only ever says the thing you need next.
 static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
-	if run.attempt == 1: return "Drag a trap into a room. What it takes from him is yours to spend."
-	if run.attempt == 2 and run.near_misses == 0: return "Bait pins his letter to the gate. The closer he gets to paying it off, the more years he loses."
-	if run.near_misses >= 2 and run.floor_no + 1 < Defs.STAKES.size(): return "He's not running for this gate like he used to. He would upstairs."
-	if run.in_gate * 4 >= run.toll() * 3 and run.floor_no + 1 < Defs.STAKES.size(): return "The gate's nearly full. One more visit and he's upstairs, where a year goes faster."
+	if run.attempt == 1 and run.layout.is_empty(): return "He's %d. Keep him in the building until he's %d. Drag a trap into a room." % [run.age(), run.end_age]
+	if run.attempt == 1: return "Whatever a trap takes off him is yours to spend."
+	if run.toll() - run.in_gate <= run.staff_tonight() + 6 * run.theirs.get("autopay", 0) and not (run.yours.has("terms") and not run.asked_again):
+		return "The gate only wants %d more. If he goes broke tonight, %s will find it." % [run.toll() - run.in_gate, KIND[run.dept].to_lower() if run.dept in [1, 2, 3] else KIND[run.dept]]
+	if run.attempt <= 3 and run.packet > 0: return "Those are his wages. Hang them on the gate and he'll run for it."
+	if run.packet >= 8: return "The more there is in the packet, the faster he walks."
 	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
 	return ""
 

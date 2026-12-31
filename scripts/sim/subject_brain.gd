@@ -14,6 +14,15 @@ func choose(sim: FloorSim, options: Array) -> int:
 	var odds := sim.plan.exit_odds(sim.tools, sim.cell, sim.sense())
 	return options[0] if rng.randf() < odds[0] else options[1]
 
+## Someone just like him who hasn't made up his mind yet.
+func copy(dice: int) -> SubjectBrain:
+	var twin := SubjectBrain.new()
+	twin.rng.seed = dice
+	twin._pause = _pause
+	twin._last_room = _last_room
+	twin._judged = _judged.duplicate()
+	return twin
+
 func think(sim: FloorSim) -> Dictionary:
 	var act := {"dir": 1, "dash": 0, "insure": false, "hustle": false, "strike": -1}
 

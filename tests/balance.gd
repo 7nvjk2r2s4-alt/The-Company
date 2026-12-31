@@ -3,12 +3,14 @@ extends SceneTree
 ##   godot --headless --path . -s tests/balance.gd -- <runs> <seed> [care] [calls] [power-ups]
 ## care:  how many floors it compares before each attempt (1 is careless, 6 is thoughtful).
 ##        0 plays like somebody patient: it moves one trap at a time and watches where the ghosts fall.
-## calls: mix, hold or bait. The last two always make the same call.
+## calls: mix, hold or bait (always the same call), or beat (Hold, Hold, Bait for ever, whatever is going on).
 ## In the output, h and b are the calls, capital when right. The number is the years it cost him,
 ## and | means he got through the gate.
 
 var rng := RandomNumberGenerator.new()
 var calls: Array = ["hold", "bait"]
+var care := 4
+var style := "mix"
 
 ## Spends a random share of the money on random traps in rooms he can reach.
 func random_floor(run: RunState) -> void:
@@ -24,35 +26,48 @@ func random_floor(run: RunState) -> void:
 		if kinds.is_empty(): break
 		run.buy(kinds[rng.randi_range(0, kinds.size() - 1)], slots.pop_at(rng.randi_range(0, slots.size() - 1)))
 
-## What a player might feel an attempt was worth: years first, money second, and a gate lost hurts more higher up.
+## What a player might feel an attempt was worth, in years. A year in the packet is a year he might
+## lose, a floor only has so many attempts in it, and money matters less the more of it there is.
 func worth(run: RunState, sim: FloorSim) -> float:
-	var coin := 1.0 / (90.0 + run.money * 0.25)      # money matters less the more of it there is
+	var coin := 1.0 / (90.0 + run.money * 0.25)
 	var v := float(sim.years_now()) + sim.earned() * coin
-	if sim.end == "broke" and sim.called == "hold": v += run.bounty() * coin
-	v -= run.postage(sim.called) * coin
-	if sim.escaped: v -= sim.coins * 0.015
-	if sim.escaped: v -= 1.0 if run.floor_no < 4 else 25.0
+	var right := sim.end == ("broke" if sim.called == "hold" else "short")
+	if right and sim.called == "hold": v += run.wage() * 0.65
+	if not right: v -= run.packet * 0.65
+	var chips := sim.earned() / Defs.WHIP_ROUND
+	var gate := float(sim.toll if sim.escaped else mini(sim.toll, sim.paid + chips) - sim.paid_before) / sim.toll
+	v -= gate * 7.0
+	if sim.escaped: v -= (sim.coins + (run.packet_coins if sim.called == "bait" else 0)) * 0.01
+	if run.floor_no == 4 and (sim.escaped or sim.paid + chips >= sim.toll) and run.age() + sim.years_now() < run.end_age: v -= 10.0
+	if run.age() + sim.years_now() >= run.end_age and not sim.escaped: v += 20.0
 	return v
 
-## How ten ghosts make this floor look, for one call.
-func looks_like(run: RunState, call: String) -> float:
-	if not run.can_call(call): return -1e9
+## How ten ghosts make this floor look, for one call with this many more years in the packet.
+func looks_like(run: RunState, call: String, more := 0) -> float:
+	var cost := 0
+	for i in more:
+		if not run.can_stuff(): break
+		cost += run.stuff_cost()
+		run.stuff()
 	var sum := 0.0
 	var g := run.ghosts(call)
-	for i in 6:
-		var sim := g.run.practice(g.dice + i, call)
+	for i in (6 if care == 0 else 3):
+		var sim := g.run.practice(g.dice + i if care == 0 else rng.randi(), call)
 		sim.run_to_end()
 		sum += worth(run, sim)
-	return sum / 6.0
+	while run.can_unstuff(): run.unstuff()
+	return sum / (6 if care == 0 else 3) - cost / (90.0 + run.money * 0.25)
+
+func more_for(run: RunState, call: String) -> int: return 0 if call == "hold" or run.attempt == 1 else [0, 0, 1, 2, 4, 7][rng.randi_range(0, 5)]
 
 ## Starts from a rough floor and fiddles: add one, move one, take one away, keep it if the ghosts look better.
-func patient(run: RunState) -> String:
+func patient(run: RunState) -> Array:
 	random_floor(run)
-	var call := "hold"
+	var pick := ["hold", 0]
 	var top := -1e9
 	for c in calls:
 		var v := looks_like(run, c)
-		if v > top: top = v; call = c
+		if v > top: top = v; pick = [c, 0]
 	for i in 10:
 		var was := run.layout.duplicate(true)
 		var slot := Vector2i(rng.randi_range(0, 8), 0)
@@ -61,12 +76,13 @@ func patient(run: RunState) -> String:
 		if rng.randf() < 0.8: run.buy(Defs.TOOL_ORDER[rng.randi_range(0, 4)], slot)
 		var better := false
 		for c in calls:
-			var v := looks_like(run, c)
-			if v > top: top = v; call = c; better = true
+			var more := more_for(run, c)
+			var v := looks_like(run, c, more)
+			if v > top: top = v; pick = [c, more]; better = true
 		if better: continue
 		while run.layout.size() > 0: run.sell(0)
 		for t in was: run.buy(t.kind, Vector2i(t.room, t.slot))
-	return call
+	return pick
 
 func draft(run: RunState) -> void:
 	run.take(run.deal_theirs().pick)
@@ -95,37 +111,39 @@ func _init() -> void:
 	var runs := int(args[0]) if args.size() > 0 else 6
 	rng.seed = int(args[1]) if args.size() > 1 else 1
 	seed(rng.seed)
-	var care := int(args[2]) if args.size() > 2 else 4
-	if args.size() > 3 and args[3] != "mix": calls = [args[3]]
-	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0}
+	if args.size() > 2: care = int(args[2])
+	if args.size() > 3: style = args[3]
+	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0, "stuffed": 0, "cards": 0, "wins": 0, "filled": 0, "letters": 0, "both": 0}
 	var ends := {"broke": 0, "short": 0, "through": 0}
 	for n in runs:
 		Records.held = 0
 		var run := RunState.new(rng.randi())
 		if args.size() > 4: for id in args[4].split(","): run.take(id)
-		if n == 0: print("CALLS %s, care %d, starts with %s" % [", ".join(calls), care, run.yours if run.yours.size() > 0 else "nothing"])
+		if n == 0: print("CALLS %s, care %d, starts with %s" % [style, care, run.yours if run.yours.size() > 0 else "nothing"])
 		var line := ""
 		while not run.won() and not run.lost():
-			var best := []
-			var call := "hold"
-			var top := -1e9
-			for i in care:
-				random_floor(run)
-				for c in calls:
-					if not run.can_call(c): continue
-					var sc := 0.0
-					for j in 2:
-						var s := run.practice(rng.randi(), c)
-						s.run_to_end()
-						sc += worth(run, s)
-					if sc > top:
-						top = sc
-						best = run.layout.duplicate()
-						call = c
-			if care == 0: call = patient(run)
+			calls = ["hold", "bait"] if style == "mix" else ([style] if style != "beat" else ["bait" if (run.attempt % 3) == 0 else "hold"])
+			calls = calls.filter(func(c): return run.can_call(c))
+			if calls.is_empty(): calls = ["hold"]
+			var pick := ["hold", 0]
+			if care == 0: pick = patient(run)
 			else:
+				var best := []
+				var top := -1e9
+				for i in care:
+					random_floor(run)
+					for c in calls:
+						var more := more_for(run, c)
+						var sc := looks_like(run, c, more)
+						if sc > top:
+							top = sc
+							best = run.layout.duplicate()
+							pick = [c, more]
 				while run.layout.size() > 0: run.sell(0)
 				for t in best: run.buy(t.kind, Vector2i(t.room, t.slot))
+			var call: String = pick[0]
+			for i in pick[1]: tally.stuffed += int(run.stuff())
+			var held := run.packet
 			var g := run.ghosts(call)
 			var fell := {}
 			for i in 6:
@@ -133,11 +151,16 @@ func _init() -> void:
 				fell[e] = fell.get(e, 0) + 1
 			tally.sure += int(fell.values().max() == 6)
 			var sim := run.start_attempt(rng.randi(), call)
-			sim.run_to_end()
+			while not sim.over and sim.t < 300.0:
+				sim.step()
+				for e in sim.events: if e.type == "scratch_over": tally.wins += int(e.n > 0)
+				sim.events.clear()
+			tally.cards += int(sim.carded)
 			run.finish_attempt(sim)
 			tally.odds += fell.get("broke" if call == "hold" else "short", 0) / 6.0
 			var r := run.result
-			line += " %s%d(%d/%d)%s" % [call[0].to_upper() if r.right else call[0], r.years, sim.earned(), sim.start_coins, "|" if sim.escaped else ""]
+			tally.filled += int(r.filled)
+			line += " %s%d%s(%d/%d)%s" % [call[0].to_upper() if r.right else call[0], r.years, "+%d" % held if call == "bait" else "", r.gate_now, sim.toll, "|" if sim.escaped else (";" if r.filled else "")]
 			ends[sim.end] += 1
 			tally.right += int(r.right)
 			tally.holds += int(call == "hold")
@@ -151,9 +174,10 @@ func _init() -> void:
 				for t in run.layout: kinds[t.kind] = kinds.get(t.kind, 0) + 1
 				line += " [%s %s, debt %d]" % [run.yours, kinds, sim.peak_debt]
 			if not sim.escaped and not run.won(): draft(run)
-			if sim.escaped and not run.lost(): run.send_to(run.next_depts()[rng.randi_range(0, run.next_depts().size() - 1)])
+			if r.climbed and not run.lost(): run.send_to(run.next_depts()[rng.randi_range(0, run.next_depts().size() - 1)])
 		tally["out" if run.lost() else "held"] += 1
 		if run.lost(): tally.outs.append(run.age())
+		tally.letters += run.delivered.size()
 		tally.floors += mini(run.floor_no + 1, 5)
 		for id in run.yours: tally.legendary += int(PowerUps.YOURS[id].rarity == PowerUps.LEGENDARY)
 		print("RUN %s floor %d, age %d, %d attempts, money %d, pressed %d:%s" % ["held" if not run.lost() else "OUT ", mini(run.floor_no + 1, 5), run.age(), run.attempt - 1, run.money, run.presses, line])
@@ -161,4 +185,5 @@ func _init() -> void:
 	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %d%% right | broke %d%% short %d%% through %d%% | %d legendaries | %d%% foregone, ghosts said %d%% | %d%% over 75 s | out at %s" % [
 		tally.held, tally.out, tally.attempts / float(runs), tally.secs / tally.attempts, tally.floors / float(runs), 100 * tally.right / tally.attempts,
 		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])
+	print("PACKET %.1f years stuffed a run | %.1f cards a run, %d won | staff opened %.1f gates a run | %.1f letters a run" % [tally.stuffed / float(runs), tally.cards / float(runs), tally.wins, tally.filled / float(runs), tally.letters / float(runs)])
 	quit()

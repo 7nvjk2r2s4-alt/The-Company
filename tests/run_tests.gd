@@ -75,6 +75,9 @@ func rules() -> void:
 	check(total("strike_seconds", fixed + [at("collector", 1, 1), at("collector", 7, 1)], {}, stk) < total("strike_seconds", fixed, {}, stk) * 0.4, "a Debt Collector breaks a Strike")
 	check(total("earned", [at("loan", 0, 0), at("bill", 4, 0)]) > total("earned", [at("bill", 4, 0), at("loan", 8, 0)]), "Debt makes later charges bigger, so Loan Offer works best early")
 
+## How much longer paperwork keeps him with this many Red Tapes, as a share of a normal walk.
+func _taped(copies: int) -> float: return 1.0 / play([], 5, 1, {"red_tape": copies}).red_tape(0.6) - 1.0
+
 ## Every power-up has to change something in the direction its card promises.
 func power_ups() -> void:
 	var sub := [at("subscription", 1, 0), at("subscription", 7, 0)]
@@ -88,7 +91,7 @@ func power_ups() -> void:
 	# id -> [field, layout, 1 if it should go up or -1 if down, power-ups it needs beside it]
 	var cases := {
 		"sticky": ["earned", [], 1], "compound": ["earned", debt, 1], "bundle": ["earned", mix, 1], "renew": ["earned", sub, 1],
-		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "queue": ["t", [], 1], "time": ["earned", [], 1],
+		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "queue": ["t", [], 1], "red_tape": ["t", paper, 1], "time": ["earned", [], 1],
 		"shoes": ["t", [], -1], "crowbar": ["t", [], -1], "master_key": ["t", [], -1], "credit": ["earned", debt, -1],
 		"branch": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "global": ["earned", [at("subscription", 6, 0), at("collector", 2, 0)], 1],
 		"reflexes": ["dodged", bills, 1], "limit": ["earned", sub, -1], "cash_back": ["found", sub, 1],
@@ -121,15 +124,14 @@ func power_ups() -> void:
 	check(play(hard, 30, 3, {}, {}, FORCED, "bait").end == "broke" and play(hard, 30, 3, {"goodwill": 1}, {}, FORCED, "bait").paid == 8, "Goodwill Gesture gets him to the gate with 8 coins")
 	check(play(hard, 30, 3, {"goodwill": 1}, {}, FORCED, "hold").end == "broke", "but only on a Bait")
 	check(play([], 40, 3, {"postage": 1}, {}, [], "bait").earned() == 40 and play([], 40, 3, {"postage": 1}).earned() == 0, "Postage Due pays you what he pays the gate, on a Bait")
-	var worn := FloorSim.new()
-	worn.moments = false; worn.called = "bait"; worn.near_misses = 1
-	worn.setup([], 40, 3, FloorPlan.new(), {"sunk": 1}, {}); worn.run_to_end()
-	var fed_up := FloorSim.new()
-	fed_up.moments = false; fed_up.called = "bait"; fed_up.near_misses = 3
-	fed_up.setup([], 58, 3, FloorPlan.new(), {}, {}); fed_up.run_to_end()
-	check(fed_up.years_now() < short.years_now(), "a gate wears out: after two near misses the next ones cost him less")
-	check(worn.years_now() == play([], 40, 3, {}, {}, [], "bait").years_now() + 2, "Sunk Cost adds 2 years for every near miss before it")
-	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
+	check(absf(play([], 400, 1).red_tape(0.6) - 0.6) < 0.001 and _taped(1) > 1.33 / 1.0 and absf(_taped(2) - 4.0 * 2.0 / 3.0) < 0.01 and absf(_taped(3) - 8.0 * 2.0 / 3.0) < 0.01, "Red Tape doubles the wait, and doubles it again")
+	var lucky := 0
+	for i in 60:
+		var card := play(sub, 8, i, {}, {"cards": 1}, FORCED)
+		check(card.carded and (card.found > 0) == (card.paid > 0 or card.earned() > 8), "a Book of Scratch Cards always has one left")
+		lucky += int(card.found > 0)
+	check(absf(lucky / 60.0 - Defs.CARD_WIN) < 0.18, "about one in three wins (%d of 60)" % lucky)
+	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "admin", "deferred", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
 
 	# Rarity: a legendary has to stay rare, and hands never repeat or break a rule.
@@ -185,7 +187,7 @@ func whole_run() -> void:
 	run = RunState.new(1)
 	var sim := begin(run, 1); sim.coins = 20; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.in_gate == 20 and run.age() == Defs.START_AGE + Defs.STAKES[0].year and run.floor_no == 0, "coins stay in the gate, and a failed attempt ages him")
-	check(run.result.end == "short" and not run.result.right and run.result.bounty == 0, "Hold is wrong if he reaches the gate")
+	check(run.result.end == "short" and not run.result.right , "Hold is wrong if he reaches the gate")
 	run.take("service"); run.take("autopay"); run.take("raise")
 	check(run.coins() == Defs.coins_for(2) + 10, "Birthday Money adds coins")
 	sim = begin(run, 1)
@@ -221,10 +223,10 @@ func calls() -> void:
 	var climbs := years.size() > 3
 	for i in years.size() - 1: climbs = climbs and years[i] < years[i + 1]
 	check(climbs and years[-1] == sim.years_now(), "the years climb while he pays (%s, then %d)" % [years, sim.years_now()])
-	check(run.money == Defs.START_MONEY - run.postage("bait") and not run.postage("hold"), "a Bait costs its postage up front")
+	check(run.money == Defs.START_MONEY, "a call costs nothing up front")
 	run.finish_attempt(sim)
 	check(run.result.right and run.streak == 1 and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
-	check(run.bet("bait").years > run.here().year and run.bet("hold").pays == run.here().bounty, "the buttons say what each call is worth")
+	check(run.bet("bait").years > run.here().year and run.bet("hold").adds == run.here().wage, "the slips say what each call is worth")
 	var g := run.ghosts("bait")
 	var before := range(Ghosts.COUNT).map(func(i): return str(g.play(i)))
 	run.buy("bill", Vector2i(0, 0))
@@ -235,21 +237,107 @@ func calls() -> void:
 	sim = begin(run, 5, "bait"); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(sim.end == "through" and not run.result.letter.is_empty() and run.result.years == Defs.CLIMB_YEARS and run.subject() == Story.NAME, "he reads his letter on a baited climb, and then you know his name")
 	check(run.streak == 0 and run.floor_no == 1, "that was the wrong call, and he's upstairs")
+
+	# The packet: Hold fills it, Bait hangs it on the gate, and either call going wrong empties it.
+	Records.letters = []; Records.runs = 0
 	run = RunState.new(3)
-	sim = begin(run, 1, "hold"); sim.coins = 2; run.layout = [at("bill", 0, 0)]
-	sim = begin(run, 1, "hold"); sim.coins = 2; sim.run_to_end(); var purse := run.money; run.finish_attempt(sim)
-	check(run.result.right and run.money == purse + sim.earned() + Defs.STAKES[0].bounty, "Hold pays a bounty when he never gets there")
-	check(run.whip_round() == Defs.WHIP_ROUND[1] and run.coins() == Defs.coins_for(2) + Defs.WHIP_ROUND[1], "and then there's a whip-round for him")
-	sim = begin(run, 1, "bait"); sim.coins = 2; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.whip_round() == Defs.WHIP_ROUND[2], "a bigger one each time")
-	check(run.bet("hold").years == run.here().year + 1, "the third time in a row costs him a year more")
-	run.pity = 40
-	check(run.bet("hold").years == run.here().year + Defs.WEARY_MOST and run.practice(1, "hold").years_top() == run.bet("hold").years, "up to a point, and the button says so")
-	run.pity = 2
-	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "and somebody gives him something good")
-	run.near_misses = 0; run.pity = 0; run.money = 5
-	check(not run.can_call("bait") and run.can_call("hold"), "you can always Hold, but a Bait has to be paid for")
-	check(not run.result.right and run.result.years == Defs.WASTED_YEARS, "a Bait he never saw costs him one year")
+	check(run.calls() == ["hold"] and not run.can_stuff(), "the very first time there's only Hold")
+	sim = begin(run, 1, "hold"); sim.coins = 2; sim.toll = 900; run.layout = [at("bill", 0, 0)]; sim = begin(run, 1, "hold"); sim.coins = 2; run.layout = []
+	while sim.coins > 0 and not sim.over: sim._fee(1)
+	run.finish_attempt(sim)
+	check(run.result.right and run.packet == Defs.STAKES[0].wage and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold puts his wages in the packet")
+	check(run.calls().size() == 2 and run.bet("bait").years_top == run.here().year + 1 + int((run.here().hope + run.packet - 1) * pow((run.toll() - 1.0) / run.toll(), Defs.HOPE_CURVE)), "then Bait is dealt, and it's worth more")
+	for id in range(3): run.pity = 2
+	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "sent home often enough, somebody gives him something good")
+	var had := [run.money, run.packet, run.stuff_cost()]
+	check(run.stuff() and run.stuff() and run.packet == had[1] + 2 and run.stuff_cost() > had[2] and run.money < had[0], "you can put years in yourself, and the price goes up")
+	check(run.unstuff() and run.unstuff() and not run.unstuff() and run.money == had[0] and run.packet == had[1] and run.stuff_cost() == had[2], "and take them out again for the same money")
+	run.stuff()
+	var quick := begin(run, 9, "bait"); quick.coins = 40; quick.run_to_end()
+	check(not run.can_unstuff(), "until he's set off")
+	run.packet = 0
+	var slow := run.practice(9, "bait"); slow.moment = ""; slow.coins = 40; slow.run_to_end()
+	check(quick.t < slow.t, "the more there is in the packet, the faster he walks (%.1f s, %.1f s)" % [quick.t, slow.t])
+	run.packet = 6; run.packet_coins = 100
+	run.finish_attempt(quick)
+	check(run.result.right and run.packet == 0 and run.result.packet_was == 6, "a right Bait empties it")
+	run.packet = 6; run.take("deferred")
+	sim = begin(run, 9, "bait"); sim.coins = 5; sim.paid = 0; sim.run_to_end(); run.finish_attempt(sim)
+	check(run.packet == 3, "Deferred Payment leaves half of the years in it")
+	run = RunState.new(3); run.packet = 6
+	sim = begin(run, 9, "hold"); sim.coins = 5; sim.run_to_end(); run.finish_attempt(sim)
+	check(not run.result.right and run.packet == 0 and run.result.line.contains("Accounts"), "a wrong Hold empties it too")
+	run = RunState.new(3); run.packet = 6; run.packet_coins = 100
+	sim = begin(run, 9, "bait"); sim.coins = 300; sim.run_to_end(); var left := sim.coins; run.finish_attempt(sim)
+	check(sim.end == "through" and run.kept == left / 2 + 50 and run.packet == 0 and run.coins() == Defs.coins_for(2) + run.kept, "if he gets through on a Bait he takes the coins in it upstairs")
+
+	# The whip-round: one coin in five that you take ends up in his gate.
+	run = RunState.new(3)
+	sim = begin(run, 9, "hold"); sim.coins = 60
+	while not sim.over: sim._fee(1)
+	run.finish_attempt(sim)
+	check(run.in_gate == 60 / Defs.WHIP_ROUND and run.result.staff.n == run.in_gate and run.result.staff.line != "", "the people who work there put a coin in for every five you took")
+	run = RunState.new(3); run.take("admin"); var till := run.money
+	sim = begin(run, 9, "hold"); sim.coins = 60
+	while not sim.over: sim._fee(1)
+	run.finish_attempt(sim)
+	check(run.in_gate == 6 and run.money == till + 60 + 6, "Administration keeps half of it for you")
+	run = RunState.new(3); run.in_gate = run.toll() - 4; run.packet = 5; run.packet_coins = 80
+	sim = begin(run, 9, "hold"); sim.coins = 60
+	while not sim.over: sim._fee(1)
+	run.finish_attempt(sim)
+	check(run.result.filled and run.result.climbed and run.floor_no == 1 and run.pending_draw and run.packet == 0 and run.kept == 0 and not run.result.letter.is_empty(), "if they fill it he goes up with his letter, and the packet's wasted")
+	run = RunState.new(3); run.take("terms"); run.in_gate = run.toll() - 4
+	sim = begin(run, 9, "hold"); sim.coins = 60
+	while not sim.over: sim._fee(1)
+	run.finish_attempt(sim)
+	check(not run.result.climbed and run.asked_again and run.in_gate == 0, "Terms Have Changed doesn't care who filled it")
+	run = RunState.new(3); run.floor_no = 4; run.in_gate = run.toll() - 4
+	sim = begin(run, 9, "hold"); sim.coins = 60
+	while not sim.over: sim._fee(1)
+	run.finish_attempt(sim)
+	check(run.lost() and Story.ending(run, sim).lines[0].contains("whip-round"), "and on the last floor they get him out")
+	run = RunState.new(3); run.layout = []
+	sim = begin(run, 1, "bait"); sim.coins = 2
+	while not sim.over: sim._fee(1)
+	run.packet = 4; run.finish_attempt(sim)
+	check(not run.result.right and run.result.years == Defs.WASTED_YEARS and run.packet == 0, "a Bait he never saw costs him one year and you the packet")
+
+	# Asking what happens next, halfway through.
+	run = RunState.new(5); run.money = 900
+	for r in [0, 1, 3, 4, 5, 7]: run.buy("bill", Vector2i(r, 0)); run.buy("subscription", Vector2i(r, 1))
+	sim = begin(run, 6, "hold")
+	while sim.room < 1 and not sim.over: sim.step()
+	var here_now := str([sim.t, sim.x, sim.coins, sim.tools, sim.doors, sim.debt])
+	var next_men := run.ghosts_from(sim)
+	var played := range(Ghosts.COUNT).map(func(i): return next_men.play(i))
+	check(here_now == str([sim.t, sim.x, sim.coins, sim.tools, sim.doors, sim.debt]) and played.all(func(p): return p.room >= 1 and p.right == (p.end == "broke")), "asking how it will end doesn't touch the attempt you're watching")
+	var twin := sim.fork(1); twin.run_to_end()
+	var other := sim.fork(1); other.run_to_end()
+	check(twin.t == other.t and twin.coins == other.coins, "and the same dice give the same answer")
+
+	# The scratch card.
+	var found_one := 0; var panels_ok := true; var twice := false
+	run = RunState.new(5)
+	for i in 80:
+		sim = FloorSim.new(); sim.moment = ""; sim.setup([at("subscription", 1, 0), at("subscription", 3, 0), at("subscription", 4, 0)], 25, i, FloorPlan.new())
+		var shown := []
+		while not sim.over:
+			sim.step()
+			for e in sim.events:
+				if e.type == "scratch":
+					found_one += 1
+					panels_ok = panels_ok and e.panels.size() == 3 and (e.n > 0) == (e.panels.count(e.panels[0]) == 3) and sim.room >= Defs.CARD_FROM
+				if e.type == "scratch_panel": shown.append(e.i)
+			sim.events.clear()
+		panels_ok = panels_ok and shown in [[], [0, 1, 2]]
+	check(panels_ok and found_one > 8, "some days he finds a scratch card, and three the same is a win (%d of 80)" % found_one)
+	run.last_card = true
+	check(not run.practice(1, "hold").may_card, "but never two days running")
+	Records.clear()
+	run.take("sticky"); run.take("raise")
+	check(Records.printed == {"sticky": 1} and Records.given == {"raise": 1}, "every note you take goes in the specimen book")
+	Records.printed = {}; Records.given = {}
 
 	var ok := 0; var tried := 0
 	for i in 600:
@@ -360,6 +448,7 @@ func any_run() -> void:
 			if run.layout.size() > 0 and rng.randf() < 0.3: run.sell(rng.randi_range(0, run.layout.size() - 1))
 			var call: String = ["hold", "bait"][rng.randi_range(0, 1)]
 			if not run.can_call(call): call = "hold"
+			if rng.randf() < 0.4: run.stuff()
 			var was := [run.age(), run.money, run.floor_no]
 			var bet := run.bet(call)
 			var rent: int = Defs.BRANCH_RENT * run.layout.size() * run.yours.get("branch", 0)
@@ -370,7 +459,7 @@ func any_run() -> void:
 			ends[sim.end] = ends.get(sim.end, 0) + 1
 			check(sim.over and out.headline != "" and out.line != "" and out.says != "" and not (out.line + out.says).contains("%"), "every attempt ends and gets a report")
 			check(out.years >= 1 and out.years <= maxi(bet.years_top, Defs.CLIMB_YEARS if sim.escaped else 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years_top])
-			check(run.money >= maxi(0, was[1] - bet.costs - rent) + sim.earned() + out.bounty and run.floor_no == was[2] + int(sim.escaped), "and pays you what the report said")
+			check(run.money >= maxi(0, was[1] - bet.costs - rent) + sim.earned() and run.floor_no == was[2] + int(out.climbed), "and pays you what the report said")
 			if not run.pending_draw: continue
 			run.take(run.deal_theirs().pick)
 			run.deal()
@@ -463,7 +552,7 @@ func controls() -> void:
 	check(g.phase == g.Phase.WATCH and g.sim.called == "hold", "Hold starts the attempt")
 	await until_report(g)
 	check(g.phase == g.Phase.REPORT and not g.sim.escaped, "a full floor captures him")
-	check(g.run.money == purse + g.sim.earned() + g.run.result.bounty, "you bank what you took and the bounty")
+	check(g.run.money == purse + g.sim.earned(), "you bank what you took")
 	await press(middle(g.panels.next_btn))
 	check(g.phase == g.Phase.DRAFT and g.press.visible, "then both sides pick a power-up")
 	await until_ready(g)

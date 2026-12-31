@@ -14,7 +14,11 @@ var dept := 0                    # whose floor it is, from Defs.DEPTS
 var offer: Array = []            # the departments you could have sent him to
 var been: Array = [0]            # departments that have had him
 var floor_attempts := 0          # how many attempts this floor has held
-var near_misses := 0             # how many of those were Baits that came up short
+var packet := 0                  # years in his pay packet, for the next Bait
+var packet_coins := 0            # and the coins, which he takes upstairs if he ever gets it
+var stuffed: Array = []          # what you've put in it yourself since the last attempt, so you can take it back out
+var stuffs := 0                  # how many times you have, all run
+var last_card := false           # he found a scratch card last time
 var pity := 0                    # times in a row he went broke before he saw the gate
 var kept := 0                    # half of what he had left when he climbed. He starts this floor with it
 var in_gate := 0                 # coins sitting in this floor's gate
@@ -43,11 +47,8 @@ func _init(run_seed := -1) -> void:
 func age() -> int: return mini(Defs.START_AGE + years, end_age)
 func toll() -> int: return Defs.toll_for(floor_no, yours)
 func price(kind: String) -> int: return Defs.price(kind, layout.size())
-func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + whip_round() + (kept if floor_attempts == 0 else 0)
-
-## Stop him short of the gate and the people who work there have a collection for him.
-## It grows each time in a row, and it's spent once he's reached the gate.
-func whip_round() -> int: return Defs.WHIP_ROUND[mini(pity, Defs.WHIP_ROUND.size() - 1)]
+func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0)
+func whip_round() -> int: return 0      # goes when the view stops asking
 func won() -> bool: return age() >= end_age and not lost()
 func lost() -> bool: return floor_no >= Defs.STAKES.size()
 func here() -> Dictionary: return Defs.STAKES[mini(floor_no, Defs.STAKES.size() - 1)].merged(Defs.DEPTS[dept])
@@ -88,32 +89,64 @@ func lock_door(door: Vector2i) -> bool:
 
 # --- The call ---------------------------------------------------------------
 
-## A Bait has to be posted, and you pay the postage whether or not it works.
-func postage(call: String) -> int: return here().postage if call == "bait" else 0
-## The Company pays less each time you do the same thing twice.
-func bounty() -> int: return here().bounty >> mini(pity, 6)
+## What you can call. The first time anyone plays there's only one slip on the table, and Bait
+## is dealt after they've seen him go down once.
+func calls() -> Array: return ["hold"] if attempt == 1 and Records.runs == 0 else ["hold", "bait"]
+func can_call(call: String) -> bool: return calls().has(call)
 func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
-func can_call(call: String) -> bool: return money >= postage(call)
 
-## What to print on each button. `pays` and `costs` are coins, `years` is what it costs him at the
-## least, and `years_top` is what it costs him if he falls one coin short.
+## Years a right Hold puts in the packet.
+func wage() -> int: return here().wage + yours.get("sunk", 0)
+
+## Put a year in the packet yourself. It costs more every time, all run.
+func stuff_cost() -> int: return roundi(Defs.STUFF_COST * pow(Defs.STUFF_RISE, stuffs) / 5.0) * 5
+func can_stuff() -> bool: return calls().has("bait") and money >= stuff_cost()
+func stuff() -> bool:
+	if not can_stuff(): return false
+	stuffed.append(stuff_cost())
+	money -= stuffed[-1]
+	packet_coins += stuffed[-1]
+	packet += 1
+	stuffs += 1
+	return true
+
+func can_unstuff() -> bool: return not stuffed.is_empty()
+func unstuff() -> bool:
+	if stuffed.is_empty(): return false
+	var back: int = stuffed.pop_back()
+	money += back
+	packet_coins -= back
+	packet -= 1
+	stuffs -= 1
+	return true
+
+func _empty_packet() -> void:
+	packet = 0
+	packet_coins = 0
+
+## What the people who work there will put in his gate if he goes broke tonight.
+func staff_tonight() -> int: return _chips(coins()) - _skim(_chips(coins()))
+func _chips(taken: int) -> int: return taken / Defs.WHIP_ROUND
+func _skim(chips: int) -> int: return ceili(chips * 0.5) if yours.has("admin") else 0
+
+## What to print on each slip. `adds` is what a right Hold puts in the packet, `years` is what a call
+## costs him at the least, and `years_top` is what a Bait costs him if he falls one coin short.
 func bet(call: String) -> Dictionary:
 	var sim := practice(0, call)
 	var out: Dictionary = Story.CALLS[call].duplicate()
-	out.pays = bounty() if call == "hold" else 0
-	out.costs = postage(call)
+	out.pays = 0
+	out.costs = 0
 	out.can = can_call(call)
-	out.years = sim.hold_years() if call == "hold" else sim.years_at(in_gate)
+	out.adds = wage() if call == "hold" else 0
+	out.years = here().year if call == "hold" else sim.years_at(in_gate)
 	out.years_top = sim.years_top()
-	out.detail = out.detail % ([out.pays, Story.years(out.years)] if call == "hold" else [out.years_top])
-	if not out.can: out.detail = Story.UI.no_postage
-	if attempt > 3: out.line = ""      # by now you know what the words mean
+	out.detail = out.detail % (out.adds if call == "hold" else out.years_top)
 	return out
 
 func ghosts(call: String) -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "floor_no", "dept", "floor_attempts", "kept", "near_misses", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "floor_no", "dept", "floor_attempts", "kept", "packet", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
@@ -124,12 +157,20 @@ func ghosts(call: String) -> Ghosts:
 	g.dice = hash([attempt, floor_no, _dice])
 	return g
 
+## How the attempt you're watching will end, from exactly where he is now. See Ghosts.
+func ghosts_from(sim: FloorSim) -> Ghosts:
+	var g := Ghosts.new()
+	g.now = sim.fork(0)
+	g.called = sim.called
+	g.dice = randi() >> 1
+	return g
+
 var _dice := randi()
 
-## Starts the attempt for real, so a Bait is paid for here. Check can_call first.
+## Starts the attempt for real. What you put in the packet stays in it from here on.
 func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
-	money -= postage(call)
 	money -= rent()
+	stuffed.clear()
 	return practice(rng_seed, call)
 
 ## The same attempt with nothing at stake.
@@ -139,8 +180,8 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 	sim.dept = dept
 	sim.rule = here().rule
 	sim.called = call
-	sim.near_misses = near_misses
-	sim.early = pity
+	sim.packet = packet
+	sim.may_card = not last_card
 	sim.age = age()
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
 	sim.toll = toll()
@@ -149,52 +190,82 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 	sim.asked_again = asked_again
 	return sim
 
-## Banks what you took and ages him. Paid coins stay in the gate. A full gate sends him up a floor.
+## Banks what you took and ages him. Paid coins stay in the gate, the people who work there put some
+## in as well, and a full gate sends him up a floor.
 func finish_attempt(sim: FloorSim) -> void:
 	var right := sim.end == ("broke" if sim.called == "hold" else "short")
-	var paid := bounty() if right and sim.called == "hold" else 0
 	streak = streak + 1 if right else 0
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
-		"bounty": paid, "earned": sim.earned(), "streak": streak, "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age()}
-	money += sim.earned() + paid
+		"bounty": 0, "earned": sim.earned(), "streak": streak, "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age(),
+		"packet_was": packet, "wages": 0, "gate_was": sim.paid, "staff": {}, "filled": false, "climbed": sim.escaped}
+	money += sim.earned()
 	years += result.years
 	asked_again = sim.asked_again
+	last_card = sim.carded
 	attempt += 1
 	floor_attempts += 1
 	pity = pity + 1 if sim.end == "broke" else 0
 	if sim.end == "short":
-		near_misses += 1
 		if closest == 0 or sim.short_by() < closest: closest = sim.short_by()
 		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
-	if sim.escaped:
-		if not post.is_empty():
-			if sim.called == "bait" or Records.letters.is_empty():      # the very first one always finds him
-				result.letter = post
-				delivered.append(post.id)
-				if not Records.letters.has(post.id): Records.letters.append(post.id)
-				result.for_you = Story.for_you()
-				if not result.for_you.is_empty(): Records.mine.append(result.for_you.id)
-			else:
-				result.returned = true
-				result.outside = post.outside
-				sent_back += 1
-		kept = sim.coins / 2
-		result.merge(Story.report(self, sim))
-		_climb()
+	kept = sim.coins / 2
+	if right and sim.called == "hold":
+		packet += wage()
+		packet_coins += here().wages
+		result.wages = here().wages
 	else:
-		in_gate = clampi(sim.paid + 6 * theirs.get("autopay", 0), 0, toll() - 1)
-		var fee := mini(in_gate, 5 * yours.get("service", 0))
-		in_gate -= fee
-		money += fee
-		result.merge(Story.report(self, sim))
-	pending_draw = not sim.escaped and not won()
+		if sim.called == "bait" and sim.escaped: kept += packet_coins / 2
+		var stays := packet / 2 if right and yours.has("deferred") else 0
+		_empty_packet()
+		packet = stays
+	if not sim.escaped and age() < end_age: _whip_round(sim)
+	result.packet = 0 if result.climbed else packet
+	result.gate_now = toll() if result.climbed else in_gate
+	if result.climbed: _his_post(sim)
+	result.merge(Story.report(self, sim))
+	if result.climbed: _climb()
+	pending_draw = not sim.escaped and not won() and not lost()
 	if won() or lost():
 		Records.runs += 1
-		if won(): Records.held += 1
+		if won():
+			Records.held += 1
+			for id in yours: if not Records.kept_with.has(id): Records.kept_with.append(id)
 		else: Records.out += 1
 		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.STAKES.size()), "attempts": attempt - 1, "letters": delivered.size()})
 	Records.write()
 	save()
+
+## The people who work there saw what you took. They put a coin in for every five.
+func _whip_round(sim: FloorSim) -> void:
+	var taken := sim.fee_taken
+	for tool in sim.tools: taken += tool.taken
+	var chips := _chips(taken)
+	var skim := _skim(chips)
+	in_gate = sim.paid + chips - skim + 6 * theirs.get("autopay", 0)
+	money += skim
+	result.staff = {"n": mini(in_gate, toll()) - sim.paid, "skim": skim}
+	if in_gate >= toll() and yours.has("terms") and not asked_again:
+		asked_again = true
+		in_gate = 0
+	elif in_gate >= toll():
+		result.filled = true
+		result.climbed = true
+	var fee := mini(in_gate, 5 * yours.get("service", 0)) if not result.climbed else 0
+	in_gate -= fee
+	money += fee
+
+func _his_post(sim: FloorSim) -> void:
+	if post.is_empty(): return
+	if result.filled or sim.called == "bait" or Records.letters.is_empty():      # the very first one always finds him
+		result.letter = post
+		delivered.append(post.id)
+		if not Records.letters.has(post.id): Records.letters.append(post.id)
+		result.for_you = Story.for_you()
+		if not result.for_you.is_empty(): Records.mine.append(result.for_you.id)
+	else:
+		result.returned = true
+		result.outside = post.outside
+		sent_back += 1
 
 func _climb() -> void:
 	while layout.size() > 0: sell(0)      # you pack up and get it all back
@@ -222,7 +293,7 @@ func send_to(which: int) -> void:
 
 func _open_floor() -> void:
 	floor_attempts = 0
-	near_misses = 0
+	_empty_packet()
 	in_gate = 0
 	asked_again = false
 	plan = FloorPlan.new(here().shut, here().rule)
@@ -285,8 +356,11 @@ func take(id: String) -> void:
 	if PowerUps.YOURS.has(id):
 		yours[id] = yours.get(id, 0) + 1
 		if id == "lock": locks_left += 1
+		Records.printed[id] = Records.printed.get(id, 0) + 1
 		leave_press()
-	elif PowerUps.THEIRS.has(id): theirs[id] = theirs.get(id, 0) + 1
+	elif PowerUps.THEIRS.has(id):
+		theirs[id] = theirs.get(id, 0) + 1
+		Records.given[id] = Records.given.get(id, 0) + 1
 
 ## You've chosen, or ruined all three. Call this if you go back to the floor with nothing.
 func leave_press() -> void:
@@ -296,7 +370,7 @@ func leave_press() -> void:
 
 # --- Stopping and carrying on -------------------------------------------------
 
-const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "dept", "been", "offer", "floor_attempts", "near_misses", "pity", "kept",
+const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "post", "delivered", "pending_draw", "_dice"]
 
 ## Writes the run down so it can be picked up later. The rules do this after every attempt; the

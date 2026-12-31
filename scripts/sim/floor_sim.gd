@@ -30,8 +30,10 @@ var floor_no := 0                # how high up, which sets the stakes
 var dept := 0                    # whose floor it is
 var rule := ""                   # this floor's one rule, from Defs.DEPTS
 var called := "hold"               # what you said would happen: "hold" or "bait"
-var near_misses := 0             # how often he has come up short on this floor before now
-var early := 0                   # early captures in a row before this attempt
+var packet := 0                  # years in his pay packet, which hangs on the gate if you called Bait
+var card := {}                   # the scratch card he's uncovering: {panels, n, shown, t}
+var may_card := true             # false if he had one last time
+var carded := false              # he has had one this time
 var age := Defs.START_AGE
 var moments := true              # tests turn these off
 var moment := ""                 # one small thing that happens to him this time, or "" (see Defs.MOMENTS)
@@ -117,9 +119,6 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 	moment_room = luck.randi_range(1, Defs.ROOMS - 2)
 	if moments and luck.randf() < Defs.MOMENT_ODDS: moment = could[luck.randi_range(0, could.size() - 1)]
 	_plan_next()
-	var in_room := {}
-	for p in layout:
-		in_room[p.room] = in_room.get(p.room, 0) + 1
 	for i in layout.size():
 		var p: Dictionary = layout[i]
 		tools.append({
@@ -127,7 +126,7 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"t": 0.0, "state": "idle", "aim": 0.0, "slams": 0, "second": false,
 			"off": 0.0, "rem": 0.0, "taken": 0, "blocked": 0, "missed": 0,
 			"woke": -9, "following": false, "linger": 0.0, "drip": 0.0,
-			"power": 1.0 + 0.2 * has("bundle") * (in_room[p.room] - 1), "near": false, "grip": 1.0,
+			"power": 1.0, "near": false, "grip": 1.0, "next": 0,
 		})
 	_enter()
 
@@ -136,8 +135,11 @@ func _enter() -> void:
 	live.clear()
 	for tool in tools:
 		tool.near = reaches(tool)
-		tool.grip = 1.0 if tool.room == cell else (Defs.GLOBAL_GRIP if has("global") > 0 else Defs.BRANCH_GRIP)
+		tool.grip = 1.0 if tool.room == cell else maxf(Defs.GLOBAL_GRIP if has("global") > 0 else 0.0, Defs.BRANCH_GRIP * has("branch") if plan.next_to(tool.room, cell) else 0.0)
 		if tool.near or tool.following or tool.woke >= 0 or tool.linger > 0.0 or tool.off > 0.0 or tool.state != "idle": live.append(tool)
+	# Bundle Deal: they work together wherever they can all get at him.
+	var together := tools.filter(func(q): return q.near).size()
+	for tool in live: tool.power = 1.0 + 0.2 * has("bundle") * maxi(0, together - int(tool.near))
 
 static func moves_of(ups: Dictionary) -> Array[String]:
 	var out: Array[String] = ["dash"]
@@ -174,28 +176,50 @@ func short_by() -> int: return maxi(0, toll - paid)
 func years_now() -> int:
 	if end == "through": return Defs.CLIMB_YEARS
 	var f: Dictionary = Defs.STAKES[floor_no]
-	if called == "hold": return hold_years()
+	if called == "hold": return f.year
 	if not at_gate() and paid <= paid_before: return Defs.WASTED_YEARS
 	return years_at(paid)
 
 ## A Bait's price in years with this many coins in the gate.
 func years_at(in_gate: int) -> int:
 	var f: Dictionary = Defs.STAKES[floor_no]
-	var hope: int = maxi(Defs.LEAST_HOPE, f.hope - Defs.WORN_HOPE * maxi(0, near_misses - 1))
-	var n: int = f.year + 1 + int((hope - 1) * pow(float(in_gate) / toll, Defs.HOPE_CURVE)) + 2 * has("sunk") * near_misses
+	var n: int = f.year + 1 + int((f.hope + packet - 1) * pow(float(in_gate) / toll, Defs.HOPE_CURVE))
 	if toll - in_gate <= 5: n += 3 * has("rounding")
 	return n
 
-## What sending him home costs him. Each time it happens in a row, he takes longer to come back.
-func hold_years() -> int: return Defs.STAKES[floor_no].year + clampi(early - Defs.WEARY_AFTER, 0, Defs.WEARY_MOST)
+func years_top() -> int: return Defs.STAKES[floor_no].year if called == "hold" else years_at(toll - 1)
 
-func years_top() -> int: return hold_years() if called == "hold" else years_at(toll - 1)
+## The same moment with other dice, for asking what happens next. Nothing it does reaches this one.
+func fork(dice: int) -> FloorSim:
+	var twin := FloorSim.new()
+	for field in _fields():
+		var v: Variant = get(field)
+		if v is Array and field != "live": v = v.duplicate(true)
+		elif v is Dictionary and field not in ["yours", "theirs", "_held"]: v = v.duplicate(true)
+		twin.set(field, v)
+	twin.events.clear()
+	twin.live = []
+	for tool in live: twin.live.append(twin.tools[tool.id])
+	twin.brain = brain.copy(dice)
+	twin.luck = RandomNumberGenerator.new()
+	twin.luck.seed = hash(dice)
+	for r in range(room + 1, twin.sticks.size()): twin.sticks[r] = twin.luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1])
+	return twin
+
+static var _names: Array = []
+func _fields() -> Array:
+	if _names.is_empty():
+		for p in get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name not in ["brain", "luck", "live"]: _names.append(p.name)
+	return _names
 
 func step() -> void:
 	if over: return
 	t += STEP
 	room_time += STEP
 	recent_small = maxf(0.0, recent_small - STEP)
+	if scratching():
+		_scratch()
+		return
 	for k in cooldowns: cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
 
 	if called == "bait" and not _letter_seen and x > Defs.START_X:
@@ -206,7 +230,7 @@ func step() -> void:
 	for tool in live:
 		if tool.kind == "paperwork" and _active(tool):
 			slowed = true
-			slow = minf(slow, lerpf(1.0, Defs.PAPER_SLOW, grip(tool)))
+			slow = minf(slow, red_tape(lerpf(1.0, Defs.PAPER_SLOW, grip(tool))))
 
 	_act(brain.think(self))
 	_move_room()
@@ -233,6 +257,9 @@ func _active(tool: Dictionary) -> bool:
 ## Whether a trap can get at them where they are. Branch Offices and Going Global stretch it.
 func reaches(tool: Dictionary) -> bool:
 	return tool.room == cell or has("global") > 0 or (has("branch") > 0 and plan.next_to(tool.room, cell))
+
+## Red Tape doubles the time that anything slow costs him, and doubles it again for each copy.
+func red_tape(speed: float) -> float: return 1.0 / (1.0 + (1.0 / speed - 1.0) * pow(2.0, has("red_tape")))
 
 ## Traps are weaker outside their own room.
 func grip(tool: Dictionary) -> float:
@@ -284,8 +311,8 @@ func _act(act: Dictionary) -> void:
 		return
 	elif act.dir != 0:
 		var speed := Defs.WALK_SPEED * _pace * (1.0 + 0.12 * has("shoes"))
-		if called == "bait": speed *= Defs.HURRY
-		if rule == "carpet": speed *= Defs.CARPET
+		if called == "bait": speed *= Defs.HURRY + Defs.HURRY_EACH * packet
+		if rule == "carpet": speed *= red_tape(Defs.CARPET)
 		if slowed: speed *= slow
 		if coins <= Defs.DESPERATE_AT and not at_gate(): speed *= Defs.DESPERATE_SPEED
 		vel = speed * act.dir
@@ -463,7 +490,7 @@ func _run_bill(tool: Dictionary) -> void:
 			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.7, has("reflexes")) - 1.2
 			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash})
 			if hit:
-				_charge(tool, luck.randi_range(Defs.BILL_FROM, Defs.BILL_TO), true)
+				_charge(tool, tool.next, true)
 				if has("cross_sell") > 0 and not over: _cross_sell(tool)
 			else:
 				tool.missed += 1
@@ -483,10 +510,11 @@ func _wind_up(tool: Dictionary, time: float) -> void:
 	tool.state = "windup"
 	tool.t = time
 	tool.slams += 1
+	tool.next = luck.randi_range(Defs.BILL_FROM, Defs.BILL_TO)
 	var lead := x + vel * time
 	if dash_t > 0.0: lead = x + vel * dash_t + Defs.WALK_SPEED * (time - dash_t)      # where the dash will leave them
 	tool.aim = clampf(lead, Defs.room_left(room) + 40.0, minf(stop_x(), Defs.room_right(room) - 14.0))
-	_emit("windup", {"tool": tool.id, "x": tool.aim})
+	_emit("windup", {"tool": tool.id, "x": tool.aim, "n": tool.next})
 
 func _cross_sell(from: Dictionary) -> void:
 	var any := false
@@ -604,6 +632,42 @@ func _broke() -> void:
 	if _funds > 0:
 		_funds -= 1
 		_find(15, "fund")
+	elif _finds_card(): _start_card()
+	else: _finish(false)
+
+# --- The scratch card ---------------------------------------------------------
+
+## Down to nothing, on the way to the gate, some days there's a scratch card in his jacket.
+func _finds_card() -> bool:
+	if carded or at_gate() or room < (1 if has("cards") > 0 else Defs.CARD_FROM): return false
+	return has("cards") > 0 or (may_card and moments and luck.randf() < Defs.CARD_ODDS)
+
+func _start_card() -> void:
+	carded = true
+	var all := Defs.CARD_THINGS.duplicate()
+	var a: String = all.pop_at(luck.randi_range(0, all.size() - 1))
+	var b: String = all.pop_at(luck.randi_range(0, all.size() - 1))
+	var c: String = all.pop_at(luck.randi_range(0, all.size() - 1))
+	var won := luck.randf() < Defs.CARD_WIN
+	var panels := [a, a, a] if won else ([a, a, b] if luck.randf() < Defs.CARD_TEASE else [a, b, c if luck.randf() < 0.5 else b])
+	card = {"panels": panels, "n": maxi(12, ceili(start_coins * Defs.CARD_PRIZE)) if won else 0, "shown": 0, "t": 0.0}
+	_emit("scratch", {"panels": panels, "n": card.n})
+
+func scratching() -> bool: return not card.is_empty()
+
+## Everything else waits while he does.
+func _scratch() -> void:
+	vel = 0.0
+	prying = false
+	card.t += STEP
+	if card.shown < 3 and card.t >= Defs.CARD_SHOWS[card.shown]:
+		card.shown += 1
+		_emit("scratch_panel", {"i": card.shown - 1, "match": card.shown > 1 and card.panels.slice(0, card.shown).count(card.panels[0]) == card.shown})
+	if card.t < Defs.CARD_TIME: return
+	var n: int = card.n
+	card = {}
+	_emit("scratch_over", {"n": n})
+	if n > 0: _find(n, "")
 	else: _finish(false)
 
 func _finish(did_escape: bool) -> void:
