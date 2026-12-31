@@ -22,6 +22,7 @@ var headline := ""
 var headline_color := Look.TEXT
 var insight := ""
 var _shown_coins := 0.0
+var wide := true       # overhead view: the floor fills the screen and the panels sit in its corners
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -42,6 +43,21 @@ func _ready() -> void:
 		var b := _button(labels[i], Rect2(RIGHT_X + i * 103, 652, 95, 52), false)
 		b.pressed.connect(func(): speed_chosen.emit([0, 1, 2, 4][i]))
 		speed_btns.append(b)
+
+## Moves everything to suit the view. The side view keeps its desk along the bottom.
+func arrange(is_wide: bool) -> void:
+	wide = is_wide
+	for i in cards.size():
+		cards[i].row = wide
+		cards[i].position = Vector2(24, 486 + i * 44) if wide else Vector2(40 + i * 156, 510)
+		cards[i].size = Vector2(238, 40) if wide else Vector2(148, 194)
+	var main := Rect2(952, 652, 304, 52) if wide else Rect2(RIGHT_X, 652, 404, 52)
+	for b in [play_btn, next_btn]:
+		b.position = main.position
+		b.size = main.size
+	for i in 4:
+		speed_btns[i].position = Vector2(main.position.x + i * (main.size.x + 8.0) / 4.0, 652)
+		speed_btns[i].size = Vector2(main.size.x / 4.0 - 6.0, 52)
 
 func _button(label: String, r: Rect2, main: bool) -> Button:
 	var b := Button.new()
@@ -68,7 +84,7 @@ func show_choices(kinds: Array) -> void:
 	choices.clear()
 	for i in kinds.size():
 		var c := ToolCard.new(kinds[i], true)
-		c.position = Vector2(RIGHT_X + i * 137, 612)
+		c.position = Vector2((852.0 if wide else RIGHT_X) + i * 137, 612)
 		c.size = Vector2(130, 92)
 		c.pressed.connect(func(): choice_made.emit(c.kind))
 		add_child(c)
@@ -89,17 +105,19 @@ func _process(delta: float) -> void:
 		for s in ["font_color", "font_hover_color"]: speed_btns[i].add_theme_color_override(s, Look.GOLD if on else Look.TEXT)
 	for c in choices: c.visible = report
 	for k in used: used[k] = maxf(0.0, used[k] - delta * 1.2)
-	var target: float = game.sim.coins if game.sim else Defs.start_coins(game.attempt)
+	var target: float = game.sim.coins if game.sim else game.plan.coins_for(game.attempt)
 	_shown_coins = lerpf(_shown_coins, target, minf(1.0, delta * 14.0))
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 1280, 98), Look.PANEL)
+	draw_rect(Rect2(0, 0, 1280, 98), Color(Look.PANEL, 0.9 if wide else 1.0))
 	draw_rect(Rect2(0, 97, 1280, 2), Look.EDGE.darkened(0.4))
-	draw_rect(DESK, Look.PANEL)
-	draw_rect(Rect2(0, 495, 1280, 2), Look.EDGE.darkened(0.4))
+	if not wide:
+		draw_rect(DESK, Look.PANEL)
+		draw_rect(Rect2(0, 495, 1280, 2), Look.EDGE.darkened(0.4))
 	Look.text(self, Look.head, Vector2(40, 46), "The Courier, 22", 30, Look.TEXT)
 	Look.text(self, Look.body, Vector2(40, 74), "Attempt %d" % game.attempt, 18, Look.MUTED)
+	Look.text(self, Look.body, Vector2(130, 74), "M: sound %s    V: %s" % ["off" if game.sound.muted else "on", "side view" if wide else "overhead view"], 16, Look.MUTED)
 	var coins := roundi(_shown_coins)
 	var low: bool = game.sim != null and game.sim.coins <= Defs.DESPERATE_AT
 	Look.coin(self, Vector2(588, 40), 17)
@@ -108,7 +126,9 @@ func _draw() -> void:
 	if game.sim and game.sim.paid > 0: under = "Paid %d of %d" % [game.sim.paid, Defs.TOLL]
 	Look.text(self, Look.body, Vector2(640, 82), under, 18, Look.MUTED, 1)
 	Look.text(self, Look.head, Vector2(1240, 46), "Caught %d    Escaped %d" % [game.caught, game.escaped], 22, Look.TEXT, 2)
-	Look.text(self, Look.body, Vector2(1240, 74), "M: sound %s" % ("off" if game.sound.muted else "on"), 16, Look.MUTED, 2)
+	if wide:
+		_draw_corners()
+		return
 
 	if game.phase == game.Phase.BUILD:
 		_draw_moves(RIGHT_X, 526, true)
@@ -120,6 +140,78 @@ func _draw() -> void:
 		else:
 			Look.text(self, Look.head, Vector2(RIGHT_X, 536), headline, 28, headline_color)
 			draw_multiline_string(Look.body, Vector2(RIGHT_X, 560), insight, HORIZONTAL_ALIGNMENT_LEFT, 404, 17, 4, Look.TEXT)
+
+## The overhead layout: tools bottom left, moves bottom right, help top left.
+func _draw_corners() -> void:
+	Look.coin(self, game.view.vault_at, 9)
+	Look.text(self, Look.body, Vector2(1108, 80), "Your vault", 16, Look.MUTED)
+	Look.text(self, Look.mono, Vector2(1240, 81), str(game.view.vault), 20, Look.GOLD, 2)
+	if game.phase == game.Phase.BUILD:
+		var kind: String = game.view.ghost
+		for c in cards: if c.is_hovered(): kind = c.kind
+		if kind == "":
+			Look.text(self, Look.head, Vector2(24, 132), "Drag a tool into a room.", 20, Look.TEXT)
+			draw_multiline_string(Look.body, Vector2(24, 156), "The number on the floor is the chance they walk through that room. They prefer the door that looks cheaper.", HORIZONTAL_ALIGNMENT_LEFT, 290, 16, 5, Look.MUTED)
+		else:
+			var info: Dictionary = Defs.TOOLS[kind]
+			Look.text(self, Look.head, Vector2(24, 132), info.name, 20, Look.TOOL_COLOR[kind])
+			draw_multiline_string(Look.body, Vector2(24, 156), info.does, HORIZONTAL_ALIGNMENT_LEFT, 270, 16, 3, Look.TEXT)
+			Look.text(self, Look.head, Vector2(24, 204), info.tip, 16, Look.TOOL_COLOR[kind])
+		_draw_moves_short(952, 640.0 - game.moves.size() * 28.0, true)
+	elif game.phase == game.Phase.WATCH:
+		var h: float = game.moves.size() * 28.0 + 42.0
+		_plate(Rect2(940, 644 - h, 328, h + 68))
+		_draw_moves_short(952, 640.0 - game.moves.size() * 28.0, false)
+		_draw_tally_short(24, 700)
+	else:
+		_plate(Rect2(840, 110, 428, 602))
+		Look.text(self, Look.head, Vector2(860, 154), headline, 32, headline_color)
+		draw_multiline_string(Look.body, Vector2(860, 186), insight, HORIZONTAL_ALIGNMENT_LEFT, 390, 18, 7, Look.TEXT)
+		_draw_tally_short(860, 584 if choices.size() > 0 else 624)
+
+func _plate(r: Rect2) -> void:
+	draw_rect(r, Color(Look.INK, 0.78))
+	draw_rect(r, Color(Look.EDGE, 0.5), false, 1.0)
+
+func _draw_moves_short(x: float, y: float, detail: bool) -> void:
+	Look.text(self, Look.head, Vector2(x, y - 6), "What they can do", 18, Look.MUTED)
+	if detail: Look.text(self, Look.body, Vector2(x + 304, y - 6), "Beaten by", 16, Look.MUTED, 2)
+	for i in game.moves.size():
+		var m: String = game.moves[i]
+		var info: Dictionary = Defs.MOVES[m]
+		var yy: float = y + 22 + i * 28.0
+		var f: float = used.get(m, 0.0)
+		var ready_now: bool = game.sim == null or game.sim.cooldowns[m] <= 0.0
+		var col := Look.TEXT if ready_now else Look.MUTED.darkened(0.25)
+		if f > 0.0: draw_rect(Rect2(x - 6, yy - 20, 316, 27), Color(Look.GOLD, 0.35 * f))
+		Look.move_icon(self, m, Vector2(x + 10, yy - 6), 20, col)
+		Look.text(self, Look.head, Vector2(x + 30, yy), info.name, 18, col)
+		if detail:
+			var by: String = info.beaten_by
+			Look.text(self, Look.head, Vector2(x + 278, yy), Defs.TOOLS[by].name, 16, Look.TOOL_COLOR[by], 2)
+			Look.tool_icon(self, by, Vector2(x + 293, yy - 6), 20, Look.TOOL_COLOR[by])
+		else: Look.text(self, Look.body, Vector2(x + 304, yy), info.does.trim_suffix("."), 14, col, 2)
+
+## Coins taken by each tool, stacked upward from a bottom line.
+func _draw_tally_short(x: float, bottom: float) -> void:
+	var rows := {}
+	for tool in game.sim.tools:
+		if not tool.kind in ["loan", "paperwork"]: rows[tool.kind] = rows.get(tool.kind, 0) + tool.taken
+	if rows.is_empty(): return
+	var most := 30.0
+	for kind in rows: most = maxf(most, rows[kind])
+	var top := bottom - rows.size() * 30.0
+	if game.phase == game.Phase.WATCH: _plate(Rect2(x - 12, top - 32, 340, bottom - top + 44))
+	Look.text(self, Look.head, Vector2(x, top - 8), "Coins you took", 18, Look.MUTED)
+	var y := top + 22.0
+	for kind in Defs.TOOL_ORDER:
+		if not rows.has(kind): continue
+		Look.tool_icon(self, kind, Vector2(x + 10, y - 6), 20, Look.TOOL_COLOR[kind])
+		Look.text(self, Look.head, Vector2(x + 30, y), Defs.TOOLS[kind].name, 17, Look.TEXT)
+		draw_rect(Rect2(x + 136, y - 13, 140, 14), Look.WALL)
+		draw_rect(Rect2(x + 136, y - 13, 140.0 * rows[kind] / most, 14), Look.TOOL_COLOR[kind])
+		Look.text(self, Look.mono, Vector2(x + 314, y), str(rows[kind]), 17, Look.TEXT, 2)
+		y += 30.0
 
 func _draw_moves(x: float, y: float, detail: bool) -> void:
 	Look.text(self, Look.head, Vector2(x, y), "What they can do", 18, Look.MUTED)

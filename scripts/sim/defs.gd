@@ -17,6 +17,8 @@ const WALK_SPEED := 46.0
 const DESPERATE_AT := 10         # at this many coins they start to sprint
 const DESPERATE_SPEED := 1.35
 const START_COINS := 84          # attempt 1
+const BLOCK_START_COINS := 70       # the forked floor: they walk past only some of your tools
+const BLOCK_COINS_PER_ATTEMPT := 2
 const COINS_PER_ATTEMPT := 7    # added for every attempt after that
 
 const DASH_SPEED := 300.0
@@ -44,6 +46,8 @@ const PAPER_SLOW := 0.5         # walking and prying speed inside Paperwork
 const DEBT_PER_SEC := 1.0
 const DEBT_BONUS := 0.065         # each point of Debt makes charges this much bigger
 
+const START_STOCK := {"subscription": 1, "bill": 1, "collector": 1, "paperwork": 1, "loan": 1}
+const BLOCK_START_STOCK := {"subscription": 2, "bill": 2, "collector": 1, "paperwork": 2, "loan": 1}
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
 const TOOLS := {
 	"subscription": {"name": "Subscription", "does": "Keeps draining coins while they're in the room.", "tip": "Stops a Side Hustle"},
@@ -61,9 +65,6 @@ const MOVES := {
 	"hustle": {"name": "Side Hustle", "does": "Stops to earn coins and clear Debt.", "beaten_by": "subscription"},
 	"strike": {"name": "Strike", "does": "Shuts off one tool for 6 seconds.", "beaten_by": "collector"},
 }
-
-static func start_coins(attempt: int) -> int:
-	return START_COINS + COINS_PER_ATTEMPT * (attempt - 1)
 
 static func move_count(attempt: int) -> int:
 	if attempt <= 1: return 1

@@ -9,6 +9,11 @@ var _pause := 0.8
 var _last_room := 0
 var _judged := {}     # stamps they have already reacted (or failed to react) to
 
+## At a fork: usually the door that looks cheaper, sometimes the other one.
+func choose(sim: FloorSim, options: Array) -> int:
+	var odds := sim.plan.exit_odds(sim.tools, sim.cell)
+	return options[0] if rng.randf() < odds[0] else options[1]
+
 func think(sim: FloorSim) -> Dictionary:
 	var act := {"dir": 1, "dash": 0, "insure": false, "hustle": false, "strike": -1}
 
@@ -21,7 +26,7 @@ func think(sim: FloorSim) -> Dictionary:
 
 	if sim.can("dash") and not sim.slowed:
 		for tool in sim.tools:
-			if tool.kind != "bill" or tool.state != "windup" or tool.room != sim.room: continue
+			if tool.kind != "bill" or tool.state != "windup" or tool.room != sim.cell: continue
 			if tool.t > 0.32: continue
 			var key: int = tool.id * 100000 + tool.slams
 			if _judged.has(key): continue
@@ -40,7 +45,7 @@ func think(sim: FloorSim) -> Dictionary:
 		var best_rank := 99
 		for i in sim.tools.size():
 			var tool: Dictionary = sim.tools[i]
-			if tool.room != sim.room or tool.off > 0.0: continue
+			if tool.room != sim.cell or tool.off > 0.0: continue
 			var rank := Defs.FIXED_TOOLS.find(tool.kind)
 			if rank >= 0 and rank < best_rank:
 				best = i

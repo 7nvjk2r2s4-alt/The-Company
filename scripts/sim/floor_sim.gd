@@ -6,6 +6,7 @@ extends RefCounted
 const STEP := 1.0 / 60.0
 
 var brain: SubjectBrain
+var plan: FloorPlan
 var tools: Array[Dictionary] = []
 var moves: Array[String] = []
 var events: Array[Dictionary] = []
@@ -13,7 +14,11 @@ var events: Array[Dictionary] = []
 var t := 0.0
 var x := 40.0
 var vel := 0.0
-var room := 0
+var room := 0                    # how many rooms they have crossed, 0 to 4
+var cell := 0                    # which room of the plan they are in
+var next_cell := -1              # the door they have picked, or -1 at an undecided fork
+var path: Array[int] = [0]
+var look_t := 0.0
 var room_time := 0.0
 var coins := 0
 var start_coins := 0
@@ -50,16 +55,19 @@ var _pay_t := 0.0
 var _hustle_tick := 0.0
 
 ## layout is a list of {"kind": String, "room": int, "slot": int}
-func setup(layout: Array, subject_moves: Array, coin_count: int, rng_seed: int) -> void:
+func setup(layout: Array, subject_moves: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan = null) -> void:
+	plan = floor_plan if floor_plan else FloorPlan.line()
 	brain = SubjectBrain.new()
 	brain.rng.seed = rng_seed
 	moves.assign(subject_moves)
 	coins = coin_count
 	start_coins = coin_count
 	for r in Defs.ROOMS - 1: doors.append(0.0)
+	_plan_next()
 	for i in layout.size():
 		var p: Dictionary = layout[i]
 		tools.append({
+			"woke": -9,
 			"id": i, "kind": p.kind, "room": p.room, "slot": p.slot,
 			"x": Defs.slot_x(p.room, p.slot), "t": 0.0, "state": "idle", "aim": 0.0,
 			"slams": 0, "off": 0.0, "rem": 0.0, "taken": 0, "blocked": 0, "missed": 0,
@@ -69,7 +77,11 @@ func setup(layout: Array, subject_moves: Array, coin_count: int, rng_seed: int) 
 func can(move: String) -> bool:
 	return moves.has(move) and cooldowns[move] <= 0.0 and dash_t <= 0.0 and hustle_t <= 0.0 and not over
 
+func looking() -> bool: return next_cell < 0 and room < Defs.ROOMS - 1 and x >= mid_x() - 0.6
+func mid_x() -> float: return Defs.room_left(room) + Defs.ROOM_W * 0.5
+
 func stop_x() -> float:
+	if room < Defs.ROOMS - 1 and next_cell < 0: return mid_x()
 	if room < Defs.ROOMS - 1 and doors[room] < 1.0: return Defs.room_right(room) - 18.0
 	return gate_x()
 
@@ -97,7 +109,7 @@ func _emit(type: String, data := {}) -> void:
 	events.append(data)
 
 func _active(tool: Dictionary) -> bool:
-	return tool.off <= 0.0 and tool.room == room and x > Defs.START_X
+	return tool.off <= 0.0 and tool.room == cell and x > Defs.START_X
 
 func _act(act: Dictionary) -> void:
 	vel = 0.0
@@ -145,6 +157,12 @@ func _act(act: Dictionary) -> void:
 	if x >= limit - 0.5 and dash_t <= 0.0 and act.dir > 0:
 		vel = 0.0
 		if at_gate(): paying = true
+		elif next_cell < 0:
+			if look_t == 0.0: _emit("look", {"options": plan.exits[cell]})
+			look_t += STEP
+			if look_t >= FloorPlan.LOOK_TIME:
+				next_cell = brain.choose(self, plan.exits[cell])
+				_emit("choose", {"cell": next_cell})
 		else:
 			prying = true
 			doors[room] = minf(1.0, doors[room] + STEP / Defs.DOOR_TIME * (Defs.PAPER_SLOW if slowed else 1.0))
@@ -178,7 +196,14 @@ func _move_room() -> void:
 	if r > room:
 		room = r
 		room_time = 0.0
-		_emit("room", {"room": r})
+		cell = next_cell
+		path.append(cell)
+		_plan_next()
+		_emit("room", {"room": r, "cell": cell})
+
+func _plan_next() -> void:
+	look_t = 0.0
+	next_cell = plan.exits[cell][0] if plan.exits[cell].size() == 1 else -1
 
 func _run_tools() -> void:
 	var collector_near := false
@@ -212,7 +237,8 @@ func _run_tools() -> void:
 				_run_bill(tool)
 
 func _run_collector(tool: Dictionary) -> void:
-	var near: bool = x > Defs.START_X and (room == tool.room or room == tool.room + 1)
+	if x > Defs.START_X and cell == tool.room and tool.woke < 0: tool.woke = room
+	var near: bool = tool.woke >= 0 and room <= tool.woke + 1
 	if near and not tool.following:
 		tool.following = true
 		tool.t = 0.8
@@ -233,7 +259,7 @@ func _run_bill(tool: Dictionary) -> void:
 		if tool.t <= 0.0:
 			tool.state = "idle"
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
-			var hit: bool = tool.room == room and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
+			var hit: bool = tool.room == cell and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
 			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN - 1.2
 			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash})
 			if hit: _charge(tool, Defs.BILL_AMOUNT, true)

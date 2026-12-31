@@ -2,7 +2,12 @@
 
 You are the AI that runs the Company's containment simulation. Build a floor of money traps, press play, and watch whether the Courier can still afford the way out.
 
-This is the first prototype: **one floor**. It exists to answer one question. Is a single minute tense to watch?
+This is the first prototype: **one floor**, playable from two views so you can compare them. Press **V** while building to switch.
+
+- **Overhead view** (opens first): a 3 by 3 block of rooms in 3D. The Courier picks a door at each fork and usually takes the one that looks cheaper. The number on each floor is the chance they walk through that room, and it changes as you place tools, so your layout steers them.
+- **Side view**: the original row of five rooms.
+
+Both views use the same rules, tools and moves. Each keeps its own floor and attempts.
 
 ## Play it
 
@@ -17,6 +22,7 @@ This is the first prototype: **one floor**. It exists to answer one question. Is
 | Right-click a placed tool | Remove it |
 | Space | Press play, then pause |
 | 1, 2, 4 | Speed |
+| V | Switch view (while building) |
 | M | Sound on or off |
 
 ## Change it
@@ -25,14 +31,15 @@ Almost every number and all tool text is in `scripts/sim/defs.gd`. Change one, r
 
 | Folder | What's inside |
 | --- | --- |
-| `scripts/sim` | The rules. Nothing here draws or makes sound. `subject_brain.gd` decides what the subject does, and can later be swapped for a player. |
-| `scripts/view` | Everything you see and hear. |
+| `scripts/sim` | The rules. Nothing here draws or makes sound. `floor_plan.gd` holds the rooms and doors of each view. `subject_brain.gd` decides what the subject does, and can later be swapped for a player. |
+| `scripts/view` | Everything you see and hear. `overhead_view.gd` and `floor_view.gd` draw the two views. |
 | `tests` | Rule checks, a balance check, and a script that takes screenshots. |
 | `tools` | The Python script that made the sounds. |
 
 ```
 godot --headless --path . --fixed-fps 60 -s tests/run_tests.gd
 godot --headless --path . -s tests/balance.gd
+godot --headless --path . -s tests/balance.gd -- 1 8 line
 ```
 
 ## Not in this version

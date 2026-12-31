@@ -10,7 +10,7 @@ const BODY := 1.3                # how big the subject is drawn
 
 var sim: FloorSim                 # null while building
 var layout: Array = []            # what the player has placed
-var hover_slot := -1              # room * 2 + slot
+var hover := Vector2i(-1, -1)     # room, slot
 var ghost := ""                   # tool being carried
 var start_coins := 80
 var time := 0.0
@@ -67,6 +67,23 @@ func pop(p: Vector2, s: String, color: Color, size := 20) -> void:
 	for q in _pops:
 		if q.t < 0.25 and absf(q.p.x - p.x) < 60 and absf(q.p.y - p.y) < 20: p.y -= 22
 	_pops.append({"p": p, "s": s, "c": color, "t": 0.0, "size": size})
+
+## Words that rise from above the subject's head.
+func say(s: String, color: Color, size := 20) -> void: pop(Vector2(sim.x, GROUND - 128.0), s, color, size)
+
+func slot_at(p: Vector2) -> Vector2i:
+	if p.y < CEIL or p.y > GROUND: return Vector2i(-1, -1)
+	var r := floori((p.x - Defs.START_X) / Defs.ROOM_W)
+	if r < 0 or r >= Defs.ROOMS: return Vector2i(-1, -1)
+	return Vector2i(r, 0 if p.x < Defs.room_left(r) + Defs.ROOM_W * 0.5 else 1)
+
+func slot_point(room: int, slot: int) -> Vector2: return Vector2(Defs.slot_x(room, slot), 300)
+
+func aim(_dt: float, _phase_now: int, zoom: float, jolt: Vector2) -> void:
+	var z := 1.0 + zoom * 0.28
+	var focus := Vector2(clampf(sim.x if sim else 640.0, 200, 1080), GROUND)
+	scale = Vector2(z, z)
+	position = focus * (1.0 - z) + jolt
 
 func flash(id: int) -> void: _pulse[id] = 1.0
 
@@ -229,7 +246,7 @@ func _draw_slots() -> void:
 			var taken := false
 			for p in layout:
 				if p.room == r and p.slot == s: taken = true
-			var hot := hover_slot == r * 2 + s
+			var hot := hover == Vector2i(r, s)
 			if taken and not hot: continue
 			var col := Look.TEXT if hot else Look.EDGE
 			var pulse := 0.6 + 0.4 * sin(time * 4.0) if ghost != "" and not hot else 1.0

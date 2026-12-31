@@ -21,6 +21,9 @@ window/stretch/aspect="keep"
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+limits/opengl/max_lights_per_object=16
+lights_and_shadows/directional_shadow/size=4096
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=false
 environment/defaults/default_clear_color=Color(0.043, 0.063, 0.078, 1)
