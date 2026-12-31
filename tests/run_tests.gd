@@ -137,7 +137,7 @@ func power_ups() -> void:
 		check(card.carded and (card.found > 0) == (card.paid > 0 or card.earned() > 8), "a Book of Scratch Cards always has one left")
 		lucky += int(card.found > 0)
 	check(absf(lucky / 60.0 - Defs.CARD_WIN) < 0.18, "about one in three wins (%d of 60)" % lucky)
-	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "admin", "deferred", "important", "shrinkflation", "discount", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
+	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "deferred", "important", "shrinkflation", "discount", "terms", "loophole", "smarts", "toll", "service", "lock", "raise"]
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys():
 		var said := range(PowerUps.info(id).max).map(func(i): return PowerUps.words(id, i))
@@ -197,12 +197,12 @@ func whole_run() -> void:
 	var sim := begin(run, 1); sim.coins = 20; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.in_gate == 20 and run.age() == Defs.START_AGE + Defs.STAKES[0].year and run.floor_no == 0, "coins stay in the gate, and a failed attempt ages him")
 	check(run.result.end == "short" and not run.result.right , "Hold is wrong if he reaches the gate")
-	run.take("service"); run.take("autopay"); run.take("raise")
+	run.take("service"); run.take("raise")
 	check(run.coins() == Defs.coins_for(2) + 10, "Birthday Money adds coins")
 	sim = begin(run, 1)
 	check(sim.paid == 20, "the next attempt starts with those coins in the gate")
 	sim.coins = 10; sim.run_to_end(); purse = run.money; run.finish_attempt(sim)
-	check(run.in_gate == 31 and run.money == purse + 5, "Standing Order adds 6 and Service Fee takes back 5")
+	check(run.in_gate == 25 and run.money == purse + 5, "Service Fee takes 5 back out of the gate")
 	run.buy("bill", Vector2i(0, 0)); purse = run.money
 	sim = begin(run, 1); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.is_empty() and run.money > purse, "a full gate sends him up, and your traps sell back")
@@ -306,37 +306,17 @@ func calls() -> void:
 	sim = begin(run, 9, "bait"); sim.coins = 300; sim.run_to_end(); var left := sim.coins; run.finish_attempt(sim)
 	check(sim.end == "through" and run.kept == left / 2 + 50 and run.packet == 0 and run.coins() == Defs.coins_for(2) + run.kept, "if he gets through on a Bait he takes the coins in it upstairs")
 
-	# The whip-round: one coin in five that you take ends up in his gate.
+	# Only what he pays goes in his gate, however much you take off him and however full it is.
 	run = RunState.new(3)
 	sim = begin(run, 9, "hold"); sim.coins = 60
 	fleece(sim)
 	run.finish_attempt(sim)
-	check(run.in_gate == 60 / Defs.WHIP_ROUND and run.result.staff.n == run.in_gate and run.result.staff.line != "", "the people who work there put a coin in for every five you took")
-	run = RunState.new(3); run.take("admin"); var till := run.money
+	check(run.in_gate == 0 and run.result.gate_now == 0, "you take everything and the gate gets nothing")
+	run = RunState.new(3); run.in_gate = run.toll() - 4
 	sim = begin(run, 9, "hold"); sim.coins = 60
 	fleece(sim)
 	run.finish_attempt(sim)
-	check(run.in_gate == 6 and run.money == till + 60 + 6, "Administration keeps half of it for you")
-	run = RunState.new(3); run.in_gate = run.toll() - 4; run.packet = 5; run.packet_coins = 80
-	sim = begin(run, 9, "hold"); sim.coins = 60
-	fleece(sim)
-	run.finish_attempt(sim)
-	check(run.result.filled and run.result.climbed and run.floor_no == 1 and run.pending_draw and run.packet == 0 and run.kept == 0 and not run.result.letter.is_empty(), "if they fill it he goes up with his letter, and the packet's wasted")
-	run = RunState.new(3); run.in_gate = roundi(run.toll() * Defs.NEARLY) - 11
-	sim = begin(run, 9, "hold"); sim.coins = 60
-	fleece(sim)
-	run.finish_attempt(sim)
-	check(run.result.filled and run.result.gate_now == Defs.STAKES[0].toll and run.result.staff.n == Defs.STAKES[0].toll - run.result.gate_was, "and a gate that's nearly full, they finish")
-	run = RunState.new(3); run.take("terms"); run.in_gate = run.toll() - 4
-	sim = begin(run, 9, "hold"); sim.coins = 60
-	fleece(sim)
-	run.finish_attempt(sim)
-	check(not run.result.climbed and run.asked_again and run.in_gate == 0, "Terms Have Changed doesn't care who filled it")
-	run = RunState.new(3); run.floor_no = 4; run.in_gate = run.toll() - 4
-	sim = begin(run, 9, "hold"); sim.coins = 60
-	fleece(sim)
-	run.finish_attempt(sim)
-	check(run.lost() and Story.ending(run, sim).lines[0].contains("whip-round"), "and on the last floor they get him out")
+	check(not run.result.climbed and run.floor_no == 0 and run.in_gate == run.toll() - 4, "and a nearly full gate stays exactly as full as he left it")
 	run = RunState.new(3); run.layout = []
 	sim = begin(run, 1, "bait"); sim.coins = 2
 	fleece(sim)
@@ -371,7 +351,7 @@ func calls() -> void:
 	sim = begin(run, 9, "hold"); sim.coins = 60
 	fleece(sim)
 	run.finish_attempt(sim)
-	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Shrinkflation makes the gate bigger after a whip-round")
+	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Shrinkflation makes the gate bigger when he doesn't get through")
 	var waited := play([at("paperwork", 1, 0), at("paperwork", 3, 0), at("subscription", 4, 0)], 30, 5, {"red_tape": 2, "important": 1})
 	check(waited.wage_now() == Defs.pay_for(waited.hours) + int(waited.t / Defs.WAITING) and waited.t > 30.0, "Your Call Is Important pays him for waiting")
 

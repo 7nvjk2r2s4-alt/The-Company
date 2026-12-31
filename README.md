@@ -16,7 +16,7 @@ Then you watch. There's nothing to press while he's walking, but ten little men 
 **One run is one life,** and about twenty minutes. He starts at 22. Keep him until he's 70 and you win. If he gets through all five floors first, he's out.
 
 - **His coins are his health.** What you take off him is yours to spend.
-- **The gate keeps what he puts in it,** and the people who work there put in one coin for every five you take. You can't hold him on a floor for ever.
+- **The gate keeps what he puts in it,** and nobody else puts anything in. Keep him broke and he stays on that floor.
 - **There's a cooling-off period.** Nothing can finish him off in his first two rooms.
 - **They lock up after a minute.** If he isn't at the gate by then, he goes home.
 - **Some days he finds a scratch card.** It depends what you called, who you'll be cheering for.

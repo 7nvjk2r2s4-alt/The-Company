@@ -97,11 +97,6 @@ const SAYS := {
 		["Next week, then.", "I nearly had it."],
 		["Ah, well.", "It's for charity, isn't it?"],
 	],
-	"whip": [
-		["Everyone's been very kind.", "They had a whip-round. For me!"],
-		["The night shift chipped in.", "I've told them I'll pay it back."],
-		["You shouldn't have.", "Bea's put in twice."],
-	],
 	"subscription": [
 		["Is that every month?", "I only wanted the free week.", "How do I turn it off?"],
 		["I cancelled that.", "What even is this one?", "I ring them every year."],
@@ -221,7 +216,6 @@ const SINCE := {
 ## The first thing he says when he comes through the door.
 static func opening(run: RunState, pick: int) -> String:
 	if run.calling == "bait" and run.packet >= 3 and pick % 2 == 0: return says("borrow", run.age(), pick / 2)
-	if run.pity > 0 and run.in_gate > 0 and pick % 3 == 0: return says("whip", run.age(), pick / 3)
 	if run.delivered.size() > 0 and run.floor_attempts == 0: return SINCE[run.delivered[-1]]
 	return says("start", run.age(), pick)
 
@@ -234,9 +228,6 @@ static func says(trigger: String, age: int, pick: int, n := 0) -> String:
 static func coins(n: int) -> String: return "1 coin" if n == 1 else "%d coins" % n
 static func years(n: int) -> String: return "1 year" if n == 1 else "%d years" % n
 
-## Who puts coins in his gate on each floor.
-const KIND := ["Bea", "Two people from the reading room", "The night shift", "Everyone on the tills", "Ms Osei on the front desk"]
-
 ## What he did when the gate still wanted a few, a tenth, up to half, or more.
 const SHORT := [
 	["He turned his pockets out twice.", "He looked under the mat.", "He checked the coin return."],
@@ -244,16 +235,6 @@ const SHORT := [
 	["He put in everything he had.", "He thought it was cheaper than that.", "He'd brought the right money for last time."],
 	["He was never going to manage it, but he queued.", "He read the price and paid what he could.", "He put in what he had and said it was a start."],
 ]
-
-## What the people who work there did about it.
-static func staff_line(run: RunState, sim: FloorSim) -> String:
-	var staff: Dictionary = run.result.staff
-	if staff.is_empty() or staff.n <= 0: return ""
-	var who: String = KIND[sim.dept]
-	if run.result.filled:
-		if staff.n * 10 <= sim.toll: return "It was %d short. %s had it." % [staff.n, who]
-		return "%s put in the last %d. He goes up in the morning." % [who, staff.n]
-	return "%s put %s in the gate for him." % [who, coins(staff.n)]
 
 ## What a right Hold paid him.
 static func into_packet(n: int) -> String: return "Nobody gets paid for that." if n == 0 else ("1 year goes in his packet." if n == 1 else "%d years go in his packet." % n)
@@ -289,9 +270,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" " + into_packet(r.hours) if r.right else back)
 	if run.kept >= 5 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
-	var kind := staff_line(run, sim)
-	if not r.staff.is_empty(): r.staff.line = kind
-	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not r.filled and not Records.told.has("cooling") else (kind if kind != "" else advice(sim)), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.DEPTS[sim.dept].name
@@ -330,10 +309,6 @@ static func ending(run: RunState, sim: FloorSim) -> Dictionary:
 			"%s turned %d on floor %d, some time after lunch." % [name, run.end_age, run.floor_no + 1],
 			"He put the parcel down for a minute, because it had got so heavy.",
 			"Somebody came and collected it."]}
-	if run.result.get("filled", false): return {"title": "Signed for", "lines": [
-		"The gate was %d short at closing time, so they had a whip-round. Bea did the last bit in coppers." % run.result.staff.n,
-		"%s is %d. The woman at the front desk signed for it and gave him the pen." % [name, run.age()],
-		_outside(sim)]}
 	return {"title": "Signed for", "lines": [
 		"%s is %d. The woman at the front desk signed for it and gave him the pen." % [name, run.age()],
 		"He asked if she wanted to look inside. She said no, she knew who it was from." ,
@@ -400,7 +375,6 @@ static func _news(run: RunState) -> Array:
 	if not Records.told.has("bait"): return ["bait", "New today: Bait. " + ("His packet hangs on the gate, and the nearer he gets to it, the more years it costs him." if run.packet > 0 else "The nearer he gets to paying the gate, the more years it costs him.")]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
 	if not Records.told.has("wages"): return ["wages", "He's paid by the room. The more rooms you let him through on a Hold, the more goes in his packet."]
-	if not Records.told.has("staff") and run.in_gate > 0: return ["staff", "For every five coins you take, somebody who works here puts one in the gate. When it's full, he goes up."]
 	if not Records.told.has("stuff") and run.can_stuff(): return ["stuff", "You can put a year in his packet yourself. It's worth it if the Bait works."]
 	if not Records.told.has("borrow") and run.packet >= 5: return ["borrow", "The more there is in his packet, the more he borrows to come and get it."]
 	return []
@@ -418,9 +392,6 @@ static func hint(run: RunState) -> String:
 	var news := _news(run)
 	if not news.is_empty(): return news[1]
 	if run.floor_attempts == 0: return run.here().rule_text
-	if run.toll() * Defs.NEARLY <= run.in_gate + run.staff_tonight() + 6 * run.theirs.get("autopay", 0) and not (run.yours.has("terms") and not run.asked_again):
-		var who: String = KIND[run.dept].to_lower() if run.dept in [1, 2, 3] else KIND[run.dept]
-		return "The gate only wants %d more. If he goes broke tonight, %s will put in the rest and he'll go up." % [run.toll() - run.in_gate, who]
 	return ""
 
 const COOLING := "The first two rooms can't take more than half of what he's got. It's the law."
@@ -434,7 +405,7 @@ static func watch_news(run: RunState, sim: FloorSim) -> String:
 
 ## After an attempt: what you've now seen, so it needn't be said again.
 static func seen(run: RunState, sim: FloorSim) -> void:
-	for thing in [["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled and not run.result.filled]]:
+	for thing in [["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
 		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
 
 ## A notice on the wall, one for each floor, from somebody who works there. The set changes with
@@ -442,7 +413,7 @@ static func seen(run: RunState, sim: FloorSim) -> void:
 const NOTICES := [
 	[["Personnel", "He's to stay until he's 70, and nobody is to be rude about it."],
 	 ["Archive", "Quiet please. He's a customer."],
-	 ["Accounts", "Whoever keeps having whip-rounds, he is not a colleague."],
+	 ["Accounts", "Whoever keeps bringing him biscuits, he is not a colleague."],
 	 ["Showroom", "The gifts are for customers. Bea, this means you."],
 	 ["Front desk", "Nobody signs anything until we've heard from Engraving."]],
 	[["Facilities", "There is no lift. Please stop telling him there's a lift."],
@@ -455,7 +426,7 @@ const NOTICES := [
 	 ["Engraving", "Could somebody disappoint him on the left side? It's coming out uneven."],
 	 ["Showroom", "He asked me what day it was. I told him. Was that wrong?"],
 	 ["Front desk", "I'd sign it. I'm just saying. If he gets here, I'd sign it."]],
-	[["Personnel", "Whip-rounds are banned. What you keep in a biscuit tin is your own affair."],
+	[["Personnel", "Collections are banned. What you keep in a biscuit tin is your own affair."],
 	 ["Archive", "Whoever's leaving flowers on the long drawers, it's only filing."],
 	 ["Engraving", "The five needs a new face. The old one's started to look like he knows."],
 	 ["Showroom", "He asked how long the offer's on for. I said for ever. He seemed pleased."],

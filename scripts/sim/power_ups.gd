@@ -39,7 +39,6 @@ const YOURS := {
 	"double_bill": {"rarity": EPIC, "max": 1, "name": "Double Billing", "text": "Surprise Bills slam twice in a row."},
 	"rock_bottom": {"rarity": EPIC, "max": 1, "name": "Rock Bottom", "text": "Once he's down to 20 coins, every charge is doubled."},
 	"postage": {"rarity": EPIC, "max": 1, "name": "Postage Due", "text": "On a Bait, every coin he pays the gate is paid to you as well."},
-	"admin": {"rarity": EPIC, "max": 1, "name": "Administration", "text": "Half of every whip-round goes on running the whip-round. You run it."},
 	"deferred": {"rarity": EPIC, "max": 1, "name": "Deferred Payment", "text": "When a Bait works, half of the years stay in his packet."},
 
 	"terms": {"rarity": LEGENDARY, "max": 1, "name": "Terms Have Changed", "text": "The first time a floor's gate is full, it empties and asks for it all again."},
@@ -51,11 +50,11 @@ const YOURS := {
 	"franchise": {"rarity": MERGER, "max": 1, "of": ["branch", "bundle"], "name": "Franchise", "text": "Your traps are just as strong in the rooms next door."},
 	"important": {"rarity": MERGER, "max": 1, "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "On a Hold, every 10 seconds you keep him waiting puts another year in his packet."},
 	"consolidation": {"rarity": MERGER, "max": 1, "of": ["compound", "cross_sell"], "name": "Debt Consolidation", "text": "When a Surprise Bill lands, it collects his Debt as well. He still owes it."},
-	"shrinkflation": {"rarity": MERGER, "max": 1, "of": ["toll", "service"], "name": "Shrinkflation", "text": "After every whip-round, the gate gets 15 coins bigger."},
+	"shrinkflation": {"rarity": MERGER, "max": 1, "of": ["toll", "service"], "name": "Shrinkflation", "text": "Every time he doesn't get through, the gate gets 15 coins bigger."},
 }
 
-## What the very first press never deals, because nobody has seen a Bait, a whip-round or a packet yet.
-const NOT_FIRST := ["rounding", "service", "sunk", "goodwill", "postage", "admin", "deferred"]
+## What the very first press never deals, because nobody has seen a Bait or a packet yet.
+const NOT_FIRST := ["rounding", "service", "sunk", "goodwill", "postage", "deferred"]
 
 ## His are things people gave him or taught him. `from` is who.
 const THEIRS := {
@@ -75,7 +74,6 @@ const THEIRS := {
 
 	"fund": {"rarity": EPIC, "max": 2, "name": "Money in a Sock", "from": "From himself, years ago", "text": "He finds 15 coins the first %s he goes broke.", "n": ["time", "two times"]},
 	"walkout": {"rarity": EPIC, "max": 1, "name": "Walkout", "needs": "strike", "from": "From the whole night shift", "text": "His Strike shuts off every trap in the room."},
-	"autopay": {"rarity": EPIC, "max": 2, "name": "Standing Order", "from": "From the bank, by mistake", "text": "After every attempt, %d more coins go into the gate.", "n": [6, 12]},
 
 	"master_key": {"rarity": LEGENDARY, "max": 1, "name": "Spare Keys", "from": "From Olu, the caretaker", "text": "Every door is already unlocked."},
 	"loophole": {"rarity": LEGENDARY, "max": 1, "name": "A Friend in Accounts", "from": "She owed him one", "text": "Every coin he puts in a gate counts as two."},

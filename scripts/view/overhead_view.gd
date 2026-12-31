@@ -37,9 +37,6 @@ var on_pipe_coin: Callable
 var on_step: Callable
 var on_reach: Callable            # a trap has just had a coin off him from another room
 var on_all_at_once: Callable      # Going Global: every trap in the building has just reached for him
-var on_filled: Callable           # the last coin of a whip-round has filled the gate
-var _staff_in := 0
-var _open_up := false             # they filled it, so the bars go down
 var age := 22.0
 var nobody := false               # he has gone, and left something on the step for you
 var read_letter := false          # he sits on the stairs with it, facing us
@@ -369,7 +366,6 @@ func reset(new_sim: FloorSim) -> void:
 	_lost.clear()
 	if _bea: _bea.queue_free(); _bea = null
 	_bea_gone = 0.0
-	_staff_in = 0; _open_up = false
 	_letter.scale = Vector3.ONE
 	_letter.position = building.gate_at() + PINNED
 	_courier.reading = 0.0
@@ -458,15 +454,6 @@ func open_gift(room: int) -> void:
 
 func earn() -> void:
 	_coins.append({"p": _courier.hand() + Vector3(0, 0.2, 0), "v": Vector3(0, 3, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
-
-## The people who work here saw what you took. A few coins from each room, over the walls and into his gate.
-func whip_round(n: int, now: int, filled: bool) -> void:
-	_staff_in = n
-	_open_up = filled
-	for i in n:
-		var room := (i * 5 + 2) % 9
-		var from := center(room) + Vector3(_rng.randf_range(-1.5, 1.5), 0.6, _rng.randf_range(-1.5, 1.5))
-		_coins.append({"p": from, "v": Vector3(0, _rng.randf_range(9, 15), 0), "t": -0.9 - i * minf(0.09, 1.6 / n), "spin": 0.0, "axis": Vector3.RIGHT, "mode": 3, "slot": clampi(now - n + i, 0, building.slots.size() - 1)})
 
 ## Fills the gate with the coins that are in it.
 func show_gate() -> void: building.set_gate(gate_total, gate_paid)
@@ -753,7 +740,7 @@ func _advance_rooms(dt: float) -> void:
 		var goal: float = 1.0 if sim.doors[r] >= 1.0 else sim.doors[r] * 0.12 + (0.03 * sin(time * 30.0) if sim.prying and r == sim.room else 0.0)
 		_open[d] = lerpf(_open.get(d, 0.0), goal, minf(1.0, dt * 12.0))
 		building.open_door(d, _open[d])
-	building.bars.position.y = lerpf(building.bars.position.y, -1.2 if sim.escaped or (_open_up and _staff_in <= 0) else 1.0, minf(1.0, dt * 6.0))
+	building.bars.position.y = lerpf(building.bars.position.y, -1.2 if sim.escaped else 1.0, minf(1.0, dt * 6.0))
 
 func _advance_coins(dt: float, real_dt: float) -> void:
 	var mm := _coin_draw.multimesh
@@ -778,18 +765,11 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 			c.p += c.v * dt
 			if c.t > 0.5 or c.p.distance_to(goal) < 0.15:
 				if c.mode == 2: show_gate()
-				if c.mode == 3:
-					gate_paid = mini(gate_total, gate_paid + 1)
-					building.beat = 1.0
-					show_gate()
-					_staff_in -= 1
-					if _staff_in == 0 and _open_up and on_filled.is_valid(): on_filled.call()
 				_coins.remove_at(i)
 	mm.visible_instance_count = mini(_coins.size(), mm.instance_count)
 	for i in mm.visible_instance_count:
 		var c := _coins[i]
-		var hidden: bool = c.mode == 3 and c.t < 0.0
-		mm.set_instance_transform(i, Transform3D(Basis(c.axis, c.spin) if not hidden else Basis.from_scale(Vector3.ONE * 0.001), c.p))
+		mm.set_instance_transform(i, Transform3D(Basis(c.axis, c.spin), c.p))
 		mm.set_instance_color(i, Look.GOLD)
 	for i in range(_to_vault.size() - 1, -1, -1):
 		_to_vault[i].t += real_dt * 2.2

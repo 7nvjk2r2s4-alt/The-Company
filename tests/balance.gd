@@ -38,11 +38,10 @@ func worth(run: RunState, sim: FloorSim) -> float:
 	var right := sim.end == ("broke" if sim.called == "hold" else "short")
 	if right and sim.called == "hold": v += sim.wage_now() * PACKET_WORTH
 	if not right: v -= run.packet * PACKET_WORTH
-	var chips := sim.earned() / Defs.WHIP_ROUND
-	var gate := float(sim.toll if sim.escaped else mini(sim.toll, sim.paid + chips) - sim.paid_before) / sim.toll
+	var gate := float(sim.toll if sim.escaped else sim.paid - sim.paid_before) / sim.toll
 	v -= gate * GATE_WORTH
 	if sim.escaped: v -= (sim.coins + (run.packet_coins if sim.called == "bait" else 0)) * 0.01
-	if run.floor_no == 4 and (sim.escaped or sim.paid + chips >= sim.toll) and run.age() + sim.years_now() < run.end_age: v -= 10.0
+	if run.floor_no == 4 and (sim.escaped or sim.paid >= sim.toll) and run.age() + sim.years_now() < run.end_age: v -= 10.0
 	if run.age() + sim.years_now() >= run.end_age and not sim.escaped: v += 20.0
 	return v
 
@@ -146,7 +145,7 @@ func _init() -> void:
 	seed(rng.seed)
 	if args.size() > 2: care = int(args[2])
 	if args.size() > 3: style = args[3]
-	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0, "stuffed": 0, "cards": 0, "wins": 0, "filled": 0, "letters": 0, "watched": 0, "moved": 0}
+	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0, "stuffed": 0, "cards": 0, "wins": 0, "letters": 0, "watched": 0, "moved": 0}
 	var ends := {"broke": 0, "short": 0, "through": 0}
 	var by := {}                 # floor and call -> [attempts, seconds, seconds at the gate, longest, over in his first two rooms, settled]
 	var minutes := []
@@ -218,8 +217,7 @@ func _init() -> void:
 			run.finish_attempt(sim)
 			tally.odds += fell.get("broke" if call == "hold" else "short", 0) / 6.0
 			var r := run.result
-			tally.filled += int(r.filled)
-			line += " %s%d%s(%d/%d)%s" % [call[0].to_upper() if r.right else call[0], r.years, "+%d" % held if call == "bait" else "", r.gate_now, sim.toll, "|" if sim.escaped else (";" if r.filled else "")]
+			line += " %s%d%s(%d/%d)%s" % [call[0].to_upper() if r.right else call[0], r.years, "+%d" % held if call == "bait" else "", r.gate_now, sim.toll, "|" if sim.escaped else ""]
 			ends[sim.end] += 1
 			tally.right += int(r.right)
 			tally.holds += int(call == "hold")
@@ -245,7 +243,7 @@ func _init() -> void:
 	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %d%% right | broke %d%% short %d%% through %d%% | %d runs saw a legendary | %d%% foregone, ghosts said %d%% | %d%% over 75 s | out at %s" % [
 		tally.held, tally.out, tally.attempts / float(runs), tally.secs / tally.attempts, tally.floors / float(runs), 100 * tally.right / tally.attempts,
 		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])
-	print("PACKET %.1f years stuffed a run | %.1f cards a run, %d won | staff opened %.1f gates a run | %.1f letters a run" % [tally.stuffed / float(runs), tally.cards / float(runs), tally.wins, tally.filled / float(runs), tally.letters / float(runs)])
+	print("PACKET %.1f years stuffed a run | %.1f cards a run, %d won | %.1f letters a run" % [tally.stuffed / float(runs), tally.cards / float(runs), tally.wins, tally.letters / float(runs)])
 	print("SHOWN a run: %s" % ", ".join(range(5).map(func(r): return "%.2f %s" % [shown[r] / float(runs), PowerUps.RARITY[r].name])))
 	var keys := by.keys()
 	keys.sort()

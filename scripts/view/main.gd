@@ -132,7 +132,6 @@ func _open_floor() -> void:
 	view.age = run.age()
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
 	view.watchers.sound = func(what: String): if phase == Phase.WATCH and not sim.over: sound.play(what, -8.0)
-	view.on_filled = func(): sound.play("filled")
 	view.on_reach = func(): sound.play("tongs", -8.0)
 	view.on_all_at_once = func():
 		sound.play("epic", -2.0)
@@ -554,10 +553,7 @@ func _report() -> void:
 	panels.men.stop()
 	view.gate_paid = view.gate_total if sim.escaped else sim.paid
 	view.show_gate()
-	if not run.result.staff.is_empty() and run.result.staff.n > 0:
-		view.whip_round(run.result.staff.n, run.result.gate_now, run.result.filled)
-		sound.play("whip_round", -6.0)
-	elif not sim.escaped:
+	if not sim.escaped:
 		view.gate_paid = run.result.gate_now
 		view.show_gate()
 	sound.age = run.age()
@@ -639,8 +635,8 @@ func _drafted(id: String) -> void:
 	if _their_pick != "": run.take(_their_pick)
 	if id != "": run.take(id)
 	else: run.leave_press()
-	# If they paid his way he's off up the stairs, even if you left the run here and came back to it.
-	if run.result.get("filled", false) or run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _upstairs()
+	# If there's a new floor to pick he's off up the stairs, even if you left the run here and came back to it.
+	if run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _upstairs()
 	else: _to_build()
 
 func _end() -> void:

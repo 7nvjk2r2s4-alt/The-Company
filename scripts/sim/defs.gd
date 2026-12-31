@@ -52,8 +52,6 @@ const HURRY := 1.12              # how much faster he walks when his packet is o
 const BORROW := 0.03             # and what he borrows on the strength of it, for every year that's in it, as a share of the toll
 const STUFF_COST := 30           # putting a year in the packet yourself
 const STUFF_RISE := 1.25         # and how much dearer each one after it gets, all run
-const WHIP_ROUND := 5            # one coin in this many that you take, the people who work there put in his gate
-const NEARLY := 0.9              # and once it's this full they find the rest between them
 
 # --- The scratch card ------------------------------------------------------
 const CARD_FROM := 2             # he has to have got this many rooms before he finds one
@@ -146,7 +144,7 @@ const SURVEY := 6.0              # Exit Survey: seconds
 const BRANCH_RENT := 2           # what each trap costs you every attempt once you have Branch Offices
 const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
 const WAITING := 10.0            # Your Call Is Important: seconds of waiting he's paid a year for
-const SHRINK := 15               # Shrinkflation: coins on the gate after every whip-round
+const SHRINK := 15               # Shrinkflation: coins on the gate every time he fails to get through it
 const GLOBAL_GRIP := 0.5         # and anywhere at all, with Going Global
 
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]

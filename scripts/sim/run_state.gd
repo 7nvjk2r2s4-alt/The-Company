@@ -19,7 +19,7 @@ var packet := 0                  # years in his pay packet, for the next Bait
 var packet_coins := 0            # and the coins, which he takes upstairs if he ever gets it
 var stuffed: Array = []          # what you've put in it yourself since the last attempt, so you can take it back out
 var stuffs := 0                  # how many times you have, all run
-var shrunk := 0                  # whip-rounds that have made this gate bigger
+var shrunk := 0                  # times this gate has got bigger
 var last_card := false           # he found a scratch card last time
 var pity := 0                    # times in a row he went broke before he saw the gate
 var kept := 0                    # half of what he had left when he climbed. He starts this floor with it
@@ -133,11 +133,6 @@ func _empty_packet() -> void:
 	packet = 0
 	packet_coins = 0
 
-## What the people who work there will put in his gate if he goes broke tonight.
-func staff_tonight() -> int: return _chips(coins()) - _skim(_chips(coins()))
-func _chips(taken: int) -> int: return taken / Defs.WHIP_ROUND
-func _skim(chips: int) -> int: return ceili(chips * 0.5) if yours.has("admin") else 0
-
 ## What to print on each slip. The big number is always the years he'd lose tonight. `small` is
 ## what a Hold could put in the packet, once there's a packet to talk about.
 func bet(call: String) -> Dictionary:
@@ -205,13 +200,12 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 	sim.asked_again = asked_again
 	return sim
 
-## Banks what you took and ages him. Paid coins stay in the gate, the people who work there put some
-## in as well, and a full gate sends him up a floor.
+## Banks what you took and ages him. The coins he paid stay in the gate, and only those.
 func finish_attempt(sim: FloorSim) -> void:
 	var right := sim.end == ("broke" if sim.called == "hold" else "short")
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
 		"earned": sim.earned(), "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age(),
-		"packet_was": packet, "wages": 0, "hours": 0, "gate_was": sim.paid, "staff": {}, "filled": false, "climbed": sim.escaped}
+		"packet_was": packet, "wages": 0, "hours": 0, "gate_was": sim.paid, "climbed": sim.escaped}
 	walking = {}
 	money += sim.earned()
 	years += result.years
@@ -236,7 +230,7 @@ func finish_attempt(sim: FloorSim) -> void:
 		_empty_packet()
 		packet = stays
 	if not sim.escaped: in_gate = sim.paid
-	if not sim.escaped and age() < end_age: _whip_round(sim)
+	if not sim.escaped and age() < end_age: _close_gate()
 	result.packet = 0 if result.climbed else packet
 	result.gate_now = toll() if result.climbed else in_gate
 	if result.climbed: _his_post(sim)
@@ -256,31 +250,16 @@ func finish_attempt(sim: FloorSim) -> void:
 	Records.write()
 	save()
 
-## The people who work there saw what you took. They put a coin in for every five.
-func _whip_round(sim: FloorSim) -> void:
-	var taken := sim.fee_taken
-	for tool in sim.tools: taken += tool.taken
-	if sim.closed: taken = maxi(taken, sim.start_coins)      # they felt bad about it
-	var chips := _chips(taken)
-	var skim := _skim(chips)
-	in_gate = sim.paid + chips - skim + 6 * theirs.get("autopay", 0)
-	money += skim
-	result.staff = {"n": mini(in_gate, toll()) - sim.paid, "skim": skim}
-	if in_gate >= toll() * Defs.NEARLY and yours.has("terms") and not asked_again:
-		asked_again = true
-		in_gate = 0
-	elif in_gate >= toll() * Defs.NEARLY:
-		result.staff.n = toll() - sim.paid
-		result.filled = true
-		result.climbed = true
-	if not result.climbed and yours.has("shrinkflation"): shrunk += 1
-	var fee := mini(in_gate, 5 * yours.get("service", 0)) if not result.climbed else 0
+## The gate shuts with him still this side of it. Your notes about the gate take effect now.
+func _close_gate() -> void:
+	if yours.has("shrinkflation"): shrunk += 1
+	var fee := mini(in_gate, 5 * yours.get("service", 0))
 	in_gate -= fee
 	money += fee
 
 func _his_post(sim: FloorSim) -> void:
 	if post.is_empty(): return
-	if result.filled or sim.called == "bait" or Records.letters.is_empty():      # the very first one always finds him
+	if sim.called == "bait" or Records.letters.is_empty():      # the very first one always finds him
 		result.letter = post
 		delivered.append(post.id)
 		if not Records.letters.has(post.id): Records.letters.append(post.id)
@@ -418,6 +397,7 @@ func leave_press() -> void:
 
 # --- Stopping and carrying on -------------------------------------------------
 
+const RETIRED := ["admin", "autopay"]
 const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 
@@ -448,6 +428,11 @@ static func saved() -> RunState:
 		if typeof(was) != typeof(like): return null
 		if field == "hand": run.hand.assign(was)
 		elif field in KEPT: run.set(field, was)
+	for gone in RETIRED:      # a run saved with a note that no longer exists carries on without it
+		run.yours.erase(gone)
+		run.theirs.erase(gone)
+		run.hand.erase(gone)
+		if run.his_hand.has("cards"): run.his_hand.cards.erase(gone)
 	if not run._makes_sense(): return null
 	run.plan = FloorPlan.new(run.here().shut, run.here().rule)
 	run.plan.locked.assign(file.get_value("run", "locked"))
