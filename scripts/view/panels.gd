@@ -257,6 +257,10 @@ func _draw_price_list(r: Rect2) -> void:
 	Look.outline(self, fold, Look.INK, 1.5)
 	Look.text(self, Look.number, Vector2(r.position.x + 14, r.position.y + 33), Story.UI.shop, 24, Look.INK)
 	draw_line(Vector2(r.position.x + 14, r.position.y + 41), Vector2(r.end.x - 14, r.position.y + 42), Look.INK, 1.5, true)
+	var rent: int = game.run.rent()
+	if rent > 0:
+		Look.text(self, Look.hand, Vector2(r.position.x + 48, r.end.y - 9), "Rent, every attempt", 15, Look.INK)
+		Look.text(self, Look.number, Vector2(r.end.x - 34, r.end.y - 8), str(rent), 16, Look.INK, 2)
 	var pin := Vector2(r.get_center().x + 40, r.position.y + 12)
 	draw_circle(pin + Vector2(4, 5), 7.0, Color(Look.INK, 0.35), true, -1.0, true)
 	draw_circle(pin, 8.0, Look.INK, true, -1.0, true)

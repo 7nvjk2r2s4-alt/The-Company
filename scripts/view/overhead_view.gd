@@ -85,6 +85,7 @@ var _speech_t := 9.0
 var _landing: Node3D             # the top of the stairs, once he's paid his way there
 var _climb := -1                  # which flight he's been sent up
 var _climb_t := 0.0
+var reach := ""                   # "branch" or "global", if your traps work outside their own rooms
 var carried := 0                 # what he still had after lunch
 var _pick := {}                   # the door they just chose: {to, odds, t}
 
@@ -718,6 +719,7 @@ func _draw_over() -> void:
 	if _shot == Shot.LANDING: _draw_speech()
 	if _shot in [Shot.TITLE, Shot.LETTER, Shot.LANDING]: return
 	if sim == null:
+		_draw_reach()
 		_draw_slots()
 		if explain and not _marks.is_empty():
 			var words: String = Story.UI.ghosts
@@ -752,6 +754,37 @@ func _draw_over() -> void:
 		var k := clampf(c.t, 0.0, 1.0)
 		var bend: Vector2 = Vector2(c.p.x, vault_at.y + 60.0)
 		Look.coin(_over, (c.p as Vector2).bezier_interpolate(bend, bend, vault_at, k * k), lerpf(8.0, 5.0, k), cos(k * 14.0))
+
+func _gets(from: int, to: int) -> bool: return from != to and (reach == "global" or (reach == "branch" and plan.next_to(from, to)))
+
+## With Branch Offices or Going Global, every trap is stencilled on the floor of every other room it can get into.
+func _draw_reach() -> void:
+	if reach == "": return
+	for room in plan.exits.size():
+		var kinds := layout.filter(func(q): return _gets(q.room, room)).map(func(q): return q.kind)
+		if kinds.is_empty(): continue
+		var c := center(room) + Vector3(0, 0.02, 0)
+		var o := on_screen(c)
+		var per := 40.0                            # stencil units to a metre
+		_over.draw_set_transform_matrix(Transform2D((on_screen(c + Vector3(0.7071, 0, 0.7071)) - o) / per, (on_screen(c + Vector3(-0.7071, 0, 0.7071)) - o) / per, o))
+		var across := mini(kinds.size(), 4)
+		@warning_ignore("integer_division")
+		var rows := (kinds.size() + 3) / 4
+		for i in kinds.size():
+			@warning_ignore("integer_division")
+			var at := Vector2((i % 4 - (across - 1) * 0.5) * 46.0, (i / 4 - (rows - 1) * 0.5) * 50.0)
+			Look.tool_icon(_over, kinds[i], at, 38, Color(Look.INK, 0.62) if reach == "branch" else Look.GOLD_DARK)
+	_over.draw_set_transform(Vector2.ZERO)
+	# Lean on a trap, or hold one over a room, and it shows you where else it will get him.
+	var held := ghost != "" or layout.any(func(q): return q.room == hover.x and q.slot == hover.y)
+	if hover.x < 0 or not held: return
+	var from := slot_pos(hover.x, hover.y) + Vector3(0, 0.03, 0)
+	for room in plan.exits.size():
+		if not _gets(hover.x, room): continue
+		var to := center(room) + Vector3(0, 0.03, 0)
+		var n := int(from.distance_to(to) / 0.45)
+		for i in range(2, n, 2): _over.draw_line(on_screen(from.lerp(to, float(i) / n)), on_screen(from.lerp(to, (i + 1.0) / n)), Look.INK, 3.0, true)
+		_over.draw_circle(on_screen(to), 5.0, Look.INK, true, -1.0, true)
 
 ## Where a trap can stand. Only printed while you are carrying one, or over the trap you are about to lift.
 func _draw_slots() -> void:

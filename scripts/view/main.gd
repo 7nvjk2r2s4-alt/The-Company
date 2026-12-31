@@ -147,6 +147,7 @@ func _to_build() -> void:
 	view.layout = run.layout
 	view.start_coins = run.coins()
 	view.explain = run.attempt <= 2 and Records.runs == 0
+	view.reach = "global" if run.yours.has("global") else ("branch" if run.yours.has("branch") else "")
 	view.gate_total = run.toll()
 	view.gate_paid = run.in_gate
 	view.age = run.age()
@@ -516,7 +517,7 @@ func _move_on() -> void:
 			view.nobody = false
 			view.carried = run.kept
 			view.land()
-			view.speak(Story.opening(run, 3))
+			view.speak(Story.says("sign", run.age(), run.floor_no + Records.runs))
 			landing.open(run.next_depts())
 			return
 		_open_floor()
