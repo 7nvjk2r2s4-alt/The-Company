@@ -34,7 +34,7 @@ var _said := {}
 var _said_at := 0.0
 var e_stirs := false              # something happened that could change how this ends
 
-const STIRS := ["room", "choose", "slam", "scratch_over", "gift", "strike", "perk", "queue", "hustle_stopped"]
+const STIRS := ["room", "door", "moment", "choose", "slam", "scratch_over", "gift", "strike", "perk", "queue", "hustle_stopped"]
 
 func _ready() -> void:
 	_rng.randomize()
@@ -171,8 +171,8 @@ func _to_build() -> void:
 	sound.tension = 0.0
 	sound.scene("build")
 	_changed()
-	var was: int = run.result.get("packet_was", run.packet) if run.result.get("wages", 0) > 0 else run.packet
-	panels.packet.open(was if run.result.get("right", false) else run.packet, run.result.get("wages", 0) if run.packet > was else 0)
+	var was: int = run.result.get("packet_was", run.packet)
+	panels.packet.open(was, run.result.get("wages", 0) if run.packet > was else 0)
 
 ## A year of your own in his packet, or one of them back out.
 func _packet(by: int) -> void:
@@ -279,6 +279,7 @@ func press_play(call := "hold") -> void:
 	view.reset(sim)
 	view.hang(call == "bait", run.packet, not run.letter().is_empty())
 	panels.men.start()
+	panels.card.start(sim, run.subject())
 	if call == "bait": sound.play("envelope_pin")
 	paused = false
 	_said.clear()
@@ -380,10 +381,10 @@ func _on_event(e: Dictionary) -> void:
 			if Defs.TOOLS.has(e.kind) and sim.t - _said_at > 5.0: _say(e.kind)
 		"windup":
 			view.wind_up(e)
-			sound.play("windup", -2.0 if e.final else -10.0, 0.62 if e.final else 1.0)
+			sound.play("final_windup" if e.final else "windup", -2.0 if e.final else -10.0)
 		"slam":
 			view.slam(e)
-			sound.play("slam", 0.0 if e.hit else -5.0, 0.7 if e.final else 1.0)
+			sound.play("final_slam" if e.final else "slam", 0.0 if e.hit else -5.0)
 			_shake = (1.0 if e.hit else 0.55) * (1.5 if e.final else 1.0)
 			if e.hit: _freeze = 0.18 if e.final else 0.09
 			elif e.dodged: view.dodged()
@@ -436,6 +437,9 @@ func _on_event(e: Dictionary) -> void:
 				if tool.room != e.cell or tool.off > 0.0: continue
 				if tool.kind == "paperwork": sound.play("paper", -4.0)
 				if tool.kind in ["paperwork", "loan"] and sim.t - _said_at > 5.0: _say(tool.kind)
+		"hour":
+			panels.card.punch(e.n)
+			sound.hour(e.n)
 		"look": if e.options.size() > 1: sound.play("look")
 		"choose":
 			view.chose(e.cell)
@@ -484,6 +488,9 @@ func _on_event(e: Dictionary) -> void:
 		"pay":
 			_say("gate")
 			view.pay()
+			if sim.called == "hold" and panels.card.spoil():
+				sound.play("packet_gone")
+				jolt(0.6)
 			sound.pay(e.paid)
 		"moment":
 			sound.play(e.id)

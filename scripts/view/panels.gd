@@ -18,6 +18,7 @@ var game: Node
 var cards: Array[ShopLine] = []
 var calls := {}                   # "hold" and "bait" -> button
 var packet := Packet.new()
+var card := TimeCard.new()
 var men := TenMen.new()
 var next_btn: Ticket
 var speed_btns: Array[Ticket] = []
@@ -98,12 +99,14 @@ func _process(delta: float) -> void:
 		b.size = home.size
 		var bet: Dictionary = game.bets[id]
 		b.amount = str(bet.adds) if id == "hold" else str(bet.years_top)
-		b.before = "+" if id == "hold" else Story.UI.up_to
+		b.before = Story.UI.up_to
 		b.after = (Story.UI.get("in_packet", "years in|his packet") as String).split("|") if id == "hold" else ["years"]
 		b.line = bet.line
 		b.only = on_offer.size() == 1
 	packet.advance(delta, build and on_offer.has("bait"), run)
-	if watch: men.advance(delta, run, game.sim, game.sound)
+	if watch:
+		men.advance(delta, run, game.sim, game.sound)
+		card.advance(delta)
 	next_btn.visible = game.phase == game.Phase.REPORT
 	next_btn.big = game.next_word()
 	for i in 4:
@@ -300,6 +303,7 @@ func _draw_price_list(r: Rect2) -> void:
 	draw_circle(pin - Vector2(2, 2), 2.0, Look.GOLD_LIGHT, true, -1.0, true)
 
 func _draw_watch() -> void:
+	if game.sim.called == "hold": card.draw(self)
 	_draw_policies(Vector2(1252, 110))
 	_draw_moves(Vector2(1256, 636), false)
 	_draw_receipt()

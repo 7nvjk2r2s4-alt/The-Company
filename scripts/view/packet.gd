@@ -60,7 +60,13 @@ func advance(delta: float, here: bool, run: RunState) -> void:
 		if c.t < 1.0: continue
 		_flying.remove_at(i)
 		_bump = maxf(_bump, 0.4)
-	if _flying.is_empty(): _shown = move_toward(_shown, run.packet, delta * 7.0)
+	if _flying.is_empty():
+		if _shown > run.packet and _in >= 1.0:       # it goes out all at once
+			if _heard - run.packet > 1: game.sound.play("packet_gone")
+			_shown = run.packet
+			_heard = run.packet
+			_bump = 1.0
+		elif _shown < run.packet: _shown = move_toward(_shown, run.packet, delta * 7.0)
 	if roundi(_shown) != _heard:
 		_heard = roundi(_shown)
 		_bump = 1.0

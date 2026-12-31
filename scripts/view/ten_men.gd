@@ -1,11 +1,11 @@
 class_name TenMen
 extends RefCounted
 ## Ten paper men under his coins, cut from one strip and holding hands. Each is a practice run from
-## exactly where he's standing, played on a spare thread and played again whenever something happens to
-## him. One who goes broke folds in half. One who gets away is torn off. The red ones make your call right.
+## exactly where he's standing, played on a spare thread, and again whenever something happens to him.
+## Each keeps his own luck, so when one goes over it's because of what just happened. One who goes broke
+## folds in half. One who gets away is torn off. The red ones make your call right.
 
 const FALL := 0.055               # between one man and the next
-const REST := 2.6                 # ask again at least this often, because he keeps walking
 
 var open := 0.0                   # how much of their strip has rolled out
 var _men: Array[Dictionary] = []
@@ -37,7 +37,7 @@ func count() -> int: return _men.filter(func(m): return m.right).size()
 func advance(dt: float, run: RunState, sim: FloorSim, sound: Sound) -> void:
 	_due -= dt
 	if _due <= 0.0 and not sim.over:
-		_due = REST
+		_due = INF
 		_batch += 1
 		_shown = 0
 		_lock.lock(); _found.clear(); _lock.unlock()
