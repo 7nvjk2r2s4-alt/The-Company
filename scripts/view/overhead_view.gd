@@ -814,7 +814,7 @@ func _draw_over() -> void:
 			_over.draw_rect(Rect2(d - Vector2(35, 2), Vector2(70, 8)), Look.PAPER_LIGHT)
 			_over.draw_rect(Rect2(d - Vector2(35, 2), Vector2(70 * sim.doors[sim.room], 8)), Look.INK)
 		for tool in sim.tools:
-			if tool.off > 0.0: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER_LIGHT)
+			if tool.off > 0.0 and not sim.over: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER_LIGHT)
 		if sim.debt > 5.0 and not sim.over: Look.text(_over, Look.head, on_screen(_ball.position) + Vector2(0, 6), str(int(sim.debt)), 18, Look.INK, 1)
 		if _shot == Shot.REPORT: _draw_route()
 	_draw_speech()
@@ -914,7 +914,7 @@ func _draw_years() -> void:
 	if sim == null or sim.called != "bait" or years_shown == 0: return
 	if sim.over and not sim.escaped and _end_t > 1.6: return
 	var at := on_screen(building.gate_at() + Vector3(0, 4.9, 0))
-	at.y = maxf(at.y, 210.0)
+	at.y = maxf(at.y, 96.0)
 	var bump := maxf(0.0, 1.0 - _year_t * 5.0)
 	var size := int(84 + 34 * bump)
 	var a := 1.0

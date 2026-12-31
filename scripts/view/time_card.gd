@@ -3,7 +3,7 @@ extends RefCounted
 ## On a Hold he's paid for the hours he works: a hole in his card for every door he gets through, and the
 ## years that would go in his packet if he dropped right now. If he gets to the gate, it's all void.
 
-const CARD := Rect2(784, -6, 116, 150)
+const CARD := Rect2(262, -6, 116, 150)
 const BUFF := Color("ecd9a6")
 
 var years := 0

@@ -30,11 +30,13 @@ var _heart := 0.0
 var _after := 0.0
 var _press_at := Vector2.ZERO
 var _mouse := Vector2.ZERO
+var _lifted := false              # what you're carrying came off the floor, so it's sold already
 var _their_pick := ""
 var _said := {}
 var _said_at := 0.0
 var e_stirs := false              # something happened that could change how this ends
 
+const NOWHERE := Vector2i(-1, -1)
 const STIRS := ["room", "door", "moment", "choose", "slam", "scratch_over", "gift", "strike", "perk", "queue", "hustle_stopped"]
 
 func _ready() -> void:
@@ -69,14 +71,11 @@ func _ready() -> void:
 	to_title()
 
 func to_title() -> void:
-	if phase == Phase.BUILD: run.save()
+	press.settle()                                 # a note you'd already taken is yours
+	_clear_the_table()
 	phase = Phase.TITLE
-	paused = false
 	run = RunState.new()
 	sim = null
-	press.visible = false
-	letter.visible = false
-	landing.visible = false
 	_open_floor()
 	_dress_floor()
 	view.reset(null)
@@ -85,15 +84,27 @@ func to_title() -> void:
 
 func new_run() -> void:
 	run = RunState.new()
-	press.visible = false
-	letter.visible = false
-	landing.visible = false
-	paused = false
+	_begin()
+
+## The run that was left last time, picked up where it stopped.
+func carry_on() -> void:
+	var left := RunState.saved()
+	if left: run = left
+	else: run = RunState.new()
+	_begin()
+
+func _begin() -> void:
+	_clear_the_table()
 	front.close()
 	_open_floor()
 	panels.portrait.jump(run.age())
 	_to_build()
-	# From the second run on, the press has something for you before he's even arrived.
+	if run.pending_draw: _to_press()
+	elif run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _at_the_sign()
+	elif run.attempt == 1 and run.yours.is_empty() and run.presses == 0: _first_draw()
+
+## From the second run on, the press has something for you before he's even arrived.
+func _first_draw() -> void:
 	var first := run.opening_draw()
 	if first.is_empty(): return
 	phase = Phase.DRAFT
@@ -101,26 +112,15 @@ func new_run() -> void:
 	sound.scene("draft")
 	press.start([] as Array[String], "", first)
 
-## The run that was left last time, picked up where it stopped.
-func carry_on() -> void:
-	var left := RunState.saved()
-	if left == null:
-		new_run()
-		return
-	run = left
-	press.visible = false
+## Whatever was going on, it isn't now.
+func _clear_the_table() -> void:
+	paused = false
+	press.stop()
+	practice.stop()
 	letter.visible = false
 	landing.visible = false
-	paused = false
-	front.close()
-	_open_floor()
-	panels.portrait.jump(run.age())
-	_to_build()
-	if run.pending_draw: _to_press()
-	elif run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _at_the_sign()
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and phase == Phase.BUILD: run.save()
+	card.visible = false
+	sound.scratching = false
 
 func _open_floor() -> void:
 	if view: view.queue_free()
@@ -191,6 +191,7 @@ func _changed() -> void:
 	bets.clear()
 	for call in run.calls(): bets[call] = run.bet(call)
 	practice.start(run, _leaning())
+	run.save()                                     # there's nothing you can do in here that closing the window loses
 
 ## The call the mouse is over. The practice runs show that one.
 func _leaning() -> String: return "bait" if panels.calls.has("bait") and panels.calls.bait.is_hovered() else "hold"
@@ -200,15 +201,20 @@ var practice := Practice.new()
 func _pick(kind: String) -> void:
 	if run.money < run.price(kind): return
 	view.ghost = kind
+	_lifted = false
 	_press_at = _mouse
 	sound.play("note_slide", -6.0)
 
-func _drop(p: Vector2) -> void:
-	var slot := view.slot_at(p)
+func _drop(p: Vector2) -> void: _put_down(NOWHERE if _over_panel(p) else view.slot_at(p))
+
+## Puts down whatever you're carrying. Off the floor and into nobody's hands is a sale.
+func _put_down(slot := NOWHERE) -> void:
 	var kind := view.ghost
 	view.ghost = ""
-	if slot.x < 0: return
-	sound.play("place" if run.buy(kind, slot) else "strike_broken", -2.0)
+	if slot.x >= 0: sound.play("place" if run.buy(kind, slot) else "strike_broken", -2.0)
+	elif _lifted: sound.play("till", -4.0)
+	else: return
+	_lifted = false
 	_changed()
 
 func _input(e: InputEvent) -> void:
@@ -231,20 +237,19 @@ func _input(e: InputEvent) -> void:
 			var i := run.placed_at(view.slot_at(e.position))
 			if view.ghost != "":
 				# Carried by a click, not a drag: this second click drops it.
-				if view.slot_at(e.position).x >= 0:
-					_drop(e.position)
-					get_viewport().set_input_as_handled()
-				else: view.ghost = ""
+				if not _over_panel(e.position): get_viewport().set_input_as_handled()
+				_drop(e.position)
 			elif i >= 0 and not _over_panel(e.position):
 				var kind: String = run.layout[i].kind
 				run.sell(i)
+				_lifted = true
 				view.ghost = kind
 				_press_at = e.position
 				sound.play("note_slide", -6.0)
 		elif e.button_index == MOUSE_BUTTON_LEFT and view.ghost != "":
 			if e.position.distance_to(_press_at) > 12.0: _drop(e.position)
 		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
-			if view.ghost != "": view.ghost = ""
+			if view.ghost != "": _put_down()
 			else:
 				var j := run.placed_at(view.slot_at(e.position))
 				if j >= 0:
@@ -253,17 +258,19 @@ func _input(e: InputEvent) -> void:
 					_changed()
 
 func _over_panel(p: Vector2) -> bool:
-	return Rect2(16, 460, 260, 242).has_point(p) or Rect2(732, 532, 548, 188).has_point(p) or panels.packet.covers(p)
+	return Rect2(16, 460, 260, 242).has_point(p) or Panels.COLUMN.has_point(p) or panels.packet.covers(p) or panels.calls.values().any(func(b): return b.visible and b.get_rect().has_point(p))
 
 func _key(code: int) -> void:
+	if code == KEY_M: sound.toggle_mute()
+	elif code == KEY_ESCAPE:
+		if letter.visible and letter.alone: letter.shut()
+		elif front.visible: front.back()
+		else:
+			if view.ghost != "": _put_down()
+			front.show_pause()
+	if front.visible: return
 	match code:
-		KEY_M: sound.toggle_mute()
-		KEY_ESCAPE:
-			if phase == Phase.TITLE or phase == Phase.ENDING: front.back()
-			elif front.visible: front.back()
-			else: front.show_pause()
 		KEY_SPACE:
-			if front.visible: return
 			if phase == Phase.WATCH: _set_speed(0)
 			elif phase == Phase.REPORT: next()
 		KEY_1: _set_speed(1)
@@ -274,6 +281,7 @@ func _key(code: int) -> void:
 
 func press_play(call := "hold") -> void:
 	if phase != Phase.BUILD or not bets[call].get("can", true): return
+	run.save()                                     # close the window while he's walking and you're back here
 	practice.stop()
 	view.clear_marks()
 	view.ghost = ""

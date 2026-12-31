@@ -27,6 +27,7 @@ var _lamp := -400.0                   # where the blacklight is pointing
 var _found := 0.0
 var _gild := 0.0                      # 1 = the whole world is printed in gold
 var _star := {}                       # the note that did it
+var _light: Tween
 var _sheet := 1.0                     # the clean paper everything here lies on
 var _again: Array[Lever] = []
 var _none: Ticket
@@ -58,8 +59,25 @@ func start(his: Array[String], pick: String, mine: Array[String]) -> void:
 	for i in his.size(): _his.append({"id": his[i], "at": -1.0 - i * 0.35, "taken": 0.0, "fall": 0.0, "side": (i - (his.size() - 1) * 0.5)})
 	for i in mine.size(): _notes.append(_blank(mine[i], i))
 	_beam = 0.0
+	_t = 0.0
 	visible = true
 	_run(_go)
+
+## Leaves in the middle of whatever it was doing, with the lights on.
+func stop() -> void:
+	_go += 1
+	if _light: _light.kill()
+	if _dark > 0.0 or _gild > 0.0: game.sound.hush(0.0)
+	_dark = 0.0; _gild = 0.0
+	_gilt(0.0)
+	if game.view: _lights(0.0)
+	visible = false
+
+## If a note was on its way to your pile when you left, it's in your pile.
+func settle() -> void:
+	if not visible or _choice == "": return
+	stop()
+	picked.emit("" if _choice == "none" else _choice)
 
 func _blank(id: String, i: int) -> Dictionary:
 	return {"id": id, "slot": i, "strikes": 0, "done": false, "slide": 1.0, "pop": 0.0, "plate": 0.0, "gone": 0.0, "spoiled": 0.0, "thread": 0.0, "chosen": 0.0, "a": 0.0, "b": 0.0, "squash": 0.0, "signed": 0.0}
@@ -176,8 +194,8 @@ func _legendary(go: int, n: Dictionary) -> void:
 	await _sweep(x, 0.5)
 	if go != _go: return
 	_found = 0.01
-	var spread := create_tween()
-	spread.tween_method(func(w): _aim(_lamp, w), 0.13, 1.6, 0.6)
+	_light = create_tween()
+	_light.tween_method(func(w): _aim(_lamp, w), 0.13, 1.6, 0.6)
 	await _wait(0.75)
 	if go != _go: return
 	# Gold. Not on the note: on everything. Every line in the building is money for two seconds.
@@ -196,11 +214,11 @@ func _legendary(go: int, n: Dictionary) -> void:
 	for id in game.view._props: game.view.flash(id)
 	await _wait(1.9)
 	if go != _go: return
-	var dawn := create_tween()
-	dawn.tween_method(_lights, 1.0, 0.0, 0.5)
-	dawn.parallel().tween_property(self, "_sheet", 1.0, 0.7)
-	dawn.parallel().tween_property(self, "_gild", 0.0, 0.7)
-	dawn.tween_method(_gilt, 1.0, 0.0, 2.2)
+	_light = create_tween()
+	_light.tween_method(_lights, 1.0, 0.0, 0.5)
+	_light.parallel().tween_property(self, "_sheet", 1.0, 0.7)
+	_light.parallel().tween_property(self, "_gild", 0.0, 0.7)
+	_light.tween_method(_gilt, 1.0, 0.0, 2.2)
 	await _wait(0.75)
 	_star = {}
 
@@ -221,7 +239,7 @@ func _sweep(to: float, seconds: float) -> void:
 	var t := 0.0
 	while t < seconds and not _fast:
 		await get_tree().process_frame
-		t += get_process_delta_time()
+		t += _tick()
 		_aim(lerpf(from, to, smoothstep(0.0, 1.0, t / seconds)), 0.13)
 	_aim(to, 0.13)
 
@@ -229,7 +247,9 @@ func _wait(seconds: float) -> void:
 	var t := 0.0
 	while t < seconds and not _fast:
 		await get_tree().process_frame
-		t += get_process_delta_time()
+		t += _tick()
+
+func _tick() -> float: return 0.0 if game.front.visible else get_process_delta_time()
 
 # --- Choosing --------------------------------------------------------------------
 
@@ -240,6 +260,7 @@ func note_rect(i: int) -> Rect2: return _rect(_notes[i])
 func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
 	accept_event()
+	if _t < 0.4: return              # the second half of a double click on the last page
 	if not ready_to_choose():
 		skip()
 		return
@@ -315,7 +336,7 @@ func again(i: int) -> void:
 var _jolt := 0.0
 
 func _process(delta: float) -> void:
-	if not visible: return
+	if not visible or game.front.visible: return
 	var dt := minf(delta, 0.05)
 	_t += dt
 	_jolt = maxf(0.0, _jolt - dt * 3.0)

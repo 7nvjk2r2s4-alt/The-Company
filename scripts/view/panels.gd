@@ -11,6 +11,9 @@ signal speed_chosen(n: int)
 
 const CHIP := 40.0
 const MINI := Vector2(58, 36)
+const COLUMN := Rect2(5, 236, 238, 178)      # what's known about him, under his face
+const TOP := Vector2(800, 48)
+const PURSE := 98.0               # as far down it as his money goes. The ten men have the rest
 const BOTH: Array[Rect2] = [Rect2(732, 540, 246, 162), Rect2(988, 540, 274, 162)]      # the two calls
 const SLIP := Rect2(872, 110, 388, 592)         # the report
 
@@ -19,8 +22,8 @@ var cards: Array[ShopLine] = []
 var calls := {}                   # "hold" and "bait" -> button
 var packet := Packet.new()
 var card := TimeCard.new()
-var _mid := 716.0                 # where his total hangs. It moves over while you build, to leave the floor's name room
 var men := TenMen.new()
+var _men_strip := Control.new()   # only as long as the paper they're printed on
 var next_btn: Ticket
 var speed_btns: Array[Ticket] = []
 var portrait := Portrait.new()
@@ -42,6 +45,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.position = Vector2(26, 12)
 	add_child(portrait)
+	_men_strip.position = COLUMN.position + Vector2(0, PURSE)
+	_men_strip.clip_contents = true
+	_men_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_men_strip.draw.connect(func(): men.draw(_men_strip, Vector2(COLUMN.size.x * 0.5, 40), game.sim.called if game.sim else game.practice.call))
+	add_child(_men_strip)
 	for i in Defs.TOOL_ORDER.size():
 		var c := ShopLine.new(Defs.TOOL_ORDER[i])
 		c.position = Vector2(20, 503 + i * 35)
@@ -117,7 +125,9 @@ func _process(delta: float) -> void:
 	for k in used: used[k] = maxf(0.0, used[k] - delta * 1.2)
 	_hit = maxf(0.0, _hit - delta * 4.0)
 	_roll += delta
-	_mid = lerpf(_mid, 716.0 if build else 640.0, 1.0 - exp(-delta * 10.0))
+	_men_strip.visible = (build or watch) and men.open > 0.0
+	_men_strip.size = Vector2(COLUMN.size.x, (COLUMN.size.y - PURSE) * _men_open())
+	_men_strip.queue_redraw()
 	if game.phase == game.Phase.BUILD and not game.front.visible: _notice_t += delta
 	portrait.until = run.end_age
 	portrait.name_of = run.subject()
@@ -131,7 +141,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	_tip = ""
 	_draw_frame()
-	_draw_him()
+	if game.phase != game.Phase.WATCH: _draw_floor_name()
+	if game.phase != game.Phase.REPORT: _draw_column()
+	_draw_till(1258.0)
 	match game.phase:
 		game.Phase.BUILD: _draw_build()
 		game.Phase.WATCH: _draw_watch()
@@ -144,73 +156,41 @@ func _draw_frame() -> void:
 	draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8), false, 2.0)
 	draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
 
-func _draw_him() -> void:
-	var run: RunState = game.run
-	var f: int = game.view.floor_no
-	var ink: Color = Look.NOTES[f].ink
-	# which note this floor is, and what's odd about it
-	var x := portrait.position.x + portrait.size.x + 12.0
-	var worth: String = Look.NOTES[f].worth
-	var big := 46 if worth.length() < 3 else 28
-	var wide := Look.wide(Look.title, worth, big)
-	var size_name := 24
-	var room: float = {game.Phase.BUILD: _mid - 180.0, game.Phase.WATCH: 502.0}.get(game.phase, 860.0) - x - wide - 18.0
-	var dept: Dictionary = Defs.DEPTS[game.view.dept]
-	var title: String = dept.name
-	var second := ""
-	if Look.wide(Look.number, title, 17) > room:       # a long name takes two lines before it takes small print
-		second = title.get_slice(" ", title.get_slice_count(" ") - 1)
-		title = title.trim_suffix(" " + second)
-	while maxf(Look.wide(Look.number, title, size_name), Look.wide(Look.number, second, size_name)) > room: size_name -= 1
-	var drop := 0.0
-	if game.phase == game.Phase.WATCH:
-		# The picture moves behind this one too, so it's on a slip of its own, tucked in behind his portrait.
-		var long := maxf(maxf(Look.wide(Look.number, title, size_name), Look.wide(Look.number, second, size_name)), Look.wide(Look.hand, dept.rule_name, 17))
-		var slip := Rect2(x - 60.0, 15, wide + long + 96.0, 58.0 + (28.0 if second != "" else 0.0) + (4.0 if dept.rule_name != "" else -8.0))
-		if second == "" and dept.rule_name != "": slip.size.y = 74.0
-		elif second != "" and dept.rule_name != "": slip.size.y = 88.0
-		draw_rect(slip, Look.PAPER_LIGHT)
-		draw_rect(slip, Look.INK, false, 1.5)
-	_halo(Look.title, Vector2(x + 4, 62 - (46 - big) / 3.0), worth, big, ink)
-	if second != "":
-		drop = 14.0
-		_halo(Look.number, Vector2(x + wide + 18, 68), second, size_name, Look.INK)
-	_halo(Look.number, Vector2(x + wide + 18, 54 - drop), title, size_name, Look.INK)
-	if game.phase == game.Phase.WATCH and dept.rule_name != "": _halo(Look.hand, Vector2(x + wide + 18, 78 + drop), dept.rule_name, 17, Look.INK)
-	# his money, which is his health
-	var low: bool = game.sim != null and game.sim.coins <= Defs.DESPERATE_AT
-	var size := int(60 + 16 * _hit)
+## Which note this floor is, and whose it is. You're reading him by the time he's walking, so it goes then.
+func _draw_floor_name() -> void:
+	var worth: String = Look.NOTES[game.view.floor_no].worth
+	var at := Vector2(238, 62)
+	var big := 46 if worth.length() < 3 else 34
+	_halo(Look.title, at, worth, big, Look.NOTES[game.view.floor_no].ink)
+	_halo(Look.number, at + Vector2(Look.wide(Look.title, worth, big) + 14, -8), Defs.DEPTS[game.view.dept].name, 24, Look.INK)
+
+## Everything about him hangs under his face, in the same place while you build and while he walks: what
+## he's got, which is his health, what the gate still wants, and the ten men on their line.
+func _draw_column() -> void:
+	var mid := COLUMN.get_center().x
+	_paper_strip(COLUMN.position.y + PURSE + (COLUMN.size.y - PURSE) * _men_open())
+	var size := int(52 + 12 * _hit)
 	var words := str(roundi(_shown_coins))
-	var half := Look.wide(Look.number, words, size) * 0.5
-	if game.phase == game.Phase.REPORT:
-		_draw_till(1258.0)
-		return
-	if game.phase == game.Phase.WATCH:
-		# While the picture moves behind it, his total sits on a strip of till roll hanging from the top.
-		# It rolls further out when there's something to count.
-		_hang_strip(640.0, 102.0 + 76.0 * smoothstep(0.0, 1.0, men.open))
-		if men.open > 0.95: men.draw(self, Vector2(640, 142), game.sim.called)
-	elif game.phase == game.Phase.BUILD and men.open > 0.0:
-		# The practice runs get a strip of their own, next to what he's got and what the gate wants.
-		_hang_strip(970.0, 98.0 * smoothstep(0.0, 1.0, men.open))
-		if men.open > 0.95: men.draw(self, Vector2(970, 60), game.practice.call)
-	Look.coin(self, Vector2(_mid - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
-	_halo(Look.number, Vector2(_mid + 18, 66), words, size, Look.INK, 1)
+	var wide := Look.wide(Look.number, words, size)
+	var low: bool = game.sim != null and game.sim.coins <= Defs.DESPERATE_AT
+	Look.coin(self, Vector2(mid - wide * 0.5 - 4, 283), 17 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
+	Look.text(self, Look.number, Vector2(mid + 18, 302), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
 	var caption: String = Story.UI.gate_wants % more
-	if game.phase == game.Phase.BUILD: _halo(Look.hand, Vector2(_mid - half - 34, 58), "He's got", 21, Look.INK, 2)
 	if game.phase == game.Phase.BUILD and calls.bait.is_hovered():
 		# Leaning on Bait: do the sum for them.
-		var spare: int = run.coins("bait") * (2 if run.theirs.has("loophole") else 1) - more
+		var spare: int = game.run.coins("bait") * (2 if game.run.theirs.has("loophole") else 1) - more
 		caption = "%d short at best" % -spare if spare < 0 else "%d to spare at best" % spare
-	if more > 0: _halo(Look.hand, Vector2(_mid, 92), caption, 19, Look.INK, 1)
-	_draw_till(1258.0)
+	if more > 0: Look.text(self, Look.hand, Vector2(mid, 325), caption, 17, Look.INK, 1)
 
-## A strip of till roll hanging from the top, torn off at `foot`.
-func _hang_strip(mid: float, foot: float) -> void:
-	var strip := PackedVector2Array([Vector2(mid - 124, -4), Vector2(mid + 124, -4), Vector2(mid + 124, foot)])
-	for i in 24: strip.append(Vector2(mid + 124 - (i + 1) * 248.0 / 25.0, foot + (6 if i % 2 == 0 else 0)))
-	strip.append(Vector2(mid - 124, foot))
+func _men_open() -> float: return smoothstep(0.0, 1.0, men.open)
+
+## A strip of till roll that comes out from under his name, torn off at `foot`.
+func _paper_strip(foot: float) -> void:
+	var r := COLUMN
+	var strip := PackedVector2Array([Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(r.end.x, foot)])
+	for i in 24: strip.append(Vector2(r.end.x - (i + 1) * r.size.x / 25.0, foot + (6 if i % 2 == 0 else 0)))
+	strip.append(Vector2(r.position.x, foot))
 	draw_colored_polygon(strip, Look.PAPER_LIGHT)
 	Look.outline(self, strip, Look.INK, 1.5)
 
@@ -246,20 +226,22 @@ func _draw_build() -> void:
 	var run: RunState = game.run
 	var kind: String = game.view.ghost
 	for c in cards: if c.is_hovered(): kind = c.kind
-	var y := 312.0
+	# One sentence at the top of the page: the trap you're pointing at, or whatever you need to know next.
 	if kind != "":
 		var info: Dictionary = Defs.TOOLS[kind]
-		Look.text(self, Look.head, Vector2(24, y), info.name, 20, Look.INK)
-		y = Look.block(self, Look.body, Vector2(24, y + 24), info.does, 236, 16, Look.INK)
-		Look.block(self, Look.hand, Vector2(24, y + 8), info.tip, 236, 17, Look.INK)
+		_say_at_top(info.does, info.tip)
 	else:
 		var hint := Story.hint(run)
-		if hint == "": hint = run.here().rule_text
-		if hint != "": Look.block(self, Look.body, Vector2(24, y), hint, 220, 16, Look.INK)
+		_say_at_top(hint if hint != "" else run.here().rule_text)
 	_draw_notice(run)
 	_draw_price_list(Rect2(16, 460, 260, 242))
 	_draw_policies(Vector2(1252, 110))
 	_draw_moves(Vector2(1256, 420 if run.calls().size() > 1 else 520), true)
+
+func _say_at_top(words: String, small := "") -> void:
+	if words == "": return
+	_halo(Look.hand, Vector2(TOP.x, 48), words, 20, Look.INK, 1)
+	if small != "": _halo(Look.head, Vector2(TOP.x, 74), small, 16, Look.INK, 1)
 
 ## What somebody who works here has pinned up on this floor. It drops into place when the floor opens.
 func _draw_notice(run: RunState) -> void:

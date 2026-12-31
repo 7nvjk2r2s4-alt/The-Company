@@ -124,7 +124,7 @@ func draw(ci: CanvasItem, at: Vector2, call: String) -> void:
 	back.sort_custom(func(a, b): return a.at.y < b.at.y)
 	for m in back: _man(sheet, at + m.at, m)
 	sheet.print_on(ci)
-	Look.text(ci, Look.hand, at + Vector2(0, 25), Story.ten(call, _men.filter(func(m): return m.end != "").map(func(m): return m.out)), 18, Look.INK, 1)
+	Look.text(ci, Look.hand, at + Vector2(0, 27), Story.ten(call, _men.filter(func(m): return m.end != "").map(func(m): return m.out)), 17, Look.INK, 1)
 
 func _ground(sheet: Look.Sheet) -> void:
 	var pale := Color(Look.INK, 0.5)

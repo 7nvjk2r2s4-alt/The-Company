@@ -6,6 +6,7 @@ extends Control
 const FACE_AT := Vector2(352, 372)
 const RACK := Rect2(154, 176, 972, 370)          # where his post is kept
 const SLIP := Rect2(190, 40, 900, 430)          # the delivery slip, when he gets out
+const INNER := ["settings", "post", "book"]      # pages with a way back
 const LAST_AT := Vector2(640, 238)            # where he sits on the last page
 
 var game: Node
@@ -21,6 +22,7 @@ var _ending := {}
 var _free := false
 var _spoken := 0
 var _signed := false
+var _fresh: Ticket                # the line that starts a new run
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -69,11 +71,12 @@ func show_ending(e: Dictionary, free: bool, age: int) -> void:
 func close() -> void: _want = 1.0
 
 func back() -> void:
-	if _mode in ["settings", "post", "book"]: _go(_back)
+	if _mode in INNER: _go(_back)
 	elif _mode == "pause": close()
+	elif _mode == "ending" and not _items.is_empty(): game.to_title()
 
 func _go(mode: String) -> void:
-	if mode in ["settings", "post", "book"]: _back = _mode
+	if mode in INNER and not _mode in INNER: _back = _mode
 	_mode = mode
 	_want = 0.0
 	_t = 0.0
@@ -85,7 +88,8 @@ func _go(mode: String) -> void:
 	match mode:
 		"title":
 			if RunState.has_saved(): _line(ui.carry_on, func(): game.carry_on())
-			_line(ui.new_run, func(): game.new_run())
+			_fresh = _line(ui.new_run, _start_over.bind(RunState.has_saved()))
+			_fresh.mouse_exited.connect(func(): _fresh.big = ui.new_run)
 			_line(ui.post, func(): _go("post")).note = ui.post_count % [Records.letters.size(), Story.LETTERS.size()]
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
@@ -123,6 +127,11 @@ func _line(word: String, act: Callable) -> Ticket:
 	add_child(b)
 	_items.append(b)
 	return b
+
+## With another run in the drawer, the first press only asks.
+func _start_over(other: bool) -> void:
+	if not other or _fresh.big != Story.UI.new_run: game.new_run()
+	else: _fresh.big = Story.UI.get("sure", "Sure? The other one goes.")
 
 func _dial(word: String, value: float, act: Callable) -> void:
 	var d := Dial.new(word, value)
@@ -205,12 +214,13 @@ func _process(delta: float) -> void:
 			_signed = true
 			game.sound.play("pen")
 		if _spoken == _ending.lines.size() and _items.is_empty() and _t > 1.4 + 2.2 * _ending.lines.size() + 1.0:
-			var b := Ticket.new(Story.UI.new_run, Rect2(540, 650, 200, 44))
-			b.flat_style = true
-			b.size_big = 26
-			b.pressed.connect(func(): game.new_run())
-			add_child(b)
-			_items.append(b)
+			for i in 2:
+				var b := Ticket.new([Story.UI.new_run, Story.UI.get("title_page", "Title page")][i], Rect2(430 + i * 220, 650, 200, 44))
+				b.flat_style = true
+				b.size_big = 26
+				b.pressed.connect([game.new_run, game.to_title][i])
+				add_child(b)
+				_items.append(b)
 	queue_redraw()
 
 func _draw() -> void:

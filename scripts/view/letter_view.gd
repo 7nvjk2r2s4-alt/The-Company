@@ -32,7 +32,7 @@ func open(l: Dictionary, age: int) -> void:
 	game.sound.play("letter_open")
 
 func _process(delta: float) -> void:
-	if not visible: return
+	if not visible or game.front.visible: return
 	_t += delta
 	var n := _shown()
 	if n > _said:
@@ -64,14 +64,20 @@ func _shown() -> int:
 func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
 	accept_event()
-	if not _done: _done = true; _t = 0.0
-	elif _t > 0.4: shut()
+	hurry()
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if visible and e is InputEventKey and e.pressed and e.keycode in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE]:
+	if visible and not game.front.visible and e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_SPACE, KEY_ENTER]:
 		get_viewport().set_input_as_handled()
-		if _done: shut()
-		else: _done = true
+		hurry()
+
+## The first time, he reads the rest at once. After that you put it down.
+func hurry() -> void:
+	if _done:
+		if _t > 0.4: shut()
+	elif _t > -0.3:                  # not the second half of a double click on the last page
+		_done = true
+		_t = 0.0
 
 func shut() -> void:
 	visible = false

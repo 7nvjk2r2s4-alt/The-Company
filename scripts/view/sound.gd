@@ -222,7 +222,7 @@ func ending(free: bool) -> void:
 	_solo_play("ending_free" if free else "ending_held")
 
 ## Takes the music away for a moment. The loudest thing in the game is this silence.
-func hush(seconds: float) -> void: _hush = maxf(_hush, seconds)
+func hush(seconds: float) -> void: _hush = seconds
 
 func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
 	if sound == "pay":
