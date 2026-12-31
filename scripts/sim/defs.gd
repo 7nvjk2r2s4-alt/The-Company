@@ -68,7 +68,7 @@ const CARD_THINGS := ["bike", "pan", "keys", "scissors", "mug"]
 const PRESS_COST := 20           # the first note you put back under the press
 const PRESS_RISE := 1.45         # and how much dearer each one after it gets, all run
 const PRESS_ODDS := [0.60, 0.35, 0.12]      # common to rare, rare to epic, epic to legendary
-const MERGER_ODDS := 0.5         # when you hold both halves, how often a draw has the merger in it
+const MERGER_ODDS := 0.6         # when you hold both halves, how often a draw has the merger in it
 const PRESS_STREAK := 0.04       # added for every right call in a row
 const PRESS_STREAK_MAX := 5
 

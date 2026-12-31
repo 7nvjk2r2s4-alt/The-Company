@@ -378,6 +378,9 @@ static func ten(call: String, men: Variant) -> String:
 	gaps.sort()
 	return "About %d short" % gaps[gaps.size() / 2] if gaps.size() > 0 else "It could go either way"
 
+## Who signs for each half when two notes merge.
+const SIGNED := {"branch": "G. Pell", "bundle": "T. Adeyemi", "red_tape": "W. Crisp", "sunk": "F. Mortimer", "compound": "J. Lund", "cross_sell": "P. Sidhu", "toll": "A. Brack", "service": "N. Vane"}
+
 ## The small print on a note that's half of a merger.
 static func merge_line(run: RunState, id: String) -> String:
 	var other := PowerUps.other_half(id)
@@ -415,8 +418,25 @@ const NOTICES := [
 	 ["Engraving", "Could somebody disappoint him on the left side? It's coming out uneven."],
 	 ["Showroom", "He asked me what day it was. I told him. Was that wrong?"],
 	 ["Front desk", "I'd sign it. I'm just saying. If he gets here, I'd sign it."]],
+	[["Personnel", "Whip-rounds are banned. What you keep in a biscuit tin is your own affair."],
+	 ["Archive", "Whoever's leaving flowers on the long drawers, it's only filing."],
+	 ["Engraving", "The five needs a new face. The old one's started to look like he knows."],
+	 ["Showroom", "He asked how long the offer's on for. I said for ever. He seemed pleased."],
+	 ["Front desk", "I've had the pen mended. Don't tell Engraving."]],
+	[["Engraving", "He smiled on Tuesday and we lost a fortnight's work."],
+	 ["Archive", "We've looked up the parcel. It was posted from this building."],
+	 ["Night shift", "If anyone finds a tin marked BISCUITS, it's biscuits."],
+	 ["Engraving", "More hope round the mouth, please. Could his post go where he can see it?"],
+	 ["Front desk", "Forty years on this desk and I've signed for one. Best day I ever had here."]],
+	[["Facilities", "Somebody's asked who does the floors. They've always been like this."],
+	 ["Archive", "There's a new one starting Monday. She's 70 already, so I don't know what the plan is."],
+	 ["Accounts", "His sister rang. We said he works here, which is nearly true."],
+	 ["Showroom", "He's bought a lamp. He hasn't got anywhere to put it."],
+	 ["Front desk", "Whose face is that on the hundred? I look at it every day and I couldn't tell you."]],
 ]
 static func notice(run: RunState) -> Dictionary:
-	if run.floor_no == 0 and Records.held > 0: return {"from": "Personnel", "text": "The retirement age is now %d. Congratulations to everyone affected." % run.end_age}
-	var n: Array = NOTICES[Records.runs % NOTICES.size()][run.dept]
+	if run.floor_no == 0 and Records.held > 0 and Records.runs % 2 == 1: return {"from": "Personnel", "text": "The retirement age is now %d. Congratulations to everyone affected." % run.end_age}
+	# Told in order, and then the last three go round again.
+	var last := NOTICES.size() - 3
+	var n: Array = NOTICES[Records.runs if Records.runs < NOTICES.size() else last + (Records.runs - last) % 3][run.dept]
 	return {"from": n[0], "text": n[1]}

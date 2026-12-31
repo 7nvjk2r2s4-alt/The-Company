@@ -317,7 +317,7 @@ func calls() -> void:
 	check(offered == 0 and Story.merge_line(run, "bundle") == "You have Branch Offices. They merge." and Story.merge_line(run, "sunk") == "Merges with Red Tape", "half a merger isn't one, but it says what's missing")
 	run.take("bundle")
 	for i in 60: offered += int(run.deal().has("franchise"))
-	check(offered > 18 and offered < 42, "with both halves it turns up about half of the time (%d of 60)" % offered)
+	check(offered > 24 and offered < 48, "with both halves it soon turns up (%d of 60)" % offered)
 	run.take("franchise")
 	for i in 60: check(not run.deal().has("franchise"), "and only once")
 	run = RunState.new(4); run.take("shrinkflation")
@@ -456,6 +456,14 @@ func calls() -> void:
 	for l in Story.LETTERS:
 		var text := " ".join(l.lines)
 		check(l.outside != "" and l.lines.size() <= 3 and not text.contains("Company") and not text.contains("system"), "letter %s keeps to the rules" % l.id)
+	for i in 14:
+		Records.runs = i
+		run = RunState.new(1)
+		for dept in 5:
+			run.dept = dept
+			var pinned := Story.notice(run)
+			check(pinned.text != "" and pinned.text.length() <= 90 and pinned.from != "", "there's a notice up in every department, on run %d" % (i + 1))
+	Records.runs = 0
 	for l in Story.LETTERS: check(Story.SINCE.has(l.id), "he mentions %s afterwards" % l.id)
 	Records.letters = ["a", "b"]
 	run = RunState.new(6)
