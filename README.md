@@ -6,7 +6,7 @@ A roguelite the wrong way round. You run the building. A courier walks in with a
 
 Buy traps, set them out, then make a call:
 
-- **Hold.** Stop him before the gate. His wages get held back: a year goes in his pay packet for every door he got through, so you want him to drop as late as you dare.
+- **Hold.** Stop him before the gate. His wages get held back: he gets paid for every door he got through, double for the last two, and it goes in his pay packet. So you want him to drop as late as you dare.
 - **Bait.** Hang the packet on the gate. He borrows what he can and runs for it. If he gets there and comes up a few coins short, it costs him everything in the packet and more. If he fills the gate, he's upstairs with your money.
 
 Get either call wrong and the packet's empty. You can put a year in it yourself, and it costs more every time.
