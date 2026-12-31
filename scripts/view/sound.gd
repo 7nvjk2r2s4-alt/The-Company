@@ -22,10 +22,13 @@ const DESKS := ["", "archive", "servers", "showroom", "suite"]
 ## What plays outside an attempt, from 0 to 1. During one, the band and the whistle decide.
 const MIX := {
 	"title": {"harmonium": 1.0, "whistle_young": 0.9},
-	"build": {"harmonium": 0.7, "pizzicato": 0.8},
 	"draft": {"harmonium": 0.35, "clock": 0.4},
 	"letter": {}, "end": {}, "off": {},
 }
+## The band takes turns, so an hour in the building isn't an hour of the same six people. Each attempt
+## the next line-up sits down. The desk from his department plays with whoever it is.
+const TURNS := [{"harmonium": 1.0, "pizzicato": 1.0}, {"pizzicato": 1.0, "winds": 0.7}, {"harmonium": 1.0, "press": 0.45}, {"pizzicato": 0.8, "press": 0.6, "harmonium": 0.35}]
+const SETTLE := 7.0               # a new floor is just its own room and its own player for this long
 ## The air on each floor, under everything.
 const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
@@ -83,6 +86,9 @@ var _score := AudioStreamSynchronized.new()
 var _level: Array[float] = []
 var _scene := "title"
 var _hush := 0.0
+var _turn := -1
+var _settle := 0.0
+var _met := 0                     # the last floor he was heard on
 var _duck := 0.0
 var _coins_in := 0
 var _paying := 0.0
@@ -123,6 +129,7 @@ func _process(delta: float) -> void:
 	_hush = maxf(0.0, _hush - delta)
 	_duck = maxf(0.0, _duck - delta)
 	_paying = maxf(0.0, _paying - delta)
+	_settle = maxf(0.0, _settle - delta)
 	rush = move_toward(rush, 1.0, delta * 6.0)                       # the view sets it every frame he's walking
 	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
 	_breathe(delta)
@@ -175,12 +182,16 @@ func _here() -> int: return dept if dept >= 0 else floor_no
 
 func _wanted() -> Dictionary:
 	var desk: String = DESKS[clampi(_here(), 0, DESKS.size() - 1)]
-	if _scene == "build" and desk != "": return MIX.build.merged({desk: 0.8})
+	var band_in: Dictionary = TURNS[maxi(_turn, 0) % TURNS.size()]
+	if _scene == "build":
+		var out := {desk: 0.8} if desk != "" else {}
+		if _settle <= 0.0: for part in band_in: out[part] = 0.75 * band_in[part]
+		return out
 	if _scene != "watch": return MIX.get(_scene, {})
 	if _paying > 0.0: return {"clock": 0.25 + 0.75 * tension}
-	var out := {"harmonium": 1.0 - 0.5 * tension, "clock": tension, "pizzicato": 1.0 - 0.6 * tension}
-	var joins := {"press": 0.5, "winds": 1.2, "full": 1.9}
-	for part in joins: out[part] = clampf((band - joins[part]) * 5.0, 0.0, 1.0) * (1.0 - 0.6 * tension)
+	var out := {"clock": tension}
+	var joins := {"harmonium": 0.5, "press": 0.5, "winds": 1.2, "pizzicato": 1.2, "full": 1.9}
+	for part in joins: out[part] = maxf(band_in.get(part, 0.0), clampf((band - joins[part]) * 5.0, 0.0, 1.0)) * (1.0 - 0.6 * tension)
 	if desk != "": out[desk] = 1.0 - tension
 	for part in out: out[part] *= 0.84 * (1.0 - 0.35 * lean)            # the band watches too
 	out["whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")] = whistle
@@ -191,6 +202,11 @@ func _wanted() -> Dictionary:
 ## Which mix to use: title, build, watch, draft, letter, end or off.
 func scene(name: String) -> void:
 	if name == _scene: return
+	if name == "build":
+		_turn += 1
+		if floor_no != _met: _settle = SETTLE
+		_met = floor_no
+	elif name == "title": _turn = -1
 	_scene = name
 	if name == "letter": _solo_play("letter")
 
