@@ -11,7 +11,7 @@ var _judged := {}     # stamps they have already reacted (or failed to react) to
 
 ## At a fork: usually the door that looks cheaper, sometimes the other one.
 func choose(sim: FloorSim, options: Array) -> int:
-	var odds := sim.plan.exit_odds(sim.tools, sim.cell)
+	var odds := sim.plan.exit_odds(sim.tools, sim.cell, sim.sense())
 	return options[0] if rng.randf() < odds[0] else options[1]
 
 func think(sim: FloorSim) -> Dictionary:

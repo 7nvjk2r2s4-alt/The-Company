@@ -67,4 +67,16 @@ for bar in range(4):
     for k in range(4):
         u = T(.3); add(tens, bar * 2 + k * .5, env(u, .002, .06) * sweep(120 * np.exp(-u * 20) + 44) * 1.4)
 save("loop_base", base, .5); save("loop_tension", tens, .5)
+
+# The reveal: rarer power-ups get a longer, brighter sound.
+def shine(dur, seed):
+    r = np.random.default_rng(seed); t = T(dur); x = np.zeros_like(t)
+    for at in np.sort(r.uniform(.1, dur * .75, int(dur * 22))):
+        u = np.maximum(t - at, 0); x += (t > at) * env(u, .001, .07) * s(r.choice([2093, 2637, 3136, 3951, 4186]), u) * .12
+    return x
+t = T(.05); save("reel", env(t, .001, .008) * (s(1700, t) + .5 * noise(t)), .3)
+save("rare", tune([(0, 659), (.08, 988)], .22, .8), .5)
+save("epic", tune([(0, 523), (.09, 784), (.18, 1047), (.18, 1319)], .4, 1.5) + shine(1.5, 1), .6)
+save("legendary", tune([(0, 392), (.12, 523), (.24, 659), (.36, 784), (.5, 1047), (.5, 1319), (.5, 1568), (.5, 262), (.95, 1175), (1.1, 1397), (1.25, 1568), (1.25, 2093), (1.25, 523)], .75, 3.4) + shine(3.4, 2) * 1.6, .85)
+
 print(len(os.listdir(OUT)), "files")

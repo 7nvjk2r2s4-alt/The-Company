@@ -1,28 +1,40 @@
 class_name Defs
 extends RefCounted
-## Every number and every piece of game text about tools and moves lives here.
-## Change a value, press F5, and see what it does.
+## Every number and every piece of game text about the run, tools and moves lives here.
+## Power-ups have their own list in power_ups.gd. Change a value, press F5, and see what it does.
 
-# --- The floor -------------------------------------------------------------
-const ROOMS := 5
-const SLOTS_PER_ROOM := 2
-const ROOM_W := 208.0
-const START_X := 64.0            # where room 1 begins
-const DOOR_TIME := 3.4           # seconds to pry a door open
-const TOLL := 30                 # coins the gate wants
-const TOLL_INTERVAL := 0.27      # seconds per coin fed into the gate
+# --- The run ---------------------------------------------------------------
+const START_AGE := 22
+const YEARS_PER_ATTEMPT := 3     # what each failed attempt costs them
+const END_AGE := 70              # hold them this long and you win
+const START_MONEY := 336         # what you can spend before the first attempt
+const PRICE_STEP := 8            # every tool you own makes the next one cost this much more
+## Each floor: its name, what its gate costs, and doors that are already shut for good.
+const FLOORS := [
+	{"name": "The Office", "toll": 60, "shut": []},
+	{"name": "The Archive", "toll": 75, "shut": [Vector2i(4, 5)]},
+	{"name": "The Server Room", "toll": 95, "shut": [Vector2i(1, 2), Vector2i(3, 6)]},
+	{"name": "The Showroom", "toll": 120, "shut": [Vector2i(0, 1)]},
+	{"name": "The Executive Suite", "toll": 150, "shut": [Vector2i(1, 4), Vector2i(3, 4)]},
+]
+
+# --- A floor ---------------------------------------------------------------
+const ROOMS := 5                 # rooms on any route
+const ROOM_W := 312.0            # 52 to a metre
+const START_X := 64.0            # where the first room begins
+const DOOR_TIME := 2.8           # seconds to pry a door open
+const TOLL_INTERVAL := 0.2       # seconds per coin fed into the gate
 
 # --- The subject -----------------------------------------------------------
-const WALK_SPEED := 46.0
+const WALK_SPEED := 66.0
 const DESPERATE_AT := 10         # at this many coins they start to sprint
 const DESPERATE_SPEED := 1.35
-const START_COINS := 84          # attempt 1
-const BLOCK_START_COINS := 70       # the forked floor: they walk past only some of your tools
-const BLOCK_COINS_PER_ATTEMPT := 2
-const COINS_PER_ATTEMPT := 7    # added for every attempt after that
+const START_COINS := 70          # attempt 1
+const COINS_PER_ATTEMPT := 12    # added for every attempt after that
+const COINS_GROWTH := 0.8         # and this much more each time, so late attempts get serious
 
-const DASH_SPEED := 300.0
-const DASH_TIME := 0.32
+const DASH_SPEED := 340.0
+const DASH_TIME := 0.34
 const DASH_COOLDOWN := 5.0
 const DASH_SKILL := 0.85         # chance they react to a stamp in time
 const INSURE_TIME := 5.0
@@ -39,22 +51,20 @@ const SUB_EVERY := 0.68          # Subscription: 1 coin this often
 const BILL_AMOUNT := 9           # Surprise Bill: coins per slam
 const BILL_EVERY := 3.6
 const BILL_WINDUP := 0.75        # the warning before it lands
-const BILL_HALF_WIDTH := 34.0
+const BILL_HALF_WIDTH := 44.0
 const COLLECTOR_AMOUNT := 2
 const COLLECTOR_EVERY := 2.0
-const PAPER_SLOW := 0.5         # walking and prying speed inside Paperwork
+const PAPER_SLOW := 0.6          # walking and prying speed inside Paperwork
 const DEBT_PER_SEC := 1.0
-const DEBT_BONUS := 0.065         # each point of Debt makes charges this much bigger
+const DEBT_BONUS := 0.065        # each point of Debt makes charges this much bigger
 
-const START_STOCK := {"subscription": 1, "bill": 1, "collector": 1, "paperwork": 1, "loan": 1}
-const BLOCK_START_STOCK := {"subscription": 2, "bill": 2, "collector": 1, "paperwork": 2, "loan": 1}
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
 const TOOLS := {
-	"subscription": {"name": "Subscription", "does": "Keeps draining coins while they're in the room.", "tip": "Stops a Side Hustle"},
-	"bill": {"name": "Surprise Bill", "does": "Slams down for 9 coins every few seconds.", "tip": "Breaks Insurance"},
-	"collector": {"name": "Debt Collector", "does": "Takes 2 coins a hit. Follows into the next room.", "tip": "Breaks a Strike"},
-	"paperwork": {"name": "Paperwork", "does": "Slows them down in this room.", "tip": "Stops a Dash"},
-	"loan": {"name": "Loan Offer", "does": "Adds Debt. Every later charge gets bigger.", "tip": "Put it early"},
+	"subscription": {"name": "Subscription", "price": 14, "does": "Keeps draining coins while they're in the room.", "tip": "Stops a Side Hustle"},
+	"bill": {"name": "Surprise Bill", "price": 18, "does": "Slams down for 9 coins every few seconds.", "tip": "Breaks Insurance"},
+	"collector": {"name": "Debt Collector", "price": 16, "does": "Takes 2 coins a hit. Follows into the next room.", "tip": "Breaks a Strike"},
+	"paperwork": {"name": "Paperwork", "price": 10, "does": "Slows them down in this room.", "tip": "Stops a Dash"},
+	"loan": {"name": "Loan Offer", "price": 12, "does": "Adds Debt. Every later charge gets bigger.", "tip": "Put it early"},
 }
 const FIXED_TOOLS: Array[String] = ["paperwork", "bill", "loan", "subscription"]
 
@@ -63,26 +73,20 @@ const MOVES := {
 	"dash": {"name": "Dash", "does": "Dodges a Surprise Bill.", "beaten_by": "paperwork"},
 	"insurance": {"name": "Insurance", "does": "Covers small charges for a while.", "beaten_by": "bill"},
 	"hustle": {"name": "Side Hustle", "does": "Stops to earn coins and clear Debt.", "beaten_by": "subscription"},
-	"strike": {"name": "Strike", "does": "Shuts off one tool for 6 seconds.", "beaten_by": "collector"},
+	"strike": {"name": "Strike", "does": "Shuts off one trap for 6 seconds.", "beaten_by": "collector"},
 }
 
-static func move_count(attempt: int) -> int:
-	if attempt <= 1: return 1
-	if attempt <= 3: return 2
-	if attempt <= 6: return 3
-	return 4
+static func coins_for(attempt: int) -> int: return START_COINS + COINS_PER_ATTEMPT * (attempt - 1) + int(COINS_GROWTH * (attempt - 1) * (attempt - 1))
+static func age_for(attempt: int) -> int: return START_AGE + YEARS_PER_ATTEMPT * (attempt - 1)
 
-## Which moves the subject brings to an attempt. Attempt 1 is always just Dash.
-static func moves_for(attempt: int, rng: RandomNumberGenerator) -> Array[String]:
-	var pool := MOVE_ORDER.duplicate()
-	var out: Array[String] = []
-	if attempt <= 1:
-		out.append("dash")
-		return out
-	while out.size() < move_count(attempt):
-		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	return out
+## What one more tool costs when you already own some. Because the rise is the same for every
+## kind, the order you buy and sell in never makes or loses money.
+static func price(kind: String, owned: int, yours: Dictionary) -> int:
+	var off := pow(0.88, yours.get("bulk", 0))
+	return roundi(TOOLS[kind].price * off) + roundi(PRICE_STEP * off) * owned
+
+static func toll_for(floor_no: int, yours: Dictionary) -> int:
+	return FLOORS[floor_no].toll + 10 * yours.get("toll", 0)
 
 static func room_left(r: int) -> float: return START_X + r * ROOM_W
 static func room_right(r: int) -> float: return START_X + (r + 1) * ROOM_W
-static func slot_x(r: int, s: int) -> float: return room_left(r) + ROOM_W * (0.30 if s == 0 else 0.70)

@@ -3,7 +3,7 @@ extends Node
 ## Plays the sounds in res://audio. Coin sounds climb in pitch while a chain lasts.
 
 const NAMES := ["coin", "tick", "windup", "slam", "zap", "wake", "paper", "whoosh", "umbrella", "shatter",
-	"strike", "strike_broken", "hustle", "door", "pay", "heart", "click", "place", "held", "lost"]
+	"strike", "strike_broken", "hustle", "door", "pay", "heart", "click", "place", "held", "lost", "reel", "rare", "epic", "legendary"]
 const SCALE := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
 
 var _streams := {}

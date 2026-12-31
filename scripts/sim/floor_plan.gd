@@ -1,58 +1,42 @@
 class_name FloorPlan
 extends RefCounted
-## Which rooms a floor has, which doors join them, and how many tools fit in each.
-## Every way through crosses five rooms, so both floors play for about the same time.
+## A 3 by 3 block of rooms: which doors join them, which are locked for good, and how many
+## tools fit in each. They start in room 0 and the gate is in room 8, five rooms away by any route.
 
-const LOOK_TIME := 1.1       # seconds they spend choosing at a fork
+const LOOK_TIME := 0.9       # seconds they spend choosing at a fork
 const SENSE := 0.75          # how often they pick the door that looks cheaper
 
 ## How expensive each tool looks through a doorway.
 const LOOKS := {"subscription": 9.0, "bill": 14.0, "collector": 11.0, "paperwork": 5.0, "loan": 5.0}
 
-var id := ""
-var exits: Array = []        # room -> rooms you can reach from it
+var exits: Array = []        # room -> rooms next to it on the way to the gate
 var slots: Array[int] = []   # room -> how many tools fit
 var grid: Array[Vector2i] = []
-var stock := {}              # the tools you own on attempt 1
-var start_coins := 84
-var coins_per_attempt := 7
+var locked: Array[Vector2i] = []      # doors shut for good, as (from, to)
 
-## Five rooms in a row. Used by the side view.
-static func line() -> FloorPlan:
-	var p := FloorPlan.new()
-	p.id = "line"
-	for r in Defs.ROOMS:
-		p.exits.append([r + 1] if r < Defs.ROOMS - 1 else [])
-		p.slots.append(2)
-		p.grid.append(Vector2i(r, 0))
-	p.stock = Defs.START_STOCK
-	p.start_coins = Defs.START_COINS
-	p.coins_per_attempt = Defs.COINS_PER_ATTEMPT
-	return p
-
-## A 3 by 3 block. They start in one corner and the gate is in the opposite one.
-static func block() -> FloorPlan:
-	var p := FloorPlan.new()
-	p.id = "block"
+func _init(shut: Array = []) -> void:
 	for y in 3:
 		for x in 3:
 			var out := []
 			if x < 2: out.append(y * 3 + x + 1)
 			if y < 2: out.append((y + 1) * 3 + x)
-			p.exits.append(out)
-			p.slots.append(1 if (x + y == 0 or x + y == 4) else 2)
-			p.grid.append(Vector2i(x, y))
-	p.stock = Defs.BLOCK_START_STOCK
-	p.start_coins = Defs.BLOCK_START_COINS
-	p.coins_per_attempt = Defs.BLOCK_COINS_PER_ATTEMPT
-	return p
-
-func coins_for(attempt: int) -> int: return start_coins + coins_per_attempt * (attempt - 1)
+			exits.append(out)
+			slots.append(2 if (x + y == 0 or x + y == 4) else 3)
+			grid.append(Vector2i(x, y))
+	locked.assign(shut)
 
 func slot_count() -> int:
 	var n := 0
 	for s in slots: n += s
 	return n
+
+## The doors they can still use from a room.
+func ways(cell: int) -> Array:
+	return exits[cell].filter(func(to): return not locked.has(Vector2i(cell, to)))
+
+## A door can be locked only while its room keeps another way on.
+func can_lock(door: Vector2i) -> bool:
+	return exits[door.x].has(door.y) and ways(door.x).size() > 1 and not locked.has(door)
 
 static func looks(layout: Array, cell: int) -> float:
 	var sum := 0.0
@@ -60,21 +44,22 @@ static func looks(layout: Array, cell: int) -> float:
 		if t.room == cell and t.get("off", 0.0) <= 0.0: sum += LOOKS[t.kind]
 	return sum
 
-## The chance they take each exit of a room, given what they can see from the fork.
-func exit_odds(layout: Array, cell: int) -> Array:
-	var out: Array = exits[cell]
+## The chance they take each open door of a room, given what they can see from the fork.
+func exit_odds(layout: Array, cell: int, sense := SENSE) -> Array:
+	var out := ways(cell)
 	if out.size() < 2: return [1.0]
 	var a := looks(layout, out[0])
 	var b := looks(layout, out[1])
 	if is_equal_approx(a, b): return [0.5, 0.5]
-	return [SENSE, 1.0 - SENSE] if a < b else [1.0 - SENSE, SENSE]
+	return [sense, 1.0 - sense] if a < b else [1.0 - sense, sense]
 
 ## The chance they pass through each room at all.
-func room_odds(layout: Array) -> Array:
+func room_odds(layout: Array, sense := SENSE) -> Array:
 	var odds := []
 	for i in exits.size(): odds.append(0.0)
 	odds[0] = 1.0
-	for cell in exits.size():      # rooms are numbered so that exits always lead to a higher number
-		var each := exit_odds(layout, cell)
-		for i in exits[cell].size(): odds[exits[cell][i]] += odds[cell] * each[i]
+	for cell in exits.size():      # rooms are numbered so that doors always lead to a higher number
+		var each := exit_odds(layout, cell, sense)
+		var out := ways(cell)
+		for i in out.size(): odds[out[i]] += odds[cell] * each[i]
 	return odds

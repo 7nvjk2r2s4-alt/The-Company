@@ -1,25 +1,43 @@
 class_name OverheadView
 extends Node3D
-## The angled overhead view: a 3 by 3 block of rooms in 3D. Like FloorView, it only
-## reads a FloorSim and reacts to its events. It never changes the rules.
+## Draws one floor in 3D from an angled overhead camera. It only reads a FloorSim and reacts to its events. It never changes the rules.
 
-const SIZE := 4.0                 # metres along one room
+const SIZE := 6.0                 # metres along one room
+const EDGE := SIZE * 1.5          # from the middle of the block to its outer walls
+const TOOL_SCALE := 1.3
+const SLOTS: Array[Vector3] = [Vector3(2, 0, -2), Vector3(-2, 0, 2), Vector3(2, 0, 2)]      # corners, clear of the paths
 const PX := 52.0                  # sim units in a metre
 const TILT := deg_to_rad(40.0)
 const FACE_CAM := -PI / 4.0       # turns a prop to face the camera
-const GAP := 1.15                 # doorway width
+const DOOR_H := 1.15
+const GAP := 1.5                 # doorway width
 
 var sim: FloorSim                 # null while building
 var plan: FloorPlan
 var layout: Array = []            # what the player has placed
 var hover := Vector2i(-1, -1)     # room, slot
 var ghost := ""                   # tool being carried
+var floor_no := 0                 # picks the look: walls, tiles and furniture
+var lock_hover := Vector2i(-1, -1)     # the door you are about to lock
+var locking := false
+var gate_total := 60
+var gate_paid := 0                # what is in the gate while building
+var odds_sense := FloorPlan.SENSE
 var start_coins := 52
 var time := 0.0
 var vault := 0
 var chain := 0
 var on_pipe_coin: Callable
-var vault_at := Vector2(1090, 74) # where the vault counter sits on screen
+var vault_at := Vector2(1128, 36) # where the vault counter sits on screen
+
+## How each floor looks.
+const THEMES := [
+	{"wall": Color("25404a"), "trim": Color("42696f"), "tile": Color("17262d"), "tile_lit": Color("2f5058"), "glow": Color("59d9e6"), "air": Color("8fb7c4"), "wood": Color("7a5a3c"), "stuff": "desk"},
+	{"wall": Color("4a3626"), "trim": Color("86694a"), "tile": Color("2a2018"), "tile_lit": Color("5a452f"), "glow": Color("ffc37a"), "air": Color("c9b498"), "wood": Color("6b4a2c"), "stuff": "shelf"},
+	{"wall": Color("2b2b55"), "trim": Color("5a5ba0"), "tile": Color("171833"), "tile_lit": Color("34366e"), "glow": Color("8f9bff"), "air": Color("9aa0d8"), "wood": Color("3a3d5c"), "stuff": "rack"},
+	{"wall": Color("53304a"), "trim": Color("9a6488"), "tile": Color("2e1c2a"), "tile_lit": Color("64405a"), "glow": Color("ff9ad2"), "air": Color("cfa9c2"), "wood": Color("8c6a7c"), "stuff": "stand"},
+	{"wall": Color("20382c"), "trim": Color("b08a3c"), "tile": Color("121a16"), "tile_lit": Color("2c4a3a"), "glow": Color("f2d27a"), "air": Color("a9c2ae"), "wood": Color("4a2f22"), "stuff": "statue"},
+]
 
 var cam := Camera3D.new()
 var _over := Node2D.new()         # flat labels drawn over the 3D picture
@@ -41,6 +59,9 @@ var _odds_now: Array[float] = []
 var _doors := {}                  # Vector2i(from, to) -> panel
 var _bars: Array[MeshInstance3D] = []
 var _bulbs: Array[MeshInstance3D] = []
+var _gate_words: Label3D
+var _lock_marks := {}             # locked door -> its boards
+var _weave: Array[float] = []     # how far they stray from a straight line, per half room
 var _bulb_on := Kit.mat(Look.GOLD, 2.2)
 var _bulb_off := Kit.mat(Look.GOLD_DARK.darkened(0.6))
 var _props := {}                  # tool id -> its nodes
@@ -57,12 +78,12 @@ var _room_taken := {}
 var _pick := {}                   # the door they just chose: {to, odds, t}
 
 func _ready() -> void:
-	plan = FloorPlan.block()
+	if plan == null: plan = FloorPlan.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Look.INK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("8fb7c4")
+	env.ambient_light_color = THEMES[floor_no].air
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
@@ -77,7 +98,7 @@ func _ready() -> void:
 	sun.light_energy = 0.9
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_max_distance = 80.0
 	sun.rotation = Vector3(deg_to_rad(-58), deg_to_rad(-100), 0)
 	add_child(sun)
 	cam.fov = 32.0
@@ -85,8 +106,9 @@ func _ready() -> void:
 	cam.make_current()
 	_build_rooms()
 	_build_gate()
+	_furnish()
 	add_child(_courier)
-	_gold_light = Kit.lamp(self, Look.GOLD, 1.0, 3.4, Vector3.ZERO)
+	_gold_light = Kit.lamp(self, Look.GOLD, 1.0, 4.5, Vector3.ZERO)
 	_ball = Kit.ball(self, 0.5, Vector3.ZERO, Kit.mat(Look.TOOL_COLOR.loan.darkened(0.45)))
 	for i in 3: _links.append(Kit.ring(self, 0.06, 0.02, Vector3.ZERO, Kit.mat(Look.MUTED)))
 	for i in 7: _ghosts.append(Kit.pill(self, 0.22, 1.1, Vector3.ZERO, Kit.mat(Look.TEXT, 0.0, 0.3)))
@@ -101,52 +123,54 @@ func center(cell: int) -> Vector3:
 	return Vector3((g.x - 1) * SIZE, 0, (g.y - 1) * SIZE)
 
 func slot_pos(room: int, slot: int) -> Vector3:
-	return center(room) + (Vector3(1.25, 0, -1.25) if slot == 0 else Vector3(-1.25, 0, 1.25))
+	return center(room) + SLOTS[slot]
 
 # --- Building the set --------------------------------------------------------
 
 func _build_rooms() -> void:
-	var wall := Kit.mat(Color("25404a"))
-	var trim := Kit.mat(Color("42696f"), 0.12)
+	var look: Dictionary = THEMES[floor_no]
+	var wall := Kit.mat(look.wall)
+	var trim := Kit.mat(look.trim, 0.12)
 	var slab := Kit.mat(Color("0f1a20"))
 	for cell in plan.exits.size():
 		var c := center(cell)
 		var tiles := ShaderMaterial.new()
 		tiles.shader = preload("res://shaders/tiles.gdshader")
+		tiles.set_shader_parameter("glow", look.glow)
 		Kit.box(self, Vector3(SIZE, 0.3, SIZE), c + Vector3(0, -0.15, 0), tiles)
 		_floors.append(tiles)
 		_lit.append(0.0)
 		_odds_now.append(0.0)
-		var label := Kit.words(self, "", 1.0, c + Vector3(0, 0.03, 0), Look.TEXT)
+		var label := Kit.words(self, "", 1.5, c + Vector3(0, 0.03, 0), Look.TEXT)
 		label.basis = Basis(Vector3(1, 0, 1).normalized(), Vector3(1, 0, -1).normalized(), Vector3.UP)
 		label.no_depth_test = true      # stays readable behind a tall tool
 		_odds_text.append(label)
 		for to in plan.exits[cell]:
 			var along := (center(to) - c).normalized()
 			var mid := c + along * SIZE * 0.5
-			_wall_with_door(mid, along, 0.5, wall, trim)
-			var door := Kit.box(self, Vector3(GAP, 0.95, 0.1), mid + Vector3(0, 0.475, 0), Kit.mat(Color("30494f")))
-			Kit.box(door, Vector3(GAP * 0.8, 0.05, 0.12), Vector3(0, 0.25, 0), Kit.mat(Look.GOLD_DARK, 0.8))
+			_wall_with_door(mid, along, 0.6, wall, trim)
+			var door := Kit.box(self, Vector3(GAP, DOOR_H, 0.12), mid + Vector3(0, DOOR_H * 0.5, 0), Kit.mat((look.wall as Color).lightened(0.12)))
+			Kit.box(door, Vector3(GAP * 0.8, 0.06, 0.14), Vector3(0, 0.28, 0), Kit.mat(Look.GOLD_DARK, 0.8))
 			door.rotation.y = 0.0 if along.z > 0.5 else PI / 2
 			_doors[Vector2i(cell, to)] = door
 	for i in 3:
 		var o := (i - 1) * SIZE
-		_solid_wall(Vector3(o, 0, -6), true, 1.7, wall, trim)
-		if i < 2: _solid_wall(Vector3(6, 0, o), false, 1.7, wall, trim)
-		_solid_wall(Vector3(o, 0, 6), true, 0.25, wall, trim)
-		if i > 0: _solid_wall(Vector3(-6, 0, o), false, 0.25, wall, trim)
-	_wall_with_door(Vector3(-6, 0, -4), Vector3.RIGHT, 0.25, wall, trim)
-	Kit.box(self, Vector3(1.6, 0.3, 1.8), Vector3(-6.85, -0.15, -4), slab)
+		_solid_wall(Vector3(o, 0, -EDGE), true, 2.3, wall, trim)
+		if i < 2: _solid_wall(Vector3(EDGE, 0, o), false, 2.3, wall, trim)
+		_solid_wall(Vector3(o, 0, EDGE), true, 0.3, wall, trim)
+		if i > 0: _solid_wall(Vector3(-EDGE, 0, o), false, 0.3, wall, trim)
+	_wall_with_door(Vector3(-EDGE, 0, -SIZE), Vector3.RIGHT, 0.3, wall, trim)
+	Kit.box(self, Vector3(1.8, 0.3, 2.4), Vector3(-EDGE - 0.95, -0.15, -SIZE), slab)
 	# The building carries on below.
 	for i in 3:
 		var y := -1.9 - i * 2.4
 		var shade := Kit.mat(Color("0f1c23").darkened(0.25 * i))
-		Kit.box(self, Vector3(12.2, 0.3, 12.2), Vector3(0, y, 0), shade)
-		for x in 7:
-			Kit.box(self, Vector3(0.16, 2.1, 0.16), Vector3(-6 + x * 2.0, y + 1.2, 6), shade)
-			Kit.box(self, Vector3(0.16, 2.1, 0.16), Vector3(-6, y + 1.2, -6 + x * 2.0), shade)
-		Kit.box(self, Vector3(11.6, 0.05, 0.05), Vector3(0, y + 1.7, 5.8), Kit.mat(Look.GOLD_DARK, 0.7 - i * 0.2))
-		Kit.box(self, Vector3(0.05, 0.05, 11.6), Vector3(-5.8, y + 1.7, 0), Kit.mat(Look.GOLD_DARK, 0.7 - i * 0.2))
+		Kit.box(self, Vector3(EDGE * 2 + 0.2, 0.3, EDGE * 2 + 0.2), Vector3(0, y, 0), shade)
+		for x in 10:
+			Kit.box(self, Vector3(0.16, 2.1, 0.16), Vector3(-EDGE + x * 2.0, y + 1.2, EDGE), shade)
+			Kit.box(self, Vector3(0.16, 2.1, 0.16), Vector3(-EDGE, y + 1.2, -EDGE + x * 2.0), shade)
+		Kit.box(self, Vector3(EDGE * 2 - 0.4, 0.05, 0.05), Vector3(0, y + 1.7, EDGE - 0.2), Kit.mat(Look.GOLD_DARK, 0.7 - i * 0.2))
+		Kit.box(self, Vector3(0.05, 0.05, EDGE * 2 - 0.4), Vector3(-EDGE + 0.2, y + 1.7, 0), Kit.mat(Look.GOLD_DARK, 0.7 - i * 0.2))
 
 func _solid_wall(mid: Vector3, wide_x: bool, h: float, wall: Material, trim: Material) -> void:
 	var s := Vector3(SIZE + 0.14, h, 0.14) if wide_x else Vector3(0.14, h, SIZE + 0.14)
@@ -161,24 +185,115 @@ func _wall_with_door(mid: Vector3, along: Vector3, h: float, wall: Material, tri
 		var size := side * part + Vector3(absf(along.x), 0, absf(along.z)) * 0.14
 		Kit.box(self, size + Vector3(0, h, 0), c + Vector3(0, h * 0.5, 0), wall)
 		Kit.box(self, size + Vector3(0.02, 0.05, 0.02), c + Vector3(0, h, 0), trim)
-		Kit.box(self, Vector3(0.18, 1.05, 0.18), mid + side * s * GAP * 0.5 + Vector3(0, 0.525, 0), trim)
+		Kit.box(self, Vector3(0.2, DOOR_H + 0.12, 0.2), mid + side * s * GAP * 0.5 + Vector3(0, DOOR_H * 0.5 + 0.06, 0), trim)
 
 func _build_gate() -> void:
 	var gold := Kit.mat(Look.GOLD_DARK)
-	var at := Vector3(6, 0, 4)
+	var at := Vector3(EDGE, 0, SIZE)
+	var part := (SIZE - GAP) * 0.5
 	for s in [-1.0, 1.0]:
-		Kit.box(self, Vector3(0.14, 1.7, (SIZE - GAP) * 0.5 + 0.07), at + Vector3(0, 0.85, s * (GAP + (SIZE - GAP) * 0.5) * 0.5), Kit.mat(Color("25404a")))
-		Kit.box(self, Vector3(0.26, 1.75, 0.2), at + Vector3(0, 0.87, s * GAP * 0.5), gold)
-	Kit.box(self, Vector3(0.2, 1.0, 2.7), at + Vector3(0, 2.2, 0), Kit.mat(Look.INK))
-	for e in [[Vector3(0.24, 0.07, 2.8), Vector3(0, 1.7, 0)], [Vector3(0.24, 0.07, 2.8), Vector3(0, 2.72, 0)], [Vector3(0.24, 1.05, 0.07), Vector3(0, 2.2, 1.37)], [Vector3(0.24, 1.05, 0.07), Vector3(0, 2.2, -1.37)]]:
+		Kit.box(self, Vector3(0.14, 2.3, part + 0.07), at + Vector3(0, 1.15, s * (GAP + part) * 0.5), Kit.mat(THEMES[floor_no].wall))
+		Kit.box(self, Vector3(0.3, 2.35, 0.24), at + Vector3(0, 1.17, s * GAP * 0.5), gold)
+	Kit.box(self, Vector3(0.2, 1.3, 3.6), at + Vector3(0, 2.95, 0), Kit.mat(Look.INK))
+	for e in [[Vector3(0.26, 0.09, 3.74), Vector3(0, 2.28, 0)], [Vector3(0.26, 0.09, 3.74), Vector3(0, 3.62, 0)], [Vector3(0.26, 1.4, 0.09), Vector3(0, 2.95, 1.83)], [Vector3(0.26, 1.4, 0.09), Vector3(0, 2.95, -1.83)]]:
 		Kit.box(self, e[0], at + e[1], gold)
-	for i in Defs.TOLL:
-		@warning_ignore("integer_division")
-		var row := i / 10
-		_bulbs.append(Kit.ball(self, 0.085, at + Vector3(-0.12, 2.5 - row * 0.3, -1.13 + (i % 10) * 0.25), _bulb_off))
-	for i in 5: _bars.append(Kit.cyl(self, 0.045, 1.5, at + Vector3(0, 0.75, -0.44 + i * 0.22), Kit.mat(Look.GOLD, 0.25)))
-	for i in 7: Kit.box(self, Vector3(0.45, 0.25 * (i + 1), 1.6), at + Vector3(0.5 + i * 0.45, 0.125 * (i + 1) - 0.1, 0), Kit.mat(Color("2c474f").lightened(i * 0.03)))
-	Kit.lamp(self, Look.GOLD, 1.2, 3.0, at + Vector3(-1.0, 1.8, 0))
+	_gate_words = Kit.words(self, "", 0.5, at + Vector3(-0.14, 3.32, 0), Look.GOLD_LIGHT)
+	_gate_words.rotation.y = -PI / 2
+	for i in 6: _bars.append(Kit.cyl(self, 0.055, 2.0, at + Vector3(0, 1.0, -0.6 + i * 0.24), Kit.mat(Look.GOLD, 0.25)))
+	for i in 9: Kit.box(self, Vector3(0.45, 0.25 * (i + 1), 2.0), at + Vector3(0.5 + i * 0.45, 0.125 * (i + 1) - 0.1, 0), Kit.mat((THEMES[floor_no].wall as Color).lightened(0.04 + i * 0.03)))
+	Kit.lamp(self, Look.GOLD, 1.2, 4.0, at + Vector3(-1.2, 2.4, 0))
+
+## One bulb per coin the gate wants. They stay lit between attempts.
+func _build_bulbs() -> void:
+	if _bulbs.size() != gate_total:
+		for b in _bulbs: b.queue_free()
+		_bulbs.clear()
+		var per_row := ceili(gate_total / 4.0)
+		var gap := minf(0.24, 3.4 / per_row)
+		for i in gate_total:
+			@warning_ignore("integer_division")
+			var row := i / per_row
+			_bulbs.append(Kit.ball(self, minf(0.07, gap * 0.42), Vector3(EDGE - 0.12, 2.98 - row * 0.18, SIZE - (per_row - 1) * gap * 0.5 + (i % per_row) * gap), _bulb_off))
+	light_bulbs()
+
+func light_bulbs() -> void:
+	for i in _bulbs.size(): _bulbs[i].material_override = _bulb_on if i < gate_paid else _bulb_off
+	_gate_words.text = "%d OF %d" % [mini(gate_paid, gate_total), gate_total]
+
+## Boards over every door that is locked for good.
+func _advance_locks() -> void:
+	for d in plan.locked:
+		if _lock_marks.has(d): continue
+		var n := Node3D.new()
+		n.position = (center(d.x) + center(d.y)) * 0.5 + Vector3(0, DOOR_H * 0.5, 0)
+		n.rotation.y = 0.0 if d.y - d.x == 3 else PI / 2
+		add_child(n)
+		_lock_marks[d] = n
+		for s in [-1.0, 1.0]: Kit.box(n, Vector3(GAP * 1.25, 0.18, 0.3), Vector3.ZERO, Kit.mat(Look.ALERT.darkened(0.25), 0.25)).rotation.z = s * 0.55
+		Kit.box(n, Vector3(0.36, 0.32, 0.42), Vector3(0, -0.02, 0), Kit.mat(Look.GOLD, 0.3))
+
+# --- Furniture ----------------------------------------------------------------
+
+## One corner of every room is free for something to walk past.
+func _furnish() -> void:
+	var kind: String = THEMES[floor_no].stuff
+	for cell in plan.exits.size():
+		var spots := [Vector3(-2.1, 0, -2.1)]
+		if plan.slots[cell] == 2: spots.append(Vector3(2.1, 0, 2.1))
+		for i in spots.size():
+			var n := Node3D.new()
+			n.position = center(cell) + spots[i]
+			add_child(n)
+			match (cell + i) % 3:
+				0: _plant(n)
+				1: _piece(n, kind)
+				2: _piece(n, "desk" if kind != "desk" else "cooler")
+		_rug(cell)
+
+func _rug(cell: int) -> void:
+	var c: Color = THEMES[floor_no].trim
+	Kit.box(self, Vector3(2.2, 0.02, 2.2), center(cell) + Vector3(0, 0.012, 0), Kit.mat(c.darkened(0.55)))
+	Kit.box(self, Vector3(1.9, 0.02, 1.9), center(cell) + Vector3(0, 0.016, 0), Kit.mat(c.darkened(0.68)))
+
+func _plant(n: Node3D) -> void:
+	Kit.cyl(n, 0.26, 0.5, Vector3(0, 0.25, 0), Kit.mat(Color("b0643f")), 0.34)
+	for i in 7:
+		var a := i * TAU / 7.0
+		var leaf := Kit.pill(n, 0.1, 0.95, Vector3(cos(a) * 0.24, 0.92, sin(a) * 0.24), Kit.mat(Color("3f8f5e").darkened(0.12 * (i % 3))))
+		leaf.rotation = Vector3(sin(a) * 0.55, 0, -cos(a) * 0.55)
+
+func _piece(n: Node3D, kind: String) -> void:
+	var wood := Kit.mat(THEMES[floor_no].wood)
+	var dark := Kit.mat(Color("1a2a31"))
+	match kind:
+		"desk":
+			Kit.box(n, Vector3(1.7, 0.08, 0.8), Vector3(0, 0.72, 0), wood)
+			for s in [-1.0, 1.0]: Kit.box(n, Vector3(0.08, 0.7, 0.7), Vector3(0.76 * s, 0.35, 0), dark)
+			Kit.box(n, Vector3(0.62, 0.42, 0.05), Vector3(0.1, 1.05, -0.15), dark)
+			Kit.box(n, Vector3(0.54, 0.34, 0.02), Vector3(0.1, 1.05, -0.115), Kit.mat(THEMES[floor_no].glow, 0.9))
+			Kit.box(n, Vector3(0.5, 0.08, 0.5), Vector3(0, 0.45, 0.8), dark)
+			Kit.box(n, Vector3(0.5, 0.55, 0.08), Vector3(0, 0.75, 1.02), dark)
+		"cooler":
+			Kit.box(n, Vector3(0.5, 1.0, 0.5), Vector3(0, 0.5, 0), Kit.mat(Look.PAPER.darkened(0.2)))
+			Kit.cyl(n, 0.2, 0.5, Vector3(0, 1.25, 0), Kit.mat(Color("6fc3e0"), 0.5))
+		"shelf":
+			for i in 2:
+				var at := Vector3(0, 0, i * 0.95 - 0.4)
+				Kit.box(n, Vector3(1.7, 1.7, 0.08), at + Vector3(0, 0.85, -0.2), wood)
+				for row in 3:
+					Kit.box(n, Vector3(1.7, 0.06, 0.45), at + Vector3(0, 0.12 + row * 0.55, 0), wood)
+					for q in 5: Kit.box(n, Vector3(0.26, 0.36, 0.34), at + Vector3(-0.66 + q * 0.33, 0.34 + row * 0.55, 0), Kit.mat([Look.PAPER.darkened(0.25), Color("8a6a45"), Color("6d7f86")][(q + row) % 3]))
+		"rack":
+			for i in 2:
+				Kit.box(n, Vector3(0.75, 1.9, 0.8), Vector3(-0.45 + i * 0.9, 0.95, 0), dark)
+				for q in 7: Kit.box(n, Vector3(0.6, 0.05, 0.02), Vector3(-0.45 + i * 0.9, 0.3 + q * 0.23, 0.41), Kit.mat([Color("5ad7e6"), Color("a892ff"), Color("63d794")][(q * 2 + i) % 3], 1.3))
+		"stand":
+			Kit.cyl(n, 0.7, 0.35, Vector3(0, 0.17, 0), Kit.mat(Look.PAPER.darkened(0.1)))
+			Kit.ring(n, 0.7, 0.03, Vector3(0, 0.36, 0), Kit.mat(THEMES[floor_no].glow, 1.4))
+			Kit.box(n, Vector3(0.7, 0.7, 0.7), Vector3(0, 0.85, 0), Kit.mat(THEMES[floor_no].glow, 0.25)).rotation = Vector3(0.6, 0.6, 0)
+		"statue":
+			Kit.box(n, Vector3(0.9, 0.7, 0.9), Vector3(0, 0.35, 0), dark)
+			for i in 6: Kit.cyl(n, 0.42 - i * 0.02, 0.13, Vector3(sin(i * 1.7) * 0.05, 0.78 + i * 0.15, cos(i * 1.7) * 0.05), Kit.mat(Look.GOLD.darkened(0.1 * (i % 2)), 0.12))
 
 # --- The tools ---------------------------------------------------------------
 
@@ -205,6 +320,7 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 	var home := slot_pos(tool.room, tool.slot)
 	var root := Node3D.new()
 	root.position = home
+	root.scale = Vector3.ONE * TOOL_SCALE
 	add_child(root)
 	var glow := Kit.mat(col, 0.6)
 	var solid := Kit.mat(col.darkened(0.2))
@@ -219,9 +335,9 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 			Kit.cyl(root, 0.15, 0.08, Vector3(0, 0.75, 0), glow)
 			p.ring = Kit.ring(root, 0.34, 0.06, Vector3(0, 1.65, 0), glow)
 			Kit.ball(root, 0.15, Vector3(0, 1.65, 0), glow)
-			p.zone = Kit.ring(self, 1.75, 0.035, center(tool.room) + Vector3(0, 0.03, 0), Kit.mat(col, 1.2, 0.8))
+			p.zone = Kit.ring(self, 2.7, 0.04, center(tool.room) + Vector3(0, 0.03, 0), Kit.mat(col, 1.2, 0.8))
 			p.beam = Kit.box(self, Vector3.ONE, Vector3.ZERO, Kit.mat(col, 1.6, 0.7))
-			p.tip = home + Vector3(0, 1.65, 0)
+			p.tip = home + Vector3(0, 1.65 * TOOL_SCALE, 0)
 			root.tree_exiting.connect(func(): p.zone.queue_free(); p.beam.queue_free())
 		"loan":
 			root.rotation.y = FACE_CAM
@@ -252,7 +368,7 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 			Kit.words(p.head, "PAST DUE", 0.3, Vector3(0, 0.17, 0.63), Look.INK)
 			var flat := Kit.words(p.head, "PAST DUE", 0.27, Vector3(0, 0.36, 0.42), Look.INK)
 			flat.rotation.x = -PI / 2
-			p.mark = Kit.cyl(self, 0.65, 0.02, home + Vector3(0, 0.03, 0), Kit.mat(col, 1.0, 0.3))
+			p.mark = Kit.cyl(self, Defs.BILL_HALF_WIDTH / PX, 0.02, home + Vector3(0, 0.03, 0), Kit.mat(col, 1.0, 0.3))
 			root.tree_exiting.connect(func(): p.mark.queue_free())
 		"collector":
 			p.head = Node3D.new()
@@ -269,7 +385,7 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 			for s in [-1.0, 1.0]: Kit.box(p.head, Vector3(0.05, 0.3, 0.05), Vector3(0.22 * s, -0.38, 0.05), dark)
 			p.beam = Kit.box(self, Vector3.ONE, Vector3.ZERO, Kit.mat(col.lightened(0.3), 2.0, 0.8))
 			root.tree_exiting.connect(func(): p.beam.queue_free())
-	p.lamp = Kit.lamp(self, col, 0.6, 2.7, home + Vector3(0, 1.5, 0))
+	p.lamp = Kit.lamp(self, col, 0.6, 3.6, home + Vector3(0, 1.9, 0))
 	root.tree_exiting.connect(func(): p.lamp.queue_free())
 	return p
 
@@ -281,10 +397,10 @@ func _paper_fall(room: int) -> CPUParticles3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	sheet.material = m
 	fall.mesh = sheet
-	fall.amount = 70
+	fall.amount = 120
 	fall.lifetime = 4.0
 	fall.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	fall.emission_box_extents = Vector3(1.7, 0.1, 1.7)
+	fall.emission_box_extents = Vector3(2.7, 0.1, 2.7)
 	fall.position = center(room) + Vector3(0, 2.6, 0)
 	fall.direction = Vector3.DOWN
 	fall.spread = 25.0
@@ -296,8 +412,8 @@ func _paper_fall(room: int) -> CPUParticles3D:
 	fall.particle_flag_rotate_y = true
 	fall.emitting = false
 	add_child(fall)
-	for i in 16:
-		var n := Kit.box(fall, Vector3(0.24, 0.01, 0.17), Vector3(_rng.randf_range(-1.7, 1.7), -2.58 + i * 0.001, _rng.randf_range(-1.7, 1.7)), m)
+	for i in 30:
+		var n := Kit.box(fall, Vector3(0.24, 0.01, 0.17), Vector3(_rng.randf_range(-2.7, 2.7), -2.58 + i * 0.001, _rng.randf_range(-2.7, 2.7)), m)
 		n.rotation.y = _rng.randf() * 6.0
 	return fall
 
@@ -317,11 +433,15 @@ func spot(x: float) -> Vector3:
 	var m := (x - Defs.START_X) / PX
 	var k := clampi(floori(m / SIZE), 0, sim.path.size() - 1)
 	var f := m - k * SIZE - SIZE * 0.5
-	return center(sim.path[k]) + (_way_in(k) if f < 0.0 else _way_out(k)) * f
+	var along := _way_in(k) if f < 0.0 else _way_out(k)
+	var bend := sin(clampf(absf(f) / (SIZE * 0.5), 0.0, 1.0) * PI) * _weave[k * 2 + (0 if f < 0.0 else 1)]
+	return center(sim.path[k]) + along * f + Vector3(-along.z, 0, along.x) * bend
 
 func _facing(x: float) -> Vector3:
 	var m := (x - Defs.START_X) / PX
 	var k := clampi(floori(m / SIZE), 0, sim.path.size() - 1)
+	var ahead := spot(x + 6.0) - spot(x)
+	if sim.vel != 0.0 and ahead.length() > 0.02: return ahead
 	return _way_in(k) if m - k * SIZE < SIZE * 0.5 - 0.02 else _way_out(k)
 
 func on_screen(p: Vector3) -> Vector2: return cam.unproject_position(p)
@@ -332,11 +452,25 @@ func slot_at(p: Vector2) -> Vector2i:
 	var ray := cam.project_ray_normal(p)
 	if ray.y > -0.01: return Vector2i(-1, -1)
 	var hit := from + ray * (-from.y / ray.y)
-	var g := Vector2i(floori(hit.x / SIZE + 1.5), floori(hit.z / SIZE + 1.5))
-	var cell := plan.grid.find(g)
+	var cell := plan.grid.find(Vector2i(floori(hit.x / SIZE + 1.5), floori(hit.z / SIZE + 1.5)))
 	if cell < 0: return Vector2i(-1, -1)
-	var c := center(cell)
-	return Vector2i(cell, 1 if plan.slots[cell] > 1 and hit.z - c.z > hit.x - c.x else 0)
+	var best := 0
+	for s in plan.slots[cell]:
+		if hit.distance_to(slot_pos(cell, s)) < hit.distance_to(slot_pos(cell, best)): best = s
+	return Vector2i(cell, best)
+
+## The lockable door nearest to a point on screen, if one is close.
+func door_at(p: Vector2) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var near := 44.0
+	for d in _doors:
+		var away := door_point(d).distance_to(p)
+		if plan.can_lock(d) and away < near:
+			near = away
+			best = d
+	return best
+
+func door_point(d: Vector2i) -> Vector2: return on_screen((center(d.x) + center(d.y)) * 0.5 + Vector3(0, DOOR_H * 0.6, 0))
 
 # --- Reacting to the sim -----------------------------------------------------
 
@@ -347,9 +481,12 @@ func reset(new_sim: FloorSim) -> void:
 	_room_taken.clear()
 	_pick.clear()
 	_built = [null]
-	for k in _doors: _doors[k].position.y = 0.475
-	for b in _bars: b.position.y = 0.75
-	for b in _bulbs: b.material_override = _bulb_off
+	for k in _doors: _doors[k].position.y = DOOR_H * (0.5 if sim == null or sim.doors[0] < 1.0 else -0.45)
+	for b in _bars: b.position.y = 1.0
+	_weave.clear()
+	for i in Defs.ROOMS * 2: _weave.append(_rng.randf_range(0.45, 1.0) * (1.0 if _rng.randf() < 0.5 else -1.0))
+	if sim: gate_total = sim.toll; gate_paid = sim.paid
+	_build_bulbs()
 
 func flash(id: int) -> void: if _props.has(id): _props[id].pulse = 1.0
 
@@ -361,7 +498,7 @@ func _pop(p: Vector3, s: String, color: Color, size: int) -> void:
 	_pops.append({"p": p, "s": s, "c": color, "t": 0.0, "size": size})
 
 func take(e: Dictionary) -> void:
-	var kind: String = sim.tools[e.tool].kind
+	var kind: String = e.kind
 	flash(e.tool)
 	chain += 1
 	_chain_t = 1.1
@@ -373,18 +510,19 @@ func take(e: Dictionary) -> void:
 		var v := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * 1.3 * push
 		v.y = _rng.randf_range(2.0, 4.0) * (1.0 if kind != "bill" else 1.35)
 		_coins.append({"p": top + v * 0.05, "v": v, "t": 0.0, "spin": _rng.randf() * 6.0, "axis": Vector3(v.z + 0.1, 0, -v.x).normalized(), "mode": 0})
-	_pop(top + Vector3(0, 0.15, 0), "-%d" % e.n, Look.TOOL_COLOR[kind], 44 if e.n >= 6 else 30)
+	_pop(top + Vector3(0, 0.15, 0), "-%d" % e.n, Look.TOOL_COLOR.get(kind, Look.GOLD), 44 if e.n >= 6 else 30)
 
 func earn() -> void:
 	_coins.append({"p": _courier.hand() + Vector3(0, 0.2, 0), "v": Vector3(0, 3, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
 
 func pay() -> void:
-	_coins.append({"p": _courier.hand(), "v": Vector3(0, 2.5, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 2, "bulb": sim.paid - 1})
+	_coins.append({"p": _courier.hand(), "v": Vector3(0, 2.5, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 2, "bulb": clampi(sim.paid - 1, 0, _bulbs.size() - 1)})
+	gate_paid = sim.paid
 
 func slam(e: Dictionary) -> void:
 	var p: Dictionary = _props[e.tool]
 	p.slam_t = 0.0
-	p.drop = 1.35 if e.hit else 0.1
+	p.drop = 1.35 if e.hit else 0.13
 	flash(e.tool)
 	if e.hit: _courier.squash()
 
@@ -392,7 +530,7 @@ func shield_break() -> void: _courier.lose_shield()
 
 ## The door they picked at a fork, and how likely that was.
 func chose(cell: int) -> void:
-	var odds := plan.exit_odds(sim.tools, sim.cell)
+	var odds := plan.exit_odds(sim.tools, sim.cell, sim.sense())
 	_pick = {"to": cell, "from": sim.cell, "odds": odds, "t": 0.0}
 
 # --- Every frame -------------------------------------------------------------
@@ -414,14 +552,14 @@ func advance(dt: float, sim_dt: float) -> void:
 	_over.queue_redraw()
 
 func _advance_courier(dt: float, sim_dt: float) -> void:
-	var at := center(0) + Vector3(-2.46, 0, 0)
+	var at := center(0) + Vector3(-SIZE * 0.5 - 0.77, 0, 0)
 	var face := Vector3.RIGHT
 	if sim:
 		at = spot(sim.x)
 		face = _facing(sim.x)
 		if sim.over: _end_t += dt
 		if sim.looking() and not sim.over:
-			var options: Array = plan.exits[sim.cell]
+			var options := plan.ways(sim.cell)
 			face = center(options[0 if sin(time * 7.0) > 0.0 else 1]) - center(sim.cell)
 		if sim.escaped:
 			var gone := minf(_end_t * 1.5, 3.4)
@@ -473,13 +611,13 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 			p.beam.visible = on
 			if on: Kit.beam(p.beam, p.tip, chest, 0.025 + p.pulse * 0.09)
 		"bill":
-			var at: Vector3 = p.home + Vector3(0, 2.1 + sin(time * 2.0 + tool.id) * 0.05, 0)
+			var at: Vector3 = p.home + Vector3(0, 2.5 + sin(time * 2.0 + tool.id) * 0.05, 0)
 			p.mark.visible = tool.state == "windup"
 			if tool.state == "windup":
-				var k: float = 1.0 - tool.t / Defs.BILL_WINDUP
+				var k: float = clampf(1.0 - tool.t / Defs.BILL_WINDUP, 0.0, 1.0)
 				var under := spot(tool.aim)
 				p.aim = under
-				at = p.home.lerp(under, smoothstep(0.0, 0.45, k)) + Vector3(0, 2.1 + 0.7 * k, 0)
+				at = p.home.lerp(under, smoothstep(0.0, 0.45, k)) + Vector3(0, 2.5 + 0.8 * k, 0)
 				p.mark.position = under + Vector3(0, 0.03, 0)
 				(p.mark.material_override as StandardMaterial3D).albedo_color.a = 0.35 + 0.35 * sin(k * 28.0)
 			elif p.slam_t < 1.0 and p.has("aim"):
@@ -488,7 +626,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 			p.head.global_position = at
 		"collector":
 			p.rotor.rotation.y = time * 30.0
-			var want: Vector3 = p.home + Vector3(0, 1.3 + sin(time * 3.0 + tool.id) * 0.08, 0)
+			var want: Vector3 = p.home + Vector3(sin(time * 0.9 + tool.id * 2.0) * 0.6, 1.7 + sin(time * 3.0 + tool.id) * 0.1, cos(time * 0.9 + tool.id * 2.0) * 0.6)
 			if tool.following:
 				want = spot(sim.x - 46.0) + Vector3(sin(tool.id * 2.4) * 0.5, 1.9 + sin(time * 4.0 + tool.id) * 0.12, cos(tool.id * 2.4) * 0.5)
 			p.head.global_position = p.head.global_position.lerp(want, 1.0 - exp(-dt * 4.0))
@@ -505,20 +643,22 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 			_papers[tool.room].speed_scale = maxf(0.05, sim_dt / maxf(dt, 0.001))
 
 func _advance_rooms(dt: float) -> void:
+	var look: Dictionary = THEMES[floor_no]
+	_advance_locks()
 	var odds := []
 	if sim == null:
 		var shown := layout.duplicate()
 		if ghost != "" and hover.x >= 0:      # show what dropping it here would do
 			shown = shown.filter(func(q): return Vector2i(q.room, q.slot) != hover)
 			shown.append({"kind": ghost, "room": hover.x, "slot": hover.y})
-		odds = plan.room_odds(shown)
+		odds = plan.room_odds(shown, odds_sense)
 	for i in _floors.size():
 		var want := 0.0
 		if sim: want = 1.0 if sim.cell == i and sim.x > Defs.START_X else 0.0
 		else: want = odds[i] * 0.8
 		_lit[i] = lerpf(_lit[i], want, minf(1.0, dt * 7.0))
 		_floors[i].set_shader_parameter("lit", _lit[i])
-		_floors[i].set_shader_parameter("base", Look.WALL.lerp(Color("2f5058"), _lit[i] * 0.8))
+		_floors[i].set_shader_parameter("base", (look.tile as Color).lerp(look.tile_lit, _lit[i] * 0.8))
 		var label := _odds_text[i]
 		label.visible = sim == null
 		if sim == null:
@@ -531,8 +671,8 @@ func _advance_rooms(dt: float) -> void:
 		if r >= sim.path.size() or to < 0: continue
 		var door: MeshInstance3D = _doors[Vector2i(sim.path[r], to)]
 		var open: float = 1.0 if sim.doors[r] >= 1.0 else sim.doors[r] * 0.2
-		door.position.y = lerpf(door.position.y, 0.475 - open * 0.97, minf(1.0, dt * 14.0))
-	for b in _bars: b.position.y = lerpf(b.position.y, -0.8 if sim.escaped else 0.75, minf(1.0, dt * 6.0))
+		door.position.y = lerpf(door.position.y, DOOR_H * (0.5 - open * 1.02), minf(1.0, dt * 14.0))
+	for b in _bars: b.position.y = lerpf(b.position.y, -1.2 if sim.escaped else 1.0, minf(1.0, dt * 6.0))
 
 func _advance_coins(dt: float, real_dt: float) -> void:
 	var mm := _coin_draw.multimesh
@@ -543,7 +683,7 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 		if c.mode == 0:
 			c.v.y -= 13.0 * dt
 			c.p += c.v * dt
-			if c.p.y < 0.06 and c.v.y < 0.0 and absf(c.p.x) < 6.2 and absf(c.p.z) < 6.2:
+			if c.p.y < 0.06 and c.v.y < 0.0 and absf(c.p.x) < EDGE + 0.2 and absf(c.p.z) < EDGE + 0.2:
 				c.p.y = 0.06
 				c.v = Vector3(c.v.x * 0.6, -c.v.y * 0.42, c.v.z * 0.6)
 				if c.v.y < 0.6: c.spin = 0.0
@@ -555,7 +695,7 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 			c.v = c.v.lerp((goal - c.p) * 9.0, minf(1.0, dt * 9.0))
 			c.p += c.v * dt
 			if c.t > 0.5 or c.p.distance_to(goal) < 0.15:
-				if c.mode == 2: _bulbs[c.bulb].material_override = _bulb_on
+				if c.mode == 2: light_bulbs()
 				_coins.remove_at(i)
 	mm.visible_instance_count = mini(_coins.size(), mm.instance_count)
 	for i in mm.visible_instance_count:
@@ -572,16 +712,16 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 ## Building shows the whole block. Watching stays close to the subject. The report steps back.
 func aim(dt: float, phase: int, zoom: float, jolt: Vector2) -> void:
 	var want := Vector3(0, 0.3, 0)
-	var dist := 28.5
+	var dist := 42.5
 	if phase == 1 and sim:
 		var here := _courier.position
 		want = here.lerp(center(sim.cell), 0.3) + Vector3(0, 0.75, 0)
-		dist = lerpf(14.5, 10.0, zoom)
-		if sim.looking(): dist = 12.5
-		if sim.at_gate(): want.y += 0.45
+		dist = lerpf(17.0, 12.0, zoom)
+		if sim.looking(): dist = 15.0
+		if sim.at_gate(): want.y += 0.6
 	elif phase == 2:
-		want += cam.basis.x * 5.3
-		dist = 31.0
+		want += cam.basis.x * 7.9
+		dist = 46.0
 	var k := 1.0 - exp(-dt * (3.0 if phase == 1 else 5.0))
 	if _dist == 0.0: k = 1.0
 	_at = _at.lerp(want, k)
@@ -604,11 +744,11 @@ func _draw_over() -> void:
 	else:
 		if not sim.over: _draw_fork()
 		if sim.prying:
-			var d := on_screen(spot(Defs.room_right(sim.room)) + Vector3(0, 1.45, 0))
+			var d := on_screen(spot(Defs.room_right(sim.room)) + Vector3(0, 1.75, 0))
 			_over.draw_rect(Rect2(d - Vector2(37, 4), Vector2(74, 10)), Look.INK)
 			_over.draw_rect(Rect2(d - Vector2(35, 2), Vector2(70 * sim.doors[sim.room], 6)), Look.TEXT)
 		for tool in sim.tools:
-			if tool.off > 0.0: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 1.5, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER)
+			if tool.off > 0.0: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER)
 		if sim.debt > 5.0 and not sim.over: Look.text(_over, Look.head, on_screen(_ball.position) + Vector2(0, 6), str(int(sim.debt)), 18, Look.TEXT, 1)
 		if _phase_now == 2: _draw_route()
 	for q in _pops:
@@ -634,30 +774,39 @@ func _draw_slots() -> void:
 			var c := slot_pos(room, s)
 			for sx in [-1.0, 1.0]:
 				for sz in [-1.0, 1.0]:
-					var corner := c + Vector3(0.52 * sx, 0.02, 0.52 * sz)
-					_over.draw_line(on_screen(corner), on_screen(corner - Vector3(0.26 * sx, 0, 0)), col, 2.5, true)
-					_over.draw_line(on_screen(corner), on_screen(corner - Vector3(0, 0, 0.26 * sz)), col, 2.5, true)
+					var corner := c + Vector3(0.72 * sx, 0.02, 0.72 * sz)
+					_over.draw_line(on_screen(corner), on_screen(corner - Vector3(0.34 * sx, 0, 0)), col, 2.5, true)
+					_over.draw_line(on_screen(corner), on_screen(corner - Vector3(0, 0, 0.34 * sz)), col, 2.5, true)
+	if locking: _draw_lockable()
 	if ghost != "":
 		var m := _over.get_local_mouse_position()
 		if hover.x >= 0: m = slot_point(hover.x, hover.y) - Vector2(0, 14)
 		Look.tool_icon(_over, ghost, m, 46, Look.TOOL_COLOR[ghost])
 
+func _draw_lockable() -> void:
+	for d in _doors:
+		if not plan.can_lock(d): continue
+		var hot: bool = d == lock_hover
+		var p := door_point(d)
+		_over.draw_circle(p, 24.0 if hot else 19.0 + sin(time * 4.0) * 2.0, Color(Look.INK, 0.85), true, -1.0, true)
+		Look.power_icon(_over, "lock", p, 26.0 if hot else 20.0, Look.GOLD_LIGHT if hot else Look.ALERT)
+
 ## At a fork, show the odds over each door, then which way it went.
 func _draw_fork() -> void:
 	if sim.looking():
-		var odds := plan.exit_odds(sim.tools, sim.cell)
-		for i in 2:
-			_tag(_door_top(sim.cell, plan.exits[sim.cell][i]), "%d%%" % roundi(odds[i] * 100), 26, Look.GOLD_LIGHT if odds[i] >= 0.5 else Look.MUTED)
+		var odds := plan.exit_odds(sim.tools, sim.cell, sim.sense())
+		for i in odds.size():
+			_tag(_door_top(sim.cell, plan.ways(sim.cell)[i]), "%d%%" % roundi(odds[i] * 100), 26, Look.GOLD_LIGHT if odds[i] >= 0.5 else Look.MUTED)
 		_tag(on_screen(_courier.top() + Vector3(0, 0.3, 0)), "?", 30, Look.TEXT)
 	elif _pick and _pick.t < 1.0:
-		var i: int = plan.exits[_pick.from].find(_pick.to)
+		var i: int = plan.ways(_pick.from).find(_pick.to)
 		_tag(_door_top(_pick.from, _pick.to), "%d%%" % roundi(_pick.odds[i] * 100), 26 + int(12.0 * maxf(0.0, 1.0 - _pick.t * 4.0)), Look.INK, Look.GOLD)
 
-func _door_top(from: int, to: int) -> Vector2: return on_screen((center(from) + center(to)) * 0.5 + Vector3(0, 1.45, 0))
+func _door_top(from: int, to: int) -> Vector2: return on_screen((center(from) + center(to)) * 0.5 + Vector3(0, 1.75, 0))
 
 ## In the report: the way they went, and what each room took.
 func _draw_route() -> void:
-	var last := center(0) + Vector3(-3, 0.05, 0)
+	var last := center(0) + Vector3(-SIZE * 0.5 - 1.0, 0.05, 0)
 	for k in sim.path.size():
 		var c := center(sim.path[k]) + Vector3(0, 0.05, 0)
 		_dots(last, c)
@@ -667,5 +816,5 @@ func _draw_route() -> void:
 		_tag(on_screen(center(cell) + Vector3(0, 0.1, 0)), "%d taken" % _room_taken[cell], 20, Look.GOLD)
 
 func _dots(a: Vector3, b: Vector3) -> void:
-	var n := int(a.distance_to(b) / 0.4)
+	var n := int(a.distance_to(b) / 0.6)
 	for i in n: _over.draw_circle(on_screen(a.lerp(b, float(i) / n)), 3.0, Look.GOLD, true, -1.0, true)

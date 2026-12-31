@@ -20,6 +20,9 @@ const TOOL_COLOR := {
 	"paperwork": Color("e9e2cf"), "loan": Color("63d794"),
 }
 
+## Common, Rare, Epic, Legendary
+const RARITY: Array[Color] = [Color("9db7b4"), Color("5aa9ff"), Color("c58bff"), Color("ffc53d")]
+
 static var head: Font = preload("res://fonts/BarlowSemiCondensed-SemiBold.ttf")
 static var body: Font = preload("res://fonts/BarlowSemiCondensed-Medium.ttf")
 static var mono: Font = preload("res://fonts/B612Mono-Bold.ttf")
@@ -82,6 +85,45 @@ static func move_icon(ci: CanvasItem, move: String, c: Vector2, s: float, color:
 			ci.draw_rect(Rect2(c + Vector2(-0.42, -0.48) * s, Vector2(0.84, 0.5) * s), color)
 			ci.draw_line(c + Vector2(0, 0) * s, c + Vector2(0, 0.5) * s, color, 0.1 * s, true)
 			ci.draw_line(c + Vector2(-0.26, -0.23) * s, c + Vector2(0.26, -0.23) * s, INK, 0.09 * s, true)
+
+## Power-ups reuse the tool and move icons, plus these.
+static func power_icon(ci: CanvasItem, icon: String, c: Vector2, s: float, color: Color) -> void:
+	var dark := color.darkened(0.55)
+	if Defs.TOOLS.has(icon): tool_icon(ci, icon, c, s, color)
+	elif Defs.MOVES.has(icon): move_icon(ci, icon, c, s, color)
+	else: match icon:
+		"door":
+			ci.draw_rect(Rect2(c + Vector2(-0.32, -0.48) * s, Vector2(0.64, 0.96) * s), color, false, 0.09 * s)
+			ci.draw_rect(Rect2(c + Vector2(-0.2, -0.36) * s, Vector2(0.4, 0.84) * s), dark)
+			ci.draw_circle(c + Vector2(0.1, 0.06) * s, 0.06 * s, color, true, -1.0, true)
+		"gate":
+			for i in 4: ci.draw_line(c + Vector2(-0.33 + i * 0.22, -0.18) * s, c + Vector2(-0.33 + i * 0.22, 0.5) * s, color, 0.08 * s, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.46, -0.48) * s, Vector2(0.92, 0.3) * s), color)
+		"coin": coin(ci, c, 0.42 * s)
+		"clock":
+			ci.draw_arc(c, 0.42 * s, 0, TAU, 32, color, 0.09 * s, true)
+			ci.draw_line(c, c + Vector2(0, -0.28) * s, color, 0.08 * s, true)
+			ci.draw_line(c, c + Vector2(0.2, 0.1) * s, color, 0.08 * s, true)
+		"shoe":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.45, -0.3) * s, c + Vector2(-0.12, -0.3) * s, c + Vector2(0.05, -0.02) * s, c + Vector2(0.46, 0.1) * s, c + Vector2(0.46, 0.26) * s, c + Vector2(-0.45, 0.26) * s]), color)
+			ci.draw_line(c + Vector2(-0.48, 0.34) * s, c + Vector2(0.48, 0.34) * s, dark.lightened(0.2), 0.1 * s, true)
+		"key":
+			ci.draw_arc(c + Vector2(-0.24, 0) * s, 0.2 * s, 0, TAU, 20, color, 0.1 * s, true)
+			ci.draw_line(c + Vector2(-0.04, 0) * s, c + Vector2(0.48, 0) * s, color, 0.1 * s, true)
+			for x in [0.26, 0.42]: ci.draw_line(c + Vector2(x, 0) * s, c + Vector2(x, 0.2) * s, color, 0.09 * s, true)
+		"lock":
+			ci.draw_arc(c + Vector2(0, -0.1) * s, 0.23 * s, PI, TAU, 16, color, 0.1 * s, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.36, -0.08) * s, Vector2(0.72, 0.54) * s), color)
+			ci.draw_circle(c + Vector2(0, 0.16) * s, 0.09 * s, INK, true, -1.0, true)
+		"shield":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.38, -0.42) * s, c + Vector2(0.38, -0.42) * s, c + Vector2(0.38, 0.06) * s, c + Vector2(0, 0.5) * s, c + Vector2(-0.38, 0.06) * s]), color)
+		"eye":
+			ci.draw_arc(c + Vector2(0, 0.3) * s, 0.52 * s, PI * 1.2, PI * 1.8, 16, color, 0.08 * s, true)
+			ci.draw_arc(c + Vector2(0, -0.3) * s, 0.52 * s, PI * 0.2, PI * 0.8, 16, color, 0.08 * s, true)
+			ci.draw_circle(c, 0.15 * s, color, true, -1.0, true)
+		"bundle":
+			for o in [Vector2(-0.24, 0.2), Vector2(0.24, 0.2), Vector2(0, -0.24)]:
+				ci.draw_rect(Rect2(c + (o - Vector2(0.19, 0.19)) * s, Vector2(0.38, 0.38) * s), color)
 
 static func _dome(c: Vector2, r: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()

@@ -1,69 +1,67 @@
 extends SceneTree
-## Headless balance check: godot --headless --path . -s tests/balance.gd
-## Plays hundreds of attempts and prints how often a floor holds.
-## Add `-- 3 4` to check only attempts 3 to 4, so several can run side by side.
-## Add `line` after them to check the side view's row of rooms instead.
+## Headless balance check: godot --headless --path . -s tests/balance.gd -- <runs> <seed> [care]
+## A simple bot plays whole runs: it shops, tries a few layouts, and picks power-ups.
+## `care` is how many layouts it compares before each attempt (default 5; 1 is careless).
 
-var plan := FloorPlan.block()
+var rng := RandomNumberGenerator.new()
 
-func layout_random(rng: RandomNumberGenerator, kinds: Array) -> Array:
+## Fills the floor with whatever the money buys, starting from a random spot each time.
+func random_floor(run: RunState) -> void:
+	while run.layout.size() > 0: run.sell(0)
 	var slots := []
-	for r in plan.slots.size():
-		for s in plan.slots[r]: slots.append([r, s])
-	var out := []
-	for k in kinds:
-		var p: Array = slots.pop_at(rng.randi_range(0, slots.size() - 1))
-		out.append({"kind": k, "room": p[0], "slot": p[1]})
-	return out
+	var odds := run.plan.room_odds([])
+	for r in run.plan.slots.size():
+		if odds[r] <= 0.0: continue
+		for s in run.plan.slots[r]: slots.append(Vector2i(r, s))
+	while slots.size() > 0:
+		var kinds := Defs.TOOL_ORDER.filter(func(k): return run.price(k) <= run.money)
+		if kinds.is_empty(): break
+		run.buy(kinds[rng.randi_range(0, kinds.size() - 1)], slots.pop_at(rng.randi_range(0, slots.size() - 1)))
 
-func play(layout: Array, moves: Array, coins: int, sd: int) -> FloorSim:
-	var sim := FloorSim.new()
-	sim.setup(layout, moves, coins, sd, plan)
-	sim.run_to_end()
-	return sim
+func score(sim: FloorSim) -> float:
+	# Coins that reach the gate are what hurts; money earned is a small plus.
+	return -(sim.paid - sim.paid_before) + sim.earned() * 0.25 - (60.0 if sim.escaped else 0.0)
+
+func your_choice(cards: Array[String]) -> String:
+	var best := cards[0]
+	for id in cards: if PowerUps.YOURS[id].rarity > PowerUps.YOURS[best].rarity: best = id
+	return best
 
 func _init() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var began := Time.get_ticks_msec()
 	var args := OS.get_cmdline_user_args()
-	var from := int(args[0]) if args.size() > 0 else 1
-	var to := int(args[1]) if args.size() > 1 else 8
-	if args.size() > 2 and args[2] == "line": plan = FloorPlan.line()
-	rng.seed = 7 + from
-	print("attempt | tools | random floor holds | good floor holds | caught at gate | close (within 8) | seconds")
-	for attempt in range(from, to + 1):
-		var kinds: Array = []
-		for k in plan.stock: for i in plan.stock[k]: kinds.append(k)
-		for i in attempt - 1: kinds.append(Defs.TOOL_ORDER[rng.randi_range(0, 4)])
-		if kinds.size() > plan.slot_count(): kinds.resize(plan.slot_count())
-		var coins := plan.coins_for(attempt)
-		var rand_hold := 0
-		var tried := []
-		var n := 40
-		for i in n:
-			var moves := Defs.moves_for(attempt, rng)
-			var sim := play(layout_random(rng, kinds), moves, coins, rng.randi())
-			if not sim.escaped: rand_hold += 1
-		# "good" = the best of 8 random floors against the moves on show, like a player thinking it over
-		var good := 0; var gate := 0; var close := 0; var secs := 0.0; var g := 14
-		for i in g:
-			var moves := Defs.moves_for(attempt, rng)
-			var best: Array = []; var best_score := -1e9
-			for j in 8:
-				var lay := layout_random(rng, kinds)
+	var runs := int(args[0]) if args.size() > 0 else 6
+	rng.seed = int(args[1]) if args.size() > 1 else 1
+	var care := int(args[2]) if args.size() > 2 else 5
+	for n in runs:
+		var run := RunState.new()
+		var line := ""
+		var secs := 0.0
+		while not run.won() and not run.lost():
+			var best := []
+			var top := -1e9
+			for i in care:
+				random_floor(run)
 				var sc := 0.0
-				for k in 1:
-					var s := play(lay, moves, coins, rng.randi())
-					sc += (0.0 if s.escaped else 1000.0 - s.t) - s.coins
-				if sc > best_score: best_score = sc; best = lay
-			for k in 4:
-				var s := play(best, moves, coins, rng.randi())
-				secs += s.t
-				if not s.escaped: good += 1
-				if not s.escaped and s.at_gate_when_over: gate += 1
-				if s.at_gate_when_over and ((s.escaped and s.coins <= 8) or (not s.escaped and Defs.TOLL - s.paid <= 8)): close += 1
-		var m := float(g * 4)
-		print("%d | %d | %d%% | %d%% | %d%% | %d%% | %.0f" % [attempt, kinds.size(), 100.0 * rand_hold / n, 100 * good / m, 100 * gate / m, 100 * close / m, secs / m])
-	print("sims took %.1fs" % ((Time.get_ticks_msec() - began) / 1000.0))
+				for j in 2: 
+					var s := run.start_attempt(rng.randi()); s.run_to_end()
+					sc += score(s)
+				if sc > top: top = sc; best = run.layout.duplicate()
+			while run.layout.size() > 0: run.sell(0)
+			for t in best: run.buy(t.kind, Vector2i(t.room, t.slot))
+			var left := run.money
+			var sim := run.start_attempt(rng.randi())
+			sim.run_to_end()
+			secs += sim.t
+			var floor_was := run.floor_no
+			line += " %s%d/%d%s" % ["" if sim.at_gate_when_over else "x", sim.paid - sim.paid_before, sim.earned(), "|" if sim.escaped else ""]
+			run.finish_attempt(sim)
+			if not sim.escaped and not run.won():
+				run.take(PowerUps.their_choice(PowerUps.deal(PowerUps.THEIRS, run.theirs, rng), run.layout, rng))
+				run.take(your_choice(PowerUps.deal(PowerUps.YOURS, run.yours, rng)))
+				while run.locks_left > 0:
+					var doors := []
+					for a in 9: for b in run.plan.ways(a): if run.plan.can_lock(Vector2i(a, b)): doors.append(Vector2i(a, b))
+					if doors.is_empty(): break
+					run.lock_door(doors[rng.randi_range(0, doors.size() - 1)])
+		print("RUN %s floor %d, age %d, %d attempts, %.0fs each:%s" % ["held" if not run.lost() else "OUT ", run.floor_no + 1, run.age(), run.attempt - 1, secs / (run.attempt - 1), line])
 	quit()
