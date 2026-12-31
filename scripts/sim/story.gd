@@ -382,6 +382,7 @@ static func ten(call: String, men: Array) -> String:
 	var n := func(end: String) -> int: return all.filter(func(m): return m.end == end).size()
 	if call == "hold":
 		if n.call("broke") * 2 < men.size(): return "He'll reach the gate"
+		if men[0].pays < 0: return "%d in 10 stop before the gate" % (n.call("broke") * 10 / men.size())
 		var pays: Array = men.filter(func(m): return m.end == "broke").map(func(m): return m.pays)
 		pays.sort()
 		var worth: int = pays[pays.size() / 2]

@@ -243,6 +243,12 @@ func calls() -> void:
 	Records.letters = []; Records.runs = 0
 	run = RunState.new(3)
 	check(run.calls() == ["hold"] and not run.can_stuff(), "the very first time there's only Hold")
+	run.money = 5000
+	for r in 9: run.buy("subscription", Vector2i(r, 0)); run.buy("bill", Vector2i(r, 1))
+	var first := run.ghosts("hold")
+	check(Story.ten("hold", range(Ghosts.COUNT).map(func(i): return first.play(i))).contains("in 10 stop before the gate"), "and nobody mentions the packet until he's got one")
+	while run.layout.size() > 0: run.sell(0)
+	run.money = Defs.START_MONEY
 	sim = begin(run, 1, "hold"); sim.coins = 2; sim.toll = 900; run.layout = [at("bill", 0, 0)]; sim = begin(run, 1, "hold"); sim.coins = 2; run.layout = []
 	sim.hours = 3
 	while sim.coins > 0 and not sim.over: sim._fee(1)

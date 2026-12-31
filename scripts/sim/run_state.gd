@@ -162,6 +162,7 @@ func ghosts(call: String) -> Ghosts:
 	twin.plan.locked = plan.locked.duplicate()
 	g.run = twin
 	g.called = call
+	g.plain = calls().size() == 1
 	g.dice = hash([attempt, floor_no, _dice])
 	return g
 
@@ -170,6 +171,7 @@ func ghosts_from(sim: FloorSim) -> Ghosts:
 	var g := Ghosts.new()
 	g.now = sim.fork(0)
 	g.called = sim.called
+	g.plain = calls().size() == 1
 	g.dice = hash([attempt, floor_no, _dice, "walk"])
 	return g
 
