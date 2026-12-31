@@ -34,11 +34,14 @@ var plan: FloorPlan
 var streak := 0                  # right calls in a row
 var presses := 0                 # notes you have put back under the press this run
 var hand: Array[String] = []     # the notes on the table right now
+var dealt := false               # they've been dealt for this draw, even if you've ruined them all since
+var his_hand := {}               # what people gave him this time, and which he took
 var table: Array = []            # what you were dealt last time and didn't take
 var his_table: Array = []
 var post := {}                   # the sealed letter on this floor
 var delivered: Array = []        # letters he has read in this run
 var calling := "hold"            # what you called for the attempt he's on
+var walking := {}                # the attempt he's on: {seed, call}. Leave and come back, and it happens again
 var pending_draw := false        # an attempt has ended and nobody has chosen a power-up yet
 var result := {}                 # how the last attempt went; see finish_attempt
 var rng := RandomNumberGenerator.new()
@@ -181,6 +184,7 @@ var _dice := randi()
 
 ## Starts the attempt for real. What you put in the packet stays in it from here on.
 func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
+	walking = {"seed": rng_seed, "call": call}
 	save()
 	Story.heard(self)
 	money -= rent()
@@ -213,6 +217,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
 		"bounty": 0, "earned": sim.earned(), "streak": streak, "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age(),
 		"packet_was": packet, "wages": 0, "hours": 0, "gate_was": sim.paid, "staff": {}, "filled": false, "climbed": sim.escaped}
+	walking = {}
 	money += sim.earned()
 	years += result.years
 	asked_again = sim.asked_again
@@ -327,8 +332,10 @@ func _open_floor() -> void:
 
 # --- The press --------------------------------------------------------------
 
-## Your three notes. Taking one, or spoiling them all, ends the draw.
+## Your three notes. Taking one, or leaving with none, ends the draw. Until then they're what they are.
 func deal() -> Array[String]:
+	if dealt: return hand
+	dealt = true
 	var not_now := table      # nothing you turned down comes straight back
 	if Records.runs == 0 and attempt == 2: not_now = PowerUps.NOT_FIRST
 	hand = PowerUps.deal(PowerUps.YOURS, yours, rng, not_now)
@@ -339,22 +346,27 @@ func deal() -> Array[String]:
 		for i in hand.size(): if PowerUps.YOURS[hand[i]].rarity < PowerUps.YOURS[hand[low]].rarity: low = i
 		hand[low] = ready[rng.randi_range(0, ready.size() - 1)]
 	for id in hand: if not Records.seen.has(id): Records.seen.append(id)
+	save()
 	return hand
 
 ## Every run after your first starts at the press, so each one leans a different way from the off.
 ## Three notes, at least one better than common. Empty on your first run.
 func opening_draw() -> Array[String]:
 	if Records.runs == 0: return []
+	if dealt: return hand
 	deal()
 	if hand.all(func(id): return PowerUps.YOURS[id].rarity == PowerUps.COMMON):
 		var better := PowerUps.at_rarity(PowerUps.YOURS, yours, PowerUps.RARE, hand)
 		hand[rng.randi_range(0, 2)] = better[rng.randi_range(0, better.size() - 1)]
+	save()
 	return hand
 
 func deal_theirs() -> Dictionary:
+	if not his_hand.is_empty(): return his_hand
 	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, his_table, clampi(pity - 1, 0, PowerUps.EPIC))
 	his_table = cards.duplicate()
-	return {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}
+	his_hand = {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}
+	return his_hand
 
 func reprint_cost() -> int: return roundi(Defs.PRESS_COST * pow(Defs.PRESS_RISE, presses) / 5.0) * 5
 
@@ -381,9 +393,11 @@ func reprint(id: String) -> Dictionary:
 	if rng.randf() >= reprint_odds(id):
 		hand.remove_at(at)
 		ruined += 1
+		save()
 		return {"ok": false, "id": "", "cost": cost}
 	hand[at] = better[rng.randi_range(0, better.size() - 1)]
 	if not Records.seen.has(hand[at]): Records.seen.append(hand[at])
+	save()
 	return {"ok": true, "id": hand[at], "cost": cost}
 
 func take(id: String) -> void:
@@ -402,13 +416,15 @@ func take(id: String) -> void:
 ## You've chosen, or ruined all three. Call this if you go back to the floor with nothing.
 func leave_press() -> void:
 	hand.clear()
+	dealt = false
+	his_hand = {}
 	pending_draw = false
 	save()
 
 # --- Stopping and carrying on -------------------------------------------------
 
 const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
-	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "table", "his_table", "post", "delivered", "pending_draw", "_dice"]
+	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 
 ## Writes the run down so it can be picked up later. It's done before and after every attempt and at
 ## the press; the game should too when you leave for the title. A finished run is thrown away instead.
@@ -435,7 +451,8 @@ static func saved() -> RunState:
 		var was: Variant = file.get_value("run", field)
 		var like: Variant = run.plan.locked if field == "locked" else (0 if field == "dice" else run.get(field))
 		if typeof(was) != typeof(like): return null
-		if field in KEPT: run.set(field, was)
+		if field == "hand": run.hand.assign(was)
+		elif field in KEPT: run.set(field, was)
 	if not run._makes_sense(): return null
 	run.plan = FloorPlan.new(run.here().shut, run.here().rule)
 	run.plan.locked.assign(file.get_value("run", "locked"))
@@ -445,6 +462,7 @@ static func saved() -> RunState:
 func _makes_sense() -> bool:
 	if floor_no < 0 or floor_no >= Defs.STAKES.size() or dept < 0 or dept >= Defs.DEPTS.size() or won(): return false
 	if not yours.keys().all(func(id): return PowerUps.YOURS.has(id)) or not theirs.keys().all(func(id): return PowerUps.THEIRS.has(id)): return false
+	if not hand.all(func(id): return PowerUps.YOURS.has(id)) or not his_hand.get("cards", []).all(func(id): return PowerUps.THEIRS.has(id)): return false
 	if not (offer + been).all(func(d): return d is int and d >= 0 and d < Defs.DEPTS.size()): return false
 	if not delivered.all(func(id): return Story.SINCE.has(id)) or not (post.is_empty() or Story.SINCE.has(post.get("id"))): return false
 	return layout.all(func(t): return t is Dictionary and Defs.TOOLS.has(t.get("kind")) and t.get("room") in range(9) and t.get("slot") in range(3))

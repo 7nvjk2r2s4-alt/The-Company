@@ -279,7 +279,7 @@ func step() -> void:
 	for tool in live:
 		if tool.kind == "paperwork" and _active(tool):
 			slowed = true
-			slow = minf(slow, red_tape(lerpf(1.0, Defs.PAPER_SLOW, grip(tool))))
+			slow = minf(slow, red_tape(lerpf(1.0, Defs.PAPER_SLOW, tool.grip)))
 
 	if has("wet_floor") > 0 and room > 0 and room_time < Defs.WET_TIME * has("wet_floor"):
 		slow = minf(slow, red_tape(Defs.WET_SLOW))
@@ -314,9 +314,6 @@ func reaches(tool: Dictionary) -> bool:
 ## Red Tape doubles the time that anything slow costs him, and doubles it again for each copy.
 func red_tape(speed: float) -> float: return 1.0 / (1.0 + (1.0 / speed - 1.0) * pow(2.0, has("red_tape")))
 
-## Traps are weaker outside their own room.
-func grip(tool: Dictionary) -> float:
-	return 1.0 if tool.following else tool.grip
 
 func _act(act: Dictionary) -> void:
 	vel = 0.0
@@ -517,7 +514,7 @@ func _run_tools() -> void:
 				else: tool.linger = maxf(0.0, tool.linger - STEP)
 				if _active(tool) or tool.linger > 0.0: _drain(tool, "t")
 			"loan":
-				if _active(tool): _add_debt(tool.power * grip(tool) * STEP)
+				if _active(tool): _add_debt(tool.power * tool.grip * STEP)
 			"collector":
 				_run_collector(tool)
 			"bill":
@@ -536,8 +533,10 @@ func _add_debt(amount: float) -> void:
 	peak_debt = maxf(peak_debt, debt)
 
 func _run_collector(tool: Dictionary) -> void:
-	if tool.near and x > Defs.START_X: tool.woke = room
-	var near: bool = tool.woke >= 0 and room <= tool.woke + 1
+	if tool.room == cell and x > Defs.START_X: tool.woke = room
+	var met: bool = tool.woke >= 0 and room <= tool.woke + 1
+	var near: bool = met or (tool.near and x > Defs.START_X)
+	if met: tool.grip = 1.0      # once he has met you he follows you at full strength
 	if near and not tool.following:
 		tool.following = true
 		tool.t = 0.8
@@ -602,7 +601,7 @@ func _cross_sell(from: Dictionary) -> void:
 		_charge(tool, 3.0 * has("cross_sell"), false)
 
 func _charge(tool: Dictionary, base: float, big: bool) -> void:
-	var amount: float = base * tool.power * (grip(tool) if tool.near else 1.0) * (1.0 + Defs.DEBT_BONUS * pow(debt, Defs.DEBT_CURVE))
+	var amount: float = base * tool.power * (tool.grip if tool.near or tool.following else 1.0) * (1.0 + Defs.DEBT_BONUS * pow(debt, Defs.DEBT_CURVE))
 	if has("rock_bottom") > 0 and coins <= 20: amount *= 2.0
 	tool.rem += amount
 	var n := int(tool.rem)

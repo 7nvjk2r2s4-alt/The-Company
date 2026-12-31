@@ -12,6 +12,7 @@ var rng := RandomNumberGenerator.new()
 var calls: Array = ["hold", "bait"]
 var care := 4
 var style := "mix"
+var quick := OS.get_environment("QUICK") != ""      # only who wins, in half the time
 const GATE_WORTH := 14.0          # what a whole gate's worth of attempts feels worth, in years
 const PACKET_WORTH := 0.5       # and what a year in the packet does
 
@@ -191,7 +192,7 @@ func _init() -> void:
 			for i in pick[1]: tally.stuffed += int(run.stuff())
 			var held := run.packet
 			var g := run.ghosts(call)
-			var men := six(g)
+			var men := six(g) if not quick else [g.play(0)]
 			var fell := {}
 			for m in men: fell[m.end] = fell.get(m.end, 0) + 1
 			tally.sure += int(fell.values().max() == 6)
@@ -201,7 +202,7 @@ func _init() -> void:
 			while not sim.over and sim.t < 300.0:
 				sim.step()
 				if sim.at_gate(): gate_t += sim.STEP
-				for mark in [15, 35]: if not at.has(mark) and sim.t >= mark: at[mark] = middle(six(run.ghosts_from(sim)))
+				if not quick: for mark in [15, 35]: if not at.has(mark) and sim.t >= mark: at[mark] = middle(six(run.ghosts_from(sim)))
 				for e in sim.events: if e.type == "scratch_over": tally.wins += int(e.n > 0)
 				sim.events.clear()
 			if at.has(15):

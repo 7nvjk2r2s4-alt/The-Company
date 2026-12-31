@@ -1,7 +1,7 @@
 class_name PowerUps
 extends RefCounted
 ## Every power-up for both sides. FloorSim reads how many copies each side holds.
-## `max` is how many copies can stack. `needs` hides a power-up until they have another one,
+## `max` is how many copies can stack, and `n` is what goes in the text for each of them. `needs` hides a power-up until they have another one,
 ## and `without` hides one that another has made pointless. A merger is `of` two others, and can only
 ## be dealt when you hold both. `with` is what a note merges into.
 
@@ -15,27 +15,27 @@ const RARITY := [
 ]
 
 const YOURS := {
-	"sticky": {"rarity": COMMON, "max": 3, "icon": "door", "name": "Sticky Handles", "text": "He leaves 2 coins on every door handle."},
-	"compound": {"rarity": COMMON, "max": 2, "icon": "loan", "name": "Compound Interest", "text": "His Debt grows by a quarter at every door."},
-	"toll": {"rarity": COMMON, "max": 4, "icon": "gate", "name": "Price Increase", "text": "Every gate wants 15 more coins."},
-	"service": {"rarity": COMMON, "max": 3, "icon": "gate", "name": "Service Fee", "text": "After every attempt, you take 5 coins back out of the gate."},
-	"rounding": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Rounding Up", "text": "On a Bait, falling short by 5 coins or less costs him 3 more years."},
-	"parking": {"rarity": COMMON, "max": 3, "icon": "coin", "name": "Parking Fine", "text": "It costs him 8 coins to walk in."},
-	"wet_floor": {"rarity": COMMON, "max": 3, "icon": "paperwork", "name": "Wet Floor", "text": "He walks slowly for 4 seconds after every door.", "again": "And for another 4 seconds."},
-	"cover": {"rarity": COMMON, "max": 2, "icon": "door", "name": "Cover Charge", "text": "Every trap that can reach him takes 1 coin as he walks into a room."},
-	"loyalty": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Loyalty Card", "text": "Every tenth charge takes double.", "again": "Every fifth charge takes double."},
-	"survey": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Exit Survey", "text": "He fills in a survey on his way into the last room. It takes 6 seconds.", "again": "It has a second page. Another 6 seconds."},
-	"discount": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Staff Discount", "text": "Each trap you own puts the price up by 2 coins less.", "again": "And 2 less again."},
+	"sticky": {"rarity": COMMON, "max": 3, "icon": "door", "name": "Sticky Handles", "text": "He leaves %d coins on every door handle.", "n": [2, 4, 6]},
+	"compound": {"rarity": COMMON, "max": 2, "icon": "loan", "name": "Compound Interest", "text": "His Debt grows by %s at every door.", "n": ["a quarter", "half"]},
+	"toll": {"rarity": COMMON, "max": 4, "icon": "gate", "name": "Price Increase", "text": "Every gate wants %d more coins.", "n": [15, 30, 45, 60]},
+	"service": {"rarity": COMMON, "max": 3, "icon": "gate", "name": "Service Fee", "text": "After every attempt, you take %d coins back out of the gate.", "n": [5, 10, 15]},
+	"rounding": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Rounding Up", "text": "On a Bait, falling short by 5 coins or less costs him %d more years.", "n": [3, 6]},
+	"parking": {"rarity": COMMON, "max": 3, "icon": "coin", "name": "Parking Fine", "text": "It costs him %d coins to walk in.", "n": [8, 16, 24]},
+	"wet_floor": {"rarity": COMMON, "max": 3, "icon": "paperwork", "name": "Wet Floor", "text": "He walks slowly for %d seconds after every door.", "n": [4, 8, 12]},
+	"cover": {"rarity": COMMON, "max": 2, "icon": "door", "name": "Cover Charge", "text": "Every trap that can reach him takes %s as he walks into a room.", "n": ["1 coin", "2 coins"]},
+	"loyalty": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Loyalty Card", "text": "Every %s charge takes double.", "n": ["tenth", "fifth"]},
+	"survey": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Exit Survey", "text": "He fills in a survey on his way into the last room. It takes %d seconds.", "n": [6, 12]},
+	"discount": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Staff Discount", "text": "Each trap you own puts the price up by %d coins less.", "n": [2, 4]},
 
-	"bundle": {"rarity": RARE, "max": 3, "icon": "bundle", "name": "Bundle Deal", "text": "A trap hits a fifth harder for every other trap that can reach him."},
-	"renew": {"rarity": RARE, "max": 2, "icon": "subscription", "name": "Auto-Renew", "text": "Subscriptions keep draining him for 6 seconds after he leaves."},
-	"cross_sell": {"rarity": RARE, "max": 2, "icon": "bill", "name": "Cross-Sell", "text": "When a Surprise Bill lands, every other trap in the room takes 3 coins too."},
-	"branch": {"rarity": RARE, "max": 3, "icon": "reach", "name": "Branch Offices", "text": "Your traps also reach the rooms next door, at a quarter of their strength. Rent is 2 coins a trap, every attempt.", "again": "Your traps are another quarter stronger next door. The rent goes up by 2 coins a trap."},
-	"sunk": {"rarity": RARE, "max": 3, "icon": "clock", "name": "Sunk Cost", "text": "Every Hold you get right puts another year in his packet."},
-	"red_tape": {"rarity": RARE, "max": 3, "icon": "paperwork", "name": "Red Tape", "text": "Anything that slows him down slows him down twice as much.", "again": "And twice as much again."},
-	"goodwill": {"rarity": RARE, "max": 2, "icon": "coin", "name": "Goodwill Gesture", "text": "On a Bait, your traps leave him his last 8 coins.", "again": "And another 8."},
+	"bundle": {"rarity": RARE, "max": 3, "icon": "bundle", "name": "Bundle Deal", "text": "A trap hits %s harder for every other trap that can reach him.", "n": ["a fifth", "two fifths", "three fifths"]},
+	"renew": {"rarity": RARE, "max": 2, "icon": "subscription", "name": "Auto-Renew", "text": "Subscriptions keep draining him for %d seconds after he leaves.", "n": [6, 12]},
+	"cross_sell": {"rarity": RARE, "max": 2, "icon": "bill", "name": "Cross-Sell", "text": "When a Surprise Bill lands, every other trap in the room takes %d coins too.", "n": [3, 6]},
+	"branch": {"rarity": RARE, "max": 3, "icon": "reach", "name": "Branch Offices", "text": "Your traps also reach the rooms next door, at %s of their strength. Rent is %d coins a trap, every attempt.", "n": [["a quarter", 2], ["half", 4], ["three quarters", 6]]},
+	"sunk": {"rarity": RARE, "max": 3, "icon": "clock", "name": "Sunk Cost", "text": "Every Hold you get right puts %s in his packet.", "n": ["another year", "another 2 years", "another 3 years"]},
+	"red_tape": {"rarity": RARE, "max": 3, "icon": "paperwork", "name": "Red Tape", "text": "Anything that slows him down slows him down %s as much.", "n": ["twice", "four times", "eight times"]},
+	"goodwill": {"rarity": RARE, "max": 2, "icon": "coin", "name": "Goodwill Gesture", "text": "On a Bait, your traps leave him his last %d coins.", "n": [8, 16]},
 
-	"lock": {"rarity": EPIC, "max": 3, "icon": "lock", "name": "Out of Order", "text": "Pick one door on every floor. It stays locked for good."},
+	"lock": {"rarity": EPIC, "max": 3, "icon": "lock", "name": "Out of Order", "text": "Pick %s on every floor, and lock it for good.", "n": ["a door", "another door", "one more door"]},
 	"double_bill": {"rarity": EPIC, "max": 1, "icon": "bill", "name": "Double Billing", "text": "Surprise Bills slam twice in a row."},
 	"rock_bottom": {"rarity": EPIC, "max": 1, "icon": "coin", "name": "Rock Bottom", "text": "Once he's down to 20 coins, every charge is doubled."},
 	"postage": {"rarity": EPIC, "max": 1, "icon": "gate", "name": "Postage Due", "text": "On a Bait, every coin he pays the gate is paid to you as well."},
@@ -59,23 +59,23 @@ const NOT_FIRST := ["rounding", "service", "sunk", "goodwill", "postage", "admin
 
 ## His are things people gave him or taught him. `from` is who.
 const THEIRS := {
-	"raise": {"rarity": COMMON, "max": 6, "icon": "coin", "name": "Birthday Money", "from": "From his sister", "text": "He starts with 10 more coins."},
-	"shoes": {"rarity": COMMON, "max": 4, "icon": "shoe", "name": "Comfortable Shoes", "from": "From Bea, who cleans floor 2", "text": "He walks faster."},
-	"crowbar": {"rarity": COMMON, "max": 4, "icon": "door", "name": "Borrowed Crowbar", "from": "On loan from a plumber", "text": "He opens doors faster."},
-	"credit": {"rarity": COMMON, "max": 3, "icon": "loan", "name": "Evening Class", "from": "Tuesdays, seven till nine", "text": "He reads the contract. Debt builds up slower."},
+	"raise": {"rarity": COMMON, "max": 6, "icon": "coin", "name": "Birthday Money", "from": "From his sister", "text": "He starts with %d more coins.", "n": [10, 20, 30, 40, 50, 60]},
+	"shoes": {"rarity": COMMON, "max": 4, "icon": "shoe", "name": "Comfortable Shoes", "from": "From Bea, who cleans floor 2", "text": "He walks %s.", "n": ["faster", "faster still", "faster than that", "as fast as he ever will"]},
+	"crowbar": {"rarity": COMMON, "max": 4, "icon": "door", "name": "Borrowed Crowbar", "from": "On loan from a plumber", "text": "He opens doors %s.", "n": ["faster", "faster still", "faster than that", "like a burglar"]},
+	"credit": {"rarity": COMMON, "max": 3, "icon": "loan", "name": "Evening Class", "from": "Tuesdays, seven till nine", "text": "He reads the contract. Debt builds up %s.", "n": ["slower", "slower still", "slower than you'd like"]},
 	"reflexes": {"rarity": COMMON, "max": 1, "icon": "dash", "name": "Quick Feet", "from": "From running for the 14 bus", "text": "He can Dash again sooner."},
 
 	"insurance": {"rarity": RARE, "max": 1, "icon": "insurance", "name": "Insurance", "from": "From a leaflet", "text": "New move: covers small charges for a while."},
 	"hustle": {"rarity": RARE, "max": 1, "icon": "hustle", "name": "Side Hustle", "from": "From a man in the lift", "text": "New move: stops to earn coins and clear Debt."},
 	"strike": {"rarity": RARE, "max": 1, "icon": "strike", "name": "Strike", "from": "From the night shift", "text": "New move: shuts off one trap for 6 seconds."},
-	"limit": {"rarity": RARE, "max": 2, "icon": "shield", "name": "Learned to Say No", "from": "From his mum", "text": "No trap can hit him more than 6 times in one room.", "again": "No trap can hit him more than 3 times in one room."},
+	"limit": {"rarity": RARE, "max": 2, "icon": "shield", "name": "Learned to Say No", "from": "From his mum", "text": "No trap can hit him more than %d times in one room.", "n": [6, 3]},
 	"smarts": {"rarity": RARE, "max": 1, "icon": "eye", "name": "Bargain Hunter", "from": "From years of buying lunch", "text": "He always takes the door that looks cheaper."},
 	"cards": {"rarity": RARE, "max": 1, "icon": "coin", "name": "Book of Scratch Cards", "from": "From his sister, for his birthday", "text": "He always has one left when he's down to his last coin."},
-	"cash_back": {"rarity": RARE, "max": 2, "icon": "coin", "name": "Kept the Receipts", "from": "From a biscuit tin", "text": "He gets back 1 of every 6 coins you take."},
+	"cash_back": {"rarity": RARE, "max": 2, "icon": "coin", "name": "Kept the Receipts", "from": "From a biscuit tin", "text": "He gets back %d of every 6 coins you take.", "n": [1, 2]},
 
-	"fund": {"rarity": EPIC, "max": 2, "icon": "coin", "name": "Money in a Sock", "from": "From himself, years ago", "text": "He finds 15 coins the first time he goes broke."},
+	"fund": {"rarity": EPIC, "max": 2, "icon": "coin", "name": "Money in a Sock", "from": "From himself, years ago", "text": "He finds 15 coins the first %s he goes broke.", "n": ["time", "two times"]},
 	"walkout": {"rarity": EPIC, "max": 1, "icon": "strike", "name": "Walkout", "needs": "strike", "from": "From the whole night shift", "text": "His Strike shuts off every trap in the room."},
-	"autopay": {"rarity": EPIC, "max": 2, "icon": "gate", "name": "Standing Order", "from": "From the bank, by mistake", "text": "After every attempt, 6 more coins go into the gate."},
+	"autopay": {"rarity": EPIC, "max": 2, "icon": "gate", "name": "Standing Order", "from": "From the bank, by mistake", "text": "After every attempt, %d more coins go into the gate.", "n": [6, 12]},
 
 	"master_key": {"rarity": LEGENDARY, "max": 1, "icon": "key", "name": "Spare Keys", "from": "From Olu, the caretaker", "text": "Every door is already unlocked."},
 	"loophole": {"rarity": LEGENDARY, "max": 1, "icon": "gate", "name": "A Friend in Accounts", "from": "She owed him one", "text": "Every coin he puts in a gate counts as two."},
@@ -97,10 +97,10 @@ static func other_half(id: String) -> String:
 static func mergers(owned: Dictionary) -> Array:
 	return YOURS.keys().filter(func(id): return YOURS[id].has("of") and not owned.has(id) and YOURS[id].of.all(func(half): return owned.has(half)))
 
-## The words for the next copy of a power-up.
+## The words for the next copy of a power-up. They always give the new total, never the difference.
 static func words(id: String, owned: int) -> String:
 	var d := info(id)
-	return d.again if owned > 0 and d.has("again") else d.text
+	return d.text % d.n[mini(owned, d.max - 1)] if d.has("n") else d.text
 
 static func roll(rng: RandomNumberGenerator) -> int:
 	var r := rng.randf()

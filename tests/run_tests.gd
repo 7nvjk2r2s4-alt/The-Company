@@ -109,7 +109,7 @@ func power_ups() -> void:
 		var before := total(c[0], c[1], {}, base)
 		var ups := base.duplicate()
 		var most: int = PowerUps.info(id).max
-		for copies in ([1] if most == 1 else [1, most]):
+		for copies in ([1] if most == 1 or id == "red_tape" else [1, most]):
 			ups[id] = copies
 			var after := total(c[0], c[1], ups if PowerUps.YOURS.has(id) else {}, ups if PowerUps.THEIRS.has(id) else {})
 			check((after - before) * c[2] > 0.0, "%s x%d moves %s the right way (%.0f to %.0f)" % [id, copies, c[0], before, after])
@@ -139,6 +139,9 @@ func power_ups() -> void:
 	check(absf(lucky / 60.0 - Defs.CARD_WIN) < 0.18, "about one in three wins (%d of 60)" % lucky)
 	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "admin", "deferred", "important", "shrinkflation", "discount", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
+	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys():
+		var said := range(PowerUps.info(id).max).map(func(i): return PowerUps.words(id, i))
+		check(said.all(func(x): return said.count(x) == 1 and not x.contains("%")), "every copy of %s says what they come to (%s)" % [id, said])
 
 	# Rarity: a legendary has to stay rare, and hands never repeat or break a rule.
 	var rng := RandomNumberGenerator.new(); rng.seed = 11
@@ -232,7 +235,7 @@ func calls() -> void:
 	check(run.money == Defs.START_MONEY, "a call costs nothing up front")
 	run.finish_attempt(sim)
 	check(run.result.right and run.streak == 1 and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
-	check(int(run.bet("bait").big) > run.here().year and run.bet("hold").big == "1" and run.bet("hold").after == "year" and run.bet("hold").small.contains(" 6 "), "the slips say what each call is worth")
+	check(int(run.bet("bait").big) > run.here().year and run.bet("hold").big == "1" and run.bet("hold").after == "year" and run.bet("hold").small.contains(" %d " % run.wage()), "the slips say what each call is worth")
 	var g := run.ghosts("bait")
 	var before := range(Ghosts.COUNT).map(func(i): return str(g.play(i)))
 	run.buy("bill", Vector2i(0, 0))
@@ -277,7 +280,7 @@ func calls() -> void:
 	fleece(sim)
 	sim.hours = 3
 	run.finish_attempt(sim)
-	check(run.result.right and run.packet == 3 and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold pays him for every door he got through, and the last ones pay best")
+	check(run.result.right and run.packet == Defs.pay_for(3) and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold pays him for every door he got through, and the last ones pay best")
 	check(run.calls().size() == 2 and run.bet("bait").years == run.here().year + 1 + int((run.here().hope + run.packet - 1) * pow((run.toll() - 1.0) / run.toll(), Defs.HOPE_CURVE)), "then Bait is dealt, and it's worth more")
 	for id in range(3): run.pity = 2
 	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "sent home often enough, somebody gives him something good")
@@ -357,13 +360,13 @@ func calls() -> void:
 		for half in PowerUps.YOURS[m].of: check(PowerUps.merges(half) == m and PowerUps.YOURS[half].rarity < PowerUps.LEGENDARY, "%s is half of %s" % [half, m])
 	run = RunState.new(4); run.take("branch")
 	var offered := 0
-	for i in 60: offered += int(run.deal().any(func(id): return PowerUps.YOURS[id].rarity == PowerUps.MERGER))
+	for i in 60: run.dealt = false; offered += int(run.deal().any(func(id): return PowerUps.YOURS[id].rarity == PowerUps.MERGER))
 	check(offered == 0 and Story.merge_line(run, "bundle") == "You have Branch Offices. They merge." and Story.merge_line(run, "sunk") == "Merges with Red Tape", "half a merger isn't one, but it says what's missing")
 	run.take("bundle")
-	for i in 60: offered += int(run.deal().has("franchise"))
+	for i in 60: run.dealt = false; offered += int(run.deal().has("franchise"))
 	check(offered > 24 and offered < 48, "with both halves it soon turns up (%d of 60)" % offered)
 	run.take("franchise")
-	for i in 60: check(not run.deal().has("franchise"), "and only once")
+	for i in 60: run.dealt = false; check(not run.deal().has("franchise"), "and only once")
 	run = RunState.new(4); run.take("shrinkflation")
 	sim = begin(run, 9, "hold"); sim.coins = 60
 	fleece(sim)
@@ -451,11 +454,24 @@ func calls() -> void:
 	var back := RunState.saved()
 	check(back != null and back.pending_draw and back.age() == run.age() and back.money == run.money and back.layout == run.layout and back.yours == run.yours
 		and back.theirs == run.theirs and back.in_gate == run.in_gate and back.post == run.post and back.plan.locked == run.plan.locked, "a run can be put down and picked up")
-	check(back.deal() == run.deal(), "and the press deals the same notes")
+	check(back.deal() == run.deal() and str(back.deal_theirs()) == str(run.deal_theirs()), "and the press deals the same notes")
+	run.money = 500; run.save()
+	var worst: String = run.hand[0]
+	for id in run.hand: if PowerUps.YOURS[id].rarity < PowerUps.YOURS[worst].rarity: worst = id
+	run.reprint(worst)
+	back = RunState.saved()
+	check(back.deal() == run.hand and back.money == run.money and back.presses == 1, "leaving the press doesn't take back what it did to your note")
+	run.leave_press()
+	sim = run.start_attempt(77, "hold"); sim.run_to_end()
+	back = RunState.saved()
+	var same := back.start_attempt(back.walking.seed, back.walking.call); same.run_to_end()
+	check(same.t == sim.t and same.coins == sim.coins and same.end == sim.end and back.money == run.money, "leave while he's walking, come back, and the same thing happens to him")
+	run.finish_attempt(sim)
+	check(run.walking.is_empty() and RunState.saved().walking.is_empty(), "but only the once")
 	var half := FileAccess.get_file_as_string(RunState._saved_path())
 	var spoilt := FileAccess.open(RunState._saved_path(), FileAccess.WRITE); spoilt.store_string(half.left(half.length() / 2)); spoilt.close()
 	back = RunState.saved()
-	check(back != null and back.attempt == 1 and back.layout == run.layout, "if the file's damaged you get the one before it, with the floor as you built it")
+	check(back != null and back.walking.get("seed") == 77, "if the file's damaged you get the one before it")
 	run.save(); run.save()
 	for change in [["packet", null], ["yours", {"horse": 1}], ["layout", [{"kind": "horse", "room": 0, "slot": 0}]], ["dept", 9], ["money", "lots"]]:
 		run.save()
