@@ -148,7 +148,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	var paid := bounty() if right and sim.called == "hold" else 0
 	streak = streak + 1 if right else 0
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
-		"bounty": paid, "earned": sim.earned(), "streak": streak, "letter": {}, "for_you": {}, "returned": false, "floor": floor_no, "age_was": age()}
+		"bounty": paid, "earned": sim.earned(), "streak": streak, "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age()}
 	money += sim.earned() + paid
 	years += result.years
 	asked_again = sim.asked_again
@@ -161,7 +161,7 @@ func finish_attempt(sim: FloorSim) -> void:
 		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
 	if sim.escaped:
 		if not post.is_empty():
-			if sim.called == "bait":
+			if sim.called == "bait" or Records.letters.is_empty():      # the very first one always finds him
 				result.letter = post
 				delivered.append(post.id)
 				if not Records.letters.has(post.id): Records.letters.append(post.id)
@@ -169,6 +169,7 @@ func finish_attempt(sim: FloorSim) -> void:
 				if not result.for_you.is_empty(): Records.mine.append(result.for_you.id)
 			else:
 				result.returned = true
+				result.outside = post.outside
 				sent_back += 1
 		kept = sim.coins / 2
 		result.merge(Story.report(self, sim))

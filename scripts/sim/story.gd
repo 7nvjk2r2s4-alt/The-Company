@@ -13,29 +13,30 @@ const CALLS := {
 
 # --- His post ---------------------------------------------------------------
 ## `age` is how old he was when it was posted. He may be a good deal older by the time he gets it.
+## `outside` is what's written on the envelope, which is all you see of a letter you send back.
 const LETTERS := [
-	{"id": "bike", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, I've borrowed your bike.", "I know you said not to, but it was raining and you weren't using it."]},
-	{"id": "keys", "from": "Raymond at the depot", "age": 23, "date": "19 June", "lines": ["Van keys. You've still got them.", "Raymond's van is behind yours, and I'm Raymond."]},
-	{"id": "potatoes", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Mum's sixty on the ninth and I've told her you're doing the potatoes.", "Bring the big pan, Lyle.", "I've put a bell on your bike. You'll hate it."]},
-	{"id": "initials", "from": "Raymond at the depot", "age": 28, "date": "11 January", "lines": ["Van: sold, so stop worrying about the keys.", "Parcel: has to be a full signature. They won't take initials."]},
-	{"id": "bakery", "from": "Dot", "age": 30, "date": "27 April", "lines": ["I got the flat over the bakery, Lyle.", "It smells of bread from four in the morning and I'm never leaving.", "Your boxes are in the back room, so I suppose it's your room."]},
-	{"id": "june", "from": "Dot", "age": 34, "date": "8 June", "lines": ["It's a girl. She's very loud and she's called June.", "I've put you down to teach her to ride a bike, so you've got about five years."]},
-	{"id": "flat", "from": "Raymond at the depot", "age": 37, "date": "30 August", "lines": ["Customer rang to ask if the parcel was getting heavier.", "I said I'd ask you. They seemed pleased.", "Keep it flat."]},
-	{"id": "canal", "from": "Dot", "age": 40, "date": "14 May", "lines": ["June went the whole length of the canal today and only fell in at the end.", "She says to tell you it's a good bike."]},
-	{"id": "scissors", "from": "Dot", "age": 44, "date": "6 February", "lines": ["Lyle, have you got the good scissors?", "I've looked everywhere and I've decided it's you.", "I bought new ones but they only cut paper."]},
-	{"id": "speech", "from": "Raymond at the depot", "age": 47, "date": "1 December", "lines": ["You're up for Courier of the Year.", "It's you and a lad who only does Tuesdays, so start on a speech."]},
-	{"id": "goodlad", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Mum asked after you on Sunday. I said you were at work, and she said good lad.", "I did the potatoes your way and they stuck to the pan."]},
-	{"id": "yellow", "from": "Dot", "age": 55, "date": "9 September", "lines": ["June's got a job two towns over and she goes there on your bike.", "I've painted your room yellow, Lyle.", "If you don't like it you can come and say so."]},
-	{"id": "locker", "from": "Raymond at the depot", "age": 58, "date": "31 July", "lines": ["Last day today. They've got me a cake.", "I've left your locker how it was, mug and all.", "I never did ask what was in the parcel."]},
-	{"id": "soup", "from": "Dot", "age": 61, "date": "17 November", "lines": ["I've retired. They gave me a clock, so now I've got two.", "I do a soup on Thursdays if you're about."]},
-	{"id": "hall", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, you can have your bike back.", "I've oiled the chain and hung it in the hall, so you'll see it when you come in."]},
+	{"id": "bike", "outside": "If he's not in, please hang on to it. Dot", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, I've borrowed your bike.", "I know you said not to, but it was raining and you weren't using it."]},
+	{"id": "keys", "outside": "Urgent-ish. R.", "from": "Raymond at the depot", "age": 23, "date": "19 June", "lines": ["Van keys. You've still got them.", "Raymond's van is behind yours, and I'm Raymond."]},
+	{"id": "potatoes", "outside": "He's tall. He'll be carrying something. Dot", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Mum's sixty on the ninth and I've told her you're doing the potatoes.", "Bring the big pan, Lyle.", "I've put a bell on your bike. You'll hate it."]},
+	{"id": "initials", "outside": "Second time I've sent this. R.", "from": "Raymond at the depot", "age": 28, "date": "11 January", "lines": ["Van: sold, so stop worrying about the keys.", "Parcel: has to be a full signature. They won't take initials."]},
+	{"id": "bakery", "outside": "New address on the back! Dot", "from": "Dot", "age": 30, "date": "27 April", "lines": ["I got the flat over the bakery, Lyle.", "It smells of bread from four in the morning and I'm never leaving.", "Your boxes are in the back room, so I suppose it's your room."]},
+	{"id": "june", "outside": "Photograph inside. Please don't bend. Dot", "from": "Dot", "age": 34, "date": "8 June", "lines": ["It's a girl. She's very loud and she's called June.", "I've put you down to teach her to ride a bike, so you've got about five years."]},
+	{"id": "flat", "outside": "Third time I've sent this one. R.", "from": "Raymond at the depot", "age": 37, "date": "30 August", "lines": ["Customer rang to ask if the parcel was getting heavier.", "I said I'd ask you. They seemed pleased.", "Keep it flat."]},
+	{"id": "canal", "outside": "There's a drawing in here, so mind the corners. Dot", "from": "Dot", "age": 40, "date": "14 May", "lines": ["June went the whole length of the canal today and only fell in at the end.", "She says to tell you it's a good bike."]},
+	{"id": "scissors", "outside": "It's only about the scissors. Dot", "from": "Dot", "age": 44, "date": "6 February", "lines": ["Lyle, have you got the good scissors?", "I've looked everywhere and I've decided it's you.", "I bought new ones but they only cut paper."]},
+	{"id": "speech", "outside": "Good news inside. R.", "from": "Raymond at the depot", "age": 47, "date": "1 December", "lines": ["You're up for Courier of the Year.", "It's you and a lad who only does Tuesdays, so start on a speech."]},
+	{"id": "goodlad", "outside": "No rush. Dot", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Mum asked after you on Sunday. I said you were at work, and she said good lad.", "I did the potatoes your way and they stuck to the pan."]},
+	{"id": "yellow", "outside": "There's a bit of paint on this. It's dry now. Dot", "from": "Dot", "age": 55, "date": "9 September", "lines": ["June's got a job two towns over and she goes there on your bike.", "I've painted your room yellow, Lyle.", "If you don't like it you can come and say so."]},
+	{"id": "locker", "outside": "Last one from me. R.", "from": "Raymond at the depot", "age": 58, "date": "31 July", "lines": ["Last day today. They've got me a cake.", "I've left your locker how it was, mug and all.", "I never did ask what was in the parcel."]},
+	{"id": "soup", "outside": "Recipe enclosed. Dot", "from": "Dot", "age": 61, "date": "17 November", "lines": ["I've retired. They gave me a clock, so now I've got two.", "I do a soup on Thursdays if you're about."]},
+	{"id": "hall", "outside": "If he's moved, could somebody tell me? Dot", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, you can have your bike back.", "I've oiled the chain and hung it in the hall, so you'll see it when you come in."]},
 ]
 
 ## Letters for you, once enough of his have got through. They come with his, and only once each.
 const FOR_YOU := [
-	{"id": "thanks", "after": 5, "from": "Lyle", "lines": ["To whoever does the floors.", "Thank you for letting my post through. I know you don't have to.", "Is there anything you need from outside?"]},
-	{"id": "sunday", "after": 10, "from": "Lyle", "lines": ["To whoever does the floors.", "I asked Bea what you're like. She's never seen you go home either.", "I've left you half a sandwich by the gate."]},
-	{"id": "plate", "after": 15, "from": "Lyle", "lines": ["To whoever does the floors.", "I had a look under the paper. I know I'm not meant to.", "It's me. It's very good. Did you do that?"]},
+	{"id": "thanks", "after": 3, "from": "Lyle", "lines": ["To whoever does the floors.", "Thank you for letting my post through. I know you don't have to.", "Is there anything you need from outside?"]},
+	{"id": "sunday", "after": 7, "from": "Lyle", "lines": ["To whoever does the floors.", "I asked Bea what you're like. She's never seen you go home either.", "I've left you half a sandwich by the gate."]},
+	{"id": "plate", "after": 12, "from": "Lyle", "lines": ["To whoever does the floors.", "I had a look under the paper. I know I'm not meant to.", "It's me. It's very good. Did you do that?"]},
 ]
 static func for_you() -> Dictionary:
 	for l in FOR_YOU: if Records.letters.size() >= l.after and not Records.mine.has(l.id): return l
@@ -256,6 +257,10 @@ static func advice(sim: FloorSim) -> String:
 static func ending(run: RunState, sim: FloorSim) -> Dictionary:
 	var name := run.subject()
 	if run.won():
+		if Records.letters.is_empty(): return {"title": "Delivered", "lines": [
+			"He turned %d on floor %d, some time after lunch." % [run.end_age, run.floor_no + 1],
+			"He put the parcel down for a minute, because it had got so heavy, and somebody came and collected it.",
+			"Nobody here caught his name."]}
 		return {"title": "Delivered", "lines": [
 			"%s turned %d on floor %d, some time after lunch." % [name, run.end_age, run.floor_no + 1],
 			"He put the parcel down for a minute, because it had got so heavy.",
@@ -313,7 +318,7 @@ static func hint(run: RunState) -> String:
 ## A notice on the wall, one for each floor, from somebody who works there. The set changes with
 ## every run, and what Engraving wants gets clearer. Nobody ever explains it.
 const NOTICES := [
-	[["Personnel", "He's 22. He's to stay until he's 70, and nobody is to be rude about it."],
+	[["Personnel", "He's to stay until he's 70, and nobody is to be rude about it."],
 	 ["Archive", "Quiet please. He's a customer."],
 	 ["Accounts", "Whoever keeps having whip-rounds, he is not a colleague."],
 	 ["Showroom", "The gifts are for customers. Bea, this means you."],

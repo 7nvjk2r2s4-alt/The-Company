@@ -168,6 +168,7 @@ func forks() -> void:
 		for cell in 8: check(FloorPlan.new(f.shut).ways(cell).size() > 0, "%s has a way through" % f.name)
 
 func whole_run() -> void:
+	Records.letters = []
 	var run := RunState.new()
 	var purse := run.money
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
@@ -191,7 +192,10 @@ func whole_run() -> void:
 	sim = begin(run, 1); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.is_empty() and run.money > purse, "a full gate sends him up, and your traps sell back")
 	check(run.kept == sim.coins / 2 and run.coins() == Defs.coins_for(run.attempt) + 10 + run.kept, "he keeps what he had left, for his first go upstairs")
-	check(run.result.returned and run.delivered.is_empty(), "his letter goes back if you called Hold")
+	check(not run.result.letter.is_empty() and Records.letters.size() == 1, "the first letter ever sent finds him, whatever you called")
+	sim = begin(run, 1); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
+	check(run.result.returned and run.result.outside != "" and Records.letters.size() == 1, "after that it goes back if you called Hold, and you see the outside")
+	run.floor_no = 1; run._open_floor()
 	run.take("toll")
 	check(run.toll() == Defs.FLOORS[1].toll + 15, "Price Increase raises the gate")
 	run.take("lock")
@@ -309,12 +313,12 @@ func calls() -> void:
 	# Words: every letter fits its rules, and everything he says has a line for each age.
 	for l in Story.LETTERS:
 		var text := " ".join(l.lines)
-		check(l.lines.size() <= 3 and not text.contains("Company") and not text.contains("system"), "letter %s keeps to the rules" % l.id)
+		check(l.outside != "" and l.lines.size() <= 3 and not text.contains("Company") and not text.contains("system"), "letter %s keeps to the rules" % l.id)
 	for l in Story.LETTERS: check(Story.SINCE.has(l.id), "he mentions %s afterwards" % l.id)
-	Records.letters = ["a", "b", "c", "d"]
+	Records.letters = ["a", "b"]
 	run = RunState.new(6)
 	sim = begin(run, 5, "bait"); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.result.for_you.get("id") == "thanks" and Story.for_you().is_empty(), "after five letters he writes to you, once")
+	check(run.result.for_you.get("id") == "thanks" and Story.for_you().is_empty(), "after three letters he writes to you, once")
 	check(Story.opening(run, 1) == Story.SINCE[run.delivered[-1]], "and he mentions his letter when he comes in")
 	Records.letters = []; Records.mine = []
 	for trigger in Story.SAYS: for age in [22, 40, 60]: for i in 2: check(Story.says(trigger, age, i, 3) != "" and not Story.says(trigger, age, i, 3).contains("%"), "he has something to say (%s)" % trigger)
