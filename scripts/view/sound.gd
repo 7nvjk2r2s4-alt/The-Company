@@ -112,6 +112,9 @@ func _process(delta: float) -> void:
 	_paying = maxf(0.0, _paying - delta)
 	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
 	_breathe(delta)
+	if _solo.playing and not _scene in ["letter", "end"]:          # whoever was playing takes their hands off slowly
+		_solo.volume_db -= 32.0 * delta
+		if _solo.volume_db < -48.0: _solo.stop()
 	var want := _wanted()
 	var i := 0
 	for part in PARTS:
@@ -163,7 +166,6 @@ func scene(name: String) -> void:
 	if name == _scene: return
 	_scene = name
 	if name == "letter": _solo_play("letter")
-	elif name != "end" and _solo.playing: _solo.stop()
 
 ## The last piece of the run: "held" to the end of a life, or "free" when they walk out.
 func ending(free: bool) -> void:
