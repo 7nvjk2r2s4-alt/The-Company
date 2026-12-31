@@ -274,6 +274,11 @@ static func counts(run: RunState) -> Array:
 	if run.ruined > 0: out.append(["Ruined at the press", str(run.ruined)])
 	return out
 
+## A finished run in one line, for the list on the title screen.
+static func past_line(i: int) -> String:
+	var p: Dictionary = Records.past[i]
+	return "Proof %d. %s at %d, on floor %d." % [i + 1, "Delivered" if p.kept else "Signed for", p.age, p.floor]
+
 ## Where he goes depends on which of Dot's letters ever got to him.
 static func _outside(sim: FloorSim) -> String:
 	if Records.letters.has("soup"): return "Outside it was raining, and it was a Thursday."
@@ -282,7 +287,7 @@ static func _outside(sim: FloorSim) -> String:
 
 # --- Labels -----------------------------------------------------------------
 const UI := {
-	"title": "The Company", "new_run": "New run", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
+	"title": "The Company", "new_run": "New run", "carry_on": "Carry on with this one", "past": "Proofs", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
 	"resume": "Carry on", "to_title": "Leave this run", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "speed": "Speed",
 	"proof": "Proof %d", "post_empty": "Nothing's reached him yet.", "post_sealed": "Not delivered",
 	"floor": "Floor %d", "your_money": "Your money", "gate_wants": "The gate wants %d more", "age": "%s, %d",

@@ -27,6 +27,7 @@ var presses := 0                 # notes you have put back under the press this 
 var hand: Array[String] = []     # the notes on the table right now
 var post := {}                   # the sealed letter on this floor
 var delivered: Array = []        # letters he has read in this run
+var pending_draw := false        # an attempt has ended and nobody has chosen a power-up yet
 var result := {}                 # how the last attempt went; see finish_attempt
 var rng := RandomNumberGenerator.new()
 
@@ -178,11 +179,14 @@ func finish_attempt(sim: FloorSim) -> void:
 		in_gate -= fee
 		money += fee
 		result.merge(Story.report(self, sim))
+	pending_draw = not sim.escaped and not won()
 	if won() or lost():
 		Records.runs += 1
 		if won(): Records.held += 1
 		else: Records.out += 1
+		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.FLOORS.size()), "attempts": attempt - 1, "letters": delivered.size()})
 	Records.write()
+	save()
 
 func _climb() -> void:
 	while layout.size() > 0: sell(0)      # you pack up and get it all back
@@ -254,5 +258,46 @@ func take(id: String) -> void:
 	if PowerUps.YOURS.has(id):
 		yours[id] = yours.get(id, 0) + 1
 		if id == "lock": locks_left += 1
-		hand.clear()
+		leave_press()
 	elif PowerUps.THEIRS.has(id): theirs[id] = theirs.get(id, 0) + 1
+
+## You've chosen, or ruined all three. Call this if you go back to the floor with nothing.
+func leave_press() -> void:
+	hand.clear()
+	pending_draw = false
+	save()
+
+# --- Stopping and carrying on -------------------------------------------------
+
+const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "floor_attempts", "near_misses", "pity", "kept",
+	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "post", "delivered", "pending_draw", "_dice"]
+
+## Writes the run down so it can be picked up later. The rules do this after every attempt; the
+## game should too when you leave for the title. A finished run is thrown away instead.
+func save() -> void:
+	if Records.path == "": return
+	if won() or lost():
+		drop_saved()
+		return
+	var file := ConfigFile.new()
+	for field in KEPT: file.set_value("run", field, get(field))
+	file.set_value("run", "locked", plan.locked)
+	file.set_value("run", "dice", rng.state)
+	file.save(_saved_path())
+
+## The run you left, or null. If `pending_draw` is true it was left at the press.
+static func saved() -> RunState:
+	var file := ConfigFile.new()
+	if Records.path == "" or file.load(_saved_path()) != OK: return null
+	var run := RunState.new(1)
+	for field in KEPT:
+		if not file.has_section_key("run", field): return null      # from an older version
+		run.set(field, file.get_value("run", field))
+	run.plan = FloorPlan.new(run.here().shut, run.here().rule)
+	run.plan.locked.assign(file.get_value("run", "locked"))
+	run.rng.state = file.get_value("run", "dice")
+	return run
+
+static func has_saved() -> bool: return Records.path != "" and FileAccess.file_exists(_saved_path())
+static func drop_saved() -> void: if has_saved(): DirAccess.remove_absolute(ProjectSettings.globalize_path(_saved_path()))
+static func _saved_path() -> String: return Records.path.get_basename() + "_run.cfg"

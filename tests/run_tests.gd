@@ -264,6 +264,21 @@ func calls() -> void:
 	run = RunState.new(1); run.money = 10; run.deal()
 	check(not run.can_reprint(run.hand[0]), "you can't press a note you can't pay for")
 
+	# Stopping and carrying on.
+	Records.path = "user://test_records.cfg"
+	run = RunState.new(8)
+	run.buy("bill", Vector2i(1, 0)); run.take("sticky"); run.take("raise"); run.take("lock"); run.lock_door(Vector2i(0, 1))
+	sim = begin(run, 2, "bait"); sim.coins = 30; sim.run_to_end(); run.finish_attempt(sim)
+	var back := RunState.saved()
+	check(back != null and back.pending_draw and back.age() == run.age() and back.money == run.money and back.layout == run.layout and back.yours == run.yours
+		and back.theirs == run.theirs and back.in_gate == run.in_gate and back.post == run.post and back.plan.locked == run.plan.locked, "a run can be put down and picked up")
+	check(back.deal() == run.deal(), "and the press deals the same notes")
+	run.floor_no = 4; run.in_gate = run.toll() - 1
+	sim = begin(run, 2); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
+	check(run.lost() and not RunState.has_saved() and Records.past.size() == 1 and Story.past_line(0).begins_with("Proof 1. Signed for"), "a finished run is filed, not kept")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Records.path))
+	Records.clear(); Records.path = ""
+
 	# Floor rules.
 	check(FloorPlan.new([], "blind").exit_odds([at("bill", 1, 0)], 0) == [0.5, 0.5], "he picks blind in the Archive")
 	check(FloorPlan.new([], "gift").exit_odds([at("bill", 2, 0), at("bill", 2, 1)], 1)[0] == Defs.GIFT_PULL, "he goes for a gift whatever's round it")
