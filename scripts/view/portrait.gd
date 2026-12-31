@@ -13,6 +13,7 @@ var mood := ""
 var name_of := ""                 # what the band across the bottom calls him
 var _band := Control.new()
 var hurt := 0.0
+var bare := false: set = _set_bare       # no oval, no ring: a man, not a note
 var _him := Courier3D.new()
 var _port := SubViewport.new()
 var _cam := Camera3D.new()
@@ -57,6 +58,11 @@ func _ready() -> void:
 	_band.draw.connect(_draw_band)
 	add_child(_band)
 
+func _set_bare(yes: bool) -> void:
+	bare = yes
+	_him.painted = yes
+	(_face.material as ShaderMaterial).set_shader_parameter("bare", yes)
+
 ## Somebody else's face, for the title note.
 func as_stranger(yes: bool) -> void:
 	_stranger = yes
@@ -88,7 +94,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_pop = maxf(0.0, _pop - delta * 2.0)
 	hurt = maxf(0.0, hurt - delta * 2.5)
-	age = lerpf(age, years + maybe, 1.0 - exp(-delta * 5.0))
+	age = lerpf(age, minf(years + maybe, until), 1.0 - exp(-delta * 5.0))
 	_him.age = age
 	_him.mood = mood
 	_him.pose(null, 0, delta, _t, hurt, 0.0)
@@ -99,6 +105,7 @@ func _process(delta: float) -> void:
 	_band.queue_redraw()
 
 func _draw() -> void:
+	if bare: return
 	var c := size * 0.5
 	var r := FACE * 0.5
 	draw_colored_polygon(Look.round_shape(c, r + Vector2(22, 22), 72), Look.PAPER_LIGHT)

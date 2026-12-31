@@ -26,6 +26,7 @@ var gate_paid := 0                # what is in the gate while building
 var start_coins := 52
 var time := 0.0
 var pinned := false               # his letter is on the gate
+var _at_last := 0                # the age he'd be, once this Bait would keep him for good
 var years_shown := 0              # the count over the gate during a Bait
 var vault := 0
 var chain := 0
@@ -165,8 +166,9 @@ func speak(s: String) -> void:
 	_speech = s
 	_speech_t = 0.0
 
-func year(n: int) -> void:
+func year(n: int, at_last := 0) -> void:
 	years_shown = n
+	_at_last = at_last
 	_year_t = 0.0
 
 ## The gate filled: every year on the counter is lost.
@@ -307,7 +309,7 @@ func reset(new_sim: FloorSim) -> void:
 	_room_taken.clear()
 	_open.clear()
 	_pick.clear()
-	years_shown = 0; _year_t = 9.0; _pop_t = 9.0; _speech_t = 9.0; _letter_t = -1.0
+	years_shown = 0; _at_last = 0; _year_t = 9.0; _pop_t = 9.0; _speech_t = 9.0; _letter_t = -1.0
 	_tally = 0; _tally_t = 9.0
 	for q in _lost: q.queue_free()
 	_lost.clear()
@@ -693,8 +695,9 @@ func _draw_over() -> void:
 		if not sim.over: _draw_fork()
 		if sim.prying and not sim.over:
 			var d := on_screen(spot(Defs.room_right(sim.room)) + Vector3(0, 0.1, 0)) + Vector2(0, 26)
-			_over.draw_rect(Rect2(d - Vector2(37, 4), Vector2(74, 10)), Look.INK)
-			_over.draw_rect(Rect2(d - Vector2(35, 2), Vector2(70 * sim.doors[sim.room], 6)), Look.INK)
+			_over.draw_rect(Rect2(d - Vector2(37, 4), Vector2(74, 12)), Look.INK)
+			_over.draw_rect(Rect2(d - Vector2(35, 2), Vector2(70, 8)), Look.PAPER_LIGHT)
+			_over.draw_rect(Rect2(d - Vector2(35, 2), Vector2(70 * sim.doors[sim.room], 8)), Look.INK)
 		for tool in sim.tools:
 			if tool.off > 0.0: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER_LIGHT)
 		if sim.debt > 5.0 and not sim.over: Look.text(_over, Look.head, on_screen(_ball.position) + Vector2(0, 6), str(int(sim.debt)), 18, Look.INK, 1)
@@ -735,7 +738,7 @@ func _draw_slots() -> void:
 
 ## What he says, over his head.
 func _draw_tally() -> void:
-	if _tally <= 0 or _tally_t > 0.9: return
+	if _tally <= 0 or _tally_t > 0.9 or (sim != null and sim.at_gate()): return
 	var a := clampf((0.9 - _tally_t) * 4.0, 0.0, 1.0)
 	var size := int(clampf(28.0 + _tally * 1.1, 28.0, 62.0) * (1.0 + 0.35 * maxf(0.0, 1.0 - _tally_t * 9.0)))
 	var at := on_screen(_courier.top()) + Vector2(0, -16 - 22.0 * maxf(0.0, _tally_t - 0.5))
@@ -774,6 +777,7 @@ func _draw_years() -> void:
 	Look.text(_over, Look.title, at, n, size, Color(Look.INK, a), 1)
 	if _pop_t >= 9.0:
 		var word := "year" if years_shown == 1 else "years"
+		if _at_last > 0: word = "years. He'd be %d." % _at_last
 		var ww := Look.wide(Look.head, word, 24)
 		_over.draw_string_outline(Look.head, at + Vector2(-ww * 0.5, 28), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 10, Look.PAPER_LIGHT)
 		Look.text(_over, Look.head, at + Vector2(0, 28), word, 24, Look.INK, 1)

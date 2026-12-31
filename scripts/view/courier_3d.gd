@@ -11,6 +11,9 @@ const LOOKS := [22.0, 34.0, 46.0, 58.0, 68.0]   # the age each head and head of 
 const HAIR: Array[Color] = [Color("4a2c1c"), Color("4a2c1c"), Color("6b5a50"), Color("a8a29a"), Color("f2eee4")]
 const SKIN := Color("e6ab84")
 const COINS := 220
+## His coins, pile by pile: which piles fill together, how far across and back, and how high they go.
+## Past eighty they get wider instead of taller, on a tray, so he never turns into a mast.
+const PILES := [[[-0.185, 0.0], [0.0, 0.0], [0.185, 0.0], 27], [[-0.37, 0.0], [0.37, 0.0], 24], [[-0.555, 0.0], [0.555, 0.0], 20], [[-0.185, -0.185], [0.0, -0.185], [0.185, -0.185], 17]]
 
 var tower := 0.0            # height of the coin stack
 var age := 22.0: set = set_age
@@ -18,6 +21,7 @@ var mood := ""              # "" follows what is happening; "sad", "glad", "shoc
 var reading := 0.0          # 1 = sitting with a letter
 var asleep := 0.0           # 1 = two minutes, in a chair
 var waiting := false        # on the front step, looking up at the building
+var painted := false        # never turns into an engraving, whatever his age
 var pure := false           # nothing left but ink
 var upright := false        # chin level, for the last portrait
 var seated := false         # sitting for a portrait, so he holds himself up straighter
@@ -27,6 +31,8 @@ var _joints := {}
 var _paints := {}           # what it colors -> material
 var _look := -1
 var _coins: MultiMeshInstance3D
+var _spots: Array[Vector3] = []             # where each coin goes: across, which layer, back
+var _tray: MeshInstance3D
 var _dome: MeshInstance3D
 var _dome_mat := Kit.flat(Look.COURIER, 0.5)
 var _laptop := Node3D.new()
@@ -85,6 +91,13 @@ func _build() -> void:
 	model.free()
 	var pack := _joint("pack", torso, STACK, Vector3.ZERO)
 	_coins = Kit.many(pack, Kit.coin_mesh(0.09, 0.042), COINS, Kit.paint(Color.WHITE))
+	for group in PILES:
+		var wide: int = group.size() - 1
+		for i in wide * int(group[-1]):
+			@warning_ignore("integer_division")
+			_spots.append(Vector3(group[i % wide][0], i / wide, group[i % wide][1]))
+	_tray = Kit.box(pack, Vector3(1.34, 0.05, 0.42), Vector3(0, -0.015, -0.06), Kit.paint(Color("c0935c")))
+	_tray.visible = false
 	var half := SphereMesh.new()
 	half.radius = 0.62; half.height = 0.5; half.is_hemisphere = true
 	_dome = Kit.add(body, half, Vector3.ZERO, _dome_mat)
@@ -135,7 +148,7 @@ func set_age(years: float) -> void:
 	var t := clampf((years - 22.0) / 48.0, 0.0, 1.0)
 	for p in _paints:
 		var late: float = {"trousers": 0.0, "parcel": 0.12, "jacket": 0.18, "pockets": 0.18, "skin": 0.45, "hair": 0.3}.get(p, 0.3)
-		_paints[p].set_shader_parameter("drawn", clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" or pure else 0.8))
+		_paints[p].set_shader_parameter("drawn", 0.0 if painted else clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" or pure else 0.8))
 	if look == _look: return
 	_look = look
 	for i in 5:
@@ -286,11 +299,12 @@ func _stack(coins: int, speed: float, dt: float, time: float) -> void:
 	var mm := _coins.multimesh
 	var n := mini(coins, COINS)
 	mm.visible_instance_count = n
-	tower = ceilf(n / 3.0) * LAYER
+	tower = minf(ceilf(n / 3.0), PILES[0][-1]) * LAYER
+	_tray.visible = n > 3 * int(PILES[0][-1])
 	for i in n:
-		@warning_ignore("integer_division")
-		var row := i / 3
+		var s := _spots[i]
+		var row := int(s.y)
 		var k := row / 30.0
-		var p := Vector3((i % 3 - 1) * 0.185 + sin(time * 5.0 + row * 0.2) * k * 0.03, row * LAYER + 0.02, -_sway * k * k * 0.7)
+		var p := Vector3(s.x * (1.0 + 0.10 * k) + sin(time * 5.0 + row * 0.2) * k * 0.03, row * LAYER + 0.02, s.z - _sway * k * k * 0.7)
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, p))
 		mm.set_instance_color(i, Look.GOLD if (row + i) % 2 == 0 else Look.GOLD.darkened(0.16))

@@ -4,6 +4,7 @@ extends Control
 ## The face on the title note is never explained.
 
 const FACE_AT := Vector2(352, 372)
+const SLIP := Rect2(190, 40, 900, 430)          # the delivery slip, when he gets out
 const LAST_AT := Vector2(640, 238)            # where he sits on the last page
 
 var game: Node
@@ -17,6 +18,7 @@ var _want := 0.0
 var _ending := {}
 var _free := false
 var _spoken := 0
+var _signed := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -25,6 +27,7 @@ func _ready() -> void:
 	_load_settings()
 
 func show_title() -> void:
+	_face.bare = false
 	_face.as_himself()
 	_face.until = Defs.END_AGE
 	_face.as_stranger(true)
@@ -33,6 +36,7 @@ func show_title() -> void:
 	visible = true
 
 func show_pause() -> void:
+	_face.bare = false
 	_face.as_stranger(false)
 	_face.as_himself()
 	_face.until = game.run.end_age
@@ -45,11 +49,13 @@ func show_ending(e: Dictionary, free: bool, age: int) -> void:
 	_ending = e
 	_free = free
 	_spoken = 0
+	_signed = false
 	_face.as_stranger(false)
 	_face.until = game.run.end_age
 	_face.jump(age if free else game.run.end_age)
 	if free: _face.as_himself()
 	else: _face.as_banknote()
+	_face.bare = free
 	_face.mood = "glad" if free else "calm"
 	_drop = 1.0
 	_go("ending")
@@ -154,13 +160,16 @@ func _process(delta: float) -> void:
 		return
 	var ease_y := -760.0 * _drop * _drop * (3.0 - 2.0 * _drop)
 	position.y = ease_y
-	_face.scale = Vector2.ONE * (1.55 if _mode != "ending" else 1.35)
-	_face.position = (FACE_AT if _mode != "ending" else LAST_AT) - _face.size * 0.5 * _face.scale
+	_face.scale = Vector2.ONE * (1.55 if _mode != "ending" else (2.5 if _free else 1.35))
+	_face.position = (FACE_AT if _mode != "ending" else (Vector2(376, SLIP.end.y - Portrait.FACE.y * 1.25) if _free else LAST_AT)) - _face.size * 0.5 * _face.scale
 	if _mode == "ending":
 		var due := clampi(int((_t - 1.4) / 2.2), 0, _ending.lines.size())
 		if due > _spoken:
 			_spoken = due
 			game.sound.play("pen", -6.0)
+		if _free and not _signed and _t > _signs_at():
+			_signed = true
+			game.sound.play("pen")
 		if _spoken == _ending.lines.size() and _items.is_empty() and _t > 1.4 + 2.2 * _ending.lines.size() + 1.0:
 			var b := Ticket.new(Story.UI.new_run, Rect2(540, 596, 200, 44))
 			b.flat_style = true
@@ -201,11 +210,45 @@ func _draw_title(ink: Color) -> void:
 		Look.text(self, Look.hand, Vector2(664, 296), Story.UI.proof % (Records.runs + 1), 20, Look.INK)
 		if Records.best_short > 0: Look.text(self, Look.hand, Vector2(1104, 296), Story.UI.best_short % Records.best_short, 20, Look.INK, 2)
 
-## He got out, so there's no frame round him, no pattern, and no price in the corners.
-func _draw_free() -> void: pass
+## He got out, so nothing here is money: no frame, no pattern, no price in the corners. It's the delivery slip.
+func _draw_free() -> void:
+	var r := SLIP
+	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(9, 11), r.size)), 0.5, Color(Look.INK, 0.7), 3.4, -0.5)
+	# torn off a pad along the top
+	var edge := PackedVector2Array()
+	var n := int(r.size.x / 9.0)
+	for i in n + 1: edge.append(Vector2(r.position.x + r.size.x * i / n, r.position.y + (4.0 if i % 2 else 0.0)))
+	edge.append_array([r.end, Vector2(r.position.x, r.end.y)])
+	draw_colored_polygon(edge, Color("fffaf0"))
+	Look.outline(self, edge, Look.INK, 1.5)
+	var rule := Color(Look.INK, 0.5)
+	draw_line(Vector2(562, r.position.y + 28), Vector2(562, r.end.y - 28), rule, 1.2)
+	var x := 594.0
+	var right := r.end.x - 36.0
+	Look.text(self, Look.number, Vector2(x, 112), _ending.title, 50, Look.INK)
+	var run: RunState = game.run
+	var rows := [["Item", "One parcel"], ["Carried by", run.subject()], ["Time taken", Story.years(run.years)]]
+	for i in rows.size():
+		var y := 168.0 + i * 46.0
+		Look.text(self, Look.body, Vector2(x, y), rows[i][0], 15, Look.INK)
+		Look.text(self, LetterView.HANDS[""], Vector2(x + 116, y), rows[i][1], 23, Color("2a2622"))
+		draw_line(Vector2(x, y + 11), Vector2(right, y + 11), rule, 1.0)
+	for i in int((right - x) / 7.0): draw_circle(Vector2(x + 3 + i * 7, 404), 1.3, Look.INK, true, -1.0, true)
+	Look.text(self, Look.body, Vector2(x, 428), "Signature", 15, Look.INK)
+	# She signs it last, in one go.
+	var wrote := clampf((_t - _signs_at()) * 1.6, 0.0, 1.0)
+	if wrote <= 0.0: return
+	var name := "M. Osei"
+	var pen := Color("2b4a8c")
+	draw_set_transform(Vector2(x + 96, 396), -0.085)
+	Look.text(self, LetterView.HANDS["Dot"], Vector2.ZERO, name.left(ceili(name.length() * wrote)), 88, pen)
+	if wrote >= 1.0: draw_polyline(PackedVector2Array([Vector2(214, 2), Vector2(120, 13), Vector2(38, 15), Vector2(92, 9), Vector2(250, -3)]), pen, 2.5, true)
+	draw_set_transform(Vector2.ZERO)
+
+func _signs_at() -> float: return 1.4 + 2.2 * _ending.lines.size() + 0.2
 
 func _draw_ending() -> void:
-	Look.text(self, Look.title, Vector2(640, 474), _ending.title, 50, Look.INK, 1)
+	if not _free: Look.text(self, Look.title, Vector2(640, 474), _ending.title, 50, Look.INK, 1)
 	for i in _spoken:
 		var fresh := clampf((_t - 1.4 - (i + 1) * 2.2) * 2.0, 0.0, 1.0)
 		Look.text(self, Look.body, Vector2(640, 514 + i * 28), _ending.lines[i], 20, Color(Look.INK, fresh), 1)

@@ -414,10 +414,14 @@ func _on_event(e: Dictionary) -> void:
 			_say("gift")
 		"letter_seen": _say("bait")
 		"year":
-			view.year(e.n)
+			# The count stops on the year he'd be too old to leave. After that there's nothing left to win.
+			var left := run.end_age - run.age()
+			if e.n > left: return
+			view.year(e.n, run.end_age if e.n == left else 0)
 			panels.portrait.maybe = e.n
 			sound.year(e.n)
-			jolt(0.15)
+			jolt(0.15 if e.n < left else 0.7)
+			if e.n == left: sound.play("press_3", -4.0)
 		"year_pop":
 			view.pop_years()
 			panels.portrait.maybe = 0.0

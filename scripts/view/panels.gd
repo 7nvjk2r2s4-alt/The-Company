@@ -127,12 +127,23 @@ func _draw_him() -> void:
 	# which note this floor is, and what's odd about it
 	var x := portrait.position.x + portrait.size.x + 12.0
 	var worth: String = Look.NOTES[f].worth
-	var wide := Look.wide(Look.title, worth, 46)
+	var big := 46 if worth.length() < 3 else 34
+	var wide := Look.wide(Look.title, worth, big)
 	var size_name := 24
-	while Look.wide(Look.number, Defs.FLOORS[f].name, size_name) > (520.0 if game.phase != game.Phase.WATCH else 502.0) - x - wide - 18.0: size_name -= 1
-	_halo(Look.title, Vector2(x + 4, 62), worth, 46, ink)
-	_halo(Look.number, Vector2(x + wide + 18, 54), Defs.FLOORS[f].name, size_name, Look.INK)
-	if game.phase == game.Phase.WATCH and Defs.FLOORS[f].rule_name != "": _halo(Look.hand, Vector2(x + wide + 18, 78), Defs.FLOORS[f].rule_name, 17, Look.INK)
+	var room := (520.0 if game.phase != game.Phase.WATCH else 502.0) - x - wide - 18.0
+	var title: String = Defs.FLOORS[f].name
+	var second := ""
+	if Look.wide(Look.number, title, 21) > room:       # a long name takes two lines before it takes small print
+		second = title.get_slice(" ", title.get_slice_count(" ") - 1)
+		title = title.trim_suffix(" " + second)
+	while maxf(Look.wide(Look.number, title, size_name), Look.wide(Look.number, second, size_name)) > room: size_name -= 1
+	var drop := 0.0
+	_halo(Look.title, Vector2(x + 4, 62 - (46 - big) / 3.0), worth, big, ink)
+	if second != "":
+		drop = 14.0
+		_halo(Look.number, Vector2(x + wide + 18, 68), second, size_name, Look.INK)
+	_halo(Look.number, Vector2(x + wide + 18, 54 - drop), title, size_name, Look.INK)
+	if game.phase == game.Phase.WATCH and Defs.FLOORS[f].rule_name != "": _halo(Look.hand, Vector2(x + wide + 18, 78 + drop), Defs.FLOORS[f].rule_name, 17, Look.INK)
 	# his money, which is his health
 	var low: bool = game.sim != null and game.sim.coins <= Defs.DESPERATE_AT
 	var size := int(60 + 16 * _hit)
@@ -156,7 +167,7 @@ func _draw_him() -> void:
 		# Leaning on Bait: do the sum for them.
 		var spare: int = run.coins() * (2 if run.theirs.has("loophole") else 1) - more
 		caption = "%d short if nothing takes a coin" % -spare if spare < 0 else "%d to spare if nothing takes a coin" % spare
-	_halo(Look.hand, Vector2(640, 92), caption, 19, Look.INK, 1)
+	if more > 0: _halo(Look.hand, Vector2(640, 92), caption, 19, Look.INK, 1)
 	_draw_till(1258.0)
 
 ## Words straight on the picture, with a little bare paper left round them.

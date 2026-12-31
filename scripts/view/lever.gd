@@ -30,17 +30,17 @@ func _draw() -> void:
 	draw_circle(tip, 11.5, Color(Look.GOLD if not disabled else Look.PAPER_DARK, a), true, -1.0, true)
 	draw_circle(tip - Vector2(4, 4), 3.0, Color(Look.GOLD_LIGHT, a), true, -1.0, true)
 	var x := 94.0
-	Look.text(self, Look.number, Vector2(x, 38), big, 16, ink)
-	if _up > 0.05: draw_rect(Rect2(x, 43, Look.wide(Look.number, big, 16) * clampf(_up, 0.0, 1.0), 2), ink)
-	Look.coin(self, Vector2(size.x - 14 - Look.wide(Look.number, str(price), 20) - 14, 32), 8)
-	Look.text(self, Look.number, Vector2(size.x - 14, 39), str(price), 20, ink, 2)
+	Look.text(self, Look.number, Vector2(x, 30), big, 16, ink)
+	if _up > 0.05: draw_rect(Rect2(x, 35, Look.wide(Look.number, big, 16) * clampf(_up, 0.0, 1.0), 2), ink)
+	Look.coin(self, Vector2(size.x - 14 - Look.wide(Look.number, str(price), 20) - 14, 48), 8)
+	Look.text(self, Look.number, Vector2(size.x - 14, 55), str(price), 20, ink, 2)
 	for i in 10:
-		var r := Rect2(x + i * 21, 53, 17, 11)
+		var r := Rect2(x + i * 19, 44, 15, 10)
 		if i < good:
 			draw_rect(r, Color(Look.PAPER_LIGHT, a))
 			draw_rect(r, ink, false, 1.5)
 			draw_circle(r.get_center(), 2.4, ink, true, -1.0, true)
 		else:
 			draw_line(r.position + Vector2(1, 2), r.end - Vector2(1, 1), ink, 3.5, true)
-			draw_line(r.position + Vector2(3, 9), r.end - Vector2(2, 9), ink, 2.5, true)
-	Look.text(self, Look.body, Vector2(x, 86), words, 13, ink)
+			draw_line(r.position + Vector2(3, 8), r.end - Vector2(2, 8), ink, 2.5, true)
+	for i in 2: Look.text(self, Look.body, Vector2(x, 74 + i * 17), words.get_slice(". ", i).trim_suffix(".") + ".", 14, ink)
