@@ -274,4 +274,4 @@ def save_ogg(path, x, gain):
     import subprocess
     x = np.tanh(x * gain * 1.05) / 1.05
     pcm = (x.T * 32767).astype("<i2").tobytes()
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "5", path], input=pcm, check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", path], input=pcm, check=True)

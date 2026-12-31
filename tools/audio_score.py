@@ -1,13 +1,14 @@
-"""The Company Waltz: 32 bars in F, 48 seconds, written as parts that run side by side.
+"""The Company Waltz: 32 bars in F and a 32-bar trio in B flat, 96 seconds, in parts that run side by side.
 
 The tune counts. Three repeated notes, like coins put down one, two, three, and then a leap. The
 Company's band plays under it and the subject whistles over it. Bar 12 borrows a chord from the
-minor, which is the one moment the tune seems to know what it's for.
+minor, which is the one moment the tune seems to know what it's for. The trio turns the idea round: the
+long notes come first and the counting comes after.
 """
 import numpy as np
 from audio_kit import *
 
-BEAT, BARS = .5, 32
+BEAT, BARS = .5, 64
 BAR = BEAT * 3
 LENGTH = BAR * BARS
 # (beats, midi note) for each bar; None is a breath
@@ -20,6 +21,15 @@ TUNE = [
     [(1, 76), (1, 77), (1, 79)], [(3, 82)], [(3, 81)], [(2, 79), (1, 76)],
     [(1, 74), (1, 74), (1, 74)], [(2, 81), (1, 79)], [(2, 77), (1, 74)], [(2, 73), (1, 77)],
     [(2, 72), (1, 77)], [(2, 81), (1, 79)], [(1, 82), (1, 79), (1, 76)], [(2, 79), (1, None)],
+    # the trio
+    [(3, 74)], [(2, 77), (1, 74)], [(3, 79)], [(2, 82), (1, 79)],
+    [(1, 81), (1, 81), (1, 81)], [(2, 81), (1, 79)], [(3, 77)], [(2, 77), (1, None)],
+    [(3, 74)], [(2, 79), (1, 77)], [(3, 75)], [(2, 79), (1, 75)],
+    [(1, 72), (1, 72), (1, 72)], [(2, 81), (1, 77)], [(3, 82)], [(2, 82), (1, None)],
+    [(3, 84)], [(2, 81), (1, 78)], [(3, 82)], [(2, 79), (1, 74)],
+    [(3, 78)], [(2, 82), (1, 78)], [(3, 77)], [(2, 74), (1, 77)],
+    [(1, 79), (1, 79), (1, 79)], [(2, 82), (1, 79)], [(2, 77), (1, 82)], [(3, 86)],
+    [(2, 82), (1, 79)], [(1, 76), (1, 77), (1, 79)], [(2, 82), (1, 79)], [(2, 76), (1, None)],
 ]
 # bass note, then the chord above it
 CHORDS = [
@@ -31,10 +41,21 @@ CHORDS = [
     (36, (58, 60, 64)), (40, (58, 60, 67)), (41, (57, 60, 65)), (45, (57, 61, 67)),
     (38, (57, 62, 65)), (36, (57, 62, 65)), (46, (58, 62, 65)), (46, (58, 61, 65)),
     (36, (57, 60, 65)), (47, (59, 62, 65)), (36, (58, 60, 64)), (36, (58, 60, 64)),
+    (46, (58, 62, 65)), (41, (58, 62, 65)), (39, (58, 63, 67)), (43, (58, 63, 67)),
+    (41, (57, 60, 63)), (36, (57, 60, 63)), (46, (58, 62, 65)), (41, (58, 62, 65)),
+    (43, (58, 62, 67)), (46, (58, 62, 67)), (36, (60, 63, 67)), (39, (60, 63, 67)),
+    (41, (57, 60, 63)), (45, (57, 60, 63)), (46, (58, 62, 65)), (41, (58, 62, 65)),
+    (38, (57, 60, 66)), (42, (57, 60, 62)), (43, (58, 62, 67)), (46, (58, 62, 67)),
+    (39, (58, 63, 66)), (42, (58, 63, 66)), (41, (58, 62, 65)), (46, (58, 62, 65)),
+    (39, (58, 63, 67)), (40, (58, 61, 67)), (41, (58, 62, 65)), (38, (58, 62, 65)),
+    (43, (58, 62, 67)), (36, (58, 60, 64)), (40, (58, 60, 67)), (36, (58, 60, 64)),
 ]
-WALK = [(3, 45), (7, 38), (15, 40), (23, 37), (31, 40)]          # a passing bass note on beat 3
-REPLY = {3: (77, 74, 70, 74), 7: (70, 72, 74, 76), 15: (72, 76, 79, 82), 21: (79, 76, 72, 70), 31: (76, 72, 70, 67)}
-LINE = [69, 72, 69, 65, 70, 74, 70, 67, 69, 75, 74, 73, 72, 70, 69, 67, 65, 69, 70, 74, 72, 70, 72, 73, 69, 65, 70, 73, 72, 71, 70, 67]
+WALK = [(3, 45), (7, 38), (15, 40), (23, 37), (31, 45), (35, 40), (47, 37), (59, 42), (63, 40)]          # a passing bass note on beat 3
+REPLY = {3: (77, 74, 70, 74), 7: (70, 72, 74, 76), 15: (72, 76, 79, 82), 21: (79, 76, 72, 70), 31: (76, 72, 70, 67),
+         39: (65, 70, 74, 77), 47: (77, 74, 70, 65), 59: (74, 77, 82, 77), 63: (67, 70, 72, 76)}
+LINE = [69, 72, 69, 65, 70, 74, 70, 67, 69, 75, 74, 73, 72, 70, 69, 67, 65, 69, 70, 74, 72, 70, 72, 73, 69, 65, 70, 73, 72, 71, 70, 67,
+        65, 62, 67, 63, 63, 60, 62, 65, 67, 62, 63, 67, 65, 69, 70, 65, 66, 69, 70, 67, 66, 63, 65, 62, 67, 64, 65, 65, 67, 70, 67, 64]
+LISTENS = ((16, 24), (32, 40))            # bars where he stops whistling and the band has the tune
 blank = lambda: np.zeros((2, int(SR * LENGTH)))
 late = lambda s=.007: rng.normal(0, s)
 def at_beat(bar, beat): return bar * BAR + beat * BEAT - (.028 if beat == 1 else 0)     # the second beat comes a hair early, as in Vienna
@@ -55,7 +76,8 @@ def harmonium_part():
     for i, (low, chord) in enumerate(CHORDS):
         for k, m in enumerate(chord): put(x, i * BAR + late(.012), harmonium(m, BAR * .97, .8), .5, (-.3, 0, .3)[k])
         put(x, i * BAR + late(), harmonium(low + 12, BAR * .97, .8), .5, -.1)
-    for at, d, m, v in tune(range(16, 24), start=16 * BAR): put(x, at + late(), harmonium(m, d, v), .95, .15)
+    for a, b in LISTENS:
+        for at, d, m, v in tune(range(a, b), start=a * BAR): put(x, at + late(), harmonium(m, d, v), .95, .15)
     return loop_room(x, BANK, .30)
 
 def pizzicato_part():
@@ -63,7 +85,7 @@ def pizzicato_part():
     for i, (low, chord) in enumerate(CHORDS):
         put(x, at_beat(i, 0) + late(), bass(low, 1.3, rng.uniform(.9, 1.05)), .95, -.05)
         for beat in (1, 2):
-            if (i, beat) in ((7, 2), (15, 1), (15, 2), (31, 2)): continue
+            if i in REPLY and beat == 2 or (i, beat) == (15, 1): continue
             v = rng.uniform(.75, 1) * (1 if beat == 1 else .82)
             for k, m in enumerate(chord): put(x, at_beat(i, beat) + k * .006 + late(.006), pluck(m + (12 if m < 60 else 0), .5, v), .42, (.45, .25, .55)[k])
     for bar, m in WALK: put(x, at_beat(bar, 2) + late(), bass(m, .6, .75), .8, -.05)
@@ -88,15 +110,15 @@ def press_feed(long=False):
 def press_part():
     x = blank()
     for i, (low, chord) in enumerate(CHORDS):
-        put(x, at_beat(i, 0) + late(.004), press_hit(1 if i % 4 == 0 else .74), .62, 0)
+        if i < 32 or i % 2 == 0: put(x, at_beat(i, 0) + late(.004), press_hit(1 if i % 4 == 0 else .74), .62 if i < 32 else .46, 0)      # the press runs at half pace in the trio
         put(x, at_beat(i, 1) + late(.005), press_feed(), rng.uniform(.5, .62), .22)
         put(x, at_beat(i, 2) + late(.005), press_feed(True), rng.uniform(.6, .75), -.22)
         if i % 2: put(x, at_beat(i, 2.5) + late(.005), press_feed(), .34, .3)
-        if i not in (15, 31): put(x, at_beat(i, 0) + late(), tuba(low if low > 38 else low + 12, .36, 1), .62, -.25)
-        if i in (3, 11, 19, 27): put(x, at_beat(i, 2), tuba(low - 3 if low > 43 else low + 9, .25, .7), .5, -.25)
-    for bar, notes in ((15, (41, 40, 38, 36)), (31, (43, 40, 38, 40))):
+        if i not in (15, 31, 63): put(x, at_beat(i, 0) + late(), tuba(low if low > 38 else low + 12, .36, 1), .62, -.25)
+        if i in (3, 11, 19, 27, 43, 51): put(x, at_beat(i, 2), tuba(low - 3 if low > 43 else low + 9, .25, .7), .5, -.25)
+    for bar, notes in ((15, (41, 40, 38, 36)), (31, (43, 40, 38, 40)), (63, (36, 38, 40, 40))):
         for k, m in enumerate(notes): put(x, bar * BAR + (k * .75) * BEAT, tuba(m + (12 if m < 38 else 0), .28, .85), .55, -.25)
-    for i in (7, 15, 23, 31): put(x, at_beat(i, 2), modes(1.6, [(2093, 1, .5), (2093 * 2.71, .4, .2), (2093 * 5.1, .2, .08)]), .10, .4)      # the end-of-line bell
+    for i in range(7, 64, 8): put(x, at_beat(i, 2), modes(1.6, [(2093, 1, .5), (2093 * 2.71, .4, .2), (2093 * 5.1, .2, .08)]), .10, .4)      # the end-of-line bell
     return loop_room(x, BANK, .17)
 
 def winds_part():
@@ -131,7 +153,7 @@ def full_part():
         for beat, v in ((0, .6), (1, .3), (1.5, .24), (2, .45)) + (((2.5, .3), (2.75, .36)) if i % 4 == 3 else ()):
             put(x, at_beat(i, beat) + late(.004), snare(v * rng.uniform(.85, 1.1)), .26, .12)
         if i % 8 == 0: put(x, i * BAR, cymbal(), .24, .3)
-    for at, d, m, v in tune(range(32)):
+    for at, d, m, v in tune(range(BARS)):
         put(x, at + late(.008), strings(m - 12, d, 1.2 * v), .85, -.25)
         put(x, at + late(.004), celesta(m + 12, 1.4, v), .42, .25)
         put(x, at + late(.008), tuba(m - 24, d * .9, .6 * v), .30, .1)
@@ -141,7 +163,7 @@ def clock_part():
     """For when he's nearly out: a clock, one held note the whole tune can lean on, and not much air."""
     x = blank()
     for i in range(BARS):
-        held = {23: 1, 29: -1}.get(i, 0)              # the two chords a C won't sit in
+        held = {23: 1, 29: -1, 52: -2, 53: -2, 57: -2}.get(i, 0)              # the chords a C won't sit in
         put(x, i * BAR + late(.03), strings(84 + held, BAR * 1.05, .55), .5, .3)
         put(x, i * BAR + late(.03), strings(72 + held, BAR * 1.05, .5, 6.5), .45, -.3)
         put(x, i * BAR + late(.02), harmonium(36, BAR * 1.02, .8), .6, 0)
@@ -153,7 +175,7 @@ def clock_part():
 
 def whistle_part(old, up):
     x = blank()
-    line = [q for q in tune(range(32), up=up) if not 16 * BAR <= q[0] < 24 * BAR]      # he listens for eight bars, then comes back in
+    line = [q for q in tune(range(BARS), up=up) if not any(a * BAR <= q[0] < b * BAR for a, b in LISTENS)]
     pad = 1.0                                                                           # a second of room each side, folded back in
     w = whistle([(a + pad, d, m, v) for a, d, m, v in line], LENGTH + 2 * pad, old, 21)
     w = np.stack([w * .74, w * .67])

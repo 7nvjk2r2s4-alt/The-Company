@@ -249,6 +249,23 @@ def notice(i):
     lay(x, 0, paper(.2, .9), .6); lay(x, .22, wood(660, .1, 1.5), .9); lay(x, .36, wood(630, .1, 1.5), .7)
     return room(x, .4, .3)
 
+@sound("queue", 1, .6)
+def queue(i):
+    """A bell on a counter. Next, please. A turnstile, and the front door again."""
+    x = buf(2.2)
+    lay(x, 0, wood(700, .06, 2), .5)
+    lay(x, .004, modes(1.6, [(2217, 1, .5), (2217 * 2.74, .5, .22), (2217 * 5.3, .25, .08)]), .55)
+    lay(x, .55, ratchet([0, .05, .10, .16], 1050, .01), .55); lay(x, .72, iron(330, .3, .6), .6); lay(x, .72, thud(120, 60, .3), .8)
+    return room(x, .4, .4)
+@sound("returned", 1, .6)
+def returned(i):
+    """RETURN TO SENDER, twice, because the first one didn't take."""
+    x = buf(1.2)
+    lay(x, 0, paper(.18, 1.0), .4)
+    for at, g in ((.24, .7), (.52, 1)): lay(x, at, wood(230, .2), g); lay(x, at, thud(120, 70, .2, .05), g); lay(x, at + .05, wood(420, .08, 2), .2)
+    lay(x, .8, swish(.2, 900, 6500, 1.2), .4)
+    return room(x, .4, .3)
+
 # --- The desk: buttons, traps, ghosts, letters -----------------------------------
 @sound("click", 1, .4)
 def click(i):
