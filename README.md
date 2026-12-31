@@ -6,22 +6,23 @@ A roguelite the wrong way round. You run the building. A courier walks in with a
 
 Buy traps, set them out, then make a call:
 
-- **Hold.** Stop him before the gate. His wages get held back: he gets paid for every door he got through, double for the last two, and it goes in his pay packet. So you want him to drop as late as you dare.
-- **Bait.** Hang the packet on the gate. He borrows what he can and runs for it. If he gets there and comes up a few coins short, it costs him everything in the packet and more. If he fills the gate, he's upstairs with your money.
+- **Hold.** Stop him before the gate. It costs him a year, and he's paid by the room, so the later he drops the more goes in his pay packet. You keep the packet.
+- **Bait.** Hang the packet on the gate. He borrows what he can and runs for it. If he gets there a few coins short, it costs him years, and everything in the packet on top. If he fills the gate, he's upstairs with your money.
 
-Get either call wrong and the packet's empty. You can put a year in it yourself, and it costs more every time.
+Get either call wrong and the packet's empty.
 
-Then you watch. There's nothing to press while he's walking, but ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the gate, or out. They're there while you build, too.
+Then you watch. There's nothing to press while he's walking, but ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the gate, or out. They stand there while you build, too, so you can see what moving a trap does.
 
-**One run is one life.** He starts at 22. Keep him until he's 70 and you win. If he gets through all five floors first, he's out.
+**One run is one life,** and about twenty minutes. He starts at 22. Keep him until he's 70 and you win. If he gets through all five floors first, he's out.
 
 - **His coins are his health.** What you take off him is yours to spend.
 - **The gate keeps what he puts in it,** and the people who work there put in one coin for every five you take. You can't hold him on a floor for ever.
+- **There's a cooling-off period.** Nothing can finish him off in his first two rooms.
+- **They lock up after a minute.** If he isn't at the gate by then, he goes home.
 - **Some days he finds a scratch card.** It depends what you called, who you'll be cheering for.
-- **Everyone gets something.** After each attempt he takes one of the things people gave him, and you take one note off the press. Notes are worth 1, 5, 20 or 100. The 100s are the ones you'll tell people about, and some pairs of notes merge into a 50.
+- **Everyone gets something.** After each attempt he takes one of the things people gave him, and you take one note off the press. Notes are worth 1, 5, 20 or 100. Most runs won't show you a 100. Some pairs of notes merge into a 50.
 - **A note can go through the press again.** It comes out better or it comes out ruined.
-- **Every note you've printed is kept** in the specimen book on the title page.
-- **Letters he gets are kept,** from one run to the next.
+- **What you've printed and what he's been sent are kept** from one run to the next, in the album and the post on the title page.
 
 ## Play it
 
@@ -42,7 +43,7 @@ Then you watch. There's nothing to press while he's walking, but ten little men 
 | M | Sound on or off |
 | Esc | Pause menu |
 
-A run is saved when you leave it from the shop, and the title page offers to carry on with it.
+The run is saved as you go. Close the window whenever you like, and the title page offers to carry on from the same place.
 
 ## Change it
 
@@ -51,10 +52,10 @@ Ages, floors, gates and prices are in `scripts/sim/defs.gd`. Every power-up, its
 | Folder | What's inside |
 | --- | --- |
 | `scripts/sim` | The rules and the words. Nothing here draws or makes sound. `floor_sim.gd` plays one attempt, `run_state.gd` holds what lasts between attempts, `subject_brain.gd` decides what he does, and `records.gd` remembers things between runs. |
-| `scripts/view` | Everything you see and hear. `main.gd` ties it together, `overhead_view.gd` is the building and the camera, `panels.gd` the shop and the report, `press.gd` the power-up screen, `front_note.gd` the title, menus and endings, and `letter_view.gd` his post, and `specimen_book.gd` the album of every note you have found. The rules of the look are at the top of `look.gd`. |
+| `scripts/view` | Everything you see and hear. `main.gd` ties it together, `overhead_view.gd` is the building and the camera, `panels.gd` the shop and the report, `press.gd` the power-up screen, `front_note.gd` the title, menus and endings, `letter_view.gd` his post, and `specimen_book.gd` the album. The rules of the look are at the top of `look.gd`. |
 | `shaders` | How things are printed: pale for the building, dark for traps, solid paint for him. |
 | `art` | Models exported from Blender by `tools/blender`. |
-| `tests` | Checks for the rules and the controls, a bot that plays whole runs, and a script that takes screenshots. |
+| `tests` | Checks for the rules, the power-ups and the controls, a bot that plays whole runs, a script that takes screenshots, and `bench.tscn`: open it and press **F6** (**Cmd+R** on a Mac) to time a busy floor. |
 | `tools` | Python scripts that make the music, the sounds and the models. |
 
 ```
