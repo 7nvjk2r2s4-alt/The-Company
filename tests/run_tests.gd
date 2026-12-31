@@ -402,6 +402,9 @@ func calls() -> void:
 	check(back != null and back.pending_draw and back.age() == run.age() and back.money == run.money and back.layout == run.layout and back.yours == run.yours
 		and back.theirs == run.theirs and back.in_gate == run.in_gate and back.post == run.post and back.plan.locked == run.plan.locked, "a run can be put down and picked up")
 	check(back.deal() == run.deal(), "and the press deals the same notes")
+	var old := ConfigFile.new()
+	old.load(RunState._saved_path()); old.erase_section_key("run", "packet"); old.save(RunState._saved_path())
+	check(not RunState.has_saved(), "a run from before there were packets isn't offered")
 	run.floor_no = 4; run.in_gate = run.toll() - 1
 	sim = begin(run, 2); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.lost() and not RunState.has_saved() and Records.past.size() == 1 and Story.past_line(0).begins_with("Proof 1. Signed for"), "a finished run is filed, not kept")
@@ -535,6 +538,7 @@ func controls() -> void:
 	await press(middle(g.front._items[0]))
 	for i in 50: await process_frame
 	check(g.phase == g.Phase.BUILD and not g.front.visible, "New run starts a run")
+	check(g.panels.calls.hold.visible and not g.panels.calls.bait.visible and not g.panels.packet.visible, "on his first day there's one slip, and no packet yet")
 	g._rng.seed = 4
 	g.run.money = 9000
 	for r in 9:
@@ -606,6 +610,45 @@ func controls() -> void:
 	await press(g.press.note_rect(left[-1].slot).get_center())
 	await until(func(): return not g.press.visible)
 	check(g.phase == g.Phase.BUILD and g.run.yours.get(want, 0) >= 1 and g.run.theirs.size() == 1, "your pick and his both last")
+
+	# His wages: put a year in, take it back out.
+	for i in 90: await process_frame
+	check(g.panels.calls.bait.visible and g.panels.packet.visible, "the second slip and his packet are on the table")
+	g.run.money = 500
+	var held: int = g.run.packet
+	var most: int = g.bets.bait.years_top
+	await press(middle(g.panels.packet.add))
+	check(g.run.packet == held + 1 and g.run.money < 500 and g.bets.bait.years_top > most, "a year in his packet costs you, and the Bait slip goes up")
+	await press(middle(g.panels.packet.back))
+	check(g.run.packet == held and g.run.money == 500, "and it comes back out for what you paid")
+
+	# Specimens: the book opens from the pause menu, the pages turn, and Escape puts it away again.
+	key(KEY_ESCAPE)
+	await until(func(): return g.front.visible and g.front._drop <= 0.0)
+	await press(middle(g.front._items[1]))
+	check(g.front._mode == "book" and g.front._book.is_visible_in_tree(), "the book opens")
+	var printed: int = g.front._book._leaves.map(func(l): return l.get_children().filter(func(q): return q is SpecimenBook.Specimen and q.got and q.yours()).size()).reduce(func(a, b): return a + b)
+	check(printed == Records.printed.size() and printed > 0, "with one of every note you've printed in it")
+	for turn in 3:
+		await press(middle(g.front._book._corners[1]))
+		await until(func(): return g.front._book._from < 0)
+	check(g.front._book._spread == 3, "a page turns by its corner, as far as the things people gave him")
+	key(KEY_ESCAPE); await process_frame
+	check(g.front._mode == "pause", "Escape goes back to the menu")
+	key(KEY_ESCAPE)
+	await until(func(): return not g.front.visible)
+
+	# Two halves make a fifty.
+	for half in PowerUps.YOURS.franchise.of: g.run.yours[half] = 1
+	var fifty: Array[String] = ["toll", "franchise", "service"]
+	g.phase = g.Phase.DRAFT
+	g._their_pick = ""
+	g.press.start([] as Array[String], "", fifty)
+	await until_ready(g)
+	check(g.press._notes[1].done and g.press._notes[1].strikes == 5 and not g.press._again[1].visible, "the press runs two notes into one, and there's nothing better to run that into")
+	await press(g.press.note_rect(1).get_center())
+	await until(func(): return not g.press.visible)
+	check(g.run.yours.has("franchise") and g.run.yours.has("branch") and g.phase == g.Phase.BUILD, "and you keep all three")
 
 	# An empty floor on a Bait: he climbs, and we read his letter with him.
 	g.run.layout.clear()

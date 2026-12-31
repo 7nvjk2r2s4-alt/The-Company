@@ -296,7 +296,7 @@ func _draw_price_list(r: Rect2) -> void:
 	draw_line(Vector2(r.position.x + 14, r.position.y + 41), Vector2(r.end.x - 14, r.position.y + 42), Look.INK, 1.5, true)
 	var rent: int = game.run.rent()
 	if rent > 0:
-		Look.text(self, Look.hand, Vector2(r.position.x + 48, r.end.y - 9), "Rent, every attempt", 15, Look.INK)
+		Look.text(self, Look.hand, Vector2(r.position.x + 48, r.end.y - 9), "Rent, every attempt", 16, Look.INK)
 		Look.text(self, Look.number, Vector2(r.end.x - 34, r.end.y - 8), str(rent), 16, Look.INK, 2)
 	var pin := Vector2(r.get_center().x + 40, r.position.y + 12)
 	draw_circle(pin + Vector2(4, 5), 7.0, Color(Look.INK, 0.35), true, -1.0, true)
@@ -375,10 +375,10 @@ func _draw_tip() -> void:
 	var words: String = info.does if move else PowerUps.words(_tip, held - 1)
 	if info.has("small"): words += " " + info.small
 	if not mine and Defs.MOVES.has(_tip): words = "%s %s: %s." % [Defs.MOVES[_tip].does, Story.UI.beaten_by, Defs.TOOLS[Defs.MOVES[_tip].beaten_by].name]
-	var r := Rect2(_tip_at, Vector2(286, 66 + Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, 260, 15).y))
+	var r := Rect2(_tip_at, Vector2(286, 66 + Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, 260, 16).y))
 	Look.slip(self, r, Look.INK if mine else Look.COURIER)
 	Look.text(self, Look.head, r.position + Vector2(14, 30), info.name + (" x%d" % held if held > 1 else ""), 19, Look.INK)
-	Look.block(self, Look.body, r.position + Vector2(14, 54), words, 260, 15, Look.INK)
+	Look.block(self, Look.body, r.position + Vector2(14, 54), words, 260, 16, Look.INK)
 
 # --- The receipt ---------------------------------------------------------------
 

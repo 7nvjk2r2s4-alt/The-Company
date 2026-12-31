@@ -356,6 +356,7 @@ func _process(delta: float) -> void:
 ## The band gains a player with every room, and the whistle dries up with his money.
 func _score(d: float) -> void:
 	sound.tension = d
+	sound.rush = maxf(1.0, speed)
 	sound.band = 3.0 if sim.at_gate() else minf(2.0, sim.room * 0.7)
 	sound.whistle = 0.0 if sim.over and not sim.escaped else clampf((sim.coins - 10) / 15.0, 0.0, 1.0)
 

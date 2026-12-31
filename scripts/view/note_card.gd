@@ -55,16 +55,16 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	Look.outline(ci, oval, Look.INK, 2.5)
 	Look.outline(ci, Look.round_shape(pic, Vector2(55, 64), 44), Look.INK, 1.0)
 	var number: Color = TWO_INKS[1] if both else (tint if strikes >= 2 and not gold else Look.INK)
-	Look.text(ci, Look.title, Vector2(r.end.x - 24, r.position.y + 58), worth, 40, number, 2)
+	Look.text(ci, Look.title, Vector2(r.end.x - 24, r.position.y + (52 if both else 58)), worth, 33 if both else 40, number, 2)
 	# The other corner sits on cleared ground, so the figures never fight the pattern.
 	ci.draw_string_outline(Look.title, Vector2(r.position.x + 18, r.end.y - 17), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 12, Look.GOLD if gold else Look.PAPER_LIGHT)
 	Look.text(ci, Look.title, Vector2(r.position.x + 18, r.end.y - 17), worth, 40, TWO_INKS[0] if both else number)
-	var left := pic.x + 88.0
+	var left := pic.x + (102.0 if both else 88.0)
 	var width := r.end.x - 24.0 - left
 	var kind: String = PowerUps.RARITY[info.rarity].name
 	if both: _signed(ci, left, r.end.y - 26.0, width, n.get("signed", 1.0))
 	else: Look.text(ci, Look.hand, Vector2(r.end.x - 24, r.end.y - 25), kind if owned == 0 else "%s. You have %d." % [kind, owned], 16, Look.INK, 2)
-	var s := 26
+	var s := 23 if both else 26
 	while Look.wide(Look.number, info.name, s) > width and s > 20: s -= 1
 	var down := 0.0
 	if Look.wide(Look.number, info.name, s) <= width: Look.text(ci, Look.number, Vector2(left, r.position.y + 86), info.name, s, Look.INK)
@@ -78,7 +78,7 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	var words := PowerUps.words(n.id, owned)
 	if hot and info.has("small"): words += " " + info.small
 	var small := 16
-	while small > 12 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 78.0 - down: small -= 1
+	while small > 13 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 78.0 - down: small -= 1
 	Look.block(ci, Look.body, Vector2(left, r.position.y + 110 + down), words, width, small, Look.INK)
 	if strikes == 3 and n.thread > 0.0: _thread(ci, r, pic.x + 73.0, n.thread, t)
 	if n.pop > 0.0: ci.draw_rect(r, Color(1, 1, 1, n.pop * 0.7))

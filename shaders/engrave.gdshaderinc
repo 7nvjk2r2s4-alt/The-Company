@@ -2,11 +2,11 @@
 
 // Walls and furniture never hide him. Where one stands between us and him it's drawn cut away.
 global uniform vec4 him;                    // where he stands, and how wide he is
-bool in_the_way(vec3 eye, vec3 p) {
+bool in_the_way(vec3 eye, vec3 p, float margin) {
 	vec3 aim = him.xyz + vec3(0.0, him.w * 1.35, 0.0) - eye;
 	float far = length(aim);
 	float along = dot(p - eye, aim / far);
-	return along < far - him.w * 0.8 && length(p - eye - aim / far * along) * far / along < him.w * 1.9;
+	return along < far - him.w * margin && length(p - eye - aim / far * along) * far / along < him.w * 1.9;
 }
 
 // 0 in the middle of a line, 1 half way to the next one.

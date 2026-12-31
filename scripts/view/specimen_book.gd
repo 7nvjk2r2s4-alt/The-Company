@@ -160,8 +160,12 @@ class Leaf extends Control:
 			across = 1
 			rows = _ids.size()
 			k = 0.94 if rows < 3 else 0.70
+		elif yours() and rows > 4:                 # so many ones they go three across
+			across = 3
+			rows = ceili(_ids.size() / 3.0)
+			k = 0.44
 		var shape := Vector2(380, 214) * k if yours() else Vector2(240, 92)
-		var step := (size.y - (72.0 if yours() else 60.0)) / rows if rows > 3 or across == 1 else (182.0 if rows > 2 else 214.0)
+		var step := (size.y - (72.0 if yours() else 60.0)) / rows if rows > 3 or across != 2 else (182.0 if rows > 2 else 214.0)
 		for i in _ids.size():
 			var s := Specimen.new()
 			s.id = _ids[i]
@@ -170,7 +174,7 @@ class Leaf extends Control:
 			var out_from_spine := -10.0 if number % 2 == 0 else 10.0
 			@warning_ignore("integer_division")
 			var at := Vector2(size.x * 0.5 + out_from_spine, 60.0 + (i / across) * step + shape.y * 0.5)
-			if across == 2: at.x += (i % 2 * 2 - 1) * (shape.x * 0.5 + 14.0)
+			if across > 1: at.x += (i % across - (across - 1) * 0.5) * (shape.x + (28.0 if across == 2 else 9.0))
 			else: at.y += (step - shape.y) * 0.5 - 8.0
 			if not yours(): at.y -= 6.0
 			s.position = at - shape * 0.5

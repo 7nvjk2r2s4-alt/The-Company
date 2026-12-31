@@ -43,4 +43,4 @@ func _draw() -> void:
 		else:
 			draw_line(r.position + Vector2(1, 2), r.end - Vector2(1, 1), ink, 3.5, true)
 			draw_line(r.position + Vector2(3, 8), r.end - Vector2(2, 8), ink, 2.5, true)
-	for i in 2: Look.text(self, Look.body, Vector2(x, 74 + i * 17), words.get_slice(". ", i).trim_suffix(".") + ".", 14, ink)
+	for i in 2: Look.text(self, Look.body, Vector2(x, 74 + i * 17), words.get_slice(". ", i).trim_suffix(".") + ".", 15, ink)

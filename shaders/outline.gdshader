@@ -31,6 +31,6 @@ void vertex() {
 }
 
 void fragment() {
-	if (yields && in_the_way(INV_VIEW_MATRIX[3].xyz, place)) discard;
+	if (yields && in_the_way(INV_VIEW_MATRIX[3].xyz, place, -1.0)) discard;
 	ALBEDO = mix(gild(ink), mix(hidden * glowing(SCREEN_UV), GOLD_LEAF, gilt), blacklight);
 }

@@ -75,7 +75,7 @@ void fragment() {
 	else { a = at.y + wave * 0.35; b = (n.x > n.z ? at.z : at.x) * 0.8 + at.y * 0.6; }
 	float freq = line_rate(spacing, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
 	lines = vec4(a * freq, b * freq * 0.85, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.1, 0.02));
-	if ((world_lines || yields) && !IN_SHADOW_PASS && in_the_way(INV_VIEW_MATRIX[3].xyz, place)) discard;
+	if ((world_lines || yields) && !IN_SHADOW_PASS && in_the_way(INV_VIEW_MATRIX[3].xyz, place, 0.8)) discard;
 	fill = (0.16 + 0.10 * n.y) * crease * (1.0 - own.y) + own.z;
 	milled = 1.0;
 	if (vertex_paint) {
