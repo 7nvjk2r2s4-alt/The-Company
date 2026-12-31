@@ -464,22 +464,23 @@ func _draw_report() -> void:
 	else: y = Look.block(self, Look.body, Vector2(x, y + 22), out.line, wide, 17, Look.INK) + 10.0
 	if out.says != "":
 		draw_rect(Rect2(x, y - 13, 4, 22), Look.COURIER)
-		y = Look.block(self, Look.hand, Vector2(x + 14, y + 4), out.says, wide - 14, 20, Look.COURIER.darkened(0.12)) + 16.0
+		y = Look.block(self, Look.hand, Vector2(x + 14, y + 4), out.says, wide - 14, 20, Look.COURIER.darkened(0.12)) - 8.0
 	Look.weave(self, Vector2(x, y), Vector2(right, y), 9.0, Color(Look.INK, 0.6))
 	y += 32.0
 	var total := 0
-	for row in _rows():
+	var rows := _rows()
+	if out.bounty > 0: rows.append(["", Story.UI.bounty, out.bounty])
+	var step := minf(28.0, (next_btn.position.y - 30.0 - y) / maxf(1.0, rows.size()))      # a long receipt closes up
+	for row in rows:
 		_receipt_line(row, x, right, y)
 		total += row[2]
-		y += 28.0
-	if out.bounty > 0:
-		_receipt_line(["", Story.UI.bounty, out.bounty], x, right, y)
-		total += out.bounty
-		y += 28.0
+		y += step
 	draw_rect(Rect2(x, y - 16, wide, 2.0), Look.INK)
 	y += 16.0
 	Look.text(self, Look.head, Vector2(x, y), Story.UI.total, 20, Look.INK)
 	var sum := str(total)
 	Look.text(self, Look.number, Vector2(right, y + 2), sum, 28, Look.INK, 2)
 	Look.coin(self, Vector2(right - Look.wide(Look.number, sum, 28) - 18, y - 8), 11)
-	if out.advice != "" and y + 90.0 < next_btn.position.y: Look.block(self, Look.hand, Vector2(x, y + 40), out.advice, wide, 16, Look.INK)
+	if out.advice != "":
+		var tall := Look.hand.get_multiline_string_size(out.advice, HORIZONTAL_ALIGNMENT_LEFT, wide, 16).y
+		if y + 16.0 + tall < next_btn.position.y: Look.block(self, Look.hand, Vector2(x, y + 34), out.advice, wide, 16, Look.INK)
