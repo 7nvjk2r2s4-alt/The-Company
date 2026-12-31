@@ -45,8 +45,7 @@ static func next_letter(age: int, had: Array, rng: RandomNumberGenerator) -> Dic
 
 ## The line under the letter. The gap is the whole point, so it only ever states it.
 static func postmark(l: Dictionary, age: int) -> String:
-	if age <= l.age: return "%s. Posted this year." % l.date
-	return "%s. Posted when he was %d. He's %d." % [l.date, l.age, age]
+	return "Posted this year." if age <= l.age else "Posted when he was %d. He's %d." % [l.age, age]
 
 # --- What he says -----------------------------------------------------------
 ## Triggers named after a trap are for the first time it gets him in an attempt.
@@ -188,7 +187,8 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			line = "You took it all by room %d, so he never saw his letter." % (sim.room + 1)
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
-			line = "He filled the gate with %s to spare." % coins(sim.coins)
+			line = "He filled the gate."
+	if sim.escaped and sim.coins > 0 and not run.floor_no + 1 >= Defs.FLOORS.size(): line += " He's got %s left, and he'll have them upstairs." % coins(sim.coins)
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
 	return {"headline": head, "line": line, "advice": advice(sim) if run.pity == 0 and not (sim.end == "short" and sim.called == "bait") else ("There was a whip-round. He'll be back with %s more." % coins(run.whip_round()) if run.pity > 0 else ""), "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 

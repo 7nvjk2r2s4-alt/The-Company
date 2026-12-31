@@ -190,6 +190,7 @@ func whole_run() -> void:
 	run.buy("bill", Vector2i(0, 0)); purse = run.money
 	sim = begin(run, 1); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.is_empty() and run.money > purse, "a full gate sends him up, and your traps sell back")
+	check(run.kept == sim.coins and run.coins() == Defs.coins_for(run.attempt) + 10 + run.kept, "he keeps what he had left, for his first go upstairs")
 	check(run.result.returned and run.delivered.is_empty(), "his letter goes back if you called Hold")
 	run.take("toll")
 	check(run.toll() == Defs.FLOORS[1].toll + 15, "Price Increase raises the gate")

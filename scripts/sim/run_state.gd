@@ -13,6 +13,7 @@ var floor_no := 0
 var floor_attempts := 0          # how many attempts this floor has held
 var near_misses := 0             # how many of those were Baits that came up short
 var pity := 0                    # times in a row he went broke before he saw the gate
+var kept := 0                    # coins he had left when he climbed, which he starts this floor with
 var in_gate := 0                 # coins sitting in this floor's gate
 var asked_again := false
 var money := Defs.START_MONEY
@@ -38,7 +39,7 @@ func _init(run_seed := -1) -> void:
 func age() -> int: return mini(Defs.START_AGE + years, end_age)
 func toll() -> int: return Defs.toll_for(floor_no, yours)
 func price(kind: String) -> int: return Defs.price(kind, layout.size())
-func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + whip_round()
+func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + whip_round() + (kept if floor_attempts == 0 else 0)
 
 ## Stop him short of the gate and the people who work there have a collection for him.
 ## It grows each time in a row, and it's spent once he's reached the gate.
@@ -107,7 +108,7 @@ func bet(call: String) -> Dictionary:
 func ghosts(call: String) -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "floor_no", "near_misses", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "floor_no", "floor_attempts", "kept", "near_misses", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
@@ -166,6 +167,7 @@ func finish_attempt(sim: FloorSim) -> void:
 			else:
 				result.returned = true
 				sent_back += 1
+		kept = sim.coins
 		result.merge(Story.report(self, sim))
 		_climb()
 	else:

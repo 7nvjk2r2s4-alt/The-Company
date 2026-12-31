@@ -16,13 +16,13 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 ## when he comes up just short. `bounty` is what the Company pays when you call Hold and he
 ## never reaches the gate, and `postage` is what a Bait costs you up front. `note` is the banknote the floor is printed on.
 const FLOORS := [
-	{"name": "The Office", "note": 1, "toll": 100, "shut": [], "year": 1, "hope": 7, "bounty": 50, "postage": 30,
+	{"name": "The Office", "note": 1, "toll": 100, "shut": [], "year": 1, "hope": 8, "bounty": 50, "postage": 30,
 		"rule": "", "rule_name": "", "rule_text": ""},
 	{"name": "The Archive", "note": 5, "toll": 140, "shut": [Vector2i(4, 5)], "year": 1, "hope": 8, "bounty": 80, "postage": 50,
 		"rule": "blind", "rule_name": "Tall shelves", "rule_text": "He can't see what's in the next room, so he picks doors blind."},
 	{"name": "The Server Room", "note": 20, "toll": 185, "shut": [Vector2i(0, 1)], "year": 2, "hope": 8, "bounty": 120, "postage": 80,
 		"rule": "badge", "rule_name": "Badge readers", "rule_text": "Every door charges him 3 coins."},
-	{"name": "The Showroom", "note": 50, "toll": 235, "shut": [], "year": 2, "hope": 9, "bounty": 160, "postage": 120,
+	{"name": "The Showroom", "note": 50, "toll": 235, "shut": [], "year": 2, "hope": 10, "bounty": 160, "postage": 120,
 		"rule": "gift", "rule_name": "Free gifts", "rule_text": "Two rooms have a gift worth 10 coins. He'll go out of his way for one."},
 	{"name": "The Executive Suite", "note": 100, "toll": 290, "shut": [Vector2i(1, 2), Vector2i(3, 6)], "year": 3, "hope": 11, "bounty": 220, "postage": 160,
 		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "He walks a fifth slower. This gate is the front desk."},

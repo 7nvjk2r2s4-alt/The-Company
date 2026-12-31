@@ -29,6 +29,7 @@ func worth(run: RunState, sim: FloorSim) -> float:
 	var v := float(sim.years_now()) + sim.earned() * coin
 	if sim.end == "broke" and sim.called == "hold": v += run.bounty() * coin
 	v -= run.postage(sim.called) * coin
+	if sim.escaped: v -= sim.coins * 0.03
 	if sim.escaped: v -= 1.0 if run.floor_no < 4 else 25.0
 	return v
 
@@ -63,6 +64,7 @@ func _init() -> void:
 	var tally := {"held": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0}
 	var ends := {"broke": 0, "short": 0, "through": 0}
 	for n in runs:
+		Records.held = 0
 		var run := RunState.new(rng.randi())
 		if args.size() > 4: for id in args[4].split(","): run.take(id)
 		var line := ""
