@@ -15,6 +15,7 @@ var floor_no := 0                 # how high up: its color, and the storeys unde
 var dept := 0                     # who works here: the furniture and the tiles
 var doors := {}                   # Vector2i(from, to) -> where its hinge is
 var bars: MeshInstance3D          # they go down together
+var pieces: Array[Transform3D] = []      # where the furniture stands, for whatever moves on it
 var beat := 0.0                   # 1 when a coin has just gone in
 var slots: Array[Vector3] = []    # where each coin sits in the gate
 
@@ -252,7 +253,9 @@ func _furnish() -> void:
 			n.position = center(cell) + spots[i]
 			_set.add_child(n)
 			if (cell + i) % 4 == 0: _plant(n)
-			else: _piece(n, kind)
+			else:
+				_piece(n, kind)
+				if kind != "shelf": pieces.append(n.transform)
 		if kind == "shelf":        # the Archive's shelves run along every wall, so nobody sees into the next room
 			for side in 2:
 				var n2 := Node3D.new()
@@ -261,6 +264,7 @@ func _furnish() -> void:
 				if side == 0 and cell < 3 or side == 1 and plan.grid[cell].x == 2: continue
 				_set.add_child(n2)
 				_shelf(n2, 2.0)
+				pieces.append(n2.transform)
 
 func _plant(n: Node3D) -> void:
 	Kit.cyl(n, 0.26, 0.5, Vector3(0, 0.25, 0), _dark, 0.36)
@@ -285,28 +289,19 @@ func _piece(n: Node3D, kind: String) -> void:
 			Kit.box(n, Vector3(0.6, 0.34, 0.46), Vector3(-0.1, 0.98, -0.1), _dark)
 			Kit.box(n, Vector3(0.44, 0.05, 0.3), Vector3(-0.1, 1.17, -0.18), _print)
 			Kit.box(n, Vector3(0.36, 0.16, 0.44), Vector3(0.62, 0.89, 0.05), _print)
-			Kit.cyl(n, 0.05, 0.42, Vector3(0, 0.22, 0.85), _dark)
-			Kit.cyl(n, 0.28, 0.1, Vector3(0, 0.46, 0.85), _dark)
-			Kit.box(n, Vector3(0.5, 0.5, 0.09), Vector3(0, 0.8, 1.1), _dark)
 		"shelf": _shelf(n, 1.7)
 		"rack":
 			for i in 2:
 				var x := -0.5 + i * 1.0
 				Kit.box(n, Vector3(0.9, 2.0, 0.8), Vector3(x, 1.0, 0), _dark)
-				for s in [-1.0, 1.0]:
-					Kit.cyl(n, 0.19, 0.06, Vector3(x + s * 0.21, 1.6, 0.41), _print).rotation.x = PI / 2      # tape reels
 				for q in 5: Kit.box(n, Vector3(0.7, 0.12, 0.05), Vector3(x, 0.3 + q * 0.2, 0.41), _print)
 		"stand":
 			Kit.cyl(n, 0.8, 0.3, Vector3(0, 0.15, 0), _dark)
 			Kit.cyl(n, 0.6, 0.14, Vector3(0, 0.37, 0), _print)
 			Kit.box(n, Vector3(0.62, 0.62, 0.62), Vector3(0, 0.76, 0), _print).rotation.y = 0.5
-			Kit.box(n, Vector3(0.66, 0.1, 0.18), Vector3(0, 0.8, 0), _dark).rotation.y = 0.5
-			Kit.box(n, Vector3(0.18, 0.1, 0.66), Vector3(0, 0.8, 0), _dark).rotation.y = 0.5
-			for s in [-1.0, 1.0]: Kit.ball(n, 0.13, Vector3(0.13 * s, 1.16, 0), _dark)
+			Kit.box(n, Vector3(0.66, 0.5, 0.16), Vector3(0, 0.76, 0), _dark).rotation.y = 0.5
+			Kit.box(n, Vector3(0.16, 0.5, 0.66), Vector3(0, 0.76, 0), _dark).rotation.y = 0.5
 		"bust":
 			Kit.box(n, Vector3(0.8, 1.0, 0.8), Vector3(0, 0.5, 0), _print)
 			Kit.box(n, Vector3(0.96, 0.12, 0.96), Vector3(0, 1.04, 0), _dark)
 			Kit.pill(n, 0.3, 0.74, Vector3(0, 1.22, 0), _dark).rotation.z = PI / 2
-			Kit.cyl(n, 0.11, 0.3, Vector3(0, 1.5, 0), _dark)
-			Kit.ball(n, 0.24, Vector3(0, 1.78, 0), _print).scale = Vector3(0.85, 1.1, 0.95)
-			Kit.ball(n, 0.06, Vector3(0, 1.76, 0.24), _print)

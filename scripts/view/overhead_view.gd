@@ -57,6 +57,7 @@ var _sit := 0.0
 var _rng := RandomNumberGenerator.new()
 var _courier := Courier3D.new()
 var building := Building.new()
+var watchers := Watchers.new()
 var _lit: Array[float] = []
 var _weave: Array[float] = []     # how far they stray from a straight line, per half room
 var _props := {}                  # tool id -> its nodes
@@ -123,6 +124,8 @@ func _ready() -> void:
 	building.floor_no = floor_no
 	building.dept = dept
 	add_child(building)
+	add_child(watchers)
+	watchers.setup(building)
 	for i in 9: _lit.append(0.0)
 	_dress()
 	add_child(_courier)
@@ -488,6 +491,7 @@ func advance(dt: float, sim_dt: float) -> void:
 	_advance_courier(dt, sim_dt)
 	for tool in _tools_now(): _advance_prop(tool, dt, sim_dt)
 	_clear_the_step()
+	watchers.advance(sim_dt if sim else dt, _courier.position, sim != null and not sim.over)
 	_advance_rooms(dt)
 	_advance_coins(maxf(sim_dt, dt * 0.35), dt)
 	for i in range(_pops.size() - 1, -1, -1):

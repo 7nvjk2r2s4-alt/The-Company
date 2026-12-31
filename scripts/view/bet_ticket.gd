@@ -24,7 +24,7 @@ func _draw() -> void:
 	Look.text(self, Look.number, Vector2(r.position.x + 16, top + 40), big, 32, ink)
 	# the number, with its words stacked beside it
 	var tall := 76
-	var y0 := top + 116.0
+	var y0 := top + 110.0
 	var small := 18 if before.length() > 1 else tall - 14
 	var lead := Look.wide(Look.body if small == 18 else Look.number, before, small) + (6.0 if small == 18 else 0.0)
 	var tail := 0.0
@@ -36,5 +36,5 @@ func _draw() -> void:
 	Look.text(self, Look.number, Vector2(x + lead, y0), amount, tall, ink)
 	for i in after.size(): Look.text(self, Look.head, Vector2(x + lead + span + 9, y0 - (after.size() - 1 - i) * 24.0), after[i], 21, ink)
 	var fits := 18
-	while fits > 15 and Look.wide(Look.body, line, fits) > r.size.x - 28.0: fits -= 1
-	Look.text(self, Look.body, Vector2(x, r.end.y - 21), line, fits, ink)
+	while fits > 15 and Look.wide(Look.body, line, fits) > r.size.x - 32.0: fits -= 1
+	Look.text(self, Look.body, Vector2(x, r.end.y - 24), line, fits, ink)

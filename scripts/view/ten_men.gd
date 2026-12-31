@@ -1,7 +1,8 @@
 class_name TenMen
 extends RefCounted
-## Ten little men under his coins. Each is a practice run from exactly where he's standing, played on a
-## spare thread and played again whenever something happens to him. The red ones make your call right.
+## Ten paper men under his coins, cut from one strip and holding hands. Each is a practice run from
+## exactly where he's standing, played on a spare thread and played again whenever something happens to
+## him. One who goes broke folds in half. One who gets away is torn off. The red ones make your call right.
 
 const FALL := 0.055               # between one man and the next
 const REST := 2.6                 # ask again at least this often, because he keeps walking
@@ -72,28 +73,34 @@ func _play(g: Ghosts, batch: int) -> void:
 
 ## Drawn on the till roll, with `at` in the middle of the ground they stand on.
 func draw(ci: CanvasItem, at: Vector2, call: String) -> void:
-	for i in _men.size(): _man(ci, at + Vector2((i - 4.5) * 24.0, 0), _men[i])
-	Look.text(ci, Look.hand, at + Vector2(0, 23), Story.ten(call, count()), 18, Look.INK, 1)
+	for i in _men.size(): _man(ci, at + Vector2((i - 4.5) * WIDE, 0), _men[i])
+	ci.draw_set_transform(Vector2.ZERO)
+	Look.text(ci, Look.hand, at + Vector2(0, 24), Story.ten(call, count()), 18, Look.INK, 1)
+
+const WIDE := 23.6
+const LEGS := [Vector2(5.4, -10), Vector2(6.6, 0), Vector2(1.7, 0), Vector2(0, -7), Vector2(-1.7, 0), Vector2(-6.6, 0), Vector2(-5.4, -10)]
+const ARMS := [Vector2(-5.4, -10), Vector2(-4.9, -15.6), Vector2(-11.8, -12.8), Vector2(-11.8, -16.4), Vector2(-3.0, -21.4), Vector2(3.0, -21.4), Vector2(11.8, -16.4), Vector2(11.8, -12.8), Vector2(4.9, -15.6), Vector2(5.4, -10)]
 
 func _man(ci: CanvasItem, at: Vector2, m: Dictionary) -> void:
-	var c := Look.COURIER if m.right else Color(Look.INK, 0.42)
-	var k := clampf(m.t * 7.0, 0.0, 1.0)
-	var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - m.t * 4.0)
-	var lift := 0.0
-	var turn := 0.0
-	match m.end:
-		"broke":
-			turn = PI * 0.5 * k
-			at.x -= 12.0 * k
-		"through":
-			# up the stairs and gone
-			lift = 9.0 * k
-			for s in 3: ci.draw_rect(Rect2(at.x - 8 + s * 5, at.y - 3.0 - s * 3.0, 14 - s * 5, 3.0 + s * 3.0), Color(Look.INK, 0.42))
-	ci.draw_set_transform(at - Vector2(0, lift + (5.0 * k if m.end == "broke" else 0.0)), turn, Vector2.ONE * pop * (0.92 if m.end == "broke" else 1.0))
-	ci.draw_circle(Vector2(0, -20), 4.4, c, true, -1.0, true)
-	ci.draw_colored_polygon(PackedVector2Array([Vector2(-4, -15), Vector2(4, -15), Vector2(4.6, -6.5), Vector2(-4.6, -6.5)]), c)
-	ci.draw_rect(Rect2(-8, -14.5, 3.2, 6), c)
-	ci.draw_line(Vector2(-2.6, -7), Vector2(-3.2, 0), c, 3.2)
-	ci.draw_line(Vector2(2.6, -7), Vector2(3.2 if m.end != "through" else 4.6, 0 if m.end != "through" else -3), c, 3.2)
-	if m.end == "short": ci.draw_line(Vector2(3.6, -13), Vector2(8.6, -15.5), c, 2.4, true)      # his hand's on the gate
-	ci.draw_set_transform(Vector2.ZERO)
+	if m.end == "": return
+	var k := clampf(m.t * 6.0, 0.0, 1.0)
+	var paper := Look.COURIER if m.right else Look.PAPER_LIGHT
+	if m.end == "through":
+		# Gone: the hole he was cut from, and him, going up.
+		ci.draw_set_transform(at)
+		for path in [LEGS, ARMS.slice(3, 7)]:
+			for i in path.size() - 1: ci.draw_dashed_line(path[i], path[i + 1], Color(Look.INK, 0.45), 1.0, 2.5)
+		if m.t > 1.2: return
+		paper.a = 1.0 - m.t / 1.2
+		at -= Vector2(-10.0 * m.t, 26.0 * m.t)
+	var line := Color(Look.INK, paper.a)
+	ci.draw_set_transform(at)
+	ci.draw_colored_polygon(PackedVector2Array(LEGS), paper)
+	ci.draw_polyline(PackedVector2Array(LEGS), line, 1.4, true)
+	if m.end == "broke": ci.draw_set_transform_matrix(Transform2D(0.0, at) * Transform2D(0.0, Vector2(0, -10)) * Transform2D(2.55 * k * (1.0 + 0.15 * sin(m.t * 14.0) * exp(-m.t * 4.0)), Vector2.ZERO) * Transform2D(0.0, Vector2(0, 10)))
+	ci.draw_colored_polygon(PackedVector2Array(ARMS), paper)
+	ci.draw_polyline(PackedVector2Array(ARMS.slice(0, 3)), line, 1.4, true)
+	ci.draw_polyline(PackedVector2Array(ARMS.slice(3, 7)), line, 1.4, true)
+	ci.draw_polyline(PackedVector2Array(ARMS.slice(7)), line, 1.4, true)
+	ci.draw_circle(Vector2(0, -25.2), 5.6, line, true, -1.0, true)
+	ci.draw_circle(Vector2(0, -25.2), 4.3, paper, true, -1.0, true)

@@ -181,24 +181,24 @@ func _draw_him() -> void:
 	if game.phase == game.Phase.WATCH:
 		# While the picture moves behind it, his total sits on a strip of till roll hanging from the top.
 		# It rolls further out when there's something to count.
-		var foot := 102.0 + 62.0 * smoothstep(0.0, 1.0, men.open)
+		var foot := 102.0 + 76.0 * smoothstep(0.0, 1.0, men.open)
 		var strip := PackedVector2Array([Vector2(516, -4), Vector2(764, -4), Vector2(764, foot)])
 		for i in 24: strip.append(Vector2(764 - (i + 1) * 248.0 / 25.0, foot + (6 if i % 2 == 0 else 0)))
 		strip.append(Vector2(516, foot))
 		draw_colored_polygon(strip, Look.PAPER_LIGHT)
 		Look.outline(self, strip, Look.INK, 1.5)
 		if men.open > 0.95:
-			draw_line(Vector2(530, 134), Vector2(750, 134), Look.INK, 1.2)
-			men.draw(self, Vector2(640, 134), game.sim.called)
+			men.draw(self, Vector2(640, 142), game.sim.called)
 	Look.coin(self, Vector2(640 - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	_halo(Look.number, Vector2(640 + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
 	var caption: String = Story.UI.gate_wants % more
+	if game.phase == game.Phase.BUILD: caption = Story.UI.get("he_has", "He's got %d. The gate wants %d more.") % [run.coins(), more]
 	if game.phase == game.Phase.BUILD and calls.bait.is_hovered():
 		# Leaning on Bait: do the sum for them.
 		var spare: int = run.coins() * (2 if run.theirs.has("loophole") else 1) - more
 		caption = "%d short if nothing takes a coin" % -spare if spare < 0 else "%d to spare if nothing takes a coin" % spare
-	if more > 0: _halo(Look.hand, Vector2(640, 92), caption, 19, Look.INK, 1)
+	if more > 0: _halo(Look.hand, Vector2(640 if game.phase != game.Phase.BUILD else 664, 92), caption, 19, Look.INK, 1)
 	_draw_till(1258.0)
 
 ## Words straight on the picture, with a little bare paper left round them.

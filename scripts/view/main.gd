@@ -128,6 +128,7 @@ func _open_floor() -> void:
 	view.dept = run.dept
 	view.age = run.age()
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
+	view.watchers.sound = func(what: String): if phase == Phase.WATCH and not sim.over: sound.play(what, -8.0)
 	view.on_filled = func(): sound.play("filled")
 	view.on_step = func(): if phase == Phase.WATCH and speed < 4: sound.step(sim.coins)
 	add_child(view)
@@ -437,7 +438,9 @@ func _on_event(e: Dictionary) -> void:
 			view.chose(e.cell)
 			sound.play("click", -2.0)
 		"door": sound.play("door", -5.0)
-		"badge": sound.play("badge", -4.0)
+		"badge":
+			sound.play("badge", -4.0)
+			view.watchers.halt()
 		"gift":
 			view.open_gift(e.cell)
 			sound.play("gift", -2.0)
