@@ -491,7 +491,16 @@ func controls() -> void:
 			await press(Vector2(900, 400))
 			for k in 40: await process_frame
 	check(g.phase == g.Phase.LANDING and g.landing.visible, "at the top of the stairs there's a sign with two arms")
-	for k in 80: await process_frame
+	# Leave him standing there, and he's still standing there when you come back.
+	Records.path = "user://test_sign.cfg"
+	g.run.save()
+	g.to_title()
+	check(not g.landing.visible, "the sign goes when you leave the run")
+	g.carry_on()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_sign_run.cfg"))
+	Records.path = ""
+	check(g.phase == g.Phase.LANDING and g.landing.visible, "and it's still up to you when you carry on")
+	for k in 140: await process_frame
 	var other: int = g.run.next_depts()[1]
 	await press(middle(g.landing._arms[1]))
 	for k in 120: await process_frame
