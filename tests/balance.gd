@@ -1,7 +1,8 @@
 extends SceneTree
 ## Plays whole runs with a simple bot and prints how each one went:
 ##   godot --headless --path . -s tests/balance.gd -- <runs> <seed> [care] [calls] [power-ups]
-## care:  how many floors it compares before each attempt (1 is careless, 6 is thoughtful)
+## care:  how many floors it compares before each attempt (1 is careless, 6 is thoughtful).
+##        0 plays like somebody patient: it moves one trap at a time and watches where the ghosts fall.
 ## calls: mix, hold or bait. The last two always make the same call.
 ## In the output, h and b are the calls, capital when right. The number is the years it cost him,
 ## and | means he got through the gate.
@@ -32,6 +33,40 @@ func worth(run: RunState, sim: FloorSim) -> float:
 	if sim.escaped: v -= sim.coins * 0.015
 	if sim.escaped: v -= 1.0 if run.floor_no < 4 else 25.0
 	return v
+
+## How ten ghosts make this floor look, for one call.
+func looks_like(run: RunState, call: String) -> float:
+	if not run.can_call(call): return -1e9
+	var sum := 0.0
+	var g := run.ghosts(call)
+	for i in 6:
+		var sim := g.run.practice(g.dice + i, call)
+		sim.run_to_end()
+		sum += worth(run, sim)
+	return sum / 6.0
+
+## Starts from a rough floor and fiddles: add one, move one, take one away, keep it if the ghosts look better.
+func patient(run: RunState) -> String:
+	random_floor(run)
+	var call := "hold"
+	var top := -1e9
+	for c in calls:
+		var v := looks_like(run, c)
+		if v > top: top = v; call = c
+	for i in 10:
+		var was := run.layout.duplicate(true)
+		var slot := Vector2i(rng.randi_range(0, 8), 0)
+		slot.y = rng.randi_range(0, run.plan.slots[slot.x] - 1)
+		if run.layout.size() > 0 and rng.randf() < 0.5: run.sell(rng.randi_range(0, run.layout.size() - 1))
+		if rng.randf() < 0.8: run.buy(Defs.TOOL_ORDER[rng.randi_range(0, 4)], slot)
+		var better := false
+		for c in calls:
+			var v := looks_like(run, c)
+			if v > top: top = v; call = c; better = true
+		if better: continue
+		while run.layout.size() > 0: run.sell(0)
+		for t in was: run.buy(t.kind, Vector2i(t.room, t.slot))
+	return call
 
 func draft(run: RunState) -> void:
 	run.take(run.deal_theirs().pick)
@@ -85,8 +120,10 @@ func _init() -> void:
 						top = sc
 						best = run.layout.duplicate()
 						call = c
-			while run.layout.size() > 0: run.sell(0)
-			for t in best: run.buy(t.kind, Vector2i(t.room, t.slot))
+			if care == 0: call = patient(run)
+			else:
+				while run.layout.size() > 0: run.sell(0)
+				for t in best: run.buy(t.kind, Vector2i(t.room, t.slot))
 			var g := run.ghosts(call)
 			var fell := {}
 			for i in 6:
