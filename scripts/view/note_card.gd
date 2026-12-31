@@ -1,7 +1,11 @@
 class_name NoteCard
 extends RefCounted
-## Draws one of your power-ups as a banknote, centred on the origin. Each strike of the press adds a security feature:
-## one ink and a frame, then a second ink with a rosette, then a silver thread. Gold is the last.
+## One of your power-ups, printed as money. How rare it is decides what it is worth and how it is made:
+## a 1 is one black strike, a 5 has two inks, a 20 has a silver thread through it, and a 100 is gold.
+
+const WORTH := ["1", "5", "20", "100"]
+
+static func pic_at(size: Vector2) -> Vector2: return Vector2(-size.x * 0.5 + 84.0, -6.0)
 
 static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, second: Color, t: float, hot: bool) -> void:
 	var info := PowerUps.info(n.id)
@@ -9,51 +13,64 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	var strikes: int = n.strikes
 	var gold := strikes >= 4
 	var spoiled: bool = n.spoiled > 0.0
-	Look.slip(ci, r, Look.INK if strikes > 0 else Look.FADED, Look.GOLD if gold else Look.PAPER_LIGHT, 12.0 if hot else 6.0)
-	if strikes == 0: return
-	var pic := Vector2(0, r.position.y + 98)
+	Look.hatch(ci, Look.shape_of(Rect2(r.position + Vector2.ONE * (12.0 if hot else 6.0), r.size)), 0.5, Color(Look.INK, 0.75), 3.0, -0.5)
+	ci.draw_rect(r, Look.GOLD if gold else Look.PAPER_LIGHT)
+	if strikes == 0:
+		ci.draw_rect(r, Look.FADED, false, 1.0)
+		return
+	var tint := second if not gold else Look.GOLD_DARK
+	var pic := pic_at(size)
+	var worth: String = WORTH[strikes - 1]
 	if strikes >= 2:
-		var tint := second if not gold else Look.GOLD_DARK
-		Look.rosette(ci, pic, 50.0, 92.0, 16, Color(tint, 0.75), t * 0.06, 3, 1.2)
-		Look.weave(ci, r.position + Vector2(12, 15), Vector2(r.end.x - 12, r.position.y + 15), 10.0, tint)
-		Look.weave(ci, Vector2(r.position.x + 12, r.end.y - 15), r.end - Vector2(12, 15), 10.0, tint)
+		Look.rosette(ci, pic, 54.0, 82.0, 18, Color(tint, 0.8), t * 0.06, 3, 1.2)
+		Look.weave(ci, Vector2(r.position.x + 14, r.position.y + 13), Vector2(r.end.x - 14, r.position.y + 13), 10.0, tint)
+		Look.weave(ci, Vector2(r.position.x + 14, r.end.y - 13), Vector2(r.end.x - 14, r.end.y - 13), 10.0, tint)
 	if strikes >= 3:
-		var tint := second if not gold else Look.GOLD_DARK
-		Look.weave(ci, r.position + Vector2(15, 26), Vector2(r.position.x + 15, r.end.y - 26), 10.0, tint)
-		Look.weave(ci, Vector2(r.end.x - 15, r.position.y + 26), r.end - Vector2(15, 26), 10.0, tint)
+		# The third strike lays a pale weave under the words, and a border at each end.
+		for i in 7: Look.weave(ci, Vector2(-34, r.position.y + 46 + i * 21), Vector2(r.end.x - 26, r.position.y + 46 + i * 21), 22.0, Color(tint, 0.20), i * 1.3 + t * 0.2)
+		for x in [r.position.x + 13, r.end.x - 13]: Look.weave(ci, Vector2(x, r.position.y + 24), Vector2(x, r.end.y - 24), 10.0, tint)
+	ci.draw_rect(r, Look.INK, false, 2.0)
+	ci.draw_rect(r.grow(-5.0), Color(Look.INK, 0.6), false, 1.0)
 	if not n.done and not spoiled:
 		# It isn't finished, and that is the good news: the picture is still missing.
-		Look.outline(ci, Look.round_shape(pic, Vector2(52, 52)), Look.INK, 1.5)
+		Look.outline(ci, Look.round_shape(pic, Vector2(50, 58)), Look.INK, 1.5)
 		return
-	ci.draw_circle(pic, 53.0, Look.GOLD_LIGHT if gold else Look.PAPER_LIGHT, true, -1.0, true)
-	Look.outline(ci, Look.round_shape(pic, Vector2(53, 53), 40), Look.INK, 2.0)
-	Vignettes.big(ci, n.id, pic, 78.0)
-	var name: String = info.name
-	var s := 25
-	while Look.wide(Look.number, name, s) > size.x - (34 if strikes < 3 else 84): s -= 1
-	Look.text(ci, Look.number, Vector2(0, r.position.y + 196), name, s, Look.INK, 1)
-	var side := 26.0 if strikes < 3 else 40.0
-	var words := PowerUps.words(n.id, owned)
-	var small := 15
-	while small > 12 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, size.x - side * 2.0, small).y > r.size.y - 27 - 13 - 208: small -= 1
-	Look.block(ci, Look.body, Vector2(r.position.x + side, r.position.y + 221), words, size.x - side * 2.0, small, Look.INK, true)
+	# The portrait: an oval of fine ruled lines, the way faces sit on money.
+	var oval := Look.round_shape(pic, Vector2(51, 60), 44)
+	ci.draw_colored_polygon(oval, Look.GOLD_LIGHT if gold else Look.PAPER_LIGHT)
+	Look.hatch(ci, oval, 0.16, Color(Look.INK, 0.45), 3.4, 0.0)
+	Vignettes.big(ci, n.id, pic, 80.0)
+	Look.outline(ci, oval, Look.INK, 2.5)
+	Look.outline(ci, Look.round_shape(pic, Vector2(55, 64), 44), Look.INK, 1.0)
+	var number := tint if strikes >= 2 and not gold else Look.INK
+	Look.text(ci, Look.title, Vector2(r.end.x - 24, r.position.y + 58), worth, 40, number, 2)
+	Look.text(ci, Look.title, Vector2(r.position.x + 20, r.end.y - 21), worth, 40, number)
+	var left := pic.x + 92.0
+	var width := r.end.x - 24.0 - left
 	var kind: String = PowerUps.RARITY[info.rarity].name
-	Look.text(ci, Look.hand, Vector2(0, r.end.y - 27), kind if owned == 0 else "%s. You have %d." % [kind, owned], 15, Look.INK, 1)
-	if strikes == 3 and n.thread > 0.0: _thread(ci, r, n.thread, t)
+	Look.text(ci, Look.hand, Vector2(r.end.x - 24, r.end.y - 25), kind if owned == 0 else "%s. You have %d." % [kind, owned], 16, Look.INK, 2)
+	var s := 26
+	while Look.wide(Look.number, info.name, s) > width: s -= 1
+	Look.text(ci, Look.number, Vector2(left, r.position.y + 86), info.name, s, Look.INK)
+	var words := PowerUps.words(n.id, owned)
+	if hot and info.has("small"): words += " " + info.small
+	var small := 16
+	while small > 12 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 74.0: small -= 1
+	Look.block(ci, Look.body, Vector2(left, r.position.y + 110), words, width, small, Look.INK)
+	if strikes == 3 and n.thread > 0.0: _thread(ci, r, pic.x + 74.0, n.thread, t)
 	if n.pop > 0.0: ci.draw_rect(r, Color(1, 1, 1, n.pop * 0.7))
 	if spoiled: _smear(ci, r, n.id)
 
 ## A silver strip woven in and out of the paper.
-static func _thread(ci: CanvasItem, r: Rect2, k: float, t: float) -> void:
-	var x := r.end.x - 33.0
+static func _thread(ci: CanvasItem, r: Rect2, x: float, k: float, t: float) -> void:
 	var high := r.size.y * k
 	var step := 26.0
 	var y := 0.0
 	while y < high:
 		var h := minf(step * 0.62, high - y)
 		var shine := 0.5 + 0.5 * sin(t * 2.4 - y * 0.03)
-		ci.draw_rect(Rect2(x - 5, r.position.y + y, 10, h), Color("8d97a0").lerp(Color("f4f8fa"), shine))
-		ci.draw_rect(Rect2(x - 5, r.position.y + y, 10, h), Look.INK, false, 1.0)
+		ci.draw_rect(Rect2(x - 4, r.position.y + y, 8, h), Color("8d97a0").lerp(Color("f4f8fa"), shine))
+		ci.draw_rect(Rect2(x - 4, r.position.y + y, 8, h), Look.INK, false, 1.0)
 		y += step
 
 ## What the plate leaves when it slips.
@@ -61,24 +78,64 @@ static func _smear(ci: CanvasItem, r: Rect2, id: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = id.hash()
 	for i in 7:
-		var c := r.get_center() + Vector2(rng.randf_range(-80, 80), rng.randf_range(-120, 90))
+		var c := r.get_center() + Vector2(rng.randf_range(-130, 130), rng.randf_range(-62, 62))
 		var blot := PackedVector2Array()
-		var big := rng.randf_range(18, 52)
-		for k in 18: blot.append(c + Vector2.from_angle(k * TAU / 18.0) * big * rng.randf_range(0.7, 1.15) * Vector2(1.5, 0.7))
+		var big := rng.randf_range(16, 44)
+		for k in 18: blot.append(c + Vector2.from_angle(k * TAU / 18.0) * big * rng.randf_range(0.7, 1.15) * Vector2(1.6, 0.7))
 		ci.draw_colored_polygon(blot, Look.INK)
-	for i in 3: ci.draw_line(Vector2(r.position.x + 10, r.position.y + 60 + i * 90), Vector2(r.end.x - 14, r.position.y + 20 + i * 96), Color(Look.INK, 0.8), 3.0, true)
+	for i in 3: ci.draw_line(Vector2(r.position.x + 10, r.position.y + 40 + i * 62), Vector2(r.end.x - 14, r.position.y + 16 + i * 66), Color(Look.INK, 0.8), 3.0, true)
 
-## The plate of the press, seen from above: heavy, dark, and cut back to front like every plate is.
-static func plate(ci: CanvasItem, size: Vector2) -> void:
-	var r := Rect2(-size * 0.5, size)
-	ci.draw_rect(Rect2(r.position + Vector2(10, 14), r.size), Color(Look.INK, 0.25))
-	ci.draw_rect(r, Look.INK)
-	Look.hatch(ci, Look.shape_of(r.grow(-8)), 0.35, Color("5d6a66"), 5.0, 0.5)
-	ci.draw_rect(r.grow(-8), Color("8d9a95"), false, 2.0)
-	for p in Look.shape_of(r.grow(-20)):
-		ci.draw_circle(p, 7.0, Color("8d9a95"), true, -1.0, true)
-		ci.draw_line(p - Vector2(4, 2), p + Vector2(4, 2), Look.INK, 2.0, true)
-	Look.rosette(ci, Vector2.ZERO, 46.0, 84.0, 16, Color("8d9a95"), 0.0, 3, 1.4)
+## One plate of the press, hinged on the beam above. `open` is 1 when it is folded up out of the way and
+## 0 when it is flat on the paper. `hinge` is the middle of its top edge.
+static func plate(ci: CanvasItem, hinge: Vector2, size: Vector2, open: float) -> void:
+	var tall := lerpf(size.y, 20.0, clampf(open, 0.0, 1.05))
+	var near := size.x * 0.5 * (1.0 + 0.13 * sin(PI * clampf(open, 0.0, 1.0)) + 0.02 * open)
+	var far := size.x * 0.5
+	var shape := PackedVector2Array([hinge + Vector2(-far, 0), hinge + Vector2(far, 0), hinge + Vector2(near, tall), hinge + Vector2(-near, tall)])
+	if open > 0.02 and open < 0.98:
+		var fall := 26.0 + 60.0 * open
+		ci.draw_colored_polygon(PackedVector2Array([shape[3], shape[2], shape[2] + Vector2(-16, fall), shape[3] + Vector2(16, fall)]), Color(Look.INK, 0.22 * (1.0 - open)))
+	ci.draw_colored_polygon(shape, Look.INK)
+	Look.hatch(ci, shape, 0.30, Color("5d6a66"), 5.0, 0.0)
+	# The back of the plate: two ribs and a bolt in each corner, squashed as it folds away.
+	var at := func(x: float, y: float) -> Vector2: return hinge + Vector2(x * lerpf(far, near, y), y * tall)
+	for x in [-0.52, 0.52]: ci.draw_colored_polygon(PackedVector2Array([at.call(x - 0.05, 0.0), at.call(x + 0.05, 0.0), at.call(x + 0.05, 1.0), at.call(x - 0.05, 1.0)]), Color("26302d"))
+	ci.draw_polyline(PackedVector2Array([at.call(-0.95, 0.08), at.call(0.95, 0.08), at.call(0.95, 0.92), at.call(-0.95, 0.92), at.call(-0.95, 0.08)]), Color("8d9a95"), 2.0, true)
+	for x in [-0.88, 0.88]:
+		for y in [0.18, 0.82]: ci.draw_colored_polygon(Look.round_shape(at.call(x, y), Vector2(7, maxf(1.5, 7.0 * tall / size.y)), 14), Color("8d9a95"))
+	ci.draw_rect(Rect2(shape[3], Vector2(near * 2.0, 7.0 * open + 3.0)), Color("8d9a95"))
+	ci.draw_rect(Rect2(shape[3], Vector2(near * 2.0, 7.0 * open + 3.0)), Look.INK, false, 1.5)
+
+## The press itself: a beam across the top with a wheel at each end, and two posts down to the bed.
+static func press(ci: CanvasItem, y: float, turn: float, label: String) -> void:
+	for x in [34.0, 1246.0]:
+		var post := Rect2(x - 13, y, 26, 720.0 - y)
+		ci.draw_rect(post, Look.INK)
+		ci.draw_rect(Rect2(x - 7, y, 5, 720.0 - y), Color("8d9a95"))
+		for i in 12: ci.draw_line(Vector2(x + 3, y + 20 + i * 44), Vector2(x + 13, y + 20 + i * 44), Color("5d6a66"), 1.5)
+	# the bed the notes lie on
+	var bed := Rect2(34, y + 292, 1212, 12)
+	Look.hatch(ci, Look.shape_of(Rect2(bed.position + Vector2(0, 8), bed.size)), 0.5, Color(Look.INK, 0.6), 3.0, -0.5)
+	ci.draw_rect(bed, Look.INK)
+	ci.draw_rect(Rect2(bed.position + Vector2(0, 2), Vector2(bed.size.x, 3)), Color("8d9a95"))
+	var beam := Rect2(34, y - 20, 1212, 40)
+	Look.hatch(ci, Look.shape_of(Rect2(beam.position + Vector2(0, 12), beam.size)), 0.5, Color(Look.INK, 0.6), 3.0, -0.5)
+	ci.draw_rect(beam, Look.INK)
+	Look.hatch(ci, Look.shape_of(Rect2(beam.position + Vector2(0, 3), Vector2(beam.size.x, 12))), 0.4, Color("8d9a95"), 3.4, 0.0)
+	for x in [34.0, 1246.0]:
+		var c := Vector2(x, y)
+		ci.draw_circle(c, 33, Look.INK, true, -1.0, true)
+		ci.draw_arc(c, 27, 0, TAU, 40, Color("8d9a95"), 4.0, true)
+		for i in 5: ci.draw_line(c, c + Vector2.from_angle(turn + i * TAU / 5.0) * 26.0, Color("8d9a95"), 4.0, true)
+		ci.draw_circle(c, 8, Look.INK, true, -1.0, true)
+		ci.draw_circle(c, 5, Look.GOLD, true, -1.0, true)
+	if label == "": return
+	var w := Look.wide(Look.head, label, 22) + 52.0
+	var tag := Rect2(640 - w * 0.5, y - 17, w, 34)
+	ci.draw_rect(tag, Look.PAPER_LIGHT)
+	ci.draw_rect(tag, Look.INK, false, 2.0)
+	for x in [tag.position.x + 10, tag.end.x - 10]: ci.draw_circle(Vector2(x, y), 3.0, Look.INK, true, -1.0, true)
+	Look.text(ci, Look.head, Vector2(640, y + 8), label, 22, Look.INK, 1)
 
 ## The same note with the lights out. `k` is how much of the hidden ink has been found.
 static func under_blacklight(ci: CanvasItem, size: Vector2, n: Dictionary, k: float, near: float, t: float) -> void:
@@ -88,12 +145,12 @@ static func under_blacklight(ci: CanvasItem, size: Vector2, n: Dictionary, k: fl
 	if n.done or n.spoiled > 0.0: return
 	var a := maxf(near, k)
 	if a < 0.02: return
-	var pic := Vector2(0, r.position.y + 98)
+	var pic := pic_at(size)
 	var glow := Color("4dffd2")
 	var warm := Color("ff5fd0")
-	Look.rosette(ci, pic, 40.0, 96.0, 16, Color(glow, a), t * 0.5, 3, 2.0)
-	Look.rosette(ci, pic, 70.0, 116.0, 22, Color(warm, a * 0.8), -t * 0.35, 3, 1.6)
+	Look.rosette(ci, pic, 46.0, 88.0, 18, Color(glow, a), t * 0.5, 3, 2.0)
+	Look.rosette(ci, pic, 66.0, 100.0, 24, Color(warm, a * 0.8), -t * 0.35, 3, 1.6)
 	for i in 5:
-		Look.weave(ci, Vector2(r.position.x + 24, r.position.y + 210 + i * 19), Vector2(r.end.x - 24, r.position.y + 210 + i * 19), 9.0, Color(glow if i % 2 else warm, a * 0.7), t * 3.0)
+		Look.weave(ci, Vector2(pic.x + 124, r.position.y + 48 + i * 30), Vector2(r.end.x - 24, r.position.y + 48 + i * 30), 11.0, Color(glow if i % 2 else warm, a * 0.7), t * 3.0)
 	ci.draw_rect(r.grow(-9), Color(glow, a), false, 2.0)
-	if k > 0.0: Vignettes.big(ci, n.id, pic, 78.0, Color("fff7a8", k))
+	if k > 0.0: Vignettes.big(ci, n.id, pic, 80.0, Color("fff7a8", k))

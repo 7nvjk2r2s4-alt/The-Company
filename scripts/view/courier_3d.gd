@@ -16,6 +16,7 @@ var tower := 0.0            # height of the coin stack
 var age := 22.0: set = set_age
 var mood := ""              # "" follows what is happening; "sad", "glad", "shock" and "calm" hold a face
 var reading := 0.0          # 1 = sitting with a letter
+var seated := false         # sitting for a portrait, so he holds himself up straighter
 
 var _parts := {}            # name -> mesh
 var _joints := {}
@@ -111,7 +112,7 @@ func _wear(joint: Node3D, names: Array, paint: String, color: Color) -> void:
 		m.reparent(joint, false)
 		m.position = at - home
 		m.material_override = _paints[paint]
-		if not n.begins_with("eye") and not n.begins_with("mouth"): m.material_overlay = Kit.outline(Kit.ROUND, Color.BLACK, 1.3)
+		if not n.begins_with("eye") and not n.begins_with("mouth"): m.material_overlay = Kit.his_outline() if not seated else Kit.outline(Kit.ROUND, Color.BLACK, 1.3)
 
 func set_age(years: float) -> void:
 	age = years
@@ -171,12 +172,13 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	# The older they are, the further they lean into it.
 	var lean := lerpf(-0.04, 0.52, old * old) + (lerpf(0.12, 0.05, old) if walking else 0.0)
 	if sim and sim.prying: lean += 0.22 + sin(time * 16.0) * 0.04
+	if seated: lean *= 0.30
 	_joints.torso.rotation.x = lean + 0.25 * sit
 	_joints.pack.rotation.x = -lean * 0.8         # the load stays upright; only he bends
 	_joints.torso.rotation.y = sin(_phase) * 0.10 if walking else 0.0
 	var breath := sin(time * 1.9) * 0.018
 	if not _joints.neck.has_meta("home"): _joints.neck.set_meta("home", _joints.neck.position)
-	_joints.neck.position = _joints.neck.get_meta("home") + Vector3(0, -0.055, 0.085) * old * old
+	_joints.neck.position = _joints.neck.get_meta("home") + Vector3(0, -0.055, 0.085) * old * old * (0.3 if seated else 1.0)
 	_joints.neck.rotation = Vector3(-lean * lerpf(0.9, 0.42, old) + 0.45 * sit + 0.35 * reading + breath, sin(time * 0.7) * 0.16 if not walking else 0.0, sin(_phase) * 0.05 if walking else sin(time * 0.5) * 0.05)
 	for i in 2:
 		var s: String = ["L", "R"][i]

@@ -8,8 +8,10 @@ extends Control
 
 signal picked(id: String)
 
-const NOTE := Vector2(252, 322)
-const TOP := 252.0
+const NOTE := Vector2(380, 214)
+const APART := 402.0
+const TOP := 290.0
+const BEAM := 236.0                   # the beam the plates hang from
 const HIS := Vector2(212, 112)
 
 var game: Node
@@ -29,17 +31,20 @@ var _bits: Array[Dictionary] = []
 var _again: Array[Ticket] = []
 var _none: Ticket
 var _t := 0.0
+var _beam := 0.0                      # the press coming down into place
+var _turn := 0.0                      # its wheels
+var _open := [1.0, 1.0, 1.0]          # how far each plate is folded up
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	for i in 3:
-		var b := Ticket.new("", Rect2(640 + (i - 1) * 290 - NOTE.x * 0.5, 592, NOTE.x, 92))
-		b.size_big = 18
+		var b := Ticket.new("", Rect2(640 + (i - 1) * APART - 170, 566, 340, 76))
+		b.size_big = 17
 		b.pressed.connect(func(): again(i))
 		add_child(b)
 		_again.append(b)
-	_none = Ticket.new(Story.UI.none_next, Rect2(500, 600, 280, 54))
+	_none = Ticket.new(Story.UI.none_next, Rect2(500, 648, 280, 50))
 	_none.pressed.connect(func(): _leave(""))
 	add_child(_none)
 
@@ -52,6 +57,7 @@ func start(his: Array[String], pick: String, mine: Array[String]) -> void:
 	_dark = 0.0; _gold = 0.0; _found = 0.0; _lamp = -400.0
 	for i in his.size(): _his.append({"id": his[i], "at": -1.0 - i * 0.35, "taken": 0.0, "fall": 0.0, "side": (i - (his.size() - 1) * 0.5)})
 	for i in mine.size(): _notes.append(_blank(mine[i], i))
+	_beam = 0.0
 	visible = true
 	_run(_go)
 
@@ -68,8 +74,12 @@ func _run(go: int) -> void:
 	for h in _his:
 		if h.id == _their_pick: h.taken = 0.01
 		else: h.fall = 0.01
-	game.sound.play("rare" if PowerUps.THEIRS[_their_pick].rarity > 0 else "place", -10.0)
+	game.sound.play("given")
 	await _wait(0.75)
+	if go != _go: return
+	_beam = 0.001
+	game.sound.play("windup", -12.0)
+	await _wait(0.35)
 	for n in _notes:
 		if go != _go: return
 		n.slide = 0.999
@@ -200,7 +210,7 @@ func choose(id: String) -> void:
 		if n.id == id: n.chosen = 0.01
 		elif n.spoiled <= 0.0: n.gone = 0.01
 	game.sound.play("note_slide")
-	game.sound.play("held", -12.0, 1.3)
+	game.sound.play("keep")
 	_leave(id)
 
 func _leave(id: String) -> void:
@@ -268,6 +278,11 @@ func _process(delta: float) -> void:
 	_t += dt
 	_jolt = maxf(0.0, _jolt - dt * 3.0)
 	_gold = maxf(0.0, _gold - dt * 0.45)
+	if _beam > 0.0: _beam = minf(1.0, _beam + dt * 2.4)
+	for i in _notes.size():
+		var folded := _fold(_notes[i].plate)
+		_turn += absf(folded - _open[i]) * 1.6
+		_open[i] = folded
 	if _found > 0.0: _found = minf(1.0, _found + dt * 2.0)
 	for h in _his:
 		h.at += dt * 2.6
@@ -299,15 +314,21 @@ func _process(delta: float) -> void:
 		if b.visible:
 			b.disabled = not game.run.can_reprint(_notes[i].id)
 			b.big = Story.UI.again
-			b.line = "%d coins. %s" % [game.run.reprint_cost(), odds_words(game.run.reprint_odds(_notes[i].id))]
+			b.line = Story.UI.again_odds % roundi(game.run.reprint_odds(_notes[i].id) * 10.0)
+			b.price = game.run.reprint_cost()
 	_none.visible = open and _notes.all(func(n): return n.spoiled > 0.0)
 	queue_redraw()
 
-static func odds_words(odds: float) -> String: return "%d in 10 it's better. Otherwise it's ruined." % roundi(odds * 10.0)
+## A plate folds down a little, hangs there shivering, drops, and folds away again.
+func _fold(p: float) -> float:
+	if p <= 0.0: return 1.0
+	if p < 1.0: return 1.0 - 0.34 * sqrt(p) + 0.012 * sin(_t * 70.0) * p
+	if p < 2.0: return 0.0
+	return smoothstep(2.0, 3.0, p)
 
 func _rect(n: Dictionary) -> Rect2:
 	var y: float = TOP + 520.0 * pow(n.slide, 2.0)
-	return Rect2(Vector2(640 + (n.slot - 1) * 290 - NOTE.x * 0.5, y), NOTE)
+	return Rect2(Vector2(640 + (n.slot - 1) * APART - NOTE.x * 0.5, y), NOTE)
 
 func _draw() -> void:
 	var shake := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _jolt * _jolt * 9.0
@@ -321,9 +342,13 @@ func _draw() -> void:
 		_draw_gold()
 	var said := Story.UI.pick if ready_to_choose() else ""
 	if _notes.size() > 0 and _notes.all(func(n): return n.spoiled > 0.0): said = Story.UI.none_left
-	if said != "" and _dark <= 0.0: Look.text(self, Look.head, Vector2(640, TOP - 16), said, 24, Look.INK, 1)
 	for n in _notes: if n.chosen <= 0.0: _draw_slot(n, shake)
 	for n in _notes: if n.chosen > 0.0: _draw_slot(n, shake)
+	if _dark <= 0.0 and _beam > 0.0:
+		var y := BEAM - 330.0 * pow(1.0 - _beam, 3.0)
+		draw_set_transform(shake)
+		for n in _notes: NoteCard.plate(self, Vector2(640 + (n.slot - 1) * APART, y + 18), NOTE + Vector2(12, 42), _open[n.slot])
+		NoteCard.press(self, y, _turn, said)
 	draw_set_transform(shake)
 	if _dark > 0.0: _draw_lamp()
 	for b in _bits: if b.t >= 0.0: Look.coin(self, b.p, 9.0, cos(b.t * 9.0 + b.v.x))
@@ -335,12 +360,12 @@ func _draw_his(shake: Vector2) -> void:
 	for h in _his:
 		var k := clampf(h.at, 0.0, 1.0)
 		if k <= 0.0: continue
-		var c := Vector2(640 + h.side * 232.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 92.0 - 180.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
+		var c := Vector2(640 + h.side * 232.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 84.0 - 180.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
 		if h.fall > 0.9: continue
 		draw_set_transform(c + shake, h.side * 0.05 + h.fall * h.side * 0.6, Vector2.ONE * (1.0 + 0.08 * sin(PI * h.taken)))
 		GiftCard.face(self, Rect2(-HIS * 0.5, HIS), h.id, game.run.theirs.get(h.id, 0), 1.0 - clampf(h.fall * 1.4, 0.0, 1.0))
 	draw_set_transform(shake)
-	if _his.any(func(h): return h.taken > 0.0): Look.text(self, Look.hand, Vector2(640, 202), Story.UI.he_took % PowerUps.info(_their_pick).name, 20, Look.INK, 1)
+	if _his.any(func(h): return h.taken > 0.0): Look.text(self, Look.hand, Vector2(640, 194), Story.UI.he_took % PowerUps.info(_their_pick).name, 20, Look.INK, 1)
 
 ## A plate on its way down, resting, or lifting away, and the note under it.
 func _draw_slot(n: Dictionary, shake: Vector2) -> void:
@@ -348,7 +373,7 @@ func _draw_slot(n: Dictionary, shake: Vector2) -> void:
 	var r := _rect(n)
 	var c := r.get_center()
 	var turn := 0.0
-	var big: float = 1.0 + 0.10 * n.pop
+	var big: float = 1.0 + 0.06 * n.pop
 	if n.gone > 0.0:
 		c.y += 1500.0 * n.gone * n.gone
 		turn = (n.slot - 1) * n.gone * 0.8 + n.gone * 0.3
@@ -358,18 +383,12 @@ func _draw_slot(n: Dictionary, shake: Vector2) -> void:
 	if n.chosen > 0.0:
 		var k: float = smoothstep(0.0, 0.6, n.chosen)
 		c = c.lerp(Vector2(1210, 110), k * k)
-		big = lerpf(1.12, 0.16, k)
+		big = lerpf(1.12, 0.12, k)
 	var hot: bool = ready_to_choose() and n.spoiled <= 0.0 and r.has_point(get_local_mouse_position())
 	if hot: c.y -= 8.0
 	draw_set_transform(c + shake, turn, Vector2.ONE * big)
 	if _dark > 0.0: NoteCard.under_blacklight(self, NOTE, n, 0.0 if n.done else _found, _glow_at(c.x), _t)
 	else: NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, hot)
-	if n.plate > 0.0 and _dark <= 0.0:
-		var high := 0.0
-		if n.plate < 1.0: high = 1.0 - pow(n.plate, 0.5) * 0.35
-		elif n.plate >= 2.0: high = smoothstep(2.0, 3.0, n.plate) * 1.5
-		draw_set_transform(c + shake - Vector2(0, high * 620.0))
-		NoteCard.plate(self, NOTE + Vector2(18, 18))
 	draw_set_transform(shake)
 
 func _glow_at(x: float) -> float: return exp(-pow((x - _lamp) / 190.0, 2.0))

@@ -4,6 +4,7 @@ extends Control
 ## The face on the title note is never explained.
 
 const FACE_AT := Vector2(352, 372)
+const LAST_AT := Vector2(640, 238)            # where he sits on the last page
 
 var game: Node
 var _mode := ""                   # title, pause, settings, post, ending
@@ -134,14 +135,15 @@ func _process(delta: float) -> void:
 		return
 	var ease_y := -760.0 * _drop * _drop * (3.0 - 2.0 * _drop)
 	position.y = ease_y
-	_face.position = (FACE_AT if _mode != "ending" else Vector2(640, 262)) - _face.size * 0.5 * _face.scale
+	_face.scale = Vector2.ONE * (1.55 if _mode != "ending" else 1.35)
+	_face.position = (FACE_AT if _mode != "ending" else LAST_AT) - _face.size * 0.5 * _face.scale
 	if _mode == "ending":
 		var due := clampi(int((_t - 1.4) / 2.2), 0, _ending.lines.size())
 		if due > _spoken:
 			_spoken = due
 			game.sound.play("pen", -6.0)
 		if _spoken == _ending.lines.size() and _items.is_empty() and _t > 1.4 + 2.2 * _ending.lines.size() + 1.0:
-			var b := Ticket.new(Story.UI.new_run, Rect2(540, 640, 200, 44))
+			var b := Ticket.new(Story.UI.new_run, Rect2(540, 596, 200, 44))
 			b.flat_style = true
 			b.size_big = 26
 			b.pressed.connect(func(): game.new_run())
@@ -167,9 +169,10 @@ func _draw_note(ink: Color) -> void:
 		Look.rosette(self, c, 24.0, 44.0, 14, Color(ink, 0.8), _t * 0.05)
 		Look.text(self, Look.title, c + Vector2(0, 15), Look.NOTES[0].worth, 40, Look.INK, 1)
 	if _mode == "post": return
-	var at := FACE_AT if _mode != "ending" else Vector2(640, 262)
-	Look.rosette(self, at, 170.0, 222.0, 28, Color(ink, 0.55), _t * 0.03, 3, 1.3)
-	Look.rosette(self, at, 196.0, 262.0, 20, pale, -_t * 0.02, 3, 1.0)
+	var at := FACE_AT if _mode != "ending" else LAST_AT
+	var k := 1.0 if _mode != "ending" else 0.76
+	Look.rosette(self, at, 170.0 * k, 222.0 * k, 28, Color(ink, 0.55), _t * 0.03, 3, 1.3)
+	if _mode != "ending": Look.rosette(self, at, 196.0, 262.0, 20, pale, -_t * 0.02, 3, 1.0)
 
 func _draw_title(ink: Color) -> void:
 	Look.text(self, Look.title, Vector2(884, 206), Story.UI.title, 47, Look.INK, 1)
@@ -182,10 +185,10 @@ func _draw_title(ink: Color) -> void:
 func _draw_free() -> void: pass
 
 func _draw_ending() -> void:
-	Look.text(self, Look.title, Vector2(640, 508), _ending.title, 50, Look.INK, 1)
+	Look.text(self, Look.title, Vector2(640, 474), _ending.title, 50, Look.INK, 1)
 	for i in _spoken:
 		var fresh := clampf((_t - 1.4 - (i + 1) * 2.2) * 2.0, 0.0, 1.0)
-		Look.text(self, Look.body, Vector2(640, 548 + i * 29), _ending.lines[i], 20, Color(Look.INK, fresh), 1)
+		Look.text(self, Look.body, Vector2(640, 514 + i * 28), _ending.lines[i], 20, Color(Look.INK, fresh), 1)
 
 # --- Settings ------------------------------------------------------------------
 

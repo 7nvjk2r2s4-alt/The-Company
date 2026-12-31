@@ -75,13 +75,13 @@ func _init() -> void:
 		await click(game.view.door_point(doors[0]))
 		print("locked: ", run.plan.locked)
 	var placed := 0
+	var call: String = a[5] if a.size() > 5 else "bait"
 	for p in [["loan", 0, 0], ["bill", 4, 0], ["paperwork", 4, 1], ["collector", 1, 0], ["subscription", 8, 0], ["bill", 5, 0], ["paperwork", 7, 1], ["subscription", 7, 0], ["collector", 3, 2], ["bill", 7, 2], ["loan", 3, 0], ["subscription", 5, 2], ["bill", 8, 1]]:
-		if run.price(p[0]) > run.money: break
+		if run.price(p[0]) > run.money - run.postage(call): break
 		await drag(center(game.panels.cards[Defs.TOOL_ORDER.find(p[0])]), game.view.slot_point(p[1], p[2]))
 		placed += 1
 		if run.placed_at(Vector2i(p[1], p[2])) < 0: print("not placed: ", p)
 	print("placed ", run.layout.size(), " of ", placed)
-	var call: String = a[5] if a.size() > 5 else "bait"
 	mouse(center(game.panels.calls[call]))
 	await frames(60)
 	OS.delay_msec(4000)                      # the practice runs are on their own thread

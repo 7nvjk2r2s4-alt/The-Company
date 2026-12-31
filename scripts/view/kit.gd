@@ -22,8 +22,16 @@ static func print_pale(color: Color, tone := 0.42, paper := Look.PAPER) -> Shade
 	_pale[key] = m
 	return m
 
-static func print_heavy(paper := Look.PAPER_LIGHT, ink := Look.INK, hidden := Color.BLACK) -> ShaderMaterial:
-	var m := _ink(paper, ink, 1.05, 4.6)
+static func print_heavy(paper := Look.PAPER_LIGHT, ink := Look.INK, hidden := Color.BLACK, weight := 1.05) -> ShaderMaterial:
+	var m := _ink(paper, ink, weight, 4.6)
+	m.set_shader_parameter("hidden", hidden)
+	m.set_meta("line", hidden)
+	return m
+
+## The same ink laid on so thick that only the highlights are paper: hats, handles, iron.
+static func print_dark(hidden := Color.BLACK) -> ShaderMaterial:
+	var m := _ink(Look.PAPER_LIGHT, Look.INK, 1.7, 4.2)
+	m.set_shader_parameter("deep", 1.0)
 	m.set_shader_parameter("hidden", hidden)
 	m.set_meta("line", hidden)
 	return m
@@ -79,6 +87,21 @@ static func outline(form: int, hidden := Color.BLACK, width := 1.6) -> ShaderMat
 		m.set_shader_parameter("width", width)
 		_outlines[key] = m
 	return _outlines[key]
+
+## The Courier's own outline: black, then a rim of bare paper round that, and they show through whatever is
+## in front of them. Nobody else gets this.
+static func his_outline() -> ShaderMaterial:
+	if _outlines.has("his"): return _outlines.his
+	var line := outline(ROUND, Color.BLACK, 1.3).duplicate() as ShaderMaterial
+	var rim := line.duplicate() as ShaderMaterial
+	rim.set_shader_parameter("ink", Look.PAPER_LIGHT)
+	rim.set_shader_parameter("width", 3.6)
+	var through := ShaderMaterial.new()
+	through.shader = preload("res://shaders/overprint.gdshader")
+	line.next_pass = rim
+	rim.next_pass = through
+	_outlines["his"] = line
+	return line
 
 static func add(parent: Node, mesh: Mesh, pos: Vector3, material: Material, form := ROUND) -> MeshInstance3D:
 	var n := MeshInstance3D.new()

@@ -12,6 +12,7 @@ render_mode ambient_light_disabled, specular_disabled, cull_back;
 uniform vec3 paper : source_color = vec3(0.94, 0.89, 0.80);
 uniform vec3 ink : source_color = vec3(0.11, 0.17, 0.165);
 uniform float weight = 1.0;                         // how heavy the lines are
+uniform float deep = 0.0;                            // holds the light back, for things that are black
 uniform float spacing = 5.0;                        // pixels between lines, at 720 high
 uniform float solid = 0.0;                          // 1 = paint, 0 = engraving
 uniform float drawn = 0.0;                          // how far age has turned the paint into an engraving
@@ -48,7 +49,7 @@ void fragment() {
 	else { a = at.y + wave * 0.35; b = (n.x > n.z ? at.z : at.x) * 0.8 + at.y * 0.6; }
 	float freq = line_rate(spacing, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
 	lines = vec4(a * freq, b * freq * 0.85, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.1, 0.02));
-	fill = (0.16 + 0.10 * n.y) * crease + lift;
+	fill = (0.16 + 0.10 * n.y) * crease * (1.0 - deep) + lift;
 	vec3 low = dark_of(tint);
 	vec3 day = mix(mix(low, tint, bare(fill, weight, lines) * (1.0 - paint_left())), tint, flash);
 	vec3 night = low * 0.03 + hidden * glowing(SCREEN_UV) * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
@@ -59,6 +60,7 @@ void fragment() {
 
 void light() {
 	float sun = clamp(dot(NORMAL, LIGHT) * 1.15, 0.0, 1.0) * ATTENUATION * crease;
+	sun = mix(sun, sun * sun * sun * 0.95, deep);           // only the brightest edge gets through
 	vec3 low = dark_of(tint);
 	vec3 unlit = mix(mix(low, tint, bare(fill, weight, lines) * (1.0 - paint_left())), tint, flash);
 	vec3 sunlit = mix(mix(low, tint, mix(bare(fill + sun, weight, lines), smoothstep(0.20, 0.26, sun), paint_left())), tint, flash);

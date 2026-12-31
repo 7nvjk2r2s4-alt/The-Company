@@ -30,6 +30,7 @@ var _press_at := Vector2.ZERO
 var _mouse := Vector2.ZERO
 var _their_pick := ""
 var _said := {}
+var _said_at := 0.0
 
 func _ready() -> void:
 	_rng.randomize()
@@ -190,7 +191,7 @@ func _input(e: InputEvent) -> void:
 					_changed()
 
 func _over_panel(p: Vector2) -> bool:
-	return Rect2(16, 466, 260, 236).has_point(p) or Rect2(800, 550, 480, 170).has_point(p)
+	return Rect2(16, 460, 260, 242).has_point(p) or Rect2(824, 522, 456, 198).has_point(p)
 
 func _key(code: int) -> void:
 	match code:
@@ -222,10 +223,14 @@ func press_play(call := "hold") -> void:
 	if call == "bait": sound.play("envelope_pin")
 	paused = false
 	_said.clear()
+	_said_at = 0.0
 	_acc = 0.0; _slow = 1.0; _freeze = 0.0; _heart = 0.0; _after = 0.0
 	sound.scene("watch")
 	sound.play("door")
-	_say("start")
+	if run.whip_round() > 0:
+		view.collection(run.whip_round())
+		_say("whip")
+	else: _say("start")
 
 func _set_speed(n: int) -> void:
 	if phase != Phase.WATCH: return
@@ -239,6 +244,7 @@ func _set_speed(n: int) -> void:
 func _say(trigger: String) -> void:
 	if _said.has(trigger): return
 	_said[trigger] = true
+	_said_at = sim.t if sim else 0.0
 	view.speak(Story.says(trigger, run.age(), _rng.randi_range(0, 99), sim.short_by() if sim else 0))
 
 ## 0 = nothing at stake right now, 1 = this could go either way any second.
@@ -309,7 +315,7 @@ func _on_event(e: Dictionary) -> void:
 			if e.n >= 4: sound.coin(view.chain + 2)
 			if e.kind == "collector": sound.play("zap", -12.0)
 			jolt(0.25)
-			if e.n >= 6: _say("trap")
+			if Defs.TOOLS.has(e.kind) and sim.t - _said_at > 5.0: _say(e.kind)
 		"windup": sound.play("windup", -10.0)
 		"slam":
 			view.slam(e)
@@ -363,17 +369,20 @@ func _on_event(e: Dictionary) -> void:
 				"fund": sound.play("epic", -6.0)
 		"room":
 			for tool in sim.tools:
-				if tool.kind == "paperwork" and tool.room == e.cell: sound.play("paper", -4.0)
+				if tool.room != e.cell or tool.off > 0.0: continue
+				if tool.kind == "paperwork": sound.play("paper", -4.0)
+				if tool.kind in ["paperwork", "loan"] and sim.t - _said_at > 5.0: _say(tool.kind)
 		"look": if e.options.size() > 1: sound.play("look")
 		"choose":
 			view.chose(e.cell)
 			sound.play("click", -2.0)
 		"door": sound.play("door", -5.0)
-		"badge": sound.play("click", -4.0, 1.3)
+		"badge": sound.play("badge", -4.0)
 		"gift":
-			view.earn()
-			sound.play("till", -2.0)
+			view.open_gift(e.cell)
+			sound.play("gift", -2.0)
 			view.say("+%d" % e.n, Look.INK, 30)
+			_say("gift")
 		"letter_seen": _say("bait")
 		"year":
 			view.year(e.n)

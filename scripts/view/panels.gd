@@ -9,7 +9,8 @@ signal next_pressed
 signal speed_chosen(n: int)
 
 const CHIP := 40.0
-const SLIP := Rect2(872, 92, 388, 608)         # the report
+const MINI := Vector2(58, 36)
+const SLIP := Rect2(872, 110, 388, 592)         # the report
 
 var game: Node
 var cards: Array[ShopLine] = []
@@ -32,15 +33,14 @@ func _ready() -> void:
 	add_child(portrait)
 	for i in Defs.TOOL_ORDER.size():
 		var c := ShopLine.new(Defs.TOOL_ORDER[i])
-		c.position = Vector2(20, 506 + i * 38)
-		c.size = Vector2(252, 38)
+		c.position = Vector2(20, 503 + i * 35)
+		c.size = Vector2(252, 35)
 		c.button_down.connect(func(): pick_started.emit(c.kind))
 		add_child(c)
 		cards.append(c)
 	for i in 2:
 		var id: String = ["hold", "bait"][i]
-		var b := Ticket.new(Story.CALLS[id].name, Rect2(812 + i * 228, 552, 220, 150))
-		b.size_big = 32
+		var b := BetTicket.new(Story.CALLS[id].name, Rect2(832 + i * 218, 530, 210, 172))
 		b.line = Story.CALLS[id].line
 		if id == "bait": b.pinned_color = Look.COURIER
 		b.pressed.connect(func(): called.emit(id))
@@ -75,9 +75,12 @@ func _process(delta: float) -> void:
 	for id in calls:
 		calls[id].visible = build
 		if build:
-			calls[id].note = game.bets[id].detail
-			calls[id].price = game.bets[id].get("costs", 0)
-			calls[id].disabled = not game.bets[id].get("can", true)
+			var bet: Dictionary = game.bets[id]
+			calls[id].amount = str(bet.pays) if id == "hold" else str(bet.years_top)
+			calls[id].unit = "" if id == "hold" else "years"
+			calls[id].under = bet.detail.get_slice(". ", 1) if id == "hold" else ""
+			calls[id].price = bet.get("costs", 0)
+			calls[id].disabled = not bet.get("can", true)
 	next_btn.visible = game.phase == game.Phase.REPORT
 	next_btn.big = game.next_word()
 	for i in 4:
@@ -111,34 +114,53 @@ func _draw_frame() -> void:
 	draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
 
 func _draw_him() -> void:
-	var run: RunState = game.run
 	var f: int = game.view.floor_no
 	var ink: Color = Look.NOTES[f].ink
-	# which note this floor is
-	var x := portrait.position.x + portrait.size.x + 16.0
+	# which note this floor is, and what's odd about it
+	var x := portrait.position.x + portrait.size.x + 12.0
 	var worth: String = Look.NOTES[f].worth
-	var wide := Look.wide(Look.title, worth, 40)
-	Look.slip(self, Rect2(x - 6, 20, wide + Look.wide(Look.head, Defs.FLOORS[f].name, 20) + 42, 56), ink, Look.PAPER_LIGHT, 0.0)
-	Look.text(self, Look.title, Vector2(x + 8, 63), worth, 40, ink)
-	Look.text(self, Look.head, Vector2(x + wide + 20, 55), Defs.FLOORS[f].name, 20, ink)
+	var wide := Look.wide(Look.title, worth, 46)
+	var rule: String = Defs.FLOORS[f].rule_text
+	var watching: bool = game.phase == game.Phase.WATCH          # the picture is behind it then, so keep it short
+	var size_name := 22
+	while Look.wide(Look.number, Defs.FLOORS[f].name, size_name) > 520.0 - x - wide - 18.0: size_name -= 1
+	_halo(Look.title, Vector2(x + 4, 62), worth, 46, ink)
+	_halo(Look.number, Vector2(x + wide + 18, 42 if rule != "" and not watching else 54), Defs.FLOORS[f].name, size_name, Look.INK)
+	if rule != "" and not watching: Look.block(self, Look.body, Vector2(x + wide + 18, 62), rule, 498.0 - x - wide - 18.0, 14, Look.INK)
 	# his money, which is his health
 	var low: bool = game.sim != null and game.sim.coins <= Defs.DESPERATE_AT
-	var size := int(52 + 14 * _hit)
+	var size := int(60 + 16 * _hit)
 	var words := str(roundi(_shown_coins))
 	var half := Look.wide(Look.number, words, size) * 0.5
-	Look.slip(self, Rect2(528, 14, 224, 88), Look.INK, Look.PAPER_LIGHT, 0.0)
-	Look.coin(self, Vector2(640 - half - 12, 44), 17 + 3 * _hit, cos(_roll * 5.0) if low else 1.0)
-	Look.text(self, Look.number, Vector2(640 - half + 14, 62), words, size, Look.INK)
+	Look.coin(self, Vector2(640 - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
+	_halo(Look.number, Vector2(640 + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
-	if game.phase != game.Phase.REPORT: Look.text(self, Look.hand, Vector2(646, 92), Story.UI.gate_wants % more, 18, Look.INK, 1)
-	# your money
-	var mine := str(roundi(_shown_money))
-	var span := maxf(110.0, Look.wide(Look.number, mine, 34) + 66.0)
-	Look.slip(self, Rect2(1262 - span, 14, span, 74), Look.INK, Look.PAPER_LIGHT, 0.0)
-	Look.text(self, Look.number, Vector2(1248, 50), mine, 34, Look.INK, 2)
-	game.view.vault_at = Vector2(1248 - Look.wide(Look.number, mine, 34) - 20, 38)
+	if game.phase != game.Phase.REPORT: _halo(Look.hand, Vector2(640, 92), Story.UI.gate_wants % more, 19, Look.INK, 1)
+	_draw_till(1258.0)
+
+## Words straight on the picture, with a little bare paper left round them.
+func _halo(font: Font, at: Vector2, s: String, size: int, color: Color, align := 0) -> void:
+	var w := Look.wide(font, s, size)
+	draw_string_outline(font, at - Vector2(w * align * 0.5, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Look.PAPER)
+	Look.text(self, font, at, s, size, color, align)
+
+## Your money: the flags in the window of an old till. A flag drops when its number changes.
+func _draw_till(right: float) -> void:
+	var words := str(roundi(_shown_money))
+	var cell := Vector2(31, 46)
+	var case := Rect2(right - words.length() * (cell.x + 3) - 47, 16, words.length() * (cell.x + 3) + 47, cell.y + 14)
+	draw_rect(case, Look.INK)
+	draw_rect(case.grow(-3.0), Color(Look.PAPER, 0.5), false, 1.0)
+	game.view.vault_at = Vector2(case.position.x + 24, case.get_center().y)
 	Look.coin(self, game.view.vault_at, 12)
-	Look.text(self, Look.hand, Vector2(1248, 76), Story.UI.your_money, 17, Look.INK, 2)
+	var moving := absf(_shown_money - roundf(_shown_money)) * 2.0
+	for i in words.length():
+		var r := Rect2(Vector2(case.position.x + 44 + i * (cell.x + 3), case.position.y + 7), cell)
+		draw_rect(r, Look.PAPER_LIGHT)
+		var last := i == words.length() - 1
+		Look.text(self, Look.number, Vector2(r.get_center().x, r.end.y - 11 + (moving * 5.0 if last else 0.0)), words[i], 34, Look.INK, 1)
+		draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color(Look.INK, 0.25), 1.0)
+	_halo(Look.hand, Vector2(right, case.end.y + 19), Story.UI.your_money, 17, Look.INK, 2)
 
 func _draw_build() -> void:
 	var run: RunState = game.run
@@ -152,17 +174,42 @@ func _draw_build() -> void:
 		Look.block(self, Look.hand, Vector2(24, y + 8), info.tip, 236, 17, Look.INK)
 	else:
 		var hint := Story.hint(run)
-		if hint != "": Look.block(self, Look.body, Vector2(24, y), hint, 236, 17, Look.INK)
-	Look.slip(self, Rect2(16, 466, 260, 236))
-	Look.text(self, Look.head, Vector2(30, 494), Story.UI.shop, 22, Look.INK)
-	Look.weave(self, Vector2(100, 487), Vector2(262, 487), 9.0, Color(Look.NOTES[run.floor_no].ink, 0.8))
-	_draw_policies(Vector2(1252, 100))
-	_draw_moves(Vector2(1252, 540), true)
+		if hint != "" and hint != run.here().rule_text: Look.block(self, Look.body, Vector2(24, y), hint, 236, 17, Look.INK)
+	_draw_price_list(Rect2(16, 460, 260, 242))
+	_draw_policies(Vector2(1252, 110))
+	_draw_moves(Vector2(1256, 512), true)
+
+## The shop is a price list, pinned up by one corner that has started to curl.
+func _draw_price_list(r: Rect2) -> void:
+	var curl := 24.0
+	var sheet := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y + 3), Vector2(r.end.x - 1, r.end.y - curl), Vector2(r.end.x - curl, r.end.y), Vector2(r.position.x + 2, r.end.y - 2)])
+	var under := PackedVector2Array()
+	for p in sheet: under.append(p + Vector2(7, 7))
+	Look.hatch(self, under, 0.5, Color(Look.INK, 0.75), 3.0, -0.5)
+	draw_colored_polygon(sheet, Look.PAPER_LIGHT)
+	Look.outline(self, sheet, Look.INK, 1.5)
+	var fold := PackedVector2Array([Vector2(r.end.x - 1, r.end.y - curl), Vector2(r.end.x - curl, r.end.y), Vector2(r.end.x - curl - 3, r.end.y - curl - 4)])
+	draw_colored_polygon(fold, Look.PAPER_DARK)
+	Look.outline(self, fold, Look.INK, 1.5)
+	Look.text(self, Look.number, Vector2(r.position.x + 14, r.position.y + 33), Story.UI.shop, 24, Look.INK)
+	draw_line(Vector2(r.position.x + 14, r.position.y + 41), Vector2(r.end.x - 14, r.position.y + 42), Look.INK, 1.5, true)
+	var pin := Vector2(r.get_center().x + 40, r.position.y + 12)
+	draw_circle(pin + Vector2(4, 5), 7.0, Color(Look.INK, 0.35), true, -1.0, true)
+	draw_circle(pin, 8.0, Look.INK, true, -1.0, true)
+	draw_circle(pin, 6.0, Look.GOLD, true, -1.0, true)
+	draw_circle(pin - Vector2(2, 2), 2.0, Look.GOLD_LIGHT, true, -1.0, true)
 
 func _draw_watch() -> void:
-	_draw_policies(Vector2(1252, 100))
-	_draw_moves(Vector2(1252, 640), false)
+	_draw_policies(Vector2(1252, 110))
+	_draw_moves(Vector2(1256, 636), false)
 	_draw_receipt()
+	# the speed, on a strip torn off the till roll
+	var strip := PackedVector2Array([Vector2(966, 654), Vector2(1262, 652)])
+	for i in 7: strip.append(Vector2(1262 + (5 if i % 2 else 0), 652 + i * 8))
+	strip.append_array([Vector2(1262, 702), Vector2(966, 703)])
+	for i in 6: strip.append(Vector2(966 - (5 if i % 2 == 0 else 0), 698 - i * 8))
+	draw_colored_polygon(strip, Look.PAPER_LIGHT)
+	Look.outline(self, strip, Look.INK, 1.5)
 
 # --- What each side has --------------------------------------------------------
 
@@ -173,13 +220,17 @@ func _draw_policies(right: Vector2) -> void:
 	ids.sort_custom(func(a, b): return PowerUps.info(a).rarity > PowerUps.info(b).rarity)
 	for i in ids.size():
 		@warning_ignore("integer_division")
-		var r := Rect2(right + Vector2(-(i % 5 + 1) * (CHIP + 7), i / 5 * (CHIP + 8)), Vector2(CHIP, CHIP))
+		var r := Rect2(right + Vector2(-(i % 4 + 1) * (MINI.x + 7), i / 4 * (MINI.y + 8)), MINI)
 		var info := PowerUps.info(ids[i])
 		var f: float = used.get(ids[i], 0.0)
 		if f > 0.0: r = r.grow(6.0 * f)
 		var gold: bool = info.rarity == PowerUps.LEGENDARY
-		Look.slip(self, r, Look.INK, Look.GOLD if gold else Look.PAPER_LIGHT, 3.0)
-		Vignettes.small(self, ids[i], r.get_center(), 26.0)
+		Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(3, 3), r.size)), 0.5, Color(Look.INK, 0.75), 3.0, -0.5)
+		draw_rect(r, Look.GOLD if gold else Look.PAPER_LIGHT)
+		draw_rect(r, Look.INK, false, 1.5)
+		if info.rarity > 0: draw_rect(r.grow(-3.0), Color(Look.GOLD_DARK if gold else Look.NOTES[game.view.floor_no].ink, 0.8), false, 1.5)
+		if info.rarity == PowerUps.EPIC: draw_rect(Rect2(r.end.x - 11, r.position.y, 4, r.size.y), Color("aab4ba"))
+		Vignettes.small(self, ids[i], r.get_center(), 27.0)
 		if ups[ids[i]] > 1:
 			draw_circle(r.end - Vector2(3, 3), 9.0, Look.INK, true, -1.0, true)
 			Look.text(self, Look.head, r.end - Vector2(3, -2), str(ups[ids[i]]), 14, Look.PAPER_LIGHT, 1)
@@ -216,8 +267,9 @@ func _draw_tip() -> void:
 	var info: Dictionary = Defs.MOVES[_tip] if move else PowerUps.info(_tip)
 	var held: int = game.run.yours.get(_tip, 0) + game.run.theirs.get(_tip, 0)
 	var words: String = info.does if move else PowerUps.words(_tip, held - 1)
+	if info.has("small"): words += " " + info.small
 	if not mine and Defs.MOVES.has(_tip): words = "%s %s: %s." % [Defs.MOVES[_tip].does, Story.UI.beaten_by, Defs.TOOLS[Defs.MOVES[_tip].beaten_by].name]
-	var r := Rect2(_tip_at, Vector2(286, 116))
+	var r := Rect2(_tip_at, Vector2(286, 66 + Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, 260, 15).y))
 	Look.slip(self, r, Look.INK if mine else Look.COURIER)
 	Look.text(self, Look.head, r.position + Vector2(14, 30), info.name + (" x%d" % held if held > 1 else ""), 19, Look.INK)
 	Look.block(self, Look.body, r.position + Vector2(14, 54), words, 260, 15, Look.INK)
@@ -272,8 +324,19 @@ func _draw_report() -> void:
 	var x := r.position.x + 24.0
 	var right := r.end.x - 24.0
 	var wide := r.size.x - 48.0
-	Look.text(self, Look.number, Vector2(x, r.position.y + 58), out.headline, 36 if Look.wide(Look.number, out.headline, 36) < wide else 28, Look.INK)
-	var y := Look.block(self, Look.body, Vector2(x, r.position.y + 88), out.line, wide, 18, Look.INK) + 14.0
+	Look.text(self, Look.head, Vector2(x, r.position.y + 48), out.headline, 26, Look.INK)
+	var y: float = r.position.y + 62.0
+	if out.years > 0:
+		# What it cost him, bigger than anything it made you. It counts up as it prints.
+		var n := mini(out.years, 1 + int(maxf(0.0, _roll - 0.35) * 9.0))
+		var size := 112
+		var pop := 1.0 + 0.10 * maxf(0.0, 1.0 - fmod(maxf(0.0, _roll - 0.35) * 9.0, 1.0)) if n < out.years else 1.0
+		Look.text(self, Look.number, Vector2(x - 4, y + 88), str(n), int(size * pop), Look.INK)
+		var past := x + Look.wide(Look.number, str(n), size) + 8.0
+		Look.text(self, Look.number, Vector2(past, y + 58), "year" if n == 1 else "years", 36, Look.INK)
+		Look.text(self, Look.hand, Vector2(past, y + 86), "He's %d now." % game.run.age(), 22, Look.INK)
+		y += 100.0
+	y = Look.block(self, Look.body, Vector2(x, y + 22), out.line, wide, 17, Look.INK) + 10.0
 	if out.says != "":
 		draw_rect(Rect2(x, y - 13, 4, 22), Look.COURIER)
 		y = Look.block(self, Look.hand, Vector2(x + 14, y + 4), out.says, wide - 14, 20, Look.COURIER.darkened(0.12)) + 16.0

@@ -36,6 +36,7 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 12.0
 	_port.add_child(sun)
 	sun.look_at_from_position(Vector3(-3, 5, 5), Vector3.ZERO)
+	_him.seated = true
 	_port.add_child(_him)
 	_him.rotation.y = -0.45
 	_cam.fov = 20.0

@@ -51,7 +51,8 @@ func _draw() -> void:
 	if line == "":
 		Look.text(self, Look.head, Vector2(cx, r.position.y + r.size.y * 0.5 + size_big * 0.34), big, size_big, word, 1)
 		return
-	Look.text(self, Look.number, Vector2(cx, r.position.y + 14 + size_big), big, size_big, word, 1)
+	var tag := Look.wide(Look.number, str(price), 18) + 32.0 if price > 0 else 0.0
+	Look.text(self, Look.number, Vector2(cx - tag * 0.5, r.position.y + 14 + size_big), big, size_big, word, 1)
 	var y2 := Look.block(self, Look.body, Vector2(r.position.x + 10, r.position.y + 36 + size_big), line, r.size.x - 20, 14, word, true)
 	if price > 0:
 		var w := Look.wide(Look.number, str(price), 18)

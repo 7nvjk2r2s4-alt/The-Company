@@ -41,6 +41,7 @@ var _over := Node2D.new()         # flat labels drawn over the 3D picture
 var _toward_cam := Vector3(-cos(TILT) * sqrt(0.5), sin(TILT), cos(TILT) * sqrt(0.5))
 var _at := Vector3.ZERO
 var _dist := 0.0
+var _low := 0.0
 var _shot := 0
 var _chain_t := 0.0
 var _hurt := 0.0
@@ -57,7 +58,8 @@ var _open := {}                   # door -> how far open it is
 var _papers := {}                 # room -> falling paper
 var _ball: MeshInstance3D
 var _links: Array[MeshInstance3D] = []
-var _ghosts: Array[MeshInstance3D] = []
+var _streaks: Array[MeshInstance3D] = []     # the lines a cartoonist draws behind somebody quick
+var _gifts := {}                  # room -> present
 var _coin_draw: MultiMeshInstance3D
 var _coins: Array[Dictionary] = []
 var _to_vault: Array[Dictionary] = []
@@ -98,11 +100,12 @@ func _ready() -> void:
 	building.floor_no = floor_no
 	add_child(building)
 	for i in 9: _lit.append(0.0)
+	_dress()
 	add_child(_courier)
 	_courier.stepped = func(): if on_step.is_valid(): on_step.call()
 	_ball = Kit.ball(self, 0.5, Vector3.ZERO, Kit.print_heavy(Look.PAPER_DARK))
 	for i in 3: _links.append(Kit.ring(self, 0.06, 0.025, Vector3.ZERO, Kit.flat(Look.INK)))
-	for i in 7: _ghosts.append(Kit.pill(self, 0.22, 1.1, Vector3.ZERO, Kit.flat(Look.COURIER, 0.3)))
+	for i in 14: _streaks.append(Kit.box(self, Vector3(0.022, 0.022, 1.0), Vector3.ZERO, Kit.flat(Look.INK, 0.9)))
 	_coin_draw = Kit.many(self, Kit.coin_mesh(0.11, 0.045), 260, Kit.paint(Color.WHITE))
 	_coin_draw.custom_aabb = AABB(Vector3(-15, -5, -15), Vector3(30, 20, 30))
 	_make_letter()
@@ -194,7 +197,7 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 		"subscription":
 			p.zone = Kit.ring(self, 2.7, 0.045, center(tool.room) + Vector3(0, 0.03, 0), Kit.flat(Look.INK, 0.5))
 			p.beam = Kit.box(self, Vector3.ONE, Vector3.ZERO, Kit.flat(Look.INK))
-			p.tip = home + Vector3(0, 1.75 * TOOL_SCALE, 0)
+			p.tip = home + Vector3(0, 1.64 * TOOL_SCALE, 0)
 			root.tree_exiting.connect(func(): p.zone.queue_free(); p.beam.queue_free())
 		"paperwork": _papers[tool.room] = _paper_fall(tool.room) if not _papers.has(tool.room) else _papers[tool.room]
 		"bill":
@@ -302,6 +305,7 @@ func reset(new_sim: FloorSim) -> void:
 	_letter.position = building.gate_at() + Vector3(-0.42, 1.15, 0)
 	_courier.reading = 0.0
 	_built = [null]
+	for room in _gifts: _gifts[room].visible = true; _gifts[room].scale = Vector3.ONE * 1.35
 	for d in building.doors: building.open_door(d, 0.0)
 	for b in building.bars: b.position.y = 1.0
 	_weave.clear()
@@ -333,8 +337,46 @@ func take(e: Dictionary) -> void:
 		_coins.append({"p": top + v * 0.05, "v": v, "t": 0.0, "spin": _rng.randf() * 6.0, "axis": Vector3(v.z + 0.1, 0, -v.x).normalized(), "mode": 0})
 	_pop(top + Vector3(0, 0.15, 0), "-%d" % e.n, Look.INK, 44 if e.n >= 6 else 30)
 
+## Presents on the floor with free gifts, and card readers by the doors on the floor that charges for them.
+func _dress() -> void:
+	for room in plan.gifts:
+		var g := Node3D.new()
+		g.position = center(room) + Vector3(0, 0.02, 0)
+		g.rotation.y = 0.35
+		g.scale = Vector3.ONE * 1.35
+		add_child(g)
+		TrapProps.gift(g)
+		_gifts[room] = g
+	if Defs.FLOORS[floor_no].rule != "badge": return
+	for cell in plan.exits.size():
+		for to in plan.exits[cell]:
+			var along := (center(to) - center(cell)).normalized()
+			var r := Node3D.new()
+			r.position = (center(cell) + center(to)) * 0.5 - along * 0.42 + Vector3(along.z, 0, -along.x) * 1.15 * (1.0 if along.x > 0.5 else -1.0)
+			r.rotation.y = FACE_CAM
+			r.scale = Vector3.ONE * 1.3
+			add_child(r)
+			TrapProps.badge_reader(r)
+
+## He gets the present. It opens, and it's ten coins.
+func open_gift(room: int) -> void:
+	if not _gifts.has(room): return
+	var g: Node3D = _gifts[room]
+	var t := create_tween()
+	t.tween_property(g, "scale", Vector3(1.7, 0.7, 1.7), 0.08)
+	t.tween_property(g, "scale", Vector3(0.2, 2.4, 0.2), 0.12)
+	t.tween_callback(func(): g.visible = false)
+	for i in 10: _coins.append({"p": g.position + Vector3(0, 0.6, 0), "v": Vector3(_rng.randf_range(-2, 2), _rng.randf_range(5, 9), _rng.randf_range(-2, 2)), "t": -_rng.randf_range(0.0, 0.3), "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
+
 func earn() -> void:
 	_coins.append({"p": _courier.hand() + Vector3(0, 0.2, 0), "v": Vector3(0, 3, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
+
+## The whip-round: coins from everyone who works here, thrown to him from all over the floor.
+func collection(n: int) -> void:
+	for i in mini(n, 40):
+		var from := center(_rng.randi_range(0, 8)) + Vector3(_rng.randf_range(-1.5, 1.5), 0.6, _rng.randf_range(-1.5, 1.5))
+		_coins.append({"p": from, "v": Vector3(0, _rng.randf_range(7, 13), 0), "t": -_rng.randf_range(0.0, 0.8), "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
+	say("+%d" % n, Look.INK, 34)
 
 ## Fills the gate with the coins that are in it.
 func show_gate() -> void: building.set_gate(gate_total, gate_paid)
@@ -398,12 +440,17 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			face = Vector3.RIGHT
 		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t)
 	if read_letter:
-		at = building.gate_at() + Vector3(1.5, 0.52, 0)
-		face = Vector3(-1, 0, 1)
+		at = building.gate_at() + Vector3(-1.75, 0.12, 0.35)
+		face = Vector3(-0.75, 0, 1)
 	_courier.reading = move_toward(_courier.reading, 1.0 if read_letter else 0.0, dt * 2.5)
 	_courier.age = age
 	_courier.mood = "glad" if read_letter else ""
 	_courier.position = at
+	_courier.scale = Vector3.ONE * lerpf(1.25, 1.75, smoothstep(22.0, 42.0, _dist))     # from far away he's a playing piece
+	var line := Kit.his_outline()
+	line.set_shader_parameter("width", lerpf(1.3, 0.6, smoothstep(22.0, 42.0, _dist)))
+	(line.next_pass as ShaderMaterial).set_shader_parameter("width", lerpf(3.6, 2.4, smoothstep(22.0, 42.0, _dist)))
+	RenderingServer.global_shader_parameter_set("him", Vector4(at.x, at.y, at.z, 0.62 * _courier.scale.x))
 	_courier.rotation.y = lerp_angle(_courier.rotation.y, atan2(face.x, face.z), 1.0 - exp(-dt * 11.0))
 	_courier.pose(sim, sim.coins if sim else start_coins, sim_dt, time, _hurt, _sit)
 	var debt: float = sim.debt if sim and not sim.over else 0.0
@@ -415,15 +462,19 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	for i in 3:
 		_links[i].visible = _ball.visible
 		_links[i].position = at.lerp(behind, (i + 1) / 4.0) + Vector3(0, 0.08, 0)
-	for i in _ghosts.size():
-		var g := _ghosts[i]
-		var m: StandardMaterial3D = g.material_override
-		m.albedo_color.a = maxf(0.0, m.albedo_color.a - dt * 1.1)
-		g.visible = m.albedo_color.a > 0.01
+	for q in _streaks:
+		var m: StandardMaterial3D = q.material_override
+		m.albedo_color.a = maxf(0.0, m.albedo_color.a - dt * 3.2)
+		q.visible = m.albedo_color.a > 0.01
+		q.scale.z = maxf(0.05, q.scale.z - dt * 2.4)
 	if sim and sim.dash_t > 0.0:
-		var g2 := _ghosts[int(time * 24.0) % _ghosts.size()]
-		g2.position = at + Vector3(0, 0.75, 0)
-		(g2.material_override as StandardMaterial3D).albedo_color.a = 0.4
+		var q2 := _streaks[int(time * 40.0) % _streaks.size()]
+		if not q2.visible:
+			var way := face.normalized()
+			q2.position = at - way * _rng.randf_range(0.9, 1.7) + Vector3(way.z, 0, -way.x) * _rng.randf_range(-0.42, 0.42) + Vector3(0, _rng.randf_range(0.15, 2.0), 0)
+			q2.rotation.y = atan2(way.x, way.z)
+			q2.scale.z = _rng.randf_range(0.9, 2.2)
+			(q2.material_override as StandardMaterial3D).albedo_color.a = 1.0
 
 func _live(tool: Dictionary) -> bool:
 	return sim != null and not sim.over and tool.off <= 0.0 and sim.reaches(tool) and sim.x > Defs.START_X
@@ -435,7 +486,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 	p.slam_t += sim_dt
 	var bright: float = p.pulse * 0.8 + (0.12 if on else 0.0) - (0.3 if tool.off > 0.0 else 0.0)
 	for m in p.inks: m.set_shader_parameter("lift", bright)
-	p.root.scale = Vector3.ONE * TOOL_SCALE * (1.0 + p.pulse * 0.08)
+	p.root.scale = Vector3.ONE * TOOL_SCALE * (0.86 if tool.kind == "loan" else 1.0) * (1.0 + p.pulse * 0.08)
 	var chest := _courier.position + Vector3(0, 1.0, 0)
 	match tool.kind:
 		"subscription":
@@ -459,17 +510,23 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 				at = low if p.slam_t < 0.3 else low.lerp(at, smoothstep(0.3, 1.0, p.slam_t))
 			p.head.global_position = at
 		"collector":
-			p.rotor.rotation.y = time * 30.0
-			var want: Vector3 = p.home + Vector3(sin(time * 0.9 + tool.id * 2.0) * 0.6, 1.7 + sin(time * 3.0 + tool.id) * 0.1, cos(time * 0.9 + tool.id * 2.0) * 0.6)
+			# It never quite walks. It is behind him, and then it is still behind him, and it stays on
+			# his far side so that he is always the one you see.
+			var want: Vector3 = p.home + Vector3(0, 0.02, 0)
 			if tool.following:
-				want = spot(sim.x - 46.0) + Vector3(sin(tool.id * 2.4) * 0.5, 1.9 + sin(time * 4.0 + tool.id) * 0.12, cos(tool.id * 2.4) * 0.5)
+				var far := -Vector3(_toward_cam.x, 0, _toward_cam.z).normalized()
+				want = spot(sim.x - 44.0) + far * (1.05 + 0.25 * (tool.id % 3)) + Vector3(0, 0.02, 0)
 			p.head.global_position = p.head.global_position.lerp(want, 1.0 - exp(-dt * 4.0))
 			if sim:
-				var d: Vector3 = chest - p.head.global_position
-				p.head.rotation = Vector3(-atan2(d.y, Vector2(d.x, d.z).length()), atan2(d.x, d.z), 0)
-			else: p.head.rotation.y = FACE_CAM + sin(time + tool.id) * 0.5
+				var d: Vector3 = chest - (p.head.global_position + Vector3(0, 1.9, 0))
+				p.head.rotation.y = lerp_angle(p.head.rotation.y, atan2(d.x, d.z), 1.0 - exp(-dt * 5.0))
+				p.head.rotation.x = 0.13 if on else 0.0
+				p.face.rotation.x = clampf(-atan2(d.y, Vector2(d.x, d.z).length()) * 0.7, -0.3, 0.5)
+			else:
+				p.head.rotation.y = FACE_CAM + sin(time * 0.8 + tool.id) * 0.25
+				p.face.rotation.y = sin(time * 0.5 + tool.id * 1.7) * 0.5
 			p.beam.visible = p.pulse > 0.3
-			if p.beam.visible: Kit.beam(p.beam, p.head.global_position, chest, 0.06 * p.pulse)
+			if p.beam.visible: Kit.beam(p.beam, p.face.global_position, chest, 0.05 * p.pulse)
 		"paperwork":
 			var here: int = sim.cell if on else tool.room      # it follows them when it reaches past its own room
 			if not _papers.has(here): _papers[here] = _paper_fall(here)
@@ -545,15 +602,17 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		want += cam.basis.x * 6.2
 		dist = 47.0
 	elif view == Shot.LETTER:
-		want = _courier.position + Vector3(0, 1.1, 0) - cam.basis.x * 1.9
-		dist = 8.5
+		want = _courier.position + Vector3(0, 1.0, 0) - cam.basis.x * 1.55
+		dist = 8.0
 	elif view == Shot.TITLE: dist = 60.0
 	var k := 1.0 - exp(-dt * (3.0 if view in [Shot.WATCH, Shot.LETTER] else 5.0))
 	if _dist == 0.0: k = 1.0
 	_at = _at.lerp(want, k)
 	_dist = lerpf(_dist if _dist > 0.0 else dist, dist, k)
 	_shot = view
-	cam.look_at_from_position(_at + _toward_cam * _dist, _at)
+	# Everything is seen from above, except this: for his post we come down to his height.
+	_low = lerpf(_low, 1.0 if view == Shot.LETTER else 0.0, k)
+	cam.look_at_from_position(_at + _toward_cam.lerp(Vector3(-0.60, 0.34, 0.72), _low).normalized() * _dist, _at)
 	var per_px := 2.0 * _dist * tan(deg_to_rad(cam.fov * 0.5)) / 720.0
 	cam.h_offset = -jolt.x * per_px
 	cam.v_offset = jolt.y * per_px
@@ -570,8 +629,8 @@ func _draw_over() -> void:
 	if sim == null: _draw_slots()
 	else:
 		if not sim.over: _draw_fork()
-		if sim.prying:
-			var d := on_screen(spot(Defs.room_right(sim.room)) + Vector3(0, 1.75, 0))
+		if sim.prying and not sim.over:
+			var d := on_screen(spot(Defs.room_right(sim.room)) + Vector3(0, 0.1, 0)) + Vector2(0, 26)
 			_over.draw_rect(Rect2(d - Vector2(37, 4), Vector2(74, 10)), Look.INK)
 			_over.draw_rect(Rect2(d - Vector2(35, 2), Vector2(70 * sim.doors[sim.room], 6)), Look.INK)
 		for tool in sim.tools:
