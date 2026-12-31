@@ -103,7 +103,7 @@ func bet(call: String) -> Dictionary:
 	out.pays = bounty() if call == "hold" else 0
 	out.costs = postage(call)
 	out.can = can_call(call)
-	out.years = here().year if call == "hold" else sim.years_at(in_gate)
+	out.years = sim.hold_years() if call == "hold" else sim.years_at(in_gate)
 	out.years_top = sim.years_top()
 	out.detail = out.detail % ([out.pays, Story.years(out.years)] if call == "hold" else [out.years_top])
 	if not out.can: out.detail = Story.UI.no_postage
@@ -140,6 +140,7 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 	sim.rule = here().rule
 	sim.called = call
 	sim.near_misses = near_misses
+	sim.early = pity
 	sim.age = age()
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
 	sim.toll = toll()

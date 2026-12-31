@@ -242,6 +242,10 @@ func calls() -> void:
 	check(run.whip_round() == Defs.WHIP_ROUND[1] and run.coins() == Defs.coins_for(2) + Defs.WHIP_ROUND[1], "and then there's a whip-round for him")
 	sim = begin(run, 1, "bait"); sim.coins = 2; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.whip_round() == Defs.WHIP_ROUND[2], "a bigger one each time")
+	check(run.bet("hold").years == run.here().year + 1, "the third time in a row costs him a year more")
+	run.pity = 40
+	check(run.bet("hold").years == run.here().year + Defs.WEARY_MOST and run.practice(1, "hold").years_top() == run.bet("hold").years, "up to a point, and the button says so")
+	run.pity = 2
 	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "and somebody gives him something good")
 	run.near_misses = 0; run.pity = 0; run.money = 5
 	check(not run.can_call("bait") and run.can_call("hold"), "you can always Hold, but a Bait has to be paid for")

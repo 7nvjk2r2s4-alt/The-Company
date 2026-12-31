@@ -43,6 +43,8 @@ const GIFT_PULL := 0.9           # how often he picks the door that leads to a g
 const CARPET := 0.87
 
 # --- The call --------------------------------------------------------------
+const WEARY_AFTER := 1           # after this many early captures in a row, each Hold costs him a year more than the last...
+const WEARY_MOST := 5            # ...up to this many more
 const WASTED_YEARS := 1          # a Bait he never got close enough to see
 const CLIMB_YEARS := 2           # getting through a gate
 const WHIP_ROUND := [0, 25, 75, 175, 350, 600, 950, 1400]      # what people chip in after 1, 2, 3... early captures in a row

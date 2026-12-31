@@ -204,6 +204,13 @@ static func says(trigger: String, age: int, pick: int, n := 0) -> String:
 static func coins(n: int) -> String: return "1 coin" if n == 1 else "%d coins" % n
 static func years(n: int) -> String: return "1 year" if n == 1 else "%d years" % n
 
+## Why he has more coins than last time, and why the Hold button has gone up.
+static func whip_line(run) -> String:
+	if run.pity == 0: return ""
+	if run.pity <= Defs.WEARY_AFTER: return "There was a whip-round. He'll be back with %s more." % coins(run.whip_round())
+	var more: String = "Another whip-round, %s more." % coins(run.whip_round())
+	return more + (" The next Hold takes a year longer." if run.pity <= Defs.WEARY_AFTER + Defs.WEARY_MOST else "")
+
 static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var r: Dictionary = run.result
 	var put := sim.paid - sim.paid_before
@@ -231,7 +238,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			line = "He filled the gate."
 	if run.kept > 0 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
-	return {"headline": head, "line": line, "advice": advice(sim) if run.pity == 0 and not (sim.end == "short" and sim.called == "bait") else ("There was a whip-round. He'll be back with %s more." % coins(run.whip_round()) if run.pity > 0 else ""), "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	return {"headline": head, "line": line, "advice": advice(sim) if run.pity == 0 and not (sim.end == "short" and sim.called == "bait") else whip_line(run), "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.DEPTS[sim.dept].name

@@ -31,6 +31,7 @@ var dept := 0                    # whose floor it is
 var rule := ""                   # this floor's one rule, from Defs.DEPTS
 var called := "hold"               # what you said would happen: "hold" or "bait"
 var near_misses := 0             # how often he has come up short on this floor before now
+var early := 0                   # early captures in a row before this attempt
 var age := Defs.START_AGE
 var moments := true              # tests turn these off
 var moment := ""                 # one small thing that happens to him this time, or "" (see Defs.MOMENTS)
@@ -173,7 +174,7 @@ func short_by() -> int: return maxi(0, toll - paid)
 func years_now() -> int:
 	if end == "through": return Defs.CLIMB_YEARS
 	var f: Dictionary = Defs.STAKES[floor_no]
-	if called == "hold": return f.year
+	if called == "hold": return hold_years()
 	if not at_gate() and paid <= paid_before: return Defs.WASTED_YEARS
 	return years_at(paid)
 
@@ -185,7 +186,10 @@ func years_at(in_gate: int) -> int:
 	if toll - in_gate <= 5: n += 3 * has("rounding")
 	return n
 
-func years_top() -> int: return Defs.STAKES[floor_no].year if called == "hold" else years_at(toll - 1)
+## What sending him home costs him. Each time it happens in a row, he takes longer to come back.
+func hold_years() -> int: return Defs.STAKES[floor_no].year + clampi(early - Defs.WEARY_AFTER, 0, Defs.WEARY_MOST)
+
+func years_top() -> int: return hold_years() if called == "hold" else years_at(toll - 1)
 
 func step() -> void:
 	if over: return

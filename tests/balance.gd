@@ -94,6 +94,7 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var runs := int(args[0]) if args.size() > 0 else 6
 	rng.seed = int(args[1]) if args.size() > 1 else 1
+	seed(rng.seed)
 	var care := int(args[2]) if args.size() > 2 else 4
 	if args.size() > 3 and args[3] != "mix": calls = [args[3]]
 	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0}
@@ -102,6 +103,7 @@ func _init() -> void:
 		Records.held = 0
 		var run := RunState.new(rng.randi())
 		if args.size() > 4: for id in args[4].split(","): run.take(id)
+		if n == 0: print("CALLS %s, care %d, starts with %s" % [", ".join(calls), care, run.yours if run.yours.size() > 0 else "nothing"])
 		var line := ""
 		while not run.won() and not run.lost():
 			var best := []
