@@ -89,11 +89,11 @@ func _draw() -> void:
 	draw_set_transform(Vector2(640, 566 + 340.0 * (1.0 - rise) + fall), -0.05 + 0.10 * _gone, Vector2.ONE * (1.0 + 0.10 * win))
 	if _card == null: _print_card()
 	draw_mesh(_card, null)
-	var title: String = Story.UI.get("card_title", "Three of a Kind")
+	var title := "Three of a Kind"
 	Look.text(self, Look.number, Vector2(3, -SIZE.y * 0.5 + 46), title, 38, SKY, 1)
 	Look.text(self, Look.number, Vector2(-1, -SIZE.y * 0.5 + 43), title, 38, HOT, 1)
 	for i in 3: _window(i)
-	Look.text(self, Look.body, Vector2(0, SIZE.y * 0.5 - 9), Story.UI.get("card_small", "Not a loan. Printed by The Company."), 14, DARK, 1)
+	Look.text(self, Look.body, Vector2(0, SIZE.y * 0.5 - 9), "Not a loan. Printed by The Company.", 14, DARK, 1)
 	var s := _scraping()
 	if s >= 0: _coin_in_hand(_tip(s))
 	for c in _crumbs: draw_circle(c.p, c.r, FOIL.darkened(0.15))

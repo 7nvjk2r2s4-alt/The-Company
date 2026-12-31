@@ -99,9 +99,10 @@ func _begin() -> void:
 	_open_floor()
 	panels.portrait.jump(run.age())
 	_to_build()
-	if run.pending_draw: _to_press()
+	if not run.walking.is_empty(): press_play(run.walking.call, run.walking.seed)      # he was on his way when you left. It goes just the same
+	elif run.pending_draw: _to_press()
 	elif run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _at_the_sign()
-	elif run.attempt == 1 and run.yours.is_empty() and run.presses == 0: _first_draw()
+	elif run.attempt == 1 and run.yours.is_empty() and (run.presses == 0 or run.dealt): _first_draw()
 
 ## From the second run on, the press has something for you before he's even arrived.
 func _first_draw() -> void:
@@ -290,15 +291,14 @@ func _key(code: int) -> void:
 
 # --- Watching ---------------------------------------------------------------
 
-func press_play(call := "hold") -> void:
-	if phase != Phase.BUILD or not bets[call].get("can", true): return
-	run.save()                                     # close the window while he's walking and you're back here
+func press_play(call := "hold", with_seed := _rng.randi()) -> void:
+	if phase != Phase.BUILD or not bets[call].can: return
 	practice.stop()
 	view.clear_marks()
 	view.ghost = ""
 	view.locking = false
 	phase = Phase.WATCH
-	sim = run.start_attempt(_rng.randi(), call)
+	sim = run.start_attempt(with_seed, call)
 	view.reset(sim)
 	view.hang(call == "bait", run.packet, not run.letter().is_empty())
 	panels.men.start()
@@ -578,7 +578,7 @@ func next() -> void:
 	if not run.result.letter.is_empty():
 		phase = Phase.LETTER
 		view.read_letter = true
-		letter.open(run.result.letter, run.result.age_was)
+		letter.open(run.result.letter, run.age())
 		sound.scene("letter")
 		return
 	_move_on()
@@ -594,7 +594,7 @@ func _letter_read() -> void:
 	view.read_letter = true
 	view.nobody = true
 	sound.scene("off")
-	letter.open.call_deferred(yours, run.result.age_was)
+	letter.open.call_deferred(yours, run.age())
 
 func _move_on() -> void:
 	if run.lost() or run.won(): _end()

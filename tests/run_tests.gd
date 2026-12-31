@@ -703,9 +703,9 @@ func controls() -> void:
 	check(g.panels.calls.bait.visible and g.panels.packet.visible, "the second slip and his packet are on the table")
 	g.run.money = 500
 	var held: int = g.run.packet
-	var most: int = g.bets.bait.years_top
+	var most: int = g.bets.bait.years
 	await press(middle(g.panels.packet.add))
-	check(g.run.packet == held + 1 and g.run.money < 500 and g.bets.bait.years_top > most, "a year in his packet costs you, and the Bait slip goes up")
+	check(g.run.packet == held + 1 and g.run.money < 500 and g.bets.bait.years > most, "a year in his packet costs you, and the Bait slip goes up")
 	await press(middle(g.panels.packet.back))
 	check(g.run.packet == held and g.run.money == 500, "and it comes back out for what you paid")
 

@@ -529,7 +529,6 @@ func _draw_report() -> void:
 	y += 32.0
 	var total := 0
 	var rows := _rows()
-	if out.bounty > 0: rows.append(["", Story.UI.bounty, out.bounty])
 	var step := minf(28.0, (next_btn.position.y - 30.0 - y) / maxf(1.0, rows.size()))      # a long receipt closes up
 	for row in rows:
 		_receipt_line(row, x, right, y)

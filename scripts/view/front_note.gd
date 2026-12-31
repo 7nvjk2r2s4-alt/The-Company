@@ -131,7 +131,7 @@ func _line(word: String, act: Callable) -> Ticket:
 ## With another run in the drawer, the first press only asks.
 func _start_over(other: bool) -> void:
 	if not other or _fresh.big != Story.UI.new_run: game.new_run()
-	else: _fresh.big = Story.UI.get("sure", "Sure? The other one goes.")
+	else: _fresh.big = Story.UI.sure
 
 func _dial(word: String, value: float, act: Callable) -> void:
 	var d := Dial.new(word, value)
