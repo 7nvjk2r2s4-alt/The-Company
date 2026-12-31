@@ -529,6 +529,8 @@ func _on_event(e: Dictionary) -> void:
 		"closing": view.closing = true
 		"queue":
 			view.cut()
+			panels.used.queue = 1.0
+			view.say(PowerUps.info("queue").name, Look.INK, 24)
 			sound.play("queue")
 			jolt(0.6)
 			_say("queue")
