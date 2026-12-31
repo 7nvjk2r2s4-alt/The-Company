@@ -339,10 +339,13 @@ func _draw_news() -> void:
 	if words != "": _news = words
 	_news_in = move_toward(_news_in, 1.0 if words != "" else 0.0, get_process_delta_time() * 4.0)
 	if _news_in <= 0.0: return
-	var w := Look.wide(Look.hand, _news, 20) + 40.0
-	var y := -56.0 * pow(1.0 - _news_in, 2.0)
-	Look.slip(self, Rect2(640 - w * 0.5, y + 12, w, 42), Look.INK, Look.PAPER_LIGHT, 4.0)
-	Look.text(self, Look.hand, Vector2(640, y + 40), _news, 20, Look.INK, 1)
+	var lines := _broken(Look.hand, _news, 20, 440.0)
+	var w := 40.0
+	for line in lines: w = maxf(w, Look.wide(Look.hand, line, 20) + 40.0)
+	var y := -86.0 * pow(1.0 - _news_in, 2.0)
+	var mid := maxf(640.0, 392.0 + w * 0.5)          # clear of his time card
+	Look.slip(self, Rect2(mid - w * 0.5, y + 12, w, 16 + 26 * lines.size()), Look.INK, Look.PAPER_LIGHT, 4.0)
+	for i in lines.size(): Look.text(self, Look.hand, Vector2(mid, y + 40 + i * 26), lines[i], 20, Look.INK, 1)
 
 # --- What each side has --------------------------------------------------------
 

@@ -13,6 +13,7 @@ const FOIL := Color("b7bcc0")
 const PANEL := 104.0
 
 var game: Node
+static var _card: ArrayMesh
 var _panels: Array = []
 var _prize := 0
 var _up := 0.0                    # how much of it has come out of his pocket
@@ -86,20 +87,8 @@ func _draw() -> void:
 	modulate.a = fade
 	var win: float = maxf(0.0, 1.0 - _hit[2] * 1.4) if _prize > 0 else 0.0
 	draw_set_transform(Vector2(640, 566 + 340.0 * (1.0 - rise) + fall), -0.05 + 0.10 * _gone, Vector2.ONE * (1.0 + 0.10 * win))
-	var r := Rect2(-SIZE * 0.5, SIZE)
-	var edge := PackedVector2Array()          # perforated at both ends, where it was torn off the strip
-	for i in 16: edge.append(Vector2(r.end.x + (3.0 if i % 2 else -3.0), lerpf(r.position.y, r.end.y, i / 15.0)))
-	for i in 16: edge.append(Vector2(r.position.x + (3.0 if i % 2 else -3.0), lerpf(r.end.y, r.position.y, i / 15.0)))
-	var under := PackedVector2Array()
-	for p in edge: under.append(p + Vector2(9, 11))
-	Look.hatch(self, under, 0.5, Color(Look.INK, 0.8), 3.0, -0.5)
-	draw_colored_polygon(edge, SUN)
-	# a sunburst that missed its mark
-	for i in 18:
-		var a := i * TAU / 18.0 + 0.04
-		var ray := PackedVector2Array([Vector2(3, 22), Vector2(3, 22) + Vector2.from_angle(a) * 420.0, Vector2(3, 22) + Vector2.from_angle(a + TAU / 36.0) * 420.0])
-		for piece in Geometry2D.intersect_polygons(ray, edge): draw_colored_polygon(piece, Color("ffb52e"))
-	Look.outline(self, edge, DARK, 2.0)
+	if _card == null: _print_card()
+	draw_mesh(_card, null)
 	var title: String = Story.UI.get("card_title", "Three of a Kind")
 	Look.text(self, Look.number, Vector2(3, -SIZE.y * 0.5 + 46), title, 38, SKY, 1)
 	Look.text(self, Look.number, Vector2(-1, -SIZE.y * 0.5 + 43), title, 38, HOT, 1)
@@ -113,6 +102,26 @@ func _draw() -> void:
 		Look.text(self, Look.number, Vector2(-3, 53 - 60 * _gone), "+%d" % _prize, 104, HOT, 1)
 	draw_set_transform(Vector2.ZERO)
 
+## The card itself, printed once: perforated at both ends where it was torn off the strip, with a sunburst
+## that missed its mark.
+static func _print_card() -> void:
+	var r := Rect2(-SIZE * 0.5, SIZE)
+	var edge := PackedVector2Array()
+	for i in 16: edge.append(Vector2(r.end.x + (3.0 if i % 2 else -3.0), lerpf(r.position.y, r.end.y, i / 15.0)))
+	for i in 16: edge.append(Vector2(r.position.x + (3.0 if i % 2 else -3.0), lerpf(r.end.y, r.position.y, i / 15.0)))
+	var s := Look.Sheet.new()
+	var under := PackedVector2Array()
+	for p in edge: under.append(p + Vector2(9, 11))
+	s.poly(under, Color(Look.INK, 0.45))
+	s.poly(edge, SUN)
+	for i in 18:
+		var a := i * TAU / 18.0 + 0.04
+		var ray := PackedVector2Array([Vector2(3, 22), Vector2(3, 22) + Vector2.from_angle(a) * 420.0, Vector2(3, 22) + Vector2.from_angle(a + TAU / 36.0) * 420.0])
+		for piece in Geometry2D.intersect_polygons(ray, edge): s.poly(piece, Color("ffb52e"))
+	edge.append(edge[0])
+	s.line(edge, DARK, 2.0)
+	_card = s.mesh()
+
 func _window(i: int) -> void:
 	var c := _panel_at(i)
 	var bump := 1.0 + 0.14 * maxf(0.0, 1.0 - _hit[i] * 5.0)
@@ -124,6 +133,7 @@ func _window(i: int) -> void:
 	# The foil comes off in slanting strokes, so you see a slice of it before you know what it is.
 	if k < 1.0:
 		var strokes := 9
+		var foil := Look.Sheet.new()
 		for q in strokes:
 			var part := clampf(k * strokes - q, 0.0, 1.0)
 			if part >= 1.0: continue
@@ -135,7 +145,8 @@ func _window(i: int) -> void:
 			var x1 := lerpf(r.position.x, r.end.x, to)
 			if x1 - x0 < 6.0: continue
 			var nick := 4.0 if part > 0.0 else 0.0
-			draw_colored_polygon(PackedVector2Array([Vector2(x0 + (nick if q % 2 == 0 else 0.0), y0), Vector2(x1 - (nick if q % 2 else 0.0), y0), Vector2(x1, y1), Vector2(x0, y1)]), FOIL if q % 2 else FOIL.lightened(0.10))
+			foil.poly(PackedVector2Array([Vector2(x0 + (nick if q % 2 == 0 else 0.0), y0), Vector2(x1 - (nick if q % 2 else 0.0), y0), Vector2(x1, y1), Vector2(x0, y1)]), FOIL if q % 2 else FOIL.lightened(0.10))
+		foil.print_on(self)
 		if k <= 0.0: Look.text(self, Look.number, c + Vector2(0, 17), "?", 48, FOIL.darkened(0.28), 1)
 	draw_rect(r, DARK, false, 2.5)
 

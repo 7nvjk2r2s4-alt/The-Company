@@ -23,15 +23,15 @@ func _draw() -> void:
 		Look.text(self, Look.number, Vector2(x, top + 82), big, 78, Look.INK)
 		Look.block(self, Look.body, Vector2(x + 2, top + 116), line, wide, 18, Look.INK)
 		return
-	Look.text(self, Look.number, Vector2(x, top + 37), big, 30, Look.INK)
+	Look.text(self, Look.number, Vector2(x, top + 35), big, 28, Look.INK)
 	if before != "":
-		Look.text(self, Look.body, Vector2(x, top + 99), before, 18, Look.INK)
+		Look.text(self, Look.body, Vector2(x, top + 102), before, 18, Look.INK)
 		x += Look.wide(Look.body, before, 18) + 6.0
-	Look.text(self, Look.number, Vector2(x, top + 99), amount, 76, Look.INK)
-	Look.text(self, Look.head, Vector2(x + Look.wide(Look.number, amount, 76) + 8.0, top + 99), after, 24, Look.INK)
+	Look.text(self, Look.number, Vector2(x, top + 102), amount, 70, Look.INK)
+	Look.text(self, Look.head, Vector2(x + Look.wide(Look.number, amount, 70) + 8.0, top + 102), after, 24, Look.INK)
 	x = r.position.x + 16.0
-	Look.block(self, Look.close, Vector2(x, top + 122), line, wide, 15, Look.INK)
-	if small != "": Look.text(self, Look.hand, Vector2(x, top + 157), small, 16, Look.INK)
+	Look.block(self, Look.close, Vector2(x, top + 124), line, wide, 15, Look.INK)
+	if small != "": Look.text(self, Look.hand, Vector2(x, top + 148), small, mini(15, int(15.0 * wide / Look.wide(Look.hand, small, 15))), Look.INK)
 
 ## His post goes on the gate as well, so this slip has an airmail edge.
 func _edge(r: Rect2) -> void:
