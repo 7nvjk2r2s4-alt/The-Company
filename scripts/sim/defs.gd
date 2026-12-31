@@ -19,7 +19,7 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 const STAKES := [
 	{"note": 1, "toll": 65, "year": 1, "hope": 6, "wage": 0, "wages": 20},
 	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wage": 0, "wages": 30},
-	{"note": 20, "toll": 185, "year": 2, "hope": 6, "wage": 1, "wages": 40},
+	{"note": 20, "toll": 185, "year": 2, "hope": 7, "wage": 1, "wages": 40},
 	{"note": 50, "toll": 250, "year": 2, "hope": 7, "wage": 1, "wages": 55},
 	{"note": 100, "toll": 370, "year": 3, "hope": 9, "wage": 2, "wages": 80},
 ]

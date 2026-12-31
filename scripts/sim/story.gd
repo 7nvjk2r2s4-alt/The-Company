@@ -376,12 +376,16 @@ const UI := {
 }
 
 ## What the ten practice men under his coins are about to do. `men` is what Ghosts.play gave you for each.
-static func ten(call: String, men: Variant) -> String:
-	if men is int: return ("%d in 10 stop before the gate" if call == "hold" else "%d in 10 fall short") % men      # goes when the view hands over the men
+static func ten(call: String, men: Array) -> String:
 	if men.is_empty(): return ""
 	var all: Array = men
 	var n := func(end: String) -> int: return all.filter(func(m): return m.end == end).size()
-	if call == "hold": return "%d in 10 stop before the gate" % (n.call("broke") * 10 / men.size())
+	if call == "hold":
+		if n.call("broke") * 2 < men.size(): return "He'll reach the gate"
+		var pays: Array = men.filter(func(m): return m.end == "broke").map(func(m): return m.pays)
+		pays.sort()
+		var worth: int = pays[pays.size() / 2]
+		return "He won't have earned a thing" if worth == 0 else "Worth about %s" % years(worth)
 	if n.call("broke") * 2 > men.size(): return "He won't get there"
 	if n.call("through") * 2 > men.size(): return "He's going to make it"
 	var gaps: Array = men.filter(func(m): return m.end == "short").map(func(m): return m.short)

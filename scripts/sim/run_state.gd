@@ -242,7 +242,7 @@ func finish_attempt(sim: FloorSim) -> void:
 			Records.held += 1
 			for id in yours: if not Records.kept_with.has(id): Records.kept_with.append(id)
 		else: Records.out += 1
-		result.record = most > Records.most and Records.runs > 1
+		result.record = most > Records.most and Records.most > 0
 		Records.most = maxi(Records.most, most)
 		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.STAKES.size()), "attempts": attempt - 1, "letters": delivered.size()})
 	Records.write()
