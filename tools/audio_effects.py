@@ -249,6 +249,29 @@ def queue(i):
     lay(x, .004, modes(1.6, [(2217, 1, .5), (2217 * 2.74, .5, .22), (2217 * 5.3, .25, .08)]), .55)
     lay(x, .55, ratchet([0, .05, .10, .16], 1050, .01), .55); lay(x, .72, iron(330, .3, .6), .6); lay(x, .72, thud(120, 60, .3), .8)
     return room(x, .4, .4)
+@sound("closing_soon", 1, .6)
+def closing_soon(i):
+    """Ten minutes, ladies and gentlemen. A brass hand bell, two swings of it, coming down the corridor."""
+    x = buf(3.4)
+    bell = lambda v: modes(1.9, [(1397, 1, .8), (1402.5, .55, .7), (2800, .28, .4), (4120, .42 * v, .2), (4163, .22 * v, .18), (6900, .2 * v, .07), (9800, .1 * v, .03)], .0006)
+    for at, g in ((0, .62), (.15, 1), (.62, .7), (.76, .95)):         # there and back, and the arm gets tired
+        lay(x, at, bell(g), g * .6)
+        lay(x, at, wood(2600, .03, 3), .12 * g)                      # the clapper
+    for at in (.07, .69): lay(x, at, swish(.12, 500, 2600), .05)
+    return big(x, .5, 1.2)
+@sound("cooling", 1, .5)
+def cooling(i):
+    """The cooling-off period. A kettle that had only just got going, switched off."""
+    x = buf(1.7)
+    n = int(SR * .62)
+    boil = band(noise(n), 120, 900) * (.55 + .45 * wander(n, 24)) * np.linspace(.35, 1, n) ** 1.5
+    rest = band(noise(int(SR * 1.0)), 120, 620) * np.exp(-np.arange(int(SR * 1.0)) / (SR * .22))
+    lay(x, 0, fade(boil, .12, .01), 2.6); lay(x, .62, rest, 2.2)
+    for at in np.sort(rng.beta(2.4, 1.6, 34) * 1.15):                 # bubbles, thick just before the click and sparse after it
+        f = rng.uniform(420, 900); t = T(.045)
+        lay(x, at, np.sin(2 * np.pi * np.cumsum(f * (1 + 7 * t)) / SR) * np.exp(-t / .012), .6 if at < .62 else .32)
+    lay(x, .62, wood(1350, .06, 2.2), 1.3); lay(x, .625, iron(980, .12, .3), .5); lay(x, .665, wood(820, .07, 2.4), .7)
+    return room(x, .3, .3)
 @sound("returned", 1, .6)
 def returned(i):
     """RETURN TO SENDER, twice, because the first one didn't take."""

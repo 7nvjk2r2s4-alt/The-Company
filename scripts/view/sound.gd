@@ -41,7 +41,7 @@ const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "sp
 const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "filled": 3.0, "final_slam": 1.3, "merger": 3.2}
 ## And things worth hearing over it: the band drops back while they happen. Mostly him.
 const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 0.7, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
-	"gift": 1.1, "hour": 0.7, "whip_round": 2.4, "packet_gone": 1.4, "shatter": 0.5, "envelope_pin": 0.5}
+	"gift": 1.1, "hour": 0.7, "whip_round": 2.4, "packet_gone": 1.4, "shatter": 0.5, "envelope_pin": 0.5, "closing_soon": 1.6, "cooling": 1.0}
 ## The drum roll, when one of them has a foot on the line.
 const ROLL := -9.0
 ## The waltz one beat at a time, for the gate to play. Semitones above C; 100 more means the note
@@ -55,6 +55,7 @@ const TUNE := [
 	2, 102, 102, 7, 107, 5, 3, 103, 103, 7, 107, 3, 0, 0, 0, 9, 109, 5, 10, 110, 110, 10, 110, 99,
 	12, 112, 112, 9, 109, 6, 10, 110, 110, 7, 107, 2, 6, 106, 106, 10, 110, 6, 5, 105, 105, 2, 102, 5,
 	7, 7, 7, 10, 110, 7, 5, 105, 10, 14, 114, 114, 10, 110, 7, 4, 5, 7, 10, 110, 7, 4, 104, 99]
+const BEAT := 0.07                 # the quickest it goes, so it's always a tune
 const CLIMB := [0, 2, 4, 7, 9, 12, 14, 16]          # the coins ring in the same key as the waltz
 
 var whistle := 0.0
@@ -94,6 +95,8 @@ var _met := 0                     # the last floor he was heard on
 var _duck := 0.0
 var _coins_in := 0
 var _paying := 0.0
+var _beat := 0
+var _since := 1.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -131,6 +134,7 @@ func _process(delta: float) -> void:
 	_hush = maxf(0.0, _hush - delta)
 	_duck = maxf(0.0, _duck - delta)
 	_paying = maxf(0.0, _paying - delta)
+	_since += delta
 	_settle = maxf(0.0, _settle - delta)
 	_breath = maxf(0.0, _breath - delta)
 	rush = move_toward(rush, 1.0, delta * 6.0)                       # the view sets it every frame he's walking
@@ -222,7 +226,7 @@ func ending(free: bool) -> void:
 	_solo_play("ending_free" if free else "ending_held")
 
 ## Takes the music away for a moment. The loudest thing in the game is this silence.
-func hush(seconds: float) -> void: _hush = seconds
+func hush(seconds: float) -> void: _hush = maxf(_hush, seconds)
 
 func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
 	if sound == "pay":
@@ -254,13 +258,17 @@ func _put(sound: String, volume: float, pitch: float) -> void:
 func coin(chain: int) -> void:
 	play("coin", -7.0 + randf_range(-1.5, 0.5), 0.8 * _pace() * pow(2.0, CLIMB[mini(chain, CLIMB.size() - 1)] / 12.0))
 
-## The nth coin in this floor's gate. The gate is a coin-operated music box: every coin plays the
-## next beat of the waltz, the band goes quiet for it, and it stops wherever his money does. The
-## coins stay in the gate, so next time it carries on from the same note.
+## The nth coin in this floor's gate. The gate is a coin-operated music box: coins play the waltz a
+## beat at a time, the band goes quiet for it, and it stops wherever his money does. Next time it
+## carries on from the same note.
 func pay(n: int) -> void:
+	if n < _coins_in: _beat = 0              # another gate, or this one asked for it all again
 	_coins_in = n
 	_paying = 0.8
-	var beat: int = TUNE[(n - 1) % TUNE.size()]
+	if _since < BEAT: return                 # he's feeding them in by the handful, and it still only plays so fast
+	_since = 0.0
+	var beat: int = TUNE[_beat % TUNE.size()]
+	_beat += 1
 	var held := beat >= 100
 	if beat == 99: _put("tick", -12.0, 0.8)
 	else: _put("pay", (-16.0 if held else -7.0) + randf_range(-1.0, 0.5), _pace() * pow(2.0, (beat - 100 if held else beat) / 12.0))
