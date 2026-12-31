@@ -63,14 +63,18 @@ func looks_like(run: RunState, call: String, more := 0) -> float:
 
 func more_for(run: RunState, call: String) -> int: return 0 if call == "hold" or run.attempt == 1 else [0, 0, 1, 2, 4, 7][rng.randi_range(0, 5)]
 
-## Starts from a rough floor and fiddles: add one, move one, take one away, keep it if the ghosts look better.
+## Starts from the best of four rough floors and fiddles: add one, move one, take one away, keep it if the ghosts look better.
 func patient(run: RunState) -> Array:
-	random_floor(run)
 	var pick := ["hold", 0]
 	var top := -1e9
-	for c in calls:
-		var v := looks_like(run, c)
-		if v > top: top = v; pick = [c, 0]
+	var start := []
+	for i in 4:
+		random_floor(run)
+		for c in calls:
+			var v := looks_like(run, c)
+			if v > top: top = v; pick = [c, 0]; start = run.layout.duplicate(true)
+	while run.layout.size() > 0: run.sell(0)
+	for t in start: run.buy(t.kind, Vector2i(t.room, t.slot))
 	for i in 8:
 		var was := run.layout.duplicate(true)
 		var slot := Vector2i(rng.randi_range(0, 8), 0)

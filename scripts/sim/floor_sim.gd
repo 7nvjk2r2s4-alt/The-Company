@@ -89,6 +89,9 @@ var _goodwill := false
 var _queued := false
 var _moment_done := false
 var _pocket := 0.0
+var _parked := false
+var _stamps := 0
+var _surveyed := false
 var _own_luck := -1              # set on a fork
 var _hole := 0                   # coins he has still to lose through the hole in it
 var _pace := 1.0                 # his walking speed for his age, and for what he's eaten
@@ -243,6 +246,12 @@ func step() -> void:
 		_finish(false)
 		return
 	if called == "hold" and has("important") > 0 and int(t / Defs.WAITING) > int((t - STEP) / Defs.WAITING): _emit("hour", {"n": wage_now()})
+	if not _parked and x > Defs.START_X:
+		_parked = true
+		if has("parking") > 0:
+			_emit("perk", {"id": "parking"})
+			_fee(Defs.PARKING * has("parking"))
+			if over or scratching(): return
 	if called == "bait" and not _letter_seen and x > Defs.START_X:
 		_letter_seen = true
 		_emit("letter_seen")
@@ -253,6 +262,9 @@ func step() -> void:
 			slowed = true
 			slow = minf(slow, red_tape(lerpf(1.0, Defs.PAPER_SLOW, grip(tool))))
 
+	if has("wet_floor") > 0 and room > 0 and room_time < Defs.WET_TIME * has("wet_floor"):
+		slow = minf(slow, red_tape(Defs.WET_SLOW))
+		slowed = true
 	_act(brain.think(self))
 	_move_room()
 	if not over: _run_tools()
@@ -420,6 +432,16 @@ func _move_room() -> void:
 		if has("sticky") > 0 and not over:
 			_emit("perk", {"id": "sticky"})
 			_fee(2 * has("sticky"))
+		if has("wet_floor") > 0 and not over: _emit("perk", {"id": "wet_floor"})
+		if has("cover") > 0 and not over:
+			var here := tools.filter(func(q): return q.near and q.off <= 0.0).size()
+			if here > 0:
+				_emit("perk", {"id": "cover"})
+				_fee(here * has("cover"))
+		if has("survey") > 0 and room == Defs.ROOMS - 1 and not _surveyed and not over:
+			_surveyed = true
+			still_t = Defs.SURVEY * has("survey")
+			_emit("perk", {"id": "survey"})
 		if _gifts.has(cell) and not over:
 			_gifts.erase(cell)
 			_emit("gift", {"cell": cell, "n": Defs.GIFT_COINS})
@@ -566,6 +588,12 @@ func _charge(tool: Dictionary, base: float, big: bool) -> void:
 	var n := int(tool.rem)
 	tool.rem -= n
 	if n <= 0: return
+	if has("loyalty") > 0:
+		_stamps += 1
+		if _stamps * has("loyalty") >= Defs.STAMPS:
+			_stamps = 0
+			n *= 2
+			_emit("perk", {"id": "loyalty"})
 	if has("limit") > 0:
 		_hits[tool.id] = _hits.get(tool.id, 0) + 1
 		if _hits[tool.id] > (6 if has("limit") == 1 else 3):

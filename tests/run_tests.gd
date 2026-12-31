@@ -90,7 +90,7 @@ func power_ups() -> void:
 	for r in [0, 1, 4, 7, 8]: for i in 2: bills.append(at("bill", r, i))
 	# id -> [field, layout, 1 if it should go up or -1 if down, power-ups it needs beside it]
 	var cases := {
-		"sticky": ["earned", [], 1], "compound": ["earned", debt, 1], "bundle": ["earned", mix, 1], "renew": ["earned", sub, 1],
+		"sticky": ["earned", [], 1], "parking": ["earned", [], 1], "wet_floor": ["t", [], 1], "cover": ["earned", mix, 1], "loyalty": ["earned", sub, 1], "survey": ["t", [], 1], "compound": ["earned", debt, 1], "bundle": ["earned", mix, 1], "renew": ["earned", sub, 1],
 		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "queue": ["t", [], 1], "red_tape": ["t", paper, 1], "franchise": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "consolidation": ["earned", [at("loan", 0, 0), at("bill", 1, 0), at("bill", 3, 0), at("bill", 4, 0)], 1], "time": ["earned", [], 1],
 		"shoes": ["t", [], -1], "crowbar": ["t", [], -1], "master_key": ["t", [], -1], "credit": ["earned", debt, -1],
 		"branch": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "global": ["earned", [at("subscription", 6, 0), at("collector", 2, 0)], 1],
@@ -131,7 +131,7 @@ func power_ups() -> void:
 		check(card.carded and (card.found > 0) == (card.paid > 0 or card.earned() > 8), "a Book of Scratch Cards always has one left")
 		lucky += int(card.found > 0)
 	check(absf(lucky / 60.0 - Defs.CARD_WIN) < 0.18, "about one in three wins (%d of 60)" % lucky)
-	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "admin", "deferred", "important", "shrinkflation", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
+	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "admin", "deferred", "important", "shrinkflation", "discount", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
 
 	# Rarity: a legendary has to stay rare, and hands never repeat or break a rule.
@@ -307,6 +307,18 @@ func calls() -> void:
 	while not sim.over: sim._fee(1)
 	run.packet = 4; run.finish_attempt(sim)
 	check(not run.result.right and run.result.years == Defs.WASTED_YEARS and run.packet == 0, "a Bait he never saw costs him one year and you the packet")
+
+	# Staff Discount, and never the same note twice running.
+	run = RunState.new(4); run.money = 5000
+	for i in 6: run.buy("bill", Vector2i(3 + i / 3, i % 3))
+	run.take("discount"); run.take("discount")
+	while run.layout.size() > 0: run.sell(0)
+	check(run.money == 5000, "Staff Discount never costs you anything on what you've already bought (%d)" % run.money)
+	run.buy("bill", Vector2i(3, 0))
+	check(run.price("bill") == Defs.TOOLS.bill.price + 4, "and the price goes up more slowly")
+	for i in 40:
+		run.deal(); var turned_down := run.hand.slice(1); run.take(run.hand[0])
+		if run.yours.size() < 8: check(run.deal().all(func(id): return not turned_down.has(id)), "a note you turned down doesn't come straight back")
 
 	# Mergers.
 	for m in PowerUps.YOURS: if PowerUps.YOURS[m].has("of"):

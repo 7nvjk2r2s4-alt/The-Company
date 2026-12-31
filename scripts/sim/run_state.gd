@@ -33,6 +33,8 @@ var plan: FloorPlan
 var streak := 0                  # right calls in a row
 var presses := 0                 # notes you have put back under the press this run
 var hand: Array[String] = []     # the notes on the table right now
+var table: Array = []            # what you were dealt last time and didn't take
+var his_table: Array = []
 var post := {}                   # the sealed letter on this floor
 var delivered: Array = []        # letters he has read in this run
 var calling := "hold"            # what you called for the attempt he's on
@@ -48,7 +50,7 @@ func _init(run_seed := -1) -> void:
 
 func age() -> int: return mini(Defs.START_AGE + years, end_age)
 func toll() -> int: return Defs.toll_for(floor_no, yours) + Defs.SHRINK * shrunk
-func price(kind: String) -> int: return Defs.price(kind, layout.size())
+func price(kind: String) -> int: return Defs.price(kind, layout.size(), yours.get("discount", 0))
 func coins(call := "hold") -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0) + borrowed(call)
 ## Hang his packet on the gate and he borrows on the strength of it.
 func borrowed(call := "bait") -> int: return roundi(packet * Defs.BORROW * here().toll) if call == "bait" else 0
@@ -315,7 +317,8 @@ func _open_floor() -> void:
 
 ## Your three notes. Taking one, or spoiling them all, ends the draw.
 func deal() -> Array[String]:
-	hand = PowerUps.deal(PowerUps.YOURS, yours, rng)
+	hand = PowerUps.deal(PowerUps.YOURS, yours, rng, table)      # nothing you turned down comes straight back
+	table = hand.duplicate()
 	var ready := PowerUps.mergers(yours)
 	if ready.size() > 0 and rng.randf() < Defs.MERGER_ODDS:      # it takes the place of your most ordinary note
 		var low := 0
@@ -335,7 +338,8 @@ func opening_draw() -> Array[String]:
 	return hand
 
 func deal_theirs() -> Dictionary:
-	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, [], clampi(pity - 1, 0, PowerUps.EPIC))
+	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, his_table, clampi(pity - 1, 0, PowerUps.EPIC))
+	his_table = cards.duplicate()
 	return {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}
 
 func reprint_cost() -> int: return roundi(Defs.PRESS_COST * pow(Defs.PRESS_RISE, presses) / 5.0) * 5
@@ -369,7 +373,10 @@ func reprint(id: String) -> Dictionary:
 	return {"ok": true, "id": hand[at], "cost": cost}
 
 func take(id: String) -> void:
+	table.erase(id)
+	his_table.erase(id)
 	if PowerUps.YOURS.has(id):
+		if id == "discount": money += 2 * layout.size() * (layout.size() - 1) / 2      # what you've bought already gets it too
 		yours[id] = yours.get(id, 0) + 1
 		if id == "lock": locks_left += 1
 		Records.printed[id] = Records.printed.get(id, 0) + 1
@@ -387,7 +394,7 @@ func leave_press() -> void:
 # --- Stopping and carrying on -------------------------------------------------
 
 const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
-	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "post", "delivered", "pending_draw", "_dice"]
+	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "table", "his_table", "post", "delivered", "pending_draw", "_dice"]
 
 ## Writes the run down so it can be picked up later. The rules do this after every attempt; the
 ## game should too when you leave for the title. A finished run is thrown away instead.
@@ -415,6 +422,7 @@ static func saved() -> RunState:
 	run.rng.state = file.get_value("run", "dice")
 	return run
 
-static func has_saved() -> bool: return Records.path != "" and FileAccess.file_exists(_saved_path())
-static func drop_saved() -> void: if has_saved(): DirAccess.remove_absolute(ProjectSettings.globalize_path(_saved_path()))
+## A run saved by an older version of the rules can't be carried on, so it doesn't count.
+static func has_saved() -> bool: return saved() != null
+static func drop_saved() -> void: if Records.path != "" and FileAccess.file_exists(_saved_path()): DirAccess.remove_absolute(ProjectSettings.globalize_path(_saved_path()))
 static func _saved_path() -> String: return Records.path.get_basename() + "_run.cfg"

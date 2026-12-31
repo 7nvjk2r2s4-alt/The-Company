@@ -20,6 +20,12 @@ const YOURS := {
 	"toll": {"rarity": COMMON, "max": 4, "icon": "gate", "name": "Price Increase", "text": "Every gate wants 15 more coins."},
 	"service": {"rarity": COMMON, "max": 3, "icon": "gate", "name": "Service Fee", "text": "After every attempt, you take 5 coins back out of the gate."},
 	"rounding": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Rounding Up", "text": "On a Bait, falling short by 5 coins or less costs him 3 more years."},
+	"parking": {"rarity": COMMON, "max": 3, "icon": "coin", "name": "Parking Fine", "text": "It costs him 8 coins to walk in."},
+	"wet_floor": {"rarity": COMMON, "max": 3, "icon": "paperwork", "name": "Wet Floor", "text": "He walks slowly for 4 seconds after every door.", "again": "And for another 4 seconds."},
+	"cover": {"rarity": COMMON, "max": 2, "icon": "door", "name": "Cover Charge", "text": "Every room costs him 1 coin for each trap that can reach him there."},
+	"loyalty": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Loyalty Card", "text": "Every tenth charge takes double.", "again": "Every fifth charge takes double."},
+	"survey": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Exit Survey", "text": "He fills in a survey on his way into the last room. It takes 6 seconds.", "again": "It has a second page. Another 6 seconds."},
+	"discount": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Staff Discount", "text": "Each trap you own puts the price up by 6 coins, not 8.", "again": "By 4 coins, not 6."},
 
 	"bundle": {"rarity": RARE, "max": 3, "icon": "bundle", "name": "Bundle Deal", "text": "A trap hits a fifth harder for every other trap that can reach him."},
 	"renew": {"rarity": RARE, "max": 2, "icon": "subscription", "name": "Auto-Renew", "text": "Subscriptions keep draining him for 6 seconds after he leaves."},

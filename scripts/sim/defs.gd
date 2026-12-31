@@ -132,6 +132,11 @@ const DEBT_PER_SEC := 1.0
 const DEBT_BONUS := 0.1          # how much bigger Debt makes every charge
 const DEBT_CURVE := 0.75         # below 1, each new point of Debt matters a little less than the last
 
+const PARKING := 8               # Parking Fine: coins at the door
+const WET_TIME := 4.0            # Wet Floor: seconds of watching his step...
+const WET_SLOW := 0.6            # ...at this speed
+const STAMPS := 10               # Loyalty Card: every charge that fills one takes double
+const SURVEY := 6.0              # Exit Survey: seconds
 const BRANCH_RENT := 2           # what each trap costs you every attempt once you have Branch Offices
 const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
 const WAITING := 10.0            # Your Call Is Important: seconds of waiting he's paid a year for
@@ -161,8 +166,8 @@ static func coins_for(attempt: int) -> int: return START_COINS + COINS_PER_ATTEM
 
 ## What one more tool costs when you already own some. Because the rise is the same for every
 ## kind, the order you buy and sell in never makes or loses money.
-static func price(kind: String, owned: int) -> int:
-	return TOOLS[kind].price + PRICE_STEP * owned
+static func price(kind: String, owned: int, discount := 0) -> int:
+	return TOOLS[kind].price + (PRICE_STEP - 2 * discount) * owned
 
 static func toll_for(floor_no: int, yours: Dictionary) -> int:
 	return STAKES[floor_no].toll + 15 * yours.get("toll", 0)
