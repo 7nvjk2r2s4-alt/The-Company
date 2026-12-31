@@ -8,6 +8,7 @@ var years := 0                   # how much of his life you have taken so far
 var floor_no := 0
 var floor_attempts := 0          # how many attempts this floor has held
 var near_misses := 0             # how many of those were Baits that came up short
+var pity := 0                    # times in a row he went broke before he saw the gate
 var in_gate := 0                 # coins sitting in this floor's gate
 var asked_again := false
 var money := Defs.START_MONEY
@@ -32,7 +33,11 @@ func _init(run_seed := -1) -> void:
 func age() -> int: return mini(Defs.START_AGE + years, Defs.END_AGE)
 func toll() -> int: return Defs.toll_for(floor_no, yours)
 func price(kind: String) -> int: return Defs.price(kind, layout.size())
-func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0)
+func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + whip_round()
+
+## Stop him short of the gate and the people who work there have a collection for him.
+## It grows each time in a row, and it's spent once he's reached the gate.
+func whip_round() -> int: return Defs.WHIP_ROUND * pity * (pity + 1) / 2
 func won() -> bool: return age() >= Defs.END_AGE and not lost()
 func lost() -> bool: return floor_no >= Defs.FLOORS.size()
 func here() -> Dictionary: return Defs.FLOORS[mini(floor_no, Defs.FLOORS.size() - 1)]
@@ -73,21 +78,27 @@ func lock_door(door: Vector2i) -> bool:
 
 # --- The call ---------------------------------------------------------------
 
-## What to print on each button. `pays` is coins, `years` is what it costs him at the least,
-## and `years_top` is what it costs him if he falls one coin short.
+## A Bait has to be posted, and you pay the postage whether or not it works.
+func postage(call: String) -> int: return here().postage if call == "bait" else 0
+func can_call(call: String) -> bool: return money >= postage(call)
+
+## What to print on each button. `pays` and `costs` are coins, `years` is what it costs him at the
+## least, and `years_top` is what it costs him if he falls one coin short.
 func bet(call: String) -> Dictionary:
-	var sim := _sim(0, call)
+	var sim := practice(0, call)
 	var out: Dictionary = Story.CALLS[call].duplicate()
 	out.pays = here().bounty if call == "hold" else 0
+	out.costs = postage(call)
+	out.can = can_call(call)
 	out.years = here().year if call == "hold" else sim.years_at(in_gate)
 	out.years_top = sim.years_top()
-	out.detail = out.detail % ([out.pays] if call == "hold" else [out.years_top])
+	out.detail = out.detail % ([out.pays, Story.years(out.years)] if call == "hold" else [out.years_top])
 	return out
 
 func ghosts(call: String) -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "floor_no", "near_misses", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "floor_no", "near_misses", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
@@ -100,9 +111,13 @@ func ghosts(call: String) -> Ghosts:
 
 var _dice := randi()
 
-func start_attempt(rng_seed: int, call := "hold") -> FloorSim: return _sim(rng_seed, call)
+## Starts the attempt for real, so a Bait is paid for here. Check can_call first.
+func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
+	money -= postage(call)
+	return practice(rng_seed, call)
 
-func _sim(rng_seed: int, call: String) -> FloorSim:
+## The same attempt with nothing at stake.
+func practice(rng_seed: int, call: String) -> FloorSim:
 	var sim := FloorSim.new()
 	sim.floor_no = floor_no
 	sim.rule = here().rule
@@ -127,6 +142,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	asked_again = sim.asked_again
 	attempt += 1
 	floor_attempts += 1
+	pity = pity + 1 if sim.end == "broke" else 0
 	if sim.end == "short":
 		near_misses += 1
 		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
@@ -174,7 +190,7 @@ func deal() -> Array[String]:
 	return hand
 
 func deal_theirs() -> Dictionary:
-	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng)
+	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, [], clampi(pity - 1, 0, PowerUps.EPIC))
 	return {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}
 
 func reprint_cost() -> int: return Defs.PRESS_COST + Defs.PRESS_STEP * presses

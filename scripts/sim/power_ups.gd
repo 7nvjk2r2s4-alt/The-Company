@@ -14,7 +14,7 @@ const RARITY := [
 
 const YOURS := {
 	"sticky": {"rarity": COMMON, "max": 3, "icon": "door", "name": "Sticky Handles", "text": "He leaves 2 coins on every door handle."},
-	"compound": {"rarity": COMMON, "max": 3, "icon": "loan", "name": "Compound Interest", "text": "His Debt grows by a third at every door."},
+	"compound": {"rarity": COMMON, "max": 2, "icon": "loan", "name": "Compound Interest", "text": "His Debt grows by a quarter at every door."},
 	"toll": {"rarity": COMMON, "max": 4, "icon": "gate", "name": "Price Increase", "text": "Every gate wants 15 more coins."},
 	"service": {"rarity": COMMON, "max": 3, "icon": "gate", "name": "Service Fee", "text": "After every attempt, you take 5 coins back out of the gate."},
 	"rounding": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Rounding Up", "text": "On a Bait, falling short by 5 coins or less costs him 3 more years."},
@@ -22,7 +22,7 @@ const YOURS := {
 	"bundle": {"rarity": RARE, "max": 3, "icon": "bundle", "name": "Bundle Deal", "text": "A trap hits a fifth harder for each other trap in its room."},
 	"renew": {"rarity": RARE, "max": 2, "icon": "subscription", "name": "Auto-Renew", "text": "Subscriptions keep draining him for 6 seconds after he leaves."},
 	"cross_sell": {"rarity": RARE, "max": 2, "icon": "bill", "name": "Cross-Sell", "text": "When a Surprise Bill lands, every other trap in the room takes 3 coins too."},
-	"branch": {"rarity": RARE, "max": 1, "icon": "reach", "name": "Branch Offices", "without": "global", "text": "Your traps also reach every room next to theirs, more gently."},
+	"branch": {"rarity": RARE, "max": 1, "icon": "reach", "name": "Branch Offices", "without": "global", "text": "Your traps also reach every room next to theirs.", "small": "At a sixth of their strength next door."},
 	"sunk": {"rarity": RARE, "max": 2, "icon": "clock", "name": "Sunk Cost", "text": "Each time he falls short on a floor, his next try there costs 2 more years."},
 	"goodwill": {"rarity": RARE, "max": 2, "icon": "coin", "name": "Goodwill Gesture", "text": "On a Bait, nothing takes his last 8 coins before the gate does."},
 
@@ -33,7 +33,7 @@ const YOURS := {
 
 	"terms": {"rarity": LEGENDARY, "max": 1, "icon": "gate", "name": "Terms Have Changed", "text": "The first time he fills a floor's gate, it empties and asks for it all again."},
 	"everything": {"rarity": LEGENDARY, "max": 1, "icon": "subscription", "name": "Everything's a Subscription", "text": "Every trap you own also drains him like a Subscription."},
-	"global": {"rarity": LEGENDARY, "max": 1, "icon": "globe", "name": "Going Global", "text": "Every trap reaches every room, more gently than its own."},
+	"global": {"rarity": LEGENDARY, "max": 1, "icon": "globe", "name": "Going Global", "text": "Every trap reaches every room.", "small": "At a third of its strength outside its own."},
 	"time": {"rarity": LEGENDARY, "max": 1, "icon": "clock", "name": "Time Is Money", "text": "He loses a coin every second, wherever he is."},
 }
 
@@ -43,7 +43,7 @@ const THEIRS := {
 	"shoes": {"rarity": COMMON, "max": 4, "icon": "shoe", "name": "Comfortable Shoes", "from": "From Bea, who cleans floor 2", "text": "He walks faster."},
 	"crowbar": {"rarity": COMMON, "max": 4, "icon": "door", "name": "Borrowed Crowbar", "from": "On loan from a plumber", "text": "He opens doors faster."},
 	"credit": {"rarity": COMMON, "max": 3, "icon": "loan", "name": "Evening Class", "from": "Tuesdays, seven till nine", "text": "He reads the contract. Debt builds up slower."},
-	"reflexes": {"rarity": COMMON, "max": 1, "icon": "dash", "name": "Quick Feet", "from": "From practice", "text": "He can Dash again sooner."},
+	"reflexes": {"rarity": COMMON, "max": 1, "icon": "dash", "name": "Quick Feet", "from": "From running for the 14 bus", "text": "He can Dash again sooner."},
 
 	"insurance": {"rarity": RARE, "max": 1, "icon": "insurance", "name": "Insurance", "from": "From a leaflet", "text": "New move: covers small charges for a while."},
 	"hustle": {"rarity": RARE, "max": 1, "icon": "hustle", "name": "Side Hustle", "from": "From a man in the lift", "text": "New move: stops to earn coins and clear Debt."},
@@ -74,13 +74,14 @@ static func roll(rng: RandomNumberGenerator) -> int:
 		r -= RARITY[i].odds
 	return COMMON
 
-## Three different power-ups. Rarity is rolled first, so a legendary stays rare however many exist.
-static func deal(pool: Dictionary, owned: Dictionary, rng: RandomNumberGenerator, skip: Array = []) -> Array[String]:
+## Three different power-ups, none more ordinary than `least` while better ones are left.
+## Rarity is rolled first, so a legendary stays rare however many exist.
+static func deal(pool: Dictionary, owned: Dictionary, rng: RandomNumberGenerator, skip: Array = [], least := COMMON) -> Array[String]:
 	var out: Array[String] = []
 	for i in 3:
-		var want := roll(rng)
+		var want := maxi(roll(rng), least)
 		# If nothing is left at that rarity, try the ones below it, then the ones above.
-		for rarity in range(want, -1, -1) + range(want + 1, 4):
+		for rarity in range(want, 4) + range(want - 1, -1, -1) if least > COMMON else range(want, -1, -1) + range(want + 1, 4):
 			var choices := at_rarity(pool, owned, rarity, out + skip)
 			if choices.size() > 0:
 				out.append(choices[rng.randi_range(0, choices.size() - 1)])

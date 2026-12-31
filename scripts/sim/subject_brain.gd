@@ -19,14 +19,14 @@ func think(sim: FloorSim) -> Dictionary:
 
 	if sim.room != _last_room:
 		_last_room = sim.room
-		_pause = rng.randf_range(0.15, 0.75)   # they look around a new room
+		_pause = rng.randf_range(0.2, 1.8)     # he looks around a new room
 	if _pause > 0.0:
 		_pause -= FloorSim.STEP
 		act.dir = 0
 
 	if sim.can("dash") and not sim.slowed:
-		for tool in sim.tools:
-			if tool.kind != "bill" or tool.state != "windup" or not sim.reaches(tool): continue
+		for tool in sim.live:
+			if tool.kind != "bill" or tool.state != "windup" or not tool.near: continue
 			if tool.t > 0.32: continue
 			var key: int = tool.id * 100000 + tool.slams
 			if _judged.has(key): continue
@@ -45,7 +45,7 @@ func think(sim: FloorSim) -> Dictionary:
 		var best_rank := 99
 		for i in sim.tools.size():
 			var tool: Dictionary = sim.tools[i]
-			if not sim.reaches(tool) or tool.off > 0.0: continue
+			if not tool.near or tool.off > 0.0: continue
 			var rank := Defs.FIXED_TOOLS.find(tool.kind)
 			if rank >= 0 and rank < best_rank:
 				best = i

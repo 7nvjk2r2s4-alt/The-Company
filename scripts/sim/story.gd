@@ -7,27 +7,27 @@ const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 const CALLS := {
-	"hold": {"name": "Hold", "line": "He won't reach the gate.", "detail": "Right, and you're paid %d coins."},
-	"bait": {"name": "Bait", "line": "He'll reach it and come up short.", "detail": "Right, and he loses up to %d years."},
+	"hold": {"name": "Hold", "line": "He won't reach the gate.", "detail": "Pays you %d. Costs him %s."},
+	"bait": {"name": "Bait", "line": "He'll reach it and come up short.", "detail": "Costs him up to %d years."},
 }
 
 # --- His post ---------------------------------------------------------------
 ## `age` is how old he was when it was posted. He may be a good deal older by the time he gets it.
 const LETTERS := [
 	{"id": "bike", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, I've borrowed your bike.", "I know you said not to, but it was raining and you weren't using it."]},
-	{"id": "keys", "from": "Raymond at the depot", "age": 23, "date": "19 June", "lines": ["Lyle, you've still got the van keys.", "Raymond's van is behind yours, and I'm Raymond."]},
-	{"id": "potatoes", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Lyle, Mum's sixty on the ninth and I've told her you're doing the potatoes.", "Bring the big pan.", "I've put a bell on your bike. You'll hate it."]},
-	{"id": "initials", "from": "Raymond at the depot", "age": 28, "date": "11 January", "lines": ["Lyle, we sold the van, so stop worrying about the keys.", "It has to be a full signature. They won't take initials."]},
-	{"id": "bakery", "from": "Dot", "age": 30, "date": "27 April", "lines": ["Lyle, I got the flat over the bakery.", "It smells of bread from four in the morning and I'm never leaving.", "Your boxes are in the back room, so I suppose it's your room."]},
-	{"id": "june", "from": "Dot", "age": 34, "date": "8 June", "lines": ["Lyle, it's a girl. She's very loud and she's called June.", "I've put you down to teach her to ride a bike, so you've got about five years."]},
-	{"id": "flat", "from": "Raymond at the depot", "age": 37, "date": "30 August", "lines": ["Lyle, the customer rang to ask if the parcel was getting heavier.", "I said I'd ask. They seemed pleased.", "Keep it flat."]},
-	{"id": "canal", "from": "Dot", "age": 40, "date": "14 May", "lines": ["Lyle, June went the whole length of the canal today and only fell in at the end.", "She says it's a good bike."]},
+	{"id": "keys", "from": "Raymond at the depot", "age": 23, "date": "19 June", "lines": ["Van keys. You've still got them.", "Raymond's van is behind yours, and I'm Raymond."]},
+	{"id": "potatoes", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Mum's sixty on the ninth and I've told her you're doing the potatoes.", "Bring the big pan, Lyle.", "I've put a bell on your bike. You'll hate it."]},
+	{"id": "initials", "from": "Raymond at the depot", "age": 28, "date": "11 January", "lines": ["Van: sold, so stop worrying about the keys.", "Parcel: has to be a full signature. They won't take initials."]},
+	{"id": "bakery", "from": "Dot", "age": 30, "date": "27 April", "lines": ["I got the flat over the bakery, Lyle.", "It smells of bread from four in the morning and I'm never leaving.", "Your boxes are in the back room, so I suppose it's your room."]},
+	{"id": "june", "from": "Dot", "age": 34, "date": "8 June", "lines": ["It's a girl. She's very loud and she's called June.", "I've put you down to teach her to ride a bike, so you've got about five years."]},
+	{"id": "flat", "from": "Raymond at the depot", "age": 37, "date": "30 August", "lines": ["Customer rang to ask if the parcel was getting heavier.", "I said I'd ask you. They seemed pleased.", "Keep it flat."]},
+	{"id": "canal", "from": "Dot", "age": 40, "date": "14 May", "lines": ["June went the whole length of the canal today and only fell in at the end.", "She says to tell you it's a good bike."]},
 	{"id": "scissors", "from": "Dot", "age": 44, "date": "6 February", "lines": ["Lyle, have you got the good scissors?", "I've looked everywhere and I've decided it's you.", "I bought new ones but they only cut paper."]},
-	{"id": "speech", "from": "Raymond at the depot", "age": 47, "date": "1 December", "lines": ["Lyle, you're up for Courier of the Year.", "It's you and a lad who only does Tuesdays, so I'd start on a speech."]},
-	{"id": "goodlad", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Lyle, Mum asked after you on Sunday. I said you were at work, and she said good lad.", "I did the potatoes your way and they stuck to the pan."]},
-	{"id": "yellow", "from": "Dot", "age": 55, "date": "9 September", "lines": ["Lyle, June's got a job two towns over and she goes there on your bike.", "I've painted your room yellow.", "If you don't like it you can come and say so."]},
-	{"id": "locker", "from": "Raymond at the depot", "age": 58, "date": "31 July", "lines": ["Lyle, it's my last day.", "I've left your locker how it was, mug and all.", "I never did ask you what was in the parcel."]},
-	{"id": "soup", "from": "Dot", "age": 61, "date": "17 November", "lines": ["Lyle, I've retired. They gave me a clock, so now I've got two.", "I do a soup on Thursdays if you're about."]},
+	{"id": "speech", "from": "Raymond at the depot", "age": 47, "date": "1 December", "lines": ["You're up for Courier of the Year.", "It's you and a lad who only does Tuesdays, so start on a speech."]},
+	{"id": "goodlad", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Mum asked after you on Sunday. I said you were at work, and she said good lad.", "I did the potatoes your way and they stuck to the pan."]},
+	{"id": "yellow", "from": "Dot", "age": 55, "date": "9 September", "lines": ["June's got a job two towns over and she goes there on your bike.", "I've painted your room yellow, Lyle.", "If you don't like it you can come and say so."]},
+	{"id": "locker", "from": "Raymond at the depot", "age": 58, "date": "31 July", "lines": ["Last day today. They've got me a cake.", "I've left your locker how it was, mug and all.", "I never did ask what was in the parcel."]},
+	{"id": "soup", "from": "Dot", "age": 61, "date": "17 November", "lines": ["I've retired. They gave me a clock, so now I've got two.", "I do a soup on Thursdays if you're about."]},
 	{"id": "hall", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, you can have your bike back.", "I've oiled the chain and hung it in the hall, so you'll see it when you come in."]},
 ]
 
@@ -39,6 +39,7 @@ static func letter(id: String) -> Dictionary:
 static func next_letter(age: int, had: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var sent := LETTERS.filter(func(l): return l.age <= age and not had.has(l.id))
 	var fresh := sent.filter(func(l): return not Records.letters.has(l.id))
+	if Records.letters.is_empty(): fresh = fresh.filter(func(l): return " ".join(l.lines).contains(NAME))      # the first one has to tell you his name
 	if fresh.size() > 0: return fresh[-1] if age - fresh[-1].age <= 12 or fresh.size() == 1 else fresh[rng.randi_range(maxi(0, fresh.size() - 3), fresh.size() - 1)]
 	return sent[-1] if sent.size() > 0 else {}
 
@@ -48,10 +49,11 @@ static func postmark(l: Dictionary, age: int) -> String:
 	return "%s. Posted when he was %d. He's %d." % [l.date, l.age, age]
 
 # --- What he says -----------------------------------------------------------
+## Triggers named after a trap are for the first time it gets him in an attempt.
 ## Trigger -> lines for each part of his life: under 35, under 55, and after.
 const SAYS := {
 	"start": [
-		["Parcel for the top floor.", "It just needs a signature.", "I'm only parked for ten minutes.", "In and out."],
+		["Parcel for the top floor.", "I'm only parked for ten minutes.", "In and out.", "Which way's the lift?"],
 		["Parcel. Top floor.", "Has anyone moved a van?", "I've brought sandwiches this time.", "Still needs a signature."],
 		["Morning. Parcel for the top floor.", "Don't get up, I know the way.", "Is the lift still broken?", "This used to weigh nothing."],
 	],
@@ -60,10 +62,40 @@ const SAYS := {
 		["Is that my post?", "That's got my name on it."],
 		["Someone's written.", "That's mine, is it?"],
 	],
-	"trap": [
-		["Oh, come on.", "I didn't order that.", "Is that every month?", "That was my lunch."],
-		["You again.", "I cancelled that.", "I did read it. I still don't get it.", "That was the good coat money."],
-		["I've paid for this floor twice.", "Take it, then.", "I had hair when I signed that.", "Which one was that for?"],
+	"whip": [
+		["Everyone's been very kind.", "They had a whip-round. For me!"],
+		["The night shift chipped in.", "I've told them I'll pay it back."],
+		["You shouldn't have.", "Bea's put in twice."],
+	],
+	"subscription": [
+		["Is that every month?", "I only wanted the free week."],
+		["I cancelled that.", "What even is this one?"],
+		["Still paying for that, am I?", "I had hair when I signed that."],
+	],
+	"bill": [
+		["Oh, come on.", "That was my lunch."],
+		["That was the good coat money.", "What for?"],
+		["Which one was that for?", "Take it, then."],
+	],
+	"collector": [
+		["Do I know you?", "Can you not hover?"],
+		["You again.", "He was at my cousin's wedding."],
+		["Hello, love.", "You've not aged a day."],
+	],
+	"paperwork": [
+		["Do I need to read all this?", "Has anyone got a pen?"],
+		["Same form, new number.", "I've filled this in before."],
+		["In triplicate. Lovely.", "I've brought my own pen."],
+	],
+	"loan": [
+		["Nought percent! That's nothing.", "That's decent of them."],
+		["I did read it. I still don't get it.", "It was nought when I signed."],
+		["I'm still paying off the first one.", "No, thank you. Oh. Too late."],
+	],
+	"gift": [
+		["Is this free?", "Ooh."],
+		["There's always one on this floor.", "I'll take one for June."],
+		["I'll have it with my tea.", "I shouldn't. Go on."],
 	],
 	"gate": [
 		["How much?", "Do you take coins?"],
@@ -117,12 +149,12 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			line = "He gave it %s." % years(r.years)
 		["bait", "broke"]:
 			head = "Too much"
-			line = "He went broke in room %d and never saw the letter. It cost him %s." % [sim.room + 1, years(r.years)]
+			line = "You took it all by room %d, so he never saw his letter. It cost him %s." % [sim.room + 1, years(r.years)]
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
 			line = "He filled the gate with %s to spare." % coins(sim.coins)
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
-	return {"headline": head, "line": line, "advice": advice(sim) if sim.end != "short" or sim.called == "hold" else "", "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	return {"headline": head, "line": line, "advice": advice(sim) if run.pity == 0 and not (sim.end == "short" and sim.called == "bait") else ("There was a whip-round. He'll be back with %s more." % coins(run.whip_round()) if run.pity > 0 else ""), "says": says(sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.FLOORS[sim.floor_no].name
@@ -160,7 +192,13 @@ static func ending(run: RunState, sim: FloorSim) -> Dictionary:
 	return {"title": "Signed for", "lines": [
 		"%s is %d. The woman at the front desk signed for it and gave him the pen." % [name, run.age()],
 		"He asked if she wanted to look inside. She said no, she knew who it was from." ,
-		"Outside it was raining. He had %s, which is plenty for the bus." % coins(sim.coins) if sim.coins > 1 else "Outside it was raining, and somebody had taken the van. He walked."]}
+		_outside(sim)]}
+
+## Where he goes depends on which of Dot's letters ever got to him.
+static func _outside(sim: FloorSim) -> String:
+	if Records.letters.has("soup"): return "Outside it was raining, and it was a Thursday."
+	if Records.letters.has("hall"): return "Outside it was raining. There was a bike in the hall."
+	return "Outside it was raining. He had %s, which is plenty for the bus." % coins(sim.coins) if sim.coins > 1 else "Outside it was raining, and somebody had taken the van."
 
 # --- Labels -----------------------------------------------------------------
 const UI := {
@@ -172,7 +210,7 @@ const UI := {
 	"taken": "Taken", "bounty": "Called it", "postage": "Postage", "fees": "Fees", "total": "Yours",
 	"ghosts": "Ten practice runs", "sealed": "There's a letter for him on this floor.", "pinned": "His post is on the gate.",
 	"years_at_gate": "%d years",
-	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d%% better, or it's ruined", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without",
+	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
 	"next_draw": "To the press", "next_floor": "Up to %s", "next_letter": "What does it say?", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
 	"best_short": "Closest he's come: %d short", "runs": "Runs", "held": "Kept to 70", "out": "Signed for",

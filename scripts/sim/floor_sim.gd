@@ -37,6 +37,8 @@ var asked_again := false         # Terms Have Changed works once per floor
 var slowed := false
 var slow := 1.0                  # their speed inside Paperwork
 var doors: Array[float] = []     # 0 = shut, 1 = open
+var sticks: Array[float] = []    # how badly each door jams today: 1 is normal, 2 takes twice as long
+var luck := RandomNumberGenerator.new()      # everything that isn't up to him
 var prying := false
 var paying := false
 var dash_t := 0.0
@@ -66,6 +68,9 @@ var limited := 0                 # hits their Spending Limit stopped
 var fee_taken := 0               # coins taken by floor rules and power-ups, not by a trap
 var postage := 0                 # coins he paid a gate that you were paid as well
 
+var live: Array[Dictionary] = []  # the tools that can matter in this room, so the rest cost nothing
+var _held := {}                  # every power-up in play -> copies, both sides
+var _everything := false
 var _pay_t := 0.0
 var _year_shown := 0
 var _goodwill := false
@@ -82,13 +87,18 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 	plan = floor_plan
 	yours = your_ups
 	theirs = their_ups
+	for ups in [yours, theirs]: for id in ups: _held[id] = _held.get(id, 0) + ups[id]
+	_everything = _held.has("everything")
 	brain = SubjectBrain.new()
 	brain.rng.seed = rng_seed
+	luck.seed = hash(rng_seed)
 	moves.assign(moves_of(theirs))
 	coins = coin_count
 	start_coins = coin_count
 	_funds = has("fund")
-	for r in Defs.ROOMS - 1: doors.append(1.0 if has("master_key") > 0 else 0.0)
+	for r in Defs.ROOMS - 1:
+		doors.append(1.0 if has("master_key") > 0 else 0.0)
+		sticks.append(luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1]))
 	_gifts = plan.gifts.duplicate()
 	_plan_next()
 	var in_room := {}
@@ -101,15 +111,24 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"t": 0.0, "state": "idle", "aim": 0.0, "slams": 0, "second": false,
 			"off": 0.0, "rem": 0.0, "taken": 0, "blocked": 0, "missed": 0,
 			"woke": -9, "following": false, "linger": 0.0, "drip": 0.0,
-			"power": 1.0 + 0.2 * has("bundle") * (in_room[p.room] - 1),
+			"power": 1.0 + 0.2 * has("bundle") * (in_room[p.room] - 1), "near": false, "grip": 1.0,
 		})
+	_enter()
+
+## Works out which tools can get at him from here. Only a change of room changes the answer.
+func _enter() -> void:
+	live.clear()
+	for tool in tools:
+		tool.near = reaches(tool)
+		tool.grip = 1.0 if tool.room == cell else (Defs.GLOBAL_GRIP if has("global") > 0 else Defs.BRANCH_GRIP)
+		if tool.near or tool.following or tool.woke >= 0 or tool.linger > 0.0 or tool.off > 0.0 or tool.state != "idle": live.append(tool)
 
 static func moves_of(ups: Dictionary) -> Array[String]:
 	var out: Array[String] = ["dash"]
 	for m in Defs.MOVE_ORDER: if ups.has(m): out.append(m)
 	return out
 
-func has(id: String) -> int: return yours.get(id, 0) + theirs.get(id, 0)
+func has(id: String) -> int: return _held.get(id, 0)
 func sense() -> float: return 1.0 if has("smarts") > 0 else FloorPlan.SENSE
 
 func can(move: String) -> bool:
@@ -164,7 +183,7 @@ func step() -> void:
 		_emit("letter_seen")
 	slowed = false
 	slow = 1.0
-	for tool in tools:
+	for tool in live:
 		if tool.kind == "paperwork" and _active(tool):
 			slowed = true
 			slow = minf(slow, lerpf(1.0, Defs.PAPER_SLOW, grip(tool)))
@@ -184,7 +203,7 @@ func _emit(type: String, data := {}) -> void:
 	events.append(data)
 
 func _active(tool: Dictionary) -> bool:
-	return tool.off <= 0.0 and reaches(tool) and x > Defs.START_X
+	return tool.near and tool.off <= 0.0 and x > Defs.START_X
 
 ## Whether a trap can get at them where they are. Branch Offices and Going Global stretch it.
 func reaches(tool: Dictionary) -> bool:
@@ -192,8 +211,7 @@ func reaches(tool: Dictionary) -> bool:
 
 ## Traps are weaker outside their own room.
 func grip(tool: Dictionary) -> float:
-	if tool.room == cell or tool.following: return 1.0
-	return Defs.GLOBAL_GRIP if has("global") > 0 else Defs.BRANCH_GRIP
+	return 1.0 if tool.following else tool.grip
 
 func _act(act: Dictionary) -> void:
 	vel = 0.0
@@ -255,13 +273,13 @@ func _act(act: Dictionary) -> void:
 				_emit("choose", {"cell": next_cell})
 		else:
 			prying = true
-			var time := Defs.DOOR_TIME / (1.0 + 0.3 * has("crowbar"))
+			var time := Defs.DOOR_TIME * sticks[room] / (1.0 + 0.3 * has("crowbar"))
 			doors[room] = minf(1.0, doors[room] + STEP / time * (slow if slowed else 1.0))
 			if doors[room] >= 1.0: _emit("door", {"room": room})
 
 func _hustle() -> void:
 	hustle_t -= STEP
-	for tool in tools:
+	for tool in live:
 		if tool.kind == "subscription" and _active(tool) and hustle_t < Defs.HUSTLE_TIME - 0.8:
 			hustle_t = 0.0
 			hustles_stopped += 1
@@ -290,8 +308,9 @@ func _move_room() -> void:
 		cell = next_cell
 		path.append(cell)
 		_hits.clear()
+		_enter()
 		_plan_next()
-		debt *= pow(1.35, has("compound"))
+		debt *= 1.0 + 0.25 * has("compound")
 		_emit("room", {"room": r, "cell": cell})
 		if rule == "badge":
 			_emit("badge", {"n": Defs.BADGE_FEE})
@@ -311,10 +330,10 @@ func _plan_next() -> void:
 
 func _run_tools() -> void:
 	var collector_near := false
-	for tool in tools:
+	for tool in live:
 		if tool.kind == "collector" and tool.following: collector_near = true
 
-	for tool in tools:
+	for tool in live:
 		if over: return
 		if tool.off > 0.0:
 			tool.off -= STEP
@@ -335,7 +354,7 @@ func _run_tools() -> void:
 				_run_collector(tool)
 			"bill":
 				_run_bill(tool)
-		if has("everything") > 0 and tool.kind != "subscription" and _active(tool) and not over: _drain(tool, "drip")
+		if _everything and tool.kind != "subscription" and _active(tool) and not over: _drain(tool, "drip")
 
 func _drain(tool: Dictionary, clock: String) -> void:
 	tool[clock] += STEP
@@ -349,7 +368,7 @@ func _add_debt(amount: float) -> void:
 	peak_debt = maxf(peak_debt, debt)
 
 func _run_collector(tool: Dictionary) -> void:
-	if x > Defs.START_X and reaches(tool): tool.woke = room
+	if tool.near and x > Defs.START_X: tool.woke = room
 	var near: bool = tool.woke >= 0 and room <= tool.woke + 1
 	if near and not tool.following:
 		tool.following = true
@@ -370,16 +389,16 @@ func _run_bill(tool: Dictionary) -> void:
 		if tool.t <= 0.0:
 			tool.state = "idle"
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
-			var hit: bool = reaches(tool) and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
+			var hit: bool = tool.near and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
 			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.7, has("reflexes")) - 1.2
 			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash})
 			if hit:
-				_charge(tool, Defs.BILL_AMOUNT, true)
+				_charge(tool, luck.randi_range(Defs.BILL_FROM, Defs.BILL_TO), true)
 				if has("cross_sell") > 0 and not over: _cross_sell(tool)
 			else:
 				tool.missed += 1
 				if by_dash: dodged += 1
-			if has("double_bill") > 0 and not tool.second and not over and reaches(tool):
+			if has("double_bill") > 0 and not tool.second and not over and tool.near:
 				tool.second = true
 				_wind_up(tool, 0.55)
 			else: tool.second = false
@@ -401,7 +420,7 @@ func _wind_up(tool: Dictionary, time: float) -> void:
 
 func _cross_sell(from: Dictionary) -> void:
 	var any := false
-	for tool in tools:
+	for tool in live:
 		if over: return
 		if tool.id == from.id or not _active(tool): continue
 		if not any: _emit("perk", {"id": "cross_sell"})
@@ -409,7 +428,7 @@ func _cross_sell(from: Dictionary) -> void:
 		_charge(tool, 3.0 * has("cross_sell"), false)
 
 func _charge(tool: Dictionary, base: float, big: bool) -> void:
-	var amount: float = base * tool.power * (grip(tool) if reaches(tool) else 1.0) * (1.0 + Defs.DEBT_BONUS * debt)
+	var amount: float = base * tool.power * (grip(tool) if tool.near else 1.0) * (1.0 + Defs.DEBT_BONUS * pow(debt, Defs.DEBT_CURVE))
 	if has("rock_bottom") > 0 and coins <= 20: amount *= 2.0
 	tool.rem += amount
 	var n := int(tool.rem)

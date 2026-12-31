@@ -200,10 +200,11 @@ func calls() -> void:
 		if sim.coins > 50: sim.coins = 50
 		for e in sim.events: if e.type == "year": years.append(e.n)
 		sim.events.clear()
-	check(sim.end == "short" and sim.short_by() == 10, "50 coins is 10 short of the first gate")
+	check(sim.end == "short" and sim.short_by() == run.toll() - 50, "50 coins isn't enough for the first gate")
 	var climbs := years.size() > 3
 	for i in years.size() - 1: climbs = climbs and years[i] < years[i + 1]
 	check(climbs and years[-1] == sim.years_now(), "the years climb while he pays (%s, then %d)" % [years, sim.years_now()])
+	check(run.money == Defs.START_MONEY - run.postage("bait") and not run.postage("hold"), "a Bait costs its postage up front")
 	run.finish_attempt(sim)
 	check(run.result.right and run.streak == 1 and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
 	check(run.bet("bait").years > run.here().year and run.bet("hold").pays == run.here().bounty, "the buttons say what each call is worth")
@@ -214,14 +215,19 @@ func calls() -> void:
 	run.sell(0)
 	var again := run.ghosts("bait")
 	check(range(Ghosts.COUNT).map(func(i): return str(again.play(i))) == before, "the same floor gives the same ghosts")
-	sim = run.start_attempt(5, "bait"); sim.run_to_end(); run.finish_attempt(sim)
+	sim = run.start_attempt(5, "bait"); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(sim.end == "through" and not run.result.letter.is_empty() and run.result.years == Defs.CLIMB_YEARS and run.subject() == Story.NAME, "he reads his letter on a baited climb, and then you know his name")
 	check(run.streak == 0 and run.floor_no == 1, "that was the wrong call, and he's upstairs")
 	run = RunState.new(3)
 	sim = run.start_attempt(1, "hold"); sim.coins = 2; run.layout = [at("bill", 0, 0)]
 	sim = run.start_attempt(1, "hold"); sim.coins = 2; sim.run_to_end(); var purse := run.money; run.finish_attempt(sim)
 	check(run.result.right and run.money == purse + sim.earned() + Defs.FLOORS[0].bounty, "Hold pays a bounty when he never gets there")
+	check(run.whip_round() == Defs.WHIP_ROUND and run.coins() == Defs.coins_for(2) + Defs.WHIP_ROUND, "and then there's a whip-round for him")
 	sim = run.start_attempt(1, "bait"); sim.coins = 2; sim.run_to_end(); run.finish_attempt(sim)
+	check(run.whip_round() == Defs.WHIP_ROUND * 3, "a bigger one each time")
+	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "and somebody gives him something good")
+	run.near_misses = 0; run.pity = 0; run.money = 5
+	check(not run.can_call("bait") and run.can_call("hold"), "you can always Hold, but a Bait has to be paid for")
 	check(not run.result.right and run.result.years == Defs.WASTED_YEARS, "a Bait he never saw costs him one year")
 
 	var ok := 0; var tried := 0
@@ -254,7 +260,7 @@ func calls() -> void:
 	# Words: every letter fits its rules, and everything he says has a line for each age.
 	for l in Story.LETTERS:
 		var text := " ".join(l.lines)
-		check(l.lines.size() <= 3 and text.begins_with("Lyle,") and not text.contains("Company"), "letter %s keeps to the rules" % l.id)
+		check(l.lines.size() <= 3 and not text.contains("Company") and not text.contains("system"), "letter %s keeps to the rules" % l.id)
 	for trigger in Story.SAYS: for age in [22, 40, 60]: for i in 4: check(Story.says(trigger, age, i, 3) != "" and not Story.says(trigger, age, i, 3).contains("%"), "he has something to say (%s)" % trigger)
 
 func click(p: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> void:

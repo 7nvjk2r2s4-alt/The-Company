@@ -5,25 +5,24 @@ extends RefCounted
 
 # --- The run ---------------------------------------------------------------
 const START_AGE := 22
-const YEARS_PER_ATTEMPT := 3     # no longer a rule; goes when the new report screen lands
 const END_AGE := 70              # keep him this long and you win
-const START_MONEY := 336         # what you can spend before the first attempt
+const START_MONEY := 430         # what you can spend before the first attempt
 const PRICE_STEP := 8            # every tool you own makes the next one cost this much more
 
 ## Each floor: its name, what its gate costs, the doors that are shut for good, and its one rule.
 ## `year` is what any failed attempt costs him there. `hope` is how many more a Bait can add
 ## when he comes up just short. `bounty` is what the Company pays when you call Hold and he
-## never reaches the gate. `note` is the banknote the floor is printed on.
+## never reaches the gate, and `postage` is what a Bait costs you up front. `note` is the banknote the floor is printed on.
 const FLOORS := [
-	{"name": "The Office", "note": 1, "toll": 60, "shut": [], "year": 1, "hope": 6, "bounty": 40,
+	{"name": "The Office", "note": 1, "toll": 100, "shut": [], "year": 1, "hope": 6, "bounty": 50, "postage": 30,
 		"rule": "", "rule_name": "", "rule_text": ""},
-	{"name": "The Archive", "note": 5, "toll": 75, "shut": [Vector2i(4, 5)], "year": 2, "hope": 7, "bounty": 50,
+	{"name": "The Archive", "note": 5, "toll": 140, "shut": [Vector2i(4, 5)], "year": 1, "hope": 6, "bounty": 80, "postage": 50,
 		"rule": "blind", "rule_name": "Tall shelves", "rule_text": "He can't see what's in the next room, so he picks doors blind."},
-	{"name": "The Server Room", "note": 20, "toll": 95, "shut": [Vector2i(0, 1)], "year": 2, "hope": 8, "bounty": 60,
+	{"name": "The Server Room", "note": 20, "toll": 185, "shut": [Vector2i(0, 1)], "year": 2, "hope": 7, "bounty": 120, "postage": 80,
 		"rule": "badge", "rule_name": "Badge readers", "rule_text": "Every door charges him 3 coins."},
-	{"name": "The Showroom", "note": 50, "toll": 120, "shut": [], "year": 3, "hope": 9, "bounty": 70,
+	{"name": "The Showroom", "note": 50, "toll": 235, "shut": [], "year": 2, "hope": 8, "bounty": 160, "postage": 120,
 		"rule": "gift", "rule_name": "Free gifts", "rule_text": "Two rooms have a gift worth 10 coins. He'll go out of his way for one."},
-	{"name": "The Executive Suite", "note": 100, "toll": 150, "shut": [Vector2i(1, 2), Vector2i(3, 6)], "year": 4, "hope": 10, "bounty": 80,
+	{"name": "The Executive Suite", "note": 100, "toll": 290, "shut": [Vector2i(1, 2), Vector2i(3, 6)], "year": 3, "hope": 9, "bounty": 220, "postage": 160,
 		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "He walks a fifth slower. This gate is the front desk."},
 ]
 const BADGE_FEE := 3
@@ -35,6 +34,7 @@ const CARPET := 0.8
 # --- The call --------------------------------------------------------------
 const WASTED_YEARS := 1          # a Bait he never got close enough to see
 const CLIMB_YEARS := 1           # getting through a gate
+const WHIP_ROUND := 25           # what people chip in when he never reaches the gate: 25, then 75, then 150
 const HURRY := 1.15              # how much faster he walks when his post is on the gate
 
 # --- The press -------------------------------------------------------------
@@ -49,6 +49,7 @@ const ROOMS := 5                 # rooms on any route
 const ROOM_W := 312.0            # 52 to a metre
 const START_X := 64.0            # where the first room begins
 const DOOR_TIME := 2.8           # seconds to pry a door open
+const DOOR_LUCK := [0.6, 2.0]    # some days a door sticks
 const TOLL_INTERVAL := 0.2       # seconds per coin fed into the gate
 
 # --- The subject -----------------------------------------------------------
@@ -73,16 +74,19 @@ const STRIKE_TIME := 6.0
 const STRIKE_COOLDOWN := 12.0
 
 # --- The tools -------------------------------------------------------------
-const SUB_EVERY := 0.68          # Subscription: 1 coin this often
-const BILL_AMOUNT := 9           # Surprise Bill: coins per slam
+const SUB_EVERY := 0.5           # Subscription: 1 coin this often
+const BILL_FROM := 4             # Surprise Bill: coins per slam, and you never know which
+const BILL_TO := 24
+const BILL_AMOUNT := 14          # the middle of that
 const BILL_EVERY := 3.6
 const BILL_WINDUP := 0.75        # the warning before it lands
 const BILL_HALF_WIDTH := 44.0
 const COLLECTOR_AMOUNT := 2
-const COLLECTOR_EVERY := 2.0
+const COLLECTOR_EVERY := 1.5
 const PAPER_SLOW := 0.6          # walking and prying speed inside Paperwork
 const DEBT_PER_SEC := 1.0
-const DEBT_BONUS := 0.065        # each point of Debt makes charges this much bigger
+const DEBT_BONUS := 0.1          # how much bigger Debt makes every charge
+const DEBT_CURVE := 0.75         # below 1, each new point of Debt matters a little less than the last
 
 const BRANCH_GRIP := 0.15        # how strong a trap is in the room next door, with Branch Offices
 const GLOBAL_GRIP := 0.3         # and anywhere at all, with Going Global
@@ -90,7 +94,7 @@ const GLOBAL_GRIP := 0.3         # and anywhere at all, with Going Global
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
 const TOOLS := {
 	"subscription": {"name": "Subscription", "price": 14, "does": "Drains him for as long as he's in the room.", "tip": "Stops a Side Hustle"},
-	"bill": {"name": "Surprise Bill", "price": 18, "does": "Slams down for 9 coins every few seconds.", "tip": "Breaks Insurance"},
+	"bill": {"name": "Surprise Bill", "price": 18, "does": "Slams down for anything from 4 to 24 coins.", "tip": "Breaks Insurance"},
 	"collector": {"name": "Debt Collector", "price": 16, "does": "Takes 2 coins a go and follows him into the next room.", "tip": "Breaks a Strike"},
 	"paperwork": {"name": "Paperwork", "price": 10, "does": "Slows him down while he's in the room.", "tip": "Stops a Dash"},
 	"loan": {"name": "Loan Offer", "price": 12, "does": "Puts him in Debt. Every later charge gets bigger.", "tip": "Put it early"},

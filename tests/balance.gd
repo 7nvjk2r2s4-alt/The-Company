@@ -25,8 +25,9 @@ func random_floor(run: RunState) -> void:
 
 ## What a player might feel an attempt was worth: years first, money second, and a gate lost hurts more higher up.
 func worth(run: RunState, sim: FloorSim) -> float:
-	var v := float(sim.years_now()) + sim.earned() / 60.0
-	if sim.end == "broke" and sim.called == "hold": v += run.here().bounty / 60.0
+	var v := float(sim.years_now()) + sim.earned() / 90.0
+	if sim.end == "broke" and sim.called == "hold": v += run.here().bounty / 90.0
+	v -= run.postage(sim.called) / 90.0
 	if sim.escaped: v -= 1.0 if run.floor_no < 4 else 25.0
 	return v
 
@@ -58,7 +59,7 @@ func _init() -> void:
 	rng.seed = int(args[1]) if args.size() > 1 else 1
 	var care := int(args[2]) if args.size() > 2 else 4
 	if args.size() > 3 and args[3] != "mix": calls = [args[3]]
-	var tally := {"held": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "secs": 0.0}
+	var tally := {"held": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0}
 	var ends := {"broke": 0, "short": 0, "through": 0}
 	for n in runs:
 		var run := RunState.new(rng.randi())
@@ -66,14 +67,15 @@ func _init() -> void:
 		var line := ""
 		while not run.won() and not run.lost():
 			var best := []
-			var call: String = calls[0]
+			var call := "hold"
 			var top := -1e9
 			for i in care:
 				random_floor(run)
 				for c in calls:
+					if not run.can_call(c): continue
 					var sc := 0.0
 					for j in 2:
-						var s := run.start_attempt(rng.randi(), c)
+						var s := run.practice(rng.randi(), c)
 						s.run_to_end()
 						sc += worth(run, s)
 					if sc > top:
@@ -82,13 +84,23 @@ func _init() -> void:
 						call = c
 			while run.layout.size() > 0: run.sell(0)
 			for t in best: run.buy(t.kind, Vector2i(t.room, t.slot))
+			var g := run.ghosts(call)
+			var fell := {}
+			for i in 6:
+				var e: String = g.play(i).end
+				fell[e] = fell.get(e, 0) + 1
+			tally.sure += int(fell.values().max() == 6)
 			var sim := run.start_attempt(rng.randi(), call)
 			sim.run_to_end()
 			run.finish_attempt(sim)
+			tally.odds += fell.get("broke" if call == "hold" else "short", 0) / 6.0
 			var r := run.result
-			line += " %s%d%s" % [call[0].to_upper() if r.right else call[0], r.years, "|" if sim.escaped else ""]
+			line += " %s%d(%d/%d)%s" % [call[0].to_upper() if r.right else call[0], r.years, sim.earned(), sim.start_coins, "|" if sim.escaped else ""]
 			ends[sim.end] += 1
 			tally.right += int(r.right)
+			tally.holds += int(call == "hold")
+			tally.hold_right += int(call == "hold" and r.right)
+			tally.taken += sim.earned(); tally.had += sim.start_coins
 			tally.secs += sim.t
 			tally.attempts += 1
 			if not sim.escaped and not run.won(): draft(run)
@@ -96,7 +108,8 @@ func _init() -> void:
 		tally.floors += mini(run.floor_no + 1, 5)
 		for id in run.yours: tally.legendary += int(PowerUps.YOURS[id].rarity == PowerUps.LEGENDARY)
 		print("RUN %s floor %d, age %d, %d attempts, money %d, pressed %d:%s" % ["held" if not run.lost() else "OUT ", mini(run.floor_no + 1, 5), run.age(), run.attempt - 1, run.money, run.presses, line])
-	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %d%% right | broke %d%% short %d%% through %d%% | %d legendaries" % [
+	print("CALLS hold %d%% of the time, right %d%%; bait right %d%% | %.0f%% of his coins taken" % [100 * tally.holds / tally.attempts, 100 * tally.hold_right / maxi(1, tally.holds), 100 * (tally.right - tally.hold_right) / maxi(1, tally.attempts - tally.holds), 100.0 * tally.taken / tally.had])
+	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %d%% right | broke %d%% short %d%% through %d%% | %d legendaries | %d%% foregone, ghosts said %d%%" % [
 		tally.held, tally.out, tally.attempts / float(runs), tally.secs / tally.attempts, tally.floors / float(runs), 100 * tally.right / tally.attempts,
-		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary])
+		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts])
 	quit()

@@ -10,6 +10,6 @@ var called := "hold"
 var dice := 0
 
 func play(i: int) -> Dictionary:
-	var sim := run.start_attempt(dice + i, called)
+	var sim := run.practice(dice + i, called)
 	sim.run_to_end()
 	return {"end": sim.end, "cell": sim.cell, "room": sim.room, "x": sim.x, "paid": sim.paid - sim.paid_before, "coins": sim.coins}
