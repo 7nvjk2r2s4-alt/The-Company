@@ -254,7 +254,7 @@ func _draw_note(ink: Color) -> void:
 	if _mode != "ending": Look.rosette(self, at, 196.0, 262.0, 20, pale, -_t * 0.02, 3, 1.0)
 
 func _draw_title(ink: Color) -> void:
-	Look.text(self, Look.title, Vector2(884, 206), Story.UI.title, 47, Look.INK, 1)
+	Look.text(self, Look.title, Vector2(884, 206), Story.UI.title, 41, Look.INK, 1)
 	Look.weave(self, Vector2(664, 244), Vector2(1104, 244), 16.0, ink, _t * 0.5)
 	if _mode == "title":
 		Look.text(self, Look.hand, Vector2(664, 296), Story.UI.proof % (Records.runs + 1), 20, Look.INK)

@@ -646,7 +646,7 @@ func _clear_the_step() -> void:
 			reader = true
 			gone = false
 		p.root.visible = not gone
-		for part in ["zone", "beam", "mark"]: if gone and p.has(part): p[part].visible = false
+		for part in ["zone", "beam", "mark", "gilt", "drain"]: if gone and p.has(part): p[part].visible = false
 	for room in _papers: if read_letter: _papers[room].visible = false
 
 func _over_his_shoulder() -> Vector3: return building.gate_at() + Vector3(-1.75, 0.12, 0.35) + Vector3(0.52, -0.1, -1.02)
@@ -668,7 +668,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 	var chest := _courier.position + Vector3(0, 1.0, 0)
 	var here: bool = sim != null and (tool.room == sim.cell or tool.following)      # from anywhere else it uses the tongs
 	if p.has("drain"):
-		p.drain.visible = on and here
+		p.drain.visible = on and here and not sim.over
 		if p.drain.visible: Kit.beam(p.drain, _shelf(p), chest, 0.025 + p.pulse * 0.09)
 	match tool.kind:
 		"subscription":
