@@ -91,7 +91,7 @@ func power_ups() -> void:
 	# id -> [field, layout, 1 if it should go up or -1 if down, power-ups it needs beside it]
 	var cases := {
 		"sticky": ["earned", [], 1], "compound": ["earned", debt, 1], "bundle": ["earned", mix, 1], "renew": ["earned", sub, 1],
-		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "queue": ["t", [], 1], "red_tape": ["t", paper, 1], "time": ["earned", [], 1],
+		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "queue": ["t", [], 1], "red_tape": ["t", paper, 1], "franchise": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "consolidation": ["earned", [at("loan", 0, 0), at("bill", 1, 0), at("bill", 3, 0), at("bill", 4, 0)], 1], "time": ["earned", [], 1],
 		"shoes": ["t", [], -1], "crowbar": ["t", [], -1], "master_key": ["t", [], -1], "credit": ["earned", debt, -1],
 		"branch": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "global": ["earned", [at("subscription", 6, 0), at("collector", 2, 0)], 1],
 		"reflexes": ["dodged", bills, 1], "limit": ["earned", sub, -1], "cash_back": ["found", sub, 1],
@@ -131,7 +131,7 @@ func power_ups() -> void:
 		check(card.carded and (card.found > 0) == (card.paid > 0 or card.earned() > 8), "a Book of Scratch Cards always has one left")
 		lucky += int(card.found > 0)
 	check(absf(lucky / 60.0 - Defs.CARD_WIN) < 0.18, "about one in three wins (%d of 60)" % lucky)
-	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "admin", "deferred", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
+	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "admin", "deferred", "important", "shrinkflation", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
 
 	# Rarity: a legendary has to stay rare, and hands never repeat or break a rule.
@@ -307,6 +307,26 @@ func calls() -> void:
 	while not sim.over: sim._fee(1)
 	run.packet = 4; run.finish_attempt(sim)
 	check(not run.result.right and run.result.years == Defs.WASTED_YEARS and run.packet == 0, "a Bait he never saw costs him one year and you the packet")
+
+	# Mergers.
+	for m in PowerUps.YOURS: if PowerUps.YOURS[m].has("of"):
+		for half in PowerUps.YOURS[m].of: check(PowerUps.merges(half) == m and PowerUps.YOURS[half].rarity < PowerUps.LEGENDARY, "%s is half of %s" % [half, m])
+	run = RunState.new(4); run.take("branch")
+	var offered := 0
+	for i in 60: offered += int(run.deal().any(func(id): return PowerUps.YOURS[id].rarity == PowerUps.MERGER))
+	check(offered == 0 and Story.merge_line(run, "bundle") == "You have Branch Offices. They merge." and Story.merge_line(run, "sunk") == "Merges with Red Tape", "half a merger isn't one, but it says what's missing")
+	run.take("bundle")
+	for i in 60: offered += int(run.deal().has("franchise"))
+	check(offered > 18 and offered < 42, "with both halves it turns up about half of the time (%d of 60)" % offered)
+	run.take("franchise")
+	for i in 60: check(not run.deal().has("franchise"), "and only once")
+	run = RunState.new(4); run.take("shrinkflation")
+	sim = begin(run, 9, "hold"); sim.coins = 60
+	while not sim.over: sim._fee(1)
+	run.finish_attempt(sim)
+	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Shrinkflation makes the gate bigger after a whip-round")
+	var waited := play([at("paperwork", 1, 0), at("paperwork", 3, 0), at("subscription", 4, 0)], 30, 5, {"red_tape": 2, "important": 1})
+	check(waited.wage_now() == waited.hours + int(waited.t / Defs.WAITING) and waited.t > 30.0, "Your Call Is Important pays him for waiting")
 
 	# Asking what happens next, halfway through.
 	run = RunState.new(5); run.money = 900

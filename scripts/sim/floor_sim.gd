@@ -139,7 +139,7 @@ func _enter() -> void:
 	live.clear()
 	for tool in tools:
 		tool.near = reaches(tool)
-		tool.grip = 1.0 if tool.room == cell else maxf(Defs.GLOBAL_GRIP if has("global") > 0 else 0.0, Defs.BRANCH_GRIP * has("branch") if plan.next_to(tool.room, cell) else 0.0)
+		tool.grip = 1.0 if tool.room == cell else maxf(Defs.GLOBAL_GRIP if has("global") > 0 else 0.0, (1.0 if has("franchise") > 0 else Defs.BRANCH_GRIP * has("branch")) if plan.next_to(tool.room, cell) else 0.0)
 		if tool.near or tool.following or tool.woke >= 0 or tool.linger > 0.0 or tool.off > 0.0 or tool.state != "idle": live.append(tool)
 	# Bundle Deal: they work together wherever they can all get at him.
 	var together := tools.filter(func(q): return q.near).size()
@@ -192,7 +192,7 @@ func years_at(in_gate: int) -> int:
 	return n
 
 ## Years a Hold puts in his packet if he goes broke right now.
-func wage_now() -> int: return Defs.STAKES[floor_no].wage + hours + has("sunk")
+func wage_now() -> int: return Defs.STAKES[floor_no].wage + hours + has("sunk") + (int(t / Defs.WAITING) if has("important") > 0 else 0)
 
 func years_top() -> int: return Defs.STAKES[floor_no].year if called == "hold" else years_at(toll - 1)
 
@@ -242,6 +242,7 @@ func step() -> void:
 		_emit("closing")
 		_finish(false)
 		return
+	if called == "hold" and has("important") > 0 and int(t / Defs.WAITING) > int((t - STEP) / Defs.WAITING): _emit("hour", {"n": wage_now()})
 	if called == "bait" and not _letter_seen and x > Defs.START_X:
 		_letter_seen = true
 		_emit("letter_seen")
@@ -277,7 +278,7 @@ func _active(tool: Dictionary) -> bool:
 
 ## Whether a trap can get at them where they are. Branch Offices and Going Global stretch it.
 func reaches(tool: Dictionary) -> bool:
-	return tool.room == cell or has("global") > 0 or (has("branch") > 0 and plan.next_to(tool.room, cell))
+	return tool.room == cell or has("global") > 0 or (has("branch") + has("franchise") > 0 and plan.next_to(tool.room, cell))
 
 ## Red Tape doubles the time that anything slow costs him, and doubles it again for each copy.
 func red_tape(speed: float) -> float: return 1.0 / (1.0 + (1.0 / speed - 1.0) * pow(2.0, has("red_tape")))
@@ -519,6 +520,9 @@ func _run_bill(tool: Dictionary) -> void:
 			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash, "n": tool.next, "final": tool.final})
 			if hit:
 				_charge(tool, tool.next, true)
+				if has("consolidation") > 0 and not over and debt >= 1.0:
+					_emit("perk", {"id": "consolidation"})
+					_lose(tool, int(debt))
 				if has("cross_sell") > 0 and not over: _cross_sell(tool)
 			else:
 				tool.missed += 1

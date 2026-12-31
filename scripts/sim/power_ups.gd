@@ -2,14 +2,16 @@ class_name PowerUps
 extends RefCounted
 ## Every power-up for both sides. FloorSim reads how many copies each side holds.
 ## `max` is how many copies can stack. `needs` hides a power-up until they have another one,
-## and `without` hides one that another has made pointless.
+## and `without` hides one that another has made pointless. A merger is `of` two others, and can only
+## be dealt when you hold both. `with` is what a note merges into.
 
-enum { COMMON, RARE, EPIC, LEGENDARY }
+enum { COMMON, RARE, EPIC, LEGENDARY, MERGER }
 const RARITY := [
 	{"name": "Common", "odds": 0.63},
 	{"name": "Rare", "odds": 0.27},
 	{"name": "Epic", "odds": 0.085},
 	{"name": "Legendary", "odds": 0.015},
+	{"name": "Merger", "odds": 0.0},
 ]
 
 const YOURS := {
@@ -39,6 +41,11 @@ const YOURS := {
 	"global": {"rarity": LEGENDARY, "max": 1, "icon": "globe", "name": "Going Global", "text": "Every trap reaches every room.", "small": "At a third of its strength outside its own."},
 	"queue": {"rarity": LEGENDARY, "max": 1, "icon": "door", "name": "Back of the Queue", "text": "The first time he gets to the last room, it's the first room again."},
 	"time": {"rarity": LEGENDARY, "max": 1, "icon": "clock", "name": "Time Is Money", "text": "He loses a coin every second, wherever he is."},
+
+	"franchise": {"rarity": MERGER, "max": 1, "icon": "reach", "of": ["branch", "bundle"], "name": "Franchise", "text": "Your traps are just as strong in the rooms next door."},
+	"important": {"rarity": MERGER, "max": 1, "icon": "clock", "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "On a Hold, he's also paid for every 15 seconds you keep him waiting."},
+	"consolidation": {"rarity": MERGER, "max": 1, "icon": "loan", "of": ["compound", "cross_sell"], "name": "Debt Consolidation", "text": "When a Surprise Bill lands, it collects his Debt as well. He still owes it."},
+	"shrinkflation": {"rarity": MERGER, "max": 1, "icon": "gate", "of": ["toll", "service"], "name": "Shrinkflation", "text": "After every whip-round, the gate gets 15 coins bigger."},
 }
 
 ## His are things people gave him or taught him. `from` is who.
@@ -66,6 +73,20 @@ const THEIRS := {
 }
 
 static func info(id: String) -> Dictionary: return YOURS[id] if YOURS.has(id) else THEIRS[id]
+
+## What a note merges into, or "".
+static func merges(id: String) -> String:
+	for m in YOURS: if YOURS[m].has("of") and YOURS[m].of.has(id): return m
+	return ""
+
+## The note it merges with, or "".
+static func other_half(id: String) -> String:
+	var m := merges(id)
+	return "" if m == "" else (YOURS[m].of[1] if YOURS[m].of[0] == id else YOURS[m].of[0])
+
+## Mergers you hold both halves of and haven't had yet.
+static func mergers(owned: Dictionary) -> Array:
+	return YOURS.keys().filter(func(id): return YOURS[id].has("of") and not owned.has(id) and YOURS[id].of.all(func(half): return owned.has(half)))
 
 ## The words for the next copy of a power-up.
 static func words(id: String, owned: int) -> String:

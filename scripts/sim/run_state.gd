@@ -18,6 +18,7 @@ var packet := 0                  # years in his pay packet, for the next Bait
 var packet_coins := 0            # and the coins, which he takes upstairs if he ever gets it
 var stuffed: Array = []          # what you've put in it yourself since the last attempt, so you can take it back out
 var stuffs := 0                  # how many times you have, all run
+var shrunk := 0                  # whip-rounds that have made this gate bigger
 var last_card := false           # he found a scratch card last time
 var pity := 0                    # times in a row he went broke before he saw the gate
 var kept := 0                    # half of what he had left when he climbed. He starts this floor with it
@@ -46,7 +47,7 @@ func _init(run_seed := -1) -> void:
 	_open_floor()
 
 func age() -> int: return mini(Defs.START_AGE + years, end_age)
-func toll() -> int: return Defs.toll_for(floor_no, yours)
+func toll() -> int: return Defs.toll_for(floor_no, yours) + Defs.SHRINK * shrunk
 func price(kind: String) -> int: return Defs.price(kind, layout.size())
 func coins(call := "hold") -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0) + borrowed(call)
 ## Hang his packet on the gate and he borrows on the strength of it.
@@ -99,7 +100,7 @@ func can_call(call: String) -> bool: return calls().has(call)
 func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
 
 ## The most a right Hold can put in the packet: he's paid for every door he gets through.
-func wage() -> int: return here().wage + yours.get("sunk", 0) + (Defs.ROOMS - 1) * (2 if yours.has("queue") else 1)
+func wage() -> int: return here().wage + yours.get("sunk", 0) + (Defs.ROOMS - 1) * (2 if yours.has("queue") else 1) + (int(Defs.CLOSING / Defs.WAITING) if yours.has("important") else 0)
 
 ## Put a year in the packet yourself. It costs more every time, all run.
 func stuff_cost() -> int: return roundi(Defs.STUFF_COST * pow(Defs.STUFF_RISE, stuffs) / 5.0) * 5
@@ -137,6 +138,7 @@ func _skim(chips: int) -> int: return ceili(chips * 0.5) if yours.has("admin") e
 func bet(call: String) -> Dictionary:
 	var sim := practice(0, call)
 	var out: Dictionary = Story.CALLS[call].duplicate()
+	if calls().size() == 1: out.line = out.first
 	out.pays = 0
 	out.costs = 0
 	out.can = can_call(call)
@@ -149,7 +151,7 @@ func bet(call: String) -> Dictionary:
 func ghosts(call: String) -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "floor_no", "dept", "floor_attempts", "kept", "packet", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "floor_no", "dept", "floor_attempts", "kept", "packet", "shrunk", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
@@ -257,6 +259,7 @@ func _whip_round(sim: FloorSim) -> void:
 		result.staff.n = toll() - sim.paid
 		result.filled = true
 		result.climbed = true
+	if not result.climbed and yours.has("shrinkflation"): shrunk += 1
 	var fee := mini(in_gate, 5 * yours.get("service", 0)) if not result.climbed else 0
 	in_gate -= fee
 	money += fee
@@ -300,6 +303,7 @@ func send_to(which: int) -> void:
 
 func _open_floor() -> void:
 	floor_attempts = 0
+	shrunk = 0
 	_empty_packet()
 	in_gate = 0
 	asked_again = false
@@ -312,6 +316,11 @@ func _open_floor() -> void:
 ## Your three notes. Taking one, or spoiling them all, ends the draw.
 func deal() -> Array[String]:
 	hand = PowerUps.deal(PowerUps.YOURS, yours, rng)
+	var ready := PowerUps.mergers(yours)
+	if ready.size() > 0 and rng.randf() < Defs.MERGER_ODDS:      # it takes the place of your most ordinary note
+		var low := 0
+		for i in hand.size(): if PowerUps.YOURS[hand[i]].rarity < PowerUps.YOURS[hand[low]].rarity: low = i
+		hand[low] = ready[rng.randi_range(0, ready.size() - 1)]
 	for id in hand: if not Records.seen.has(id): Records.seen.append(id)
 	return hand
 
@@ -377,7 +386,7 @@ func leave_press() -> void:
 
 # --- Stopping and carrying on -------------------------------------------------
 
-const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "last_card", "pity", "kept",
+const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "post", "delivered", "pending_draw", "_dice"]
 
 ## Writes the run down so it can be picked up later. The rules do this after every attempt; the

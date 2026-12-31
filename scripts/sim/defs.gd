@@ -68,6 +68,7 @@ const CARD_THINGS := ["bike", "pan", "keys", "scissors", "mug"]
 const PRESS_COST := 20           # the first note you put back under the press
 const PRESS_RISE := 1.45         # and how much dearer each one after it gets, all run
 const PRESS_ODDS := [0.60, 0.35, 0.12]      # common to rare, rare to epic, epic to legendary
+const MERGER_ODDS := 0.5         # when you hold both halves, how often a draw has the merger in it
 const PRESS_STREAK := 0.04       # added for every right call in a row
 const PRESS_STREAK_MAX := 5
 
@@ -133,7 +134,9 @@ const DEBT_CURVE := 0.75         # below 1, each new point of Debt matters a lit
 
 const BRANCH_RENT := 2           # what each trap costs you every attempt once you have Branch Offices
 const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
-const GLOBAL_GRIP := 0.3         # and anywhere at all, with Going Global
+const WAITING := 15.0            # Your Call Is Important: seconds of waiting he's paid a year for
+const SHRINK := 15               # Shrinkflation: coins on the gate after every whip-round
+const GLOBAL_GRIP := 0.34         # and anywhere at all, with Going Global
 
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
 const TOOLS := {

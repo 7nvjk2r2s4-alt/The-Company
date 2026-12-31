@@ -7,7 +7,7 @@ const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 const CALLS := {
-	"hold": {"name": "Hold", "line": "Stop him before the gate.", "detail": "Up to +%d years in his packet."},
+	"hold": {"name": "Hold", "first": "Stop him before the gate.", "line": "Stop him just before the gate.", "detail": "Up to +%d years in his packet."},
 	"bait": {"name": "Bait", "line": "Let him get there, just short.", "detail": "He loses up to %d years."},
 }
 
@@ -258,7 +258,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 		["hold", "broke"]:
 			head = "Held"
 			line = "He went broke in room %d of %d. " % [sim.room + 1, Defs.ROOMS]
-			line += "He hadn't earned anything yet." if r.hours == 0 else ("A year of wages stays in the packet." if r.hours == 1 else "%d years of wages stay in the packet." % r.hours)
+			line += "Nobody gets paid for that." if r.hours == 0 else ("A year of wages stays in the packet." if r.hours == 1 else "%d years of wages stay in the packet." % r.hours)
 		["hold", "short"]:
 			head = "Held at the gate"
 			line = "You said he wouldn't get there. He did, and he put in %s." % coins(maxi(put, 0)) + back
@@ -378,6 +378,12 @@ static func ten(call: String, men: Variant) -> String:
 	gaps.sort()
 	return "About %d short" % gaps[gaps.size() / 2] if gaps.size() > 0 else "It could go either way"
 
+## The small print on a note that's half of a merger.
+static func merge_line(run: RunState, id: String) -> String:
+	var other := PowerUps.other_half(id)
+	if other == "" or run.yours.has(PowerUps.merges(id)): return ""
+	return ("You have %s. They merge." if run.yours.has(other) else "Merges with %s") % PowerUps.YOURS[other].name
+
 ## One line of help while you build. It only ever says the thing you need next.
 static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
@@ -385,6 +391,7 @@ static func hint(run: RunState) -> String:
 	if run.attempt == 1: return "Whatever a trap takes off him is yours to spend."
 	if run.toll() * Defs.NEARLY <= run.in_gate + run.staff_tonight() + 6 * run.theirs.get("autopay", 0) and not (run.yours.has("terms") and not run.asked_again):
 		return "The gate only wants %d more. If he goes broke tonight, %s will find it." % [run.toll() - run.in_gate, KIND[run.dept].to_lower() if run.dept in [1, 2, 3] else KIND[run.dept]]
+	if run.attempt <= 6 and run.result.get("call") == "hold" and run.result.right and run.result.hours <= 1: return "He's paid by the room. Take a trap or two out and let him work a bit longer before he drops."
 	if run.attempt <= 3 and run.packet > 0: return "Those are his wages. Hang them on the gate and he'll run for it."
 	if run.packet >= 8: return "The more there is in his packet, the more he borrows on the strength of it."
 	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
