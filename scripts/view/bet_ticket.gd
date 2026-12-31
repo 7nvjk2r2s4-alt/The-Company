@@ -5,6 +5,7 @@ extends Ticket
 
 var amount := ""                  # the number
 var before := ""                  # "+" or "up to"
+var only := false                 # his first day: there's no packet yet, so nothing to put a number on
 var after: Array = []             # what it's a number of, on one line or two
 
 func _draw() -> void:
@@ -21,6 +22,10 @@ func _draw() -> void:
 		var w := (r.size.x - 8.0) / n
 		for y in [r.end.y - 11.0]:
 			for i in n: draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + 6 + i * w, y), Vector2(r.position.x + 1 + i * w + w * 0.62, y), Vector2(r.position.x - 1 + i * w + w * 0.62, y + 6), Vector2(r.position.x + 4 + i * w, y + 6)]), Color(pinned_color if i % 2 else Color("35506b"), a))
+	if only:
+		Look.text(self, Look.number, Vector2(r.position.x + 18, top + 84), big, 78, ink)
+		Look.text(self, Look.body, Vector2(r.position.x + 20, r.end.y - 34), line, 19, ink)
+		return
 	Look.text(self, Look.number, Vector2(r.position.x + 16, top + 40), big, 32, ink)
 	# the number, with its words stacked beside it
 	var tall := 76

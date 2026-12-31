@@ -101,6 +101,7 @@ func _process(delta: float) -> void:
 		b.before = "+" if id == "hold" else Story.UI.up_to
 		b.after = (Story.UI.get("in_packet", "years in|his packet") as String).split("|") if id == "hold" else ["years"]
 		b.line = bet.line
+		b.only = on_offer.size() == 1
 	packet.advance(delta, build and on_offer.has("bait"), run)
 	if watch: men.advance(delta, run, game.sim, game.sound)
 	next_btn.visible = game.phase == game.Phase.REPORT
@@ -115,7 +116,7 @@ func _process(delta: float) -> void:
 	portrait.until = run.end_age
 	portrait.name_of = run.subject()
 	portrait.ink = Look.NOTES[game.view.floor_no].ink
-	var target: float = game.sim.coins if game.sim else run.coins()
+	var target: float = game.sim.coins if game.sim else run.coins(game._leaning())
 	_shown_coins = lerpf(_shown_coins, target, minf(1.0, delta * 14.0))
 	var money: float = run.money + (game.view.vault if watch else 0)
 	_shown_money = lerpf(_shown_money, money, minf(1.0, delta * 10.0))
@@ -193,12 +194,12 @@ func _draw_him() -> void:
 	_halo(Look.number, Vector2(640 + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
 	var caption: String = Story.UI.gate_wants % more
-	if game.phase == game.Phase.BUILD: caption = Story.UI.get("he_has", "He's got %d. The gate wants %d more.") % [run.coins(), more]
+	if game.phase == game.Phase.BUILD: _halo(Look.hand, Vector2(640 - half - 34, 58), "He's got", 21, Look.INK, 2)
 	if game.phase == game.Phase.BUILD and calls.bait.is_hovered():
 		# Leaning on Bait: do the sum for them.
-		var spare: int = run.coins() * (2 if run.theirs.has("loophole") else 1) - more
+		var spare: int = run.coins("bait") * (2 if run.theirs.has("loophole") else 1) - more
 		caption = "%d short if nothing takes a coin" % -spare if spare < 0 else "%d to spare if nothing takes a coin" % spare
-	if more > 0: _halo(Look.hand, Vector2(640 if game.phase != game.Phase.BUILD else 664, 92), caption, 19, Look.INK, 1)
+	if more > 0: _halo(Look.hand, Vector2(640, 92), caption, 19, Look.INK, 1)
 	_draw_till(1258.0)
 
 ## Words straight on the picture, with a little bare paper left round them.
@@ -261,15 +262,15 @@ func _draw_notice(run: RunState) -> void:
 		game.sound.play("notice", -4.0)
 	var k := clampf(_notice_t * 3.0, 0.0, 1.0)
 	if k <= 0.0: return
-	var high := 44.0 + Look.body.get_multiline_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, 196, 13).y
+	var high := 48.0 + Look.body.get_multiline_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, 222, 16).y
 	draw_set_transform(Vector2(262, 92 - 60.0 * pow(1.0 - k, 2.0)), -0.035 + 0.12 * pow(1.0 - k, 2.0))
-	var r := Rect2(0, 0, 220, high)
+	var r := Rect2(0, 0, 248, high)
 	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(4, 5), r.size)), 0.5, Color(Look.INK, 0.7), 3.0, -0.5)
 	draw_rect(r, Color("fffaf0"))
 	draw_rect(r, Look.INK, false, 1.2)
-	Look.block(self, Look.body, Vector2(12, 24), n.text, 196, 13, Look.INK)
-	Look.text(self, Look.hand, Vector2(208, high - 9), n.from, 15, Look.INK, 2)
-	for x in [9.0, 211.0]:
+	Look.block(self, Look.body, Vector2(13, 28), n.text, 222, 16, Look.INK)
+	Look.text(self, Look.hand, Vector2(236, high - 9), n.from, 17, Look.INK, 2)
+	for x in [9.0, 239.0]:
 		draw_circle(Vector2(x, 8), 3.6, Look.INK, true, -1.0, true)
 		draw_circle(Vector2(x, 7), 2.4, Look.FADED, true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)

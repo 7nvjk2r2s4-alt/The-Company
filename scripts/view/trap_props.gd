@@ -57,7 +57,7 @@ static func build(root: Node3D, kind: String) -> Dictionary:
 			p.head.position.y = 2.1
 			p.head.rotation.y = OverheadView.FACE_CAM
 			Kit.stand(p.head, sewn(kind), Vector3.ZERO, m, 1.4)
-			Kit.words(p.head, "PAST DUE", 0.21, Vector3(0, 0.20, 0.66), Look.INK, Look.number)
+			p.words = Kit.words(p.head, "PAST DUE", 0.21, Vector3(0, 0.20, 0.66), Look.INK, Look.number)
 		"collector":
 			p.head = Node3D.new()
 			root.add_child(p.head)
@@ -69,4 +69,4 @@ static func build(root: Node3D, kind: String) -> Dictionary:
 ## A present with nobody's name on it.
 static func gift(root: Node3D) -> void:
 	Kit.stand(root, sewn("gift", ["ribbon"]), Vector3.ZERO, ink(), 1.4)
-	Kit.stand(root, sewn("gift", ["box"]), Vector3.ZERO, Kit.sewn_ink(PackedColorArray([Color("d98a2b")]), true), 1.4)
+	Kit.stand(root, sewn("gift", ["box"]), Vector3.ZERO, Kit.sewn_ink(PackedColorArray([Color(Color("d98a2b"), 0.0)]), true), 1.4)

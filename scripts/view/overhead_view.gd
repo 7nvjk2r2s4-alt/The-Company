@@ -44,6 +44,8 @@ var vault_at := Vector2(1128, 36) # where the vault counter sits on screen
 
 var cam := Camera3D.new()
 var env := Environment.new()
+var closing := false              # they've started turning the lights off
+var _sun := DirectionalLight3D.new()
 var _over := Node2D.new()         # flat labels drawn over the 3D picture
 var _toward_cam := Vector3(-cos(TILT) * sqrt(0.5), sin(TILT), cos(TILT) * sqrt(0.5))
 var _at := Vector3.ZERO
@@ -106,7 +108,7 @@ func _ready() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
+	var sun := _sun
 	sun.light_specular = 0.0
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -449,6 +451,16 @@ func pay() -> void:
 	gate_paid = sim.paid
 	building.beat = 1.0
 
+## One bill in a dozen is a Final Demand. It goes the Company's own red, and he can see it coming.
+func wind_up(e: Dictionary) -> void:
+	var p: Dictionary = _props[e.tool]
+	p.words.text = "FINAL DEMAND" if e.final else "PAST DUE"
+	p.words.pixel_size = (0.132 if e.final else 0.21) / 96.0
+	p.words.modulate = Look.PAPER_LIGHT if e.final else Look.INK
+	p.final = 1.0 if e.final else 0.0
+	Kit.set_coats(p.inks[0], PackedColorArray([Color(Look.OXBLOOD, 0.0) if e.final else Look.PAPER_LIGHT, Color(Look.OXBLOOD, 0.0) if e.final else Color("fffaf0"), Look.INK]))
+	(p.mark.material_override as StandardMaterial3D).albedo_color = Look.OXBLOOD if e.final else Look.INK
+
 func slam(e: Dictionary) -> void:
 	var p: Dictionary = _props[e.tool]
 	p.slam_t = 0.0
@@ -499,6 +511,7 @@ func advance(dt: float, sim_dt: float) -> void:
 		if _pops[i].t > 1.1: _pops.remove_at(i)
 	_tally_t += dt
 	building.dance(dt)
+	_sun.light_energy = move_toward(_sun.light_energy, 0.3 if closing else 1.0, dt * 0.5)
 	_year_t += dt; _pop_t += dt; _speech_t += dt
 	_letter.visible = pinned and _letter_t < 0.5
 	if pinned and _letter_t < 0.0: _letter.rotation.z = 0.06 + sin(time * 2.2) * 0.03
@@ -639,6 +652,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 				var low: Vector3 = p.aim + Vector3(0, p.drop, 0)
 				at = low if p.slam_t < 0.3 else low.lerp(at, smoothstep(0.3, 1.0, p.slam_t))
 			p.head.global_position = at
+			p.head.scale = p.head.scale.lerp(Vector3.ONE * (1.0 + 0.55 * p.get("final", 0.0)), 1.0 - exp(-sim_dt * 14.0))
 		"collector":
 			# It never quite walks. It is behind him, and then it is still behind him, and it stays on
 			# his far side so that he is always the one you see.
@@ -785,8 +799,7 @@ func _draw_over() -> void:
 		if explain and not _marks.is_empty():
 			var words: String = Story.UI.ghosts
 			var w := Look.wide(Look.hand, words, 18)
-			var at := on_screen(_marks[0].position) + Vector2(0, 40)
-			at.x = clampf(at.x, 300.0 + w * 0.5, 1240.0 - w * 0.5)
+			var at := Vector2(712, 124)                 # where the ten little men will stand
 			_over.draw_rect(Rect2(at.x - w * 0.5 - 10, at.y - 19, w + 20, 27), Look.PAPER_LIGHT)
 			_over.draw_rect(Rect2(at.x - w * 0.5 - 10, at.y - 19, w + 20, 27), Look.COURIER, false, 1.5)
 			Look.text(_over, Look.hand, at, words, 18, Look.COURIER.darkened(0.1), 1)
@@ -973,7 +986,7 @@ func _draw_route() -> void:
 	_dots(last, spot(sim.x) + Vector3(0, 0.05, 0))
 	for cell in _room_taken:
 		_tag(on_screen(center(cell) + Vector3(0, 0.1, 0)), "%d taken" % _room_taken[cell], 20, Look.INK)
-	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.6, 0)) - Vector2(20, 0), Story.UI.gate_wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
+	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.6, 0)) - Vector2(64, 0), Story.UI.gate_wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
 
 func _dots(a: Vector3, b: Vector3) -> void:
 	var n := int(a.distance_to(b) / 0.6)

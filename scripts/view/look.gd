@@ -14,6 +14,7 @@ const PAPER_DARK := Color("ddcda9")
 const INK := Color("16201f")
 const FADED := Color("6a6a58")          # ink that matters less
 const COURIER := Color("e2472b")
+const OXBLOOD := Color("7a1522")        # the Company's red, for final demands. Nothing like his
 const GOLD := Color("f0ae1c")
 const GOLD_DARK := Color("a86a10")
 const GOLD_LIGHT := Color("ffdf86")

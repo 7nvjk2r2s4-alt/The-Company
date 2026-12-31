@@ -342,6 +342,7 @@ func _process(delta: float) -> void:
 			if _after > (2.8 if sim.escaped else 2.0): _report()
 	elif phase != Phase.BUILD: sim_dt = dt
 	if phase == Phase.BUILD:
+		view.start_coins = run.coins(_leaning())      # lean on Bait and he borrows against the years
 		if practice.call != _leaning(): practice.start(run, _leaning())
 		view.hang(_leaning() == "bait" and run.calls().has("bait"), run.packet, not run.letter().is_empty())
 		practice.advance(dt, view, sound)
@@ -377,12 +378,14 @@ func _on_event(e: Dictionary) -> void:
 			if e.kind == "collector": sound.play("zap", -12.0)
 			jolt(0.25)
 			if Defs.TOOLS.has(e.kind) and sim.t - _said_at > 5.0: _say(e.kind)
-		"windup": sound.play("windup", -10.0)
+		"windup":
+			view.wind_up(e)
+			sound.play("windup", -2.0 if e.final else -10.0, 0.62 if e.final else 1.0)
 		"slam":
 			view.slam(e)
-			sound.play("slam", 0.0 if e.hit else -5.0)
-			_shake = 1.0 if e.hit else 0.55
-			if e.hit: _freeze = 0.09
+			sound.play("slam", 0.0 if e.hit else -5.0, 0.7 if e.final else 1.0)
+			_shake = (1.0 if e.hit else 0.55) * (1.5 if e.final else 1.0)
+			if e.hit: _freeze = 0.18 if e.final else 0.09
 			elif e.dodged: view.dodged()
 		"dash":
 			sound.play("whoosh", -3.0)
@@ -486,6 +489,7 @@ func _on_event(e: Dictionary) -> void:
 			sound.play(e.id)
 			_say(e.id)
 			view.moment(e.id)
+		"closing": view.closing = true
 		"queue":
 			view.cut()
 			sound.play("queue")
