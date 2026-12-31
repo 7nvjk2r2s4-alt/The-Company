@@ -26,7 +26,7 @@ const MIX := {
 const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
 const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "badge": 2, "press_1": 2,
-	"zap": 3, "look": 3, "door": 2, "paper": 2}
+	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2}
 ## Sounds with a chord of their own. The band stops for them, or the two would fight.
 const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4}
 ## What to play until a sound exists.

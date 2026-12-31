@@ -179,6 +179,76 @@ def heart(i):
         lay(x, at, thud(f * 2.1, f, .3, .075), 1.3 * g); lay(x, at, band(noise(int(SR * .05)), None, 160) * np.hanning(int(SR * .05)), 3 * g)
     return band(np.tanh(x * 1.2), None, 420)
 
+# --- His day ---------------------------------------------------------------------
+@sound("chat", 1, .42)
+def chat(i):
+    """He asks Bea about her hip. He whistles, she's a clarinet, and it's a real answer."""
+    x = buf(3.6)
+    lay(x, 0, lips([(.02, .12, 84, .7), (.16, .10, 82, .7), (.28, .22, 89, .9)], .7, .15, 91), .8)
+    at = .72
+    for m, d in ((62, .13), (65, .11), (64, .16), (60, .22), (0, .16), (62, .10), (63, .10), (65, .12), (67, .20), (62, .13), (58, .34)):
+        if m: lay(x, at, clarinet(m, d * .85, rng.uniform(.75, 1)), .85)
+        at += d
+    lay(x, at + .12, lips([(.02, .14, 82, .7), (.17, .34, 77, .8)], .7, .15, 92), .8)
+    return room(x, .4, .3)
+@sound("sofa", 1, .5)
+def sofa(i):
+    """A hand down the back of a chair."""
+    x = buf(1.7)
+    lay(x, 0, thud(110, 70, .2, .05), .5); lay(x, .1, scrape(.3, 500, 22), .25); lay(x, .45, scrape(.25, 600, 26), .25)
+    for k, at in enumerate((.62, .80, 1.02, 1.1)): lay(x, at, coin_ring(3492 * (1, 1.12, 1.26, 1.5)[k], .3, .8), .5)
+    return room(x, .3, .25)
+@sound("snack", 1, .45)
+def snack(i):
+    x = buf(1.9)
+    lay(x, 0, iron(420, .12, .4), .5); lay(x, .16, wood(140, .2), .7)                     # the machine drops it
+    lay(x, .42, paper(.3, 3.0, 2500, 12000), .8); lay(x, .74, thud(300, 160, .08, .02), .5)
+    for at in (1.0, 1.22, 1.41, 1.66): lay(x, at, paper(.09, 6, 900, 5200), .75 * rng.uniform(.7, 1))
+    return room(x, .3, .2)
+@sound("pocket", 2, .42)
+def pocket(i):
+    """One coin gets away, rolls, and lies down."""
+    x = buf(1.3)
+    lay(x, 0, coin_ring(3136, .3), .8); lay(x, .13, coin_ring(3160, .2), .4)
+    t = 0.24
+    gap = .075 + .01 * i
+    while gap > .012:
+        lay(x, t, coin_ring(3200 * rng.uniform(.98, 1.02), .09, .6), .30 * (gap / .08) + .06)
+        t += gap
+        gap *= .88
+    return room(x, .3, .2)
+@sound("knack", 1, .7)
+def knack(i):
+    """The door that sticks: lift, shoulder, in."""
+    x = buf(.8)
+    lay(x, 0, iron(560, .12, .3), .5); lay(x, .12, wood(180, .15), .5); lay(x, .30, thud(140, 62, .3, .08), 1.2); lay(x, .30, wood(125, .3, .8), 1.0); lay(x, .33, iron(720, .1, .3), .2)
+    return room(x, .35, .3)
+@sound("nap", 1, .42)
+def nap(i):
+    """A chair takes his weight. Two breaths with a whistle in them."""
+    x = buf(3.6)
+    t = T(.35)
+    lay(x, 0, band(np.tanh(4 * np.sin(2 * np.pi * np.cumsum(88 + 26 * np.sin(np.pi * t / .35) + 9 * wander(len(t), 12)) / SR)), 260, 1500) * np.sin(np.pi * t / .35), .35)
+    lay(x, .3, thud(100, 62, .25, .07), .7)
+    for at in (.75, 2.15):
+        n = int(SR * .55)
+        lay(x, at, band(noise(n), 250, 1300) * np.hanning(n), .35)
+        lay(x, at + .62, lips([(.02, .55, 79, .5)], .7, .9, 93), .5)
+    return room(x, .4, .3)
+@sound("whip", 1, .55)
+def whip_round(i):
+    """Everybody puts something in the tin."""
+    x = buf(2.2)
+    for k, at in enumerate((0, .21, .37, .66, .79, .88, 1.16, 1.33)):
+        lay(x, at, modes(.25, [(690, 1, .05), (1530, .6, .035), (2890, .3, .02)]), .32); lay(x, at, coin_ring(rng.choice([2794, 3136, 3492, 4186]), .25, .9), .5)
+    lay(x, 1.6, thud(130, 80, .15, .04), .5); lay(x, 1.6, wood(260, .12), .4)
+    return room(x, .35, .3)
+@sound("notice", 1, .45)
+def notice(i):
+    x = buf(.7)
+    lay(x, 0, paper(.2, .9), .6); lay(x, .22, wood(660, .1, 1.5), .9); lay(x, .36, wood(630, .1, 1.5), .7)
+    return room(x, .4, .3)
+
 # --- The desk: buttons, traps, ghosts, letters -----------------------------------
 @sound("click", 1, .4)
 def click(i):
