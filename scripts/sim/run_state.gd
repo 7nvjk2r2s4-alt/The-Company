@@ -138,7 +138,7 @@ func _skim(chips: int) -> int: return ceili(chips * 0.5) if yours.has("admin") e
 func bet(call: String) -> Dictionary:
 	var sim := practice(0, call)
 	var out: Dictionary = Story.CALLS[call].duplicate()
-	if calls().size() == 1: out.line = out.first
+	if calls().size() == 1: out.line = out.get("first", out.line)
 	out.pays = 0
 	out.costs = 0
 	out.can = can_call(call)

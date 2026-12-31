@@ -21,7 +21,7 @@ const STAKES := [
 	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wage": 0, "wages": 30},
 	{"note": 20, "toll": 185, "year": 2, "hope": 6, "wage": 1, "wages": 40},
 	{"note": 50, "toll": 250, "year": 2, "hope": 6, "wage": 1, "wages": 55},
-	{"note": 100, "toll": 340, "year": 3, "hope": 8, "wage": 2, "wages": 80},
+	{"note": 100, "toll": 370, "year": 3, "hope": 8, "wage": 2, "wages": 80},
 ]
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.
@@ -134,14 +134,14 @@ const DEBT_CURVE := 0.75         # below 1, each new point of Debt matters a lit
 
 const BRANCH_RENT := 2           # what each trap costs you every attempt once you have Branch Offices
 const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
-const WAITING := 15.0            # Your Call Is Important: seconds of waiting he's paid a year for
+const WAITING := 10.0            # Your Call Is Important: seconds of waiting he's paid a year for
 const SHRINK := 15               # Shrinkflation: coins on the gate after every whip-round
 const GLOBAL_GRIP := 0.34         # and anywhere at all, with Going Global
 
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
 const TOOLS := {
 	"subscription": {"name": "Subscription", "price": 14, "does": "Drains him for as long as he's in the room.", "tip": "Stops a Side Hustle"},
-	"bill": {"name": "Surprise Bill", "price": 18, "does": "Slams down for anything from 4 to 24 coins.", "tip": "Breaks Insurance"},
+	"bill": {"name": "Surprise Bill", "price": 18, "does": "Slams down for 4 to 24 coins. Once in a while, a lot more.", "tip": "Breaks Insurance"},
 	"collector": {"name": "Debt Collector", "price": 16, "does": "Takes 2 coins a go and follows him into the next room.", "tip": "Breaks a Strike"},
 	"paperwork": {"name": "Paperwork", "price": 10, "does": "Slows him down while he's in the room.", "tip": "Stops a Dash"},
 	"loan": {"name": "Loan Offer", "price": 12, "does": "Puts him in Debt. Every later charge gets bigger.", "tip": "Put it early"},

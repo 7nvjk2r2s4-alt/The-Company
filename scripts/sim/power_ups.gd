@@ -43,7 +43,7 @@ const YOURS := {
 	"time": {"rarity": LEGENDARY, "max": 1, "icon": "clock", "name": "Time Is Money", "text": "He loses a coin every second, wherever he is."},
 
 	"franchise": {"rarity": MERGER, "max": 1, "icon": "reach", "of": ["branch", "bundle"], "name": "Franchise", "text": "Your traps are just as strong in the rooms next door."},
-	"important": {"rarity": MERGER, "max": 1, "icon": "clock", "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "On a Hold, he's also paid for every 15 seconds you keep him waiting."},
+	"important": {"rarity": MERGER, "max": 1, "icon": "clock", "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "On a Hold, he's also paid for every 10 seconds you keep him waiting."},
 	"consolidation": {"rarity": MERGER, "max": 1, "icon": "loan", "of": ["compound", "cross_sell"], "name": "Debt Consolidation", "text": "When a Surprise Bill lands, it collects his Debt as well. He still owes it."},
 	"shrinkflation": {"rarity": MERGER, "max": 1, "icon": "gate", "of": ["toll", "service"], "name": "Shrinkflation", "text": "After every whip-round, the gate gets 15 coins bigger."},
 }

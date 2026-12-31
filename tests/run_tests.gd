@@ -495,7 +495,8 @@ func any_run() -> void:
 			var out := run.result
 			ends[sim.end] = ends.get(sim.end, 0) + 1
 			check(sim.over and out.headline != "" and out.line != "" and out.says != "" and not (out.line + out.says).contains("%"), "every attempt ends and gets a report")
-			check(out.years >= 1 and out.years <= maxi(bet.years_top, Defs.CLIMB_YEARS if sim.escaped else 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years_top])
+			var most: int = bet.years_top if sim.found + sim.hustled == 0 else sim.years_top()      # money he finds on the way can take him closer
+			check(out.years >= 1 and out.years <= maxi(most, Defs.CLIMB_YEARS if sim.escaped else 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years_top])
 			check(run.money >= maxi(0, was[1] - bet.costs - rent) + sim.earned() and run.floor_no == was[2] + int(out.climbed), "and pays you what the report said")
 			if not run.pending_draw: continue
 			run.take(run.deal_theirs().pick)
