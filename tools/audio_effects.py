@@ -757,3 +757,19 @@ def final_slam(i):
     for k in range(3): lay(x, .55 + .16 * k + rng.uniform(0, .05), wood(820 + 90 * k, .06, 2.2), .18)
     lay(x, .16, paper(.6, .8), .2)
     return np.tanh(big(x, .26, 1.0) * .9)
+@sound("merger", 1, .74)
+def merger(i):
+    """Two companies become one: two pens sign, two hands shake, and the chord they'd each been half of."""
+    x = buf(3.4)
+    for at, f, g in ((0, 3600, .8), (.30, 2900, .9)):
+        for k in range(4): lay(x, at + k * .055, band(scrape(.05, f, 260), 1500, 9500), g)
+        lay(x, at + .24, wood(900 if at else 1050, .05, 2.2), .25)                            # and a full stop
+    n = int(SR * .05)
+    lay(x, .74, band(noise(n), 300, 3200) * np.linspace(1, 0, n) ** 2.2, 1.5); lay(x, .74, thud(180, 90, .14, .035), .9)      # palms
+    for k in range(3): lay(x, .86 + .11 * k, thud(120, 80, .08, .02), .28)                       # up and down, nobody lets go first
+    for m in (53, 57, 60): lay(x, .76, harmonium(m, 1.9, .9), .8)                                 # one of them
+    for m in (65, 69, 72, 77): lay(x, 1.02, strings(m, 1.7, 1.0), 1.0)                              # and the other
+    lay(x, 1.02, tuba(41, 1.0, 1), .75); lay(x, 1.02, press_hit(1.0), .5); lay(x, 1.02, cymbal(2.0), .28)
+    for k, m in enumerate((89, 93, 96, 101, 105)): lay(x, 1.04 + .07 * k, celesta(m, 1.5, .9), .5)
+    for at in np.sort(rng.uniform(1.1, 2.2, 14)): lay(x, at, coin_ring(rng.choice([2794, 3492, 4186]), .25, .8), .13)
+    return big(x, .36, .8)
