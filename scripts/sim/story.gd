@@ -120,6 +120,7 @@ const SAYS := {
 }
 
 static func says(trigger: String, age: int, pick: int, n := 0) -> String:
+	if trigger == "trap": trigger = "bill"      # goes when the view names the trap
 	var lines: Array = SAYS[trigger][0 if age < 35 else (1 if age < 55 else 2)]
 	var line: String = lines[absi(pick) % lines.size()]
 	return line % n if line.contains("%d") else line
