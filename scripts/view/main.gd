@@ -120,7 +120,7 @@ func _open_floor() -> void:
 	view.dept = run.dept
 	view.age = run.age()
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
-	view.on_step = func(): if phase == Phase.WATCH and speed < 4: sound.step()
+	view.on_step = func(): if phase == Phase.WATCH and speed < 4: sound.step(sim.coins)
 	add_child(view)
 	_zoom = 0.0
 
@@ -428,9 +428,9 @@ func _on_event(e: Dictionary) -> void:
 			if e.n > left: return
 			view.year(e.n, run.end_age if e.n == left else 0)
 			panels.portrait.maybe = e.n
-			sound.year(e.n)
+			if e.n == left: sound.retire()
+			else: sound.year(e.n)
 			jolt(0.15 if e.n < left else 0.7)
-			if e.n == left: sound.play("press_3", -4.0)
 		"year_pop":
 			view.pop_years()
 			panels.portrait.maybe = 0.0

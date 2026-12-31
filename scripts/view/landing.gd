@@ -47,6 +47,7 @@ func choose(i: int) -> void:
 	_gone = 0.0
 	for b in _arms: b.disabled = true
 	game.sound.play("click")
+	game.sound.play("sign")
 	game.view.climb(i)
 
 func _process(delta: float) -> void:

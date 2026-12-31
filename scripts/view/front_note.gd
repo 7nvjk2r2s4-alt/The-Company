@@ -4,6 +4,7 @@ extends Control
 ## The face on the title note is never explained.
 
 const FACE_AT := Vector2(352, 372)
+const RACK := Rect2(154, 176, 972, 370)          # where his post is kept
 const SLIP := Rect2(190, 40, 900, 430)          # the delivery slip, when he gets out
 const LAST_AT := Vector2(640, 238)            # where he sits on the last page
 
@@ -116,22 +117,18 @@ func _dial(word: String, value: float, act: Callable) -> void:
 	add_child(d)
 	_items.append(d)
 
+## The sorting rack from the post room: a hole for every letter anybody sent him.
 func _lay_out_post() -> void:
 	for i in Story.LETTERS.size():
 		var l: Dictionary = Story.LETTERS[i]
-		var read := Records.letters.has(l.id)
 		@warning_ignore("integer_division")
-		var b := _envelope(l, read, Rect2(116 + i % 5 * 212, 160 + i / 5 * 106, 196, 90))
-		if read: b.pinned_color = Look.COURIER
+		var at := RACK.position + Vector2(14 + i % 5 * 192, 14 + i / 5 * 118)
+		_open_with(Pigeonhole.new(l, Records.letters.has(l.id), Rect2(at, Vector2(180, 106))), l)
 	# The ones he wrote to you. There's no gap where they'll go, or you'd be waiting for them.
 	var mine := Story.FOR_YOU.filter(func(l): return Records.mine.has(l.id))
-	for i in mine.size(): _envelope(mine[i], true, Rect2(640 + (i - mine.size() * 0.5) * 212 + 8, 490, 196, 90)).line = "To you"
+	for i in mine.size(): _open_with(Pigeonhole.Receipt.new("", Rect2(RACK.end.x - 134 * (i + 1), RACK.position.y - 76, 116, 58)), mine[i])
 
-func _envelope(l: Dictionary, read: bool, r: Rect2) -> Ticket:
-	var b := Ticket.new(l.get("date", l.from) if read else Story.UI.post_sealed, r)
-	b.size_big = 18
-	b.line = l.from.trim_suffix(" at the depot") if read else " "
-	b.disabled = not read
+func _open_with(b: Ticket, l: Dictionary) -> void:
 	b.pressed.connect(func():
 		game.letter.alone = true
 		game.letter.open(l, l.get("age", 22))
@@ -141,10 +138,32 @@ func _envelope(l: Dictionary, read: bool, r: Rect2) -> Ticket:
 		visible = true)
 	add_child(b)
 	_items.append(b)
-	return b
+
+func _draw_rack() -> void:
+	var r := RACK
+	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(12, 14), r.size)), 0.5, Color(Look.INK, 0.7), 3.4, -0.5)
+	draw_rect(r, Look.PAPER_DARK)
+	for i in 26: draw_line(Vector2(r.position.x, r.position.y + 7 + i * 14.6), Vector2(r.end.x, r.position.y + 5 + i * 14.6), Color(Look.INK, 0.10), 1.0, true)
+	draw_rect(r, Look.INK, false, 2.5)
+	for i in 15:
+		@warning_ignore("integer_division")
+		draw_rect(Rect2(r.position + Vector2(14 + i % 5 * 192, 14 + i / 5 * 118), Vector2(180, 106)).grow(3.0), Look.INK, false, 1.5)
+	# a moulding along the top, and four turned feet
+	var top := Rect2(r.position + Vector2(-14, -18), Vector2(r.size.x + 28, 18))
+	draw_rect(top, Look.PAPER_DARK)
+	for y in [5.0, 9.0]: draw_line(top.position + Vector2(0, y), Vector2(top.end.x, top.position.y + y), Color(Look.INK, 0.5), 1.0)
+	draw_rect(top, Look.INK, false, 2.5)
+	for x in [r.position.x + 40, r.end.x - 40]:
+		draw_colored_polygon(Look.round_shape(Vector2(x, r.end.y + 11), Vector2(17, 10)), Look.PAPER_DARK)
+		Look.outline(self, Look.round_shape(Vector2(x, r.end.y + 11), Vector2(17, 10)), Look.INK, 2.0)
+	# lean on a letter and you can read the outside of it
+	for b in _items:
+		if not (b is Pigeonhole and b.got and b.is_hovered()): continue
+		var typed: bool = b.letter.from != "Dot"
+		Look.text(self, LetterView.HANDS["" if typed else "Dot"], Vector2(640, 600), b.letter.outside, 22 if typed else 36, Color("2a2622") if typed else Color("2b4a8c"), 1)
 
 func _finish_post() -> void:
-	var done := Ticket.new(Story.UI.back, Rect2(540, 604, 200, 44))
+	var done := Ticket.new(Story.UI.back, Rect2(540, 612, 200, 44))
 	done.flat_style = true
 	done.size_big = 24
 	done.pressed.connect(func(): _go(_back))
@@ -171,7 +190,7 @@ func _process(delta: float) -> void:
 			_signed = true
 			game.sound.play("pen")
 		if _spoken == _ending.lines.size() and _items.is_empty() and _t > 1.4 + 2.2 * _ending.lines.size() + 1.0:
-			var b := Ticket.new(Story.UI.new_run, Rect2(540, 596, 200, 44))
+			var b := Ticket.new(Story.UI.new_run, Rect2(540, 650, 200, 44))
 			b.flat_style = true
 			b.size_big = 26
 			b.pressed.connect(func(): game.new_run())
@@ -185,7 +204,9 @@ func _draw() -> void:
 	if _mode == "ending" and _free: _draw_free()
 	else: _draw_note(ink)
 	if _mode == "ending": _draw_ending()
-	elif _mode == "post": Look.text(self, Look.title, Vector2(640, 128), Story.UI.post, 42, Look.INK, 1)
+	elif _mode == "post":
+		Look.text(self, Look.title, Vector2(640, 128), Story.UI.post, 42, Look.INK, 1)
+		_draw_rack()
 	else: _draw_title(ink)
 
 func _draw_note(ink: Color) -> void:
@@ -259,8 +280,8 @@ func _draw_ending() -> void:
 	var wide := 212.0
 	for i in rows.size():
 		var x := 640.0 + (i - (rows.size() - 1) * 0.5) * wide
-		Look.text(self, Look.hand, Vector2(x, 655), rows[i][0], 15, Look.INK, 1)
-		Look.text(self, Look.number, Vector2(x, 676), rows[i][1], 16, Look.INK, 1)
+		Look.text(self, Look.hand, Vector2(x, 611), rows[i][0], 15, Look.INK, 1)
+		Look.text(self, Look.number, Vector2(x, 632), rows[i][1], 16, Look.INK, 1)
 
 # --- Settings ------------------------------------------------------------------
 

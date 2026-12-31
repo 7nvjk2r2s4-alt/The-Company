@@ -452,6 +452,7 @@ func advance(dt: float, sim_dt: float) -> void:
 	_sync_props()
 	_advance_courier(dt, sim_dt)
 	for tool in _tools_now(): _advance_prop(tool, dt, sim_dt)
+	_clear_the_step()
 	_advance_rooms(dt)
 	_advance_coins(maxf(sim_dt, dt * 0.35), dt)
 	for i in range(_pops.size() - 1, -1, -1):
@@ -544,6 +545,17 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 		_bea.pose(null, 0, dt, time + 3.0, 0.0, 0.0)
 		_bea.scale = Vector3.ONE * _courier.scale.x * maxf(0.01, 1.0 - _bea_gone * 1.5)
 		if _bea_gone > 0.65: _bea.queue_free(); _bea = null; _bea_gone = 0.0
+
+## When he reads his letter there's nothing near him but the gate and the step. Nobody stands between you and him.
+func _clear_the_step() -> void:
+	var gate := building.gate_at()
+	for id in _props:
+		var p: Dictionary = _props[id]
+		var where: Vector3 = p.head.global_position if p.has("head") else p.home
+		var gone: bool = read_letter and minf(where.distance_to(gate), (p.home as Vector3).distance_to(gate)) < SIZE * 1.6
+		p.root.visible = not gone
+		for part in ["zone", "beam", "mark"]: if gone and p.has(part): p[part].visible = false
+	for room in _papers: if read_letter: _papers[room].visible = false
 
 func _live(tool: Dictionary) -> bool:
 	return sim != null and not sim.over and tool.off <= 0.0 and sim.reaches(tool) and sim.x > Defs.START_X
@@ -794,7 +806,8 @@ func _draw_years() -> void:
 	var a := 1.0
 	if _pop_t < 9.0:
 		a = clampf(1.0 - _pop_t * 1.6, 0.0, 1.0)
-		size = int(84 + 260 * _pop_t)
+		size = int(84 + 90 * _pop_t)
+		at += Vector2(-150, 30) * _pop_t      # off to the side, clear of his total
 	if a <= 0.0: return
 	var n := str(years_shown)
 	var w := Look.wide(Look.title, n, size)
