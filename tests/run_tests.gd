@@ -257,6 +257,9 @@ func calls() -> void:
 		var cards := RunState.new(i).opening_draw()
 		check(cards.size() == 3 and cards.any(func(id): return PowerUps.YOURS[id].rarity > PowerUps.COMMON), "every later run opens with something better than common")
 	Records.runs = 0
+	Records.held = 2
+	check(RunState.new(1).end_age == Defs.END_AGE + 2 * Defs.LATER_EACH_WIN, "the retirement age goes up every time you win")
+	Records.held = 0
 	run = RunState.new(1); run.money = 10; run.deal()
 	check(not run.can_reprint(run.hand[0]), "you can't press a note you can't pay for")
 

@@ -6,6 +6,8 @@ extends RefCounted
 # --- The run ---------------------------------------------------------------
 const START_AGE := 22
 const END_AGE := 70              # keep him this long and you win
+const LATER_EACH_WIN := 2        # and every time you do, the retirement age goes up by this
+const LATEST_AGE := 80
 const START_MONEY := 430         # what you can spend before the first attempt
 const PRICE_STEP := 8            # every tool you own makes the next one cost this much more
 
@@ -118,6 +120,7 @@ const MOVES := {
 	"strike": {"name": "Strike", "does": "Shuts off one trap for 6 seconds.", "beaten_by": "collector"},
 }
 
+static func retire_at(wins: int) -> int: return mini(END_AGE + LATER_EACH_WIN * wins, LATEST_AGE)
 static func coins_for(attempt: int) -> int: return START_COINS + COINS_PER_ATTEMPT * (attempt - 1) + int(COINS_GROWTH * (attempt - 1) * (attempt - 1))
 
 ## What one more tool costs when you already own some. Because the rise is the same for every

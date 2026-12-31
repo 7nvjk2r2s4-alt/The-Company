@@ -5,6 +5,10 @@ extends RefCounted
 
 var attempt := 1
 var years := 0                   # how much of his life you have taken so far
+var end_age := Defs.END_AGE     # keep him until this and you win; it rises with every win
+var sent_back := 0               # letters returned unread
+var ruined := 0                  # notes the press spoiled
+var closest := 0                 # the fewest coins he fell short by, 0 for never
 var floor_no := 0
 var floor_attempts := 0          # how many attempts this floor has held
 var near_misses := 0             # how many of those were Baits that came up short
@@ -28,9 +32,10 @@ var rng := RandomNumberGenerator.new()
 func _init(run_seed := -1) -> void:
 	if run_seed < 0: rng.randomize()
 	else: rng.seed = run_seed
+	end_age = Defs.retire_at(Records.held)
 	_open_floor()
 
-func age() -> int: return mini(Defs.START_AGE + years, Defs.END_AGE)
+func age() -> int: return mini(Defs.START_AGE + years, end_age)
 func toll() -> int: return Defs.toll_for(floor_no, yours)
 func price(kind: String) -> int: return Defs.price(kind, layout.size())
 func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + whip_round()
@@ -38,7 +43,7 @@ func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0
 ## Stop him short of the gate and the people who work there have a collection for him.
 ## It grows each time in a row, and it's spent once he's reached the gate.
 func whip_round() -> int: return Defs.WHIP_ROUND[mini(pity, Defs.WHIP_ROUND.size() - 1)]
-func won() -> bool: return age() >= Defs.END_AGE and not lost()
+func won() -> bool: return age() >= end_age and not lost()
 func lost() -> bool: return floor_no >= Defs.FLOORS.size()
 func here() -> Dictionary: return Defs.FLOORS[mini(floor_no, Defs.FLOORS.size() - 1)]
 func rule() -> Dictionary: return {"name": here().rule_name, "text": here().rule_text}
@@ -150,6 +155,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	pity = pity + 1 if sim.end == "broke" else 0
 	if sim.end == "short":
 		near_misses += 1
+		if closest == 0 or sim.short_by() < closest: closest = sim.short_by()
 		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
 	if sim.escaped:
 		if not post.is_empty():
@@ -157,7 +163,9 @@ func finish_attempt(sim: FloorSim) -> void:
 				result.letter = post
 				delivered.append(post.id)
 				if not Records.letters.has(post.id): Records.letters.append(post.id)
-			else: result.returned = true
+			else:
+				result.returned = true
+				sent_back += 1
 		result.merge(Story.report(self, sim))
 		_climb()
 	else:
@@ -232,6 +240,7 @@ func reprint(id: String) -> Dictionary:
 	var at := hand.find(id)
 	if rng.randf() >= reprint_odds(id):
 		hand.remove_at(at)
+		ruined += 1
 		return {"ok": false, "id": "", "cost": cost}
 	hand[at] = better[rng.randi_range(0, better.size() - 1)]
 	if not Records.seen.has(hand[at]): Records.seen.append(hand[at])

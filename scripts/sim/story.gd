@@ -222,13 +222,22 @@ static func ending(run: RunState, sim: FloorSim) -> Dictionary:
 	var name := run.subject()
 	if run.won():
 		return {"title": "Delivered", "lines": [
-			"%s turned %d on floor %d, some time after lunch." % [name, Defs.END_AGE, run.floor_no + 1],
+			"%s turned %d on floor %d, some time after lunch." % [name, run.end_age, run.floor_no + 1],
 			"He put the parcel down for a minute, because it had got so heavy.",
 			"Somebody came and collected it."]}
 	return {"title": "Signed for", "lines": [
 		"%s is %d. The woman at the front desk signed for it and gave him the pen." % [name, run.age()],
 		"He asked if she wanted to look inside. She said no, she knew who it was from." ,
 		_outside(sim)]}
+
+## The small print under an ending: [what, how much], in the order to print it.
+static func counts(run: RunState) -> Array:
+	var out := [["Attempts", str(run.attempt - 1)]]
+	if run.closest > 0: out.append(["Closest he came", "%d short" % run.closest])
+	out.append(["Letters he got", "%d of %d" % [Records.letters.size(), LETTERS.size()]])
+	if run.sent_back > 0: out.append(["Sent back unread", str(run.sent_back)])
+	if run.ruined > 0: out.append(["Ruined at the press", str(run.ruined)])
+	return out
 
 ## Where he goes depends on which of Dot's letters ever got to him.
 static func _outside(sim: FloorSim) -> String:
@@ -255,7 +264,7 @@ const UI := {
 ## One line of help while you build. It only ever says the thing you need next.
 static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
-	if run.attempt == 1: return "Buy a trap and drag it into a room. What it takes from him is yours to spend."
+	if run.attempt == 1: return "Keep him here until he's %d. Drag a trap into a room, and what it takes from him is yours to spend." % run.end_age
 	if run.attempt == 2 and run.near_misses == 0: return "Bait pins his letter to the gate. The closer he gets to paying it off, the more years he loses."
 	if run.in_gate * 4 >= run.toll() * 3 and run.floor_no + 1 < Defs.FLOORS.size(): return "The gate's nearly full. One more visit and he's upstairs, where a year goes faster."
 	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
@@ -264,12 +273,12 @@ static func hint(run: RunState) -> String:
 ## A notice on the wall, one for each floor, from somebody who works there. The set changes with
 ## every run, and what Engraving wants gets clearer. Nobody ever explains it.
 const NOTICES := [
-	[["Facilities", "There is no lift. Please stop telling him there's a lift."],
+	[["Personnel", "He's 22. He's to stay until he's 70, and nobody is to be rude about it."],
 	 ["Archive", "Quiet please. He's a customer."],
 	 ["Accounts", "Whoever keeps having whip-rounds, he is not a colleague."],
 	 ["Showroom", "The gifts are for customers. Bea, this means you."],
 	 ["Front desk", "Nobody signs anything until we've heard from Engraving."]],
-	[["Facilities", "His van has been moved. If he asks, it's fine."],
+	[["Facilities", "There is no lift. Please stop telling him there's a lift."],
 	 ["Archive", "His post goes in the tray, not in your bag. We know who it was."],
 	 ["Engraving", "Lovely work round the eyes this week. Same again please."],
 	 ["Showroom", "He's allowed to sit on the display sofa. He's earned it."],
@@ -281,5 +290,6 @@ const NOTICES := [
 	 ["Front desk", "I'd sign it. I'm just saying. If he gets here, I'd sign it."]],
 ]
 static func notice(run: RunState) -> Dictionary:
+	if run.floor_no == 0 and Records.held > 0: return {"from": "Personnel", "text": "The retirement age is now %d. Congratulations to everyone affected." % run.end_age}
 	var n: Array = NOTICES[Records.runs % NOTICES.size()][mini(run.floor_no, 4)]
 	return {"from": n[0], "text": n[1]}
