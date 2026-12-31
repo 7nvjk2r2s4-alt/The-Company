@@ -37,7 +37,7 @@ func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0
 
 ## Stop him short of the gate and the people who work there have a collection for him.
 ## It grows each time in a row, and it's spent once he's reached the gate.
-func whip_round() -> int: return Defs.WHIP_ROUND * pity * (pity + 1) / 2
+func whip_round() -> int: return Defs.WHIP_ROUND[mini(pity, Defs.WHIP_ROUND.size() - 1)]
 func won() -> bool: return age() >= Defs.END_AGE and not lost()
 func lost() -> bool: return floor_no >= Defs.FLOORS.size()
 func here() -> Dictionary: return Defs.FLOORS[mini(floor_no, Defs.FLOORS.size() - 1)]
@@ -80,6 +80,8 @@ func lock_door(door: Vector2i) -> bool:
 
 ## A Bait has to be posted, and you pay the postage whether or not it works.
 func postage(call: String) -> int: return here().postage if call == "bait" else 0
+## The Company pays less each time you do the same thing twice.
+func bounty() -> int: return here().bounty >> mini(pity, 6)
 func can_call(call: String) -> bool: return money >= postage(call)
 
 ## What to print on each button. `pays` and `costs` are coins, `years` is what it costs him at the
@@ -87,12 +89,14 @@ func can_call(call: String) -> bool: return money >= postage(call)
 func bet(call: String) -> Dictionary:
 	var sim := practice(0, call)
 	var out: Dictionary = Story.CALLS[call].duplicate()
-	out.pays = here().bounty if call == "hold" else 0
+	out.pays = bounty() if call == "hold" else 0
 	out.costs = postage(call)
 	out.can = can_call(call)
 	out.years = here().year if call == "hold" else sim.years_at(in_gate)
 	out.years_top = sim.years_top()
 	out.detail = out.detail % ([out.pays, Story.years(out.years)] if call == "hold" else [out.years_top])
+	if not out.can: out.detail = Story.UI.no_postage
+	if attempt > 3: out.line = ""      # by now you know what the words mean
 	return out
 
 func ghosts(call: String) -> Ghosts:
@@ -123,6 +127,7 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 	sim.rule = here().rule
 	sim.called = call
 	sim.near_misses = near_misses
+	sim.age = age()
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
 	sim.toll = toll()
 	sim.paid = in_gate
@@ -133,11 +138,11 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 ## Banks what you took and ages him. Paid coins stay in the gate. A full gate sends him up a floor.
 func finish_attempt(sim: FloorSim) -> void:
 	var right := sim.end == ("broke" if sim.called == "hold" else "short")
-	var bounty: int = here().bounty if right and sim.called == "hold" else 0
+	var paid := bounty() if right and sim.called == "hold" else 0
 	streak = streak + 1 if right else 0
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
-		"bounty": bounty, "earned": sim.earned(), "streak": streak, "letter": {}, "returned": false, "floor": floor_no, "age_was": age()}
-	money += sim.earned() + bounty
+		"bounty": paid, "earned": sim.earned(), "streak": streak, "letter": {}, "returned": false, "floor": floor_no, "age_was": age()}
+	money += sim.earned() + paid
 	years += result.years
 	asked_again = sim.asked_again
 	attempt += 1

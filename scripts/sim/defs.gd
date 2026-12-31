@@ -14,15 +14,15 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 ## when he comes up just short. `bounty` is what the Company pays when you call Hold and he
 ## never reaches the gate, and `postage` is what a Bait costs you up front. `note` is the banknote the floor is printed on.
 const FLOORS := [
-	{"name": "The Office", "note": 1, "toll": 100, "shut": [], "year": 1, "hope": 6, "bounty": 50, "postage": 30,
+	{"name": "The Office", "note": 1, "toll": 100, "shut": [], "year": 1, "hope": 7, "bounty": 50, "postage": 30,
 		"rule": "", "rule_name": "", "rule_text": ""},
-	{"name": "The Archive", "note": 5, "toll": 140, "shut": [Vector2i(4, 5)], "year": 1, "hope": 6, "bounty": 80, "postage": 50,
+	{"name": "The Archive", "note": 5, "toll": 140, "shut": [Vector2i(4, 5)], "year": 1, "hope": 8, "bounty": 80, "postage": 50,
 		"rule": "blind", "rule_name": "Tall shelves", "rule_text": "He can't see what's in the next room, so he picks doors blind."},
-	{"name": "The Server Room", "note": 20, "toll": 185, "shut": [Vector2i(0, 1)], "year": 2, "hope": 7, "bounty": 120, "postage": 80,
+	{"name": "The Server Room", "note": 20, "toll": 185, "shut": [Vector2i(0, 1)], "year": 2, "hope": 8, "bounty": 120, "postage": 80,
 		"rule": "badge", "rule_name": "Badge readers", "rule_text": "Every door charges him 3 coins."},
-	{"name": "The Showroom", "note": 50, "toll": 235, "shut": [], "year": 2, "hope": 8, "bounty": 160, "postage": 120,
+	{"name": "The Showroom", "note": 50, "toll": 235, "shut": [], "year": 2, "hope": 9, "bounty": 160, "postage": 120,
 		"rule": "gift", "rule_name": "Free gifts", "rule_text": "Two rooms have a gift worth 10 coins. He'll go out of his way for one."},
-	{"name": "The Executive Suite", "note": 100, "toll": 290, "shut": [Vector2i(1, 2), Vector2i(3, 6)], "year": 3, "hope": 9, "bounty": 220, "postage": 160,
+	{"name": "The Executive Suite", "note": 100, "toll": 290, "shut": [Vector2i(1, 2), Vector2i(3, 6)], "year": 3, "hope": 11, "bounty": 220, "postage": 160,
 		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "He walks a fifth slower. This gate is the front desk."},
 ]
 const BADGE_FEE := 3
@@ -34,7 +34,8 @@ const CARPET := 0.8
 # --- The call --------------------------------------------------------------
 const WASTED_YEARS := 1          # a Bait he never got close enough to see
 const CLIMB_YEARS := 1           # getting through a gate
-const WHIP_ROUND := 25           # what people chip in when he never reaches the gate: 25, then 75, then 150
+const WHIP_ROUND := [0, 25, 75, 175, 350, 600, 950, 1400]      # what people chip in after 1, 2, 3... early captures in a row
+const HOPE_CURVE := 1.6          # above 1, the last few coins cost him the most years
 const HURRY := 1.15              # how much faster he walks when his post is on the gate
 
 # --- The press -------------------------------------------------------------
@@ -59,6 +60,12 @@ const DESPERATE_SPEED := 1.35
 const START_COINS := 70          # attempt 1
 const COINS_PER_ATTEMPT := 12    # added for every attempt after that
 const COINS_GROWTH := 0.8         # and this much more each time, so late attempts get serious
+
+const PACE_YOUNG := 1.06         # he walks this much faster at 22
+const PACE_OLD := 0.86           # and this much slower by 70
+## Most attempts, one small thing happens to him on the way. The number is the youngest he can be.
+const MOMENT_ODDS := 0.75
+const MOMENTS := {"chat": 0, "sofa": 0, "snack": 0, "pocket": 0, "knack": 30, "nap": 52}
 
 const DASH_SPEED := 340.0
 const DASH_TIME := 0.34

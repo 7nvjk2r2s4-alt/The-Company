@@ -97,6 +97,36 @@ const SAYS := {
 		["There's always one on this floor.", "I'll take one for June."],
 		["I'll have it with my tea.", "I shouldn't. Go on."],
 	],
+	"chat": [
+		["Morning, Bea. How's the hip?", "No, go on, I've got a minute."],
+		["Bea! Did he call you back?", "You never said it was your birthday."],
+		["Sit down a minute, Bea.", "Is that your grandson? Look at him."],
+	],
+	"sofa": [
+		["Ooh. Down the back of the chair.", "Finders keepers."],
+		["I think I dropped this last time.", "That's the bus sorted."],
+		["Would you look at that.", "There's always something down there."],
+	],
+	"snack": [
+		["I'll just get some crisps.", "Have they got the cheese ones?"],
+		["That's gone up.", "Dinner."],
+		["They've stopped doing the cheese ones.", "I'm not supposed to have these."],
+	],
+	"pocket": [
+		["Have I got a hole in this pocket?", "What's that noise?"],
+		["I keep meaning to sew that up.", "Not again."],
+		["That's these trousers finished.", "Leave it. My back won't have it."],
+	],
+	"knack": [
+		["It sticks. You have to lift it.", "It sticks. You have to lift it."],
+		["You have to lift it a bit.", "I know this one."],
+		["Lift, then push.", "Thirty years I've known this door."],
+	],
+	"nap": [
+		["I'll just rest my eyes.", "Two minutes."],
+		["I'll just rest my eyes.", "Two minutes."],
+		["I'll just rest my eyes.", "Two minutes. Wake me if they come."],
+	],
 	"gate": [
 		["How much?", "Do you take coins?"],
 		["It was less last time.", "I've got change somewhere."],
@@ -150,7 +180,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			line = "He gave it %s." % years(r.years)
 		["bait", "broke"]:
 			head = "Too much"
-			line = "You took it all by room %d, so he never saw his letter. It cost him %s." % [sim.room + 1, years(r.years)]
+			line = "You took it all by room %d, so he never saw his letter." % (sim.room + 1)
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
 			line = "He filled the gate with %s to spare." % coins(sim.coins)
@@ -211,7 +241,7 @@ const UI := {
 	"taken": "Taken", "bounty": "Called it", "postage": "Postage", "fees": "Fees", "total": "Yours",
 	"ghosts": "Ten practice runs", "sealed": "There's a letter for him on this floor.", "pinned": "His post is on the gate.",
 	"years_at_gate": "%d years",
-	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
+	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back", "no_postage": "Sell a trap to pay the postage.",
 	"next_draw": "To the press", "next_floor": "Up to %s", "next_letter": "What does it say?", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
 	"best_short": "Closest he's come: %d short", "runs": "Runs", "held": "Kept to 70", "out": "Signed for",
@@ -225,3 +255,26 @@ static func hint(run: RunState) -> String:
 	if run.in_gate * 4 >= run.toll() * 3 and run.floor_no + 1 < Defs.FLOORS.size(): return "The gate's nearly full. One more visit and he's upstairs, where a year goes faster."
 	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
 	return ""
+
+## A notice on the wall, one for each floor, from somebody who works there. The set changes with
+## every run, and what Engraving wants gets clearer. Nobody ever explains it.
+const NOTICES := [
+	[["Facilities", "There is no lift. Please stop telling him there's a lift."],
+	 ["Archive", "Quiet please. He's a customer."],
+	 ["Accounts", "Whoever keeps having whip-rounds, he is not a colleague."],
+	 ["Showroom", "The gifts are for customers. Bea, this means you."],
+	 ["Front desk", "Nobody signs anything until we've heard from Engraving."]],
+	[["Facilities", "His van has been moved. If he asks, it's fine."],
+	 ["Archive", "His post goes in the tray, not in your bag. We know who it was."],
+	 ["Engraving", "Lovely work round the eyes this week. Same again please."],
+	 ["Showroom", "He's allowed to sit on the display sofa. He's earned it."],
+	 ["Front desk", "The pen is chained up again. Engraving isn't ready for him."]],
+	[["Engraving", "Too smooth. We'll need a good few more years on this one."],
+	 ["Archive", "Last time's plate is in the long drawer, if anyone wants to pay their respects."],
+	 ["Engraving", "Could somebody disappoint him on the left side? It's coming out uneven."],
+	 ["Showroom", "He asked me what day it was. I told him. Was that wrong?"],
+	 ["Front desk", "I'd sign it. I'm just saying. If he gets here, I'd sign it."]],
+]
+static func notice(run: RunState) -> Dictionary:
+	var n: Array = NOTICES[Records.runs % NOTICES.size()][mini(run.floor_no, 4)]
+	return {"from": n[0], "text": n[1]}

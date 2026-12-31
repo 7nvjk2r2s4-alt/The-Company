@@ -30,6 +30,11 @@ var floor_no := 0
 var rule := ""                   # this floor's one rule, from Defs.FLOORS
 var called := "hold"               # what you said would happen: "hold" or "bait"
 var near_misses := 0             # how often he has come up short on this floor before now
+var age := Defs.START_AGE
+var moments := true              # tests turn these off
+var moment := ""                 # one small thing that happens to him this time, or "" (see Defs.MOMENTS)
+var moment_room := 0
+var still_t := 0.0               # how much longer he's stopped for it
 var toll := 60                   # what this gate wants in total
 var paid := 0                    # what is in it, counting earlier attempts
 var paid_before := 0
@@ -74,6 +79,9 @@ var _everything := false
 var _pay_t := 0.0
 var _year_shown := 0
 var _goodwill := false
+var _moment_done := false
+var _pocket := 0.0
+var _pace := 1.0                 # his walking speed for his age, and for what he's eaten
 var _letter_seen := false
 var _gifts: Array = []
 var _hustle_tick := 0.0
@@ -100,6 +108,10 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 		doors.append(1.0 if has("master_key") > 0 else 0.0)
 		sticks.append(luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1]))
 	_gifts = plan.gifts.duplicate()
+	_pace = lerpf(Defs.PACE_YOUNG, Defs.PACE_OLD, clampf((age - Defs.START_AGE) / float(Defs.END_AGE - Defs.START_AGE), 0.0, 1.0))
+	var could := Defs.MOMENTS.keys().filter(func(id): return age >= Defs.MOMENTS[id])
+	moment_room = luck.randi_range(1, Defs.ROOMS - 2)
+	if moments and luck.randf() < Defs.MOMENT_ODDS: moment = could[luck.randi_range(0, could.size() - 1)]
 	_plan_next()
 	var in_room := {}
 	for p in layout:
@@ -165,7 +177,7 @@ func years_now() -> int:
 ## A Bait's price in years with this many coins in the gate.
 func years_at(in_gate: int) -> int:
 	var f: Dictionary = Defs.FLOORS[floor_no]
-	var n: int = f.year + int(f.hope * float(in_gate) / toll) + 2 * has("sunk") * near_misses
+	var n: int = f.year + int(f.hope * pow(float(in_gate) / toll, Defs.HOPE_CURVE)) + 2 * has("sunk") * near_misses
 	if toll - in_gate <= 5: n += 3 * has("rounding")
 	return n
 
@@ -191,6 +203,11 @@ func step() -> void:
 	_act(brain.think(self))
 	_move_room()
 	if not over: _run_tools()
+	if not over and _pocket > 0.0 and not at_gate():
+		_pocket -= STEP
+		if _pocket <= 0.0:
+			_pocket = 2.5
+			_fee(1)
 	if not over and has("time") > 0 and x > Defs.START_X:
 		_second += STEP
 		if _second >= 1.0:
@@ -217,6 +234,13 @@ func _act(act: Dictionary) -> void:
 	vel = 0.0
 	prying = false
 	paying = false
+
+	if not _moment_done and moment != "" and room == moment_room and room_time > 1.4 and dash_t <= 0.0 and hustle_t <= 0.0: _have_moment()
+	if still_t > 0.0:
+		still_t -= STEP
+		insure_t = maxf(0.0, insure_t - STEP)
+		return
+	if over: return
 
 	if act.dash != 0 and can("dash") and not slowed:
 		cooldowns.dash = Defs.DASH_COOLDOWN * pow(0.7, has("reflexes"))
@@ -251,7 +275,7 @@ func _act(act: Dictionary) -> void:
 		_hustle()
 		return
 	elif act.dir != 0:
-		var speed := Defs.WALK_SPEED * (1.0 + 0.12 * has("shoes"))
+		var speed := Defs.WALK_SPEED * _pace * (1.0 + 0.12 * has("shoes"))
 		if called == "bait": speed *= Defs.HURRY
 		if rule == "carpet": speed *= Defs.CARPET
 		if slowed: speed *= slow
@@ -276,6 +300,19 @@ func _act(act: Dictionary) -> void:
 			var time := Defs.DOOR_TIME * sticks[room] / (1.0 + 0.3 * has("crowbar"))
 			doors[room] = minf(1.0, doors[room] + STEP / time * (slow if slowed else 1.0))
 			if doors[room] >= 1.0: _emit("door", {"room": room})
+
+func _have_moment() -> void:
+	_moment_done = true
+	_emit("moment", {"id": moment})
+	match moment:
+		"chat": still_t = 5.0
+		"nap": still_t = 7.0
+		"sofa": _find(luck.randi_range(6, 16), "")
+		"snack":
+			_pace *= 1.25
+			_fee(6)
+		"pocket": _pocket = 2.5
+		"knack": if next_cell >= 0 or plan.ways(cell).size() == 1: doors[room] = maxf(doors[room], 0.9)
 
 func _hustle() -> void:
 	hustle_t -= STEP

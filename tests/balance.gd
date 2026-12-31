@@ -25,9 +25,10 @@ func random_floor(run: RunState) -> void:
 
 ## What a player might feel an attempt was worth: years first, money second, and a gate lost hurts more higher up.
 func worth(run: RunState, sim: FloorSim) -> float:
-	var v := float(sim.years_now()) + sim.earned() / 90.0
-	if sim.end == "broke" and sim.called == "hold": v += run.here().bounty / 90.0
-	v -= run.postage(sim.called) / 90.0
+	var coin := 1.0 / (90.0 + run.money * 0.25)      # money matters less the more of it there is
+	var v := float(sim.years_now()) + sim.earned() * coin
+	if sim.end == "broke" and sim.called == "hold": v += run.bounty() * coin
+	v -= run.postage(sim.called) * coin
 	if sim.escaped: v -= 1.0 if run.floor_no < 4 else 25.0
 	return v
 
@@ -103,6 +104,10 @@ func _init() -> void:
 			tally.taken += sim.earned(); tally.had += sim.start_coins
 			tally.secs += sim.t
 			tally.attempts += 1
+			if sim.earned() > 900:
+				var kinds := {}
+				for t in run.layout: kinds[t.kind] = kinds.get(t.kind, 0) + 1
+				line += " [%s %s, debt %d]" % [run.yours, kinds, sim.peak_debt]
 			if not sim.escaped and not run.won(): draft(run)
 		tally["out" if run.lost() else "held"] += 1
 		tally.floors += mini(run.floor_no + 1, 5)
