@@ -82,34 +82,35 @@ func _play(g: Ghosts, batch: int) -> void:
 
 ## Drawn on the till roll, with `at` in the middle of the ground they stand on.
 func draw(ci: CanvasItem, at: Vector2, call: String) -> void:
-	for i in _men.size(): _man(ci, at + Vector2((i - 4.5) * WIDE, 0), _men[i])
-	ci.draw_set_transform(Vector2.ZERO)
+	var sheet := Look.Sheet.new()
+	for i in _men.size(): _man(sheet, at + Vector2((i - 4.5) * WIDE, 0), _men[i])
+	sheet.print_on(ci)
 	Look.text(ci, Look.hand, at + Vector2(0, 24), Story.ten(call, _men.filter(func(m): return m.end != "").map(func(m): return m.out)), 18, Look.INK, 1)
 
 const WIDE := 23.6
 const LEGS := [Vector2(5.4, -10), Vector2(6.6, 0), Vector2(1.7, 0), Vector2(0, -7), Vector2(-1.7, 0), Vector2(-6.6, 0), Vector2(-5.4, -10)]
 const ARMS := [Vector2(-5.4, -10), Vector2(-4.9, -15.6), Vector2(-11.8, -12.8), Vector2(-11.8, -16.4), Vector2(-3.0, -21.4), Vector2(3.0, -21.4), Vector2(11.8, -16.4), Vector2(11.8, -12.8), Vector2(4.9, -15.6), Vector2(5.4, -10)]
 
-func _man(ci: CanvasItem, at: Vector2, m: Dictionary) -> void:
+func _man(sheet: Look.Sheet, at: Vector2, m: Dictionary) -> void:
 	if m.end == "": return
 	var k := clampf(m.t * 6.0, 0.0, 1.0)
 	var paper := Look.COURIER if m.right else Look.PAPER_LIGHT
 	if m.end == "through":
 		# Gone: the hole he was cut from, and him, going up.
-		ci.draw_set_transform(at)
+		sheet.move = Transform2D(0.0, at)
 		for path in [LEGS, ARMS.slice(3, 7)]:
-			for i in path.size() - 1: ci.draw_dashed_line(path[i], path[i + 1], Color(Look.INK, 0.45), 1.0, 2.5)
+			for i in path.size() - 1:
+				var n := maxi(1, int((path[i] as Vector2).distance_to(path[i + 1]) / 5.0))
+				for q in n: sheet.line(PackedVector2Array([(path[i] as Vector2).lerp(path[i + 1], (q + 0.2) / n), (path[i] as Vector2).lerp(path[i + 1], (q + 0.75) / n)]), Color(Look.INK, 0.45), 1.0)
 		if m.t > 1.2: return
 		paper.a = 1.0 - m.t / 1.2
 		at -= Vector2(-10.0 * m.t, 26.0 * m.t)
-	var line := Color(Look.INK, paper.a)
-	ci.draw_set_transform(at)
-	ci.draw_colored_polygon(PackedVector2Array(LEGS), paper)
-	ci.draw_polyline(PackedVector2Array(LEGS), line, 1.4, true)
-	if m.end == "broke": ci.draw_set_transform_matrix(Transform2D(0.0, at) * Transform2D(0.0, Vector2(0, -10)) * Transform2D(2.55 * k * (1.0 + 0.15 * sin(m.t * 14.0) * exp(-m.t * 4.0)), Vector2.ZERO) * Transform2D(0.0, Vector2(0, 10)))
-	ci.draw_colored_polygon(PackedVector2Array(ARMS), paper)
-	ci.draw_polyline(PackedVector2Array(ARMS.slice(0, 3)), line, 1.4, true)
-	ci.draw_polyline(PackedVector2Array(ARMS.slice(3, 7)), line, 1.4, true)
-	ci.draw_polyline(PackedVector2Array(ARMS.slice(7)), line, 1.4, true)
-	ci.draw_circle(Vector2(0, -25.2), 5.6, line, true, -1.0, true)
-	ci.draw_circle(Vector2(0, -25.2), 4.3, paper, true, -1.0, true)
+	var ink := Color(Look.INK, paper.a)
+	sheet.move = Transform2D(0.0, at)
+	sheet.poly(PackedVector2Array(LEGS), paper)
+	sheet.line(PackedVector2Array(LEGS), ink, 1.4)
+	if m.end == "broke": sheet.move = Transform2D(0.0, at) * Transform2D(0.0, Vector2(0, -10)) * Transform2D(2.55 * k * (1.0 + 0.15 * sin(m.t * 14.0) * exp(-m.t * 4.0)), Vector2.ZERO) * Transform2D(0.0, Vector2(0, 10))
+	sheet.poly(PackedVector2Array(ARMS), paper)
+	for part in [ARMS.slice(0, 3), ARMS.slice(3, 7), ARMS.slice(7)]: sheet.line(PackedVector2Array(part), ink, 1.4)
+	sheet.disc(Vector2(0, -25.2), Vector2(5.8, 5.8), ink)
+	sheet.disc(Vector2(0, -25.2), Vector2(4.3, 4.3), paper)

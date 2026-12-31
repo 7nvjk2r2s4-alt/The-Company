@@ -57,12 +57,65 @@ static func block(ci: CanvasItem, font: Font, pos: Vector2, s: String, width: fl
 	ci.draw_multiline_string(font, pos, s, align, width, size, -1, color, 3, 3, 0, 0, sharp)
 	return pos.y + font.get_multiline_string_size(s, align, width, size).y
 
+static var _coins := {}
+
+## Coins are all over the place, so each size and turn of one is made once and kept.
 static func coin(ci: CanvasItem, p: Vector2, r: float, turn := 1.0) -> void:
 	var w := maxf(0.18, absf(turn))
-	ci.draw_colored_polygon(round_shape(p, Vector2(r + 1.5, r + 1.5) * Vector2(w, 1) + Vector2(0.6, 0), 24), INK)
-	ci.draw_colored_polygon(round_shape(p, Vector2(r * w, r), 24), GOLD_DARK)
-	ci.draw_colored_polygon(round_shape(p - Vector2(0, r * 0.1), Vector2(r * w * 0.9, r * 0.88), 24), GOLD)
-	if w > 0.4: ci.draw_polyline(round_shape(p - Vector2(0, r * 0.1), Vector2(r * w, r) * 0.6, 12, PI * 0.9, PI * 1.75), GOLD_LIGHT, maxf(1.2, r * 0.15), true)
+	var key := Vector2i(roundi(r * 4.0), roundi(w * 24.0))
+	if not _coins.has(key):
+		var s := Sheet.new()
+		s.disc(Vector2.ZERO, Vector2(r + 1.5, r + 1.5) * Vector2(w, 1) + Vector2(0.6, 0), INK)
+		s.disc(Vector2.ZERO, Vector2(r * w, r), GOLD_DARK)
+		s.disc(Vector2(0, -r * 0.1), Vector2(r * w * 0.9, r * 0.88), GOLD)
+		if w > 0.4: s.line(round_shape(Vector2(0, -r * 0.1), Vector2(r * w, r) * 0.6, 12, PI * 0.9, PI * 1.75), GOLD_LIGHT, maxf(1.2, r * 0.15))
+		_coins[key] = s.mesh()
+	ci.draw_mesh(_coins[key], null, Transform2D(0.0, p))
+
+## Many small shapes printed in one go. The graphics card would sooner be asked once than eighty times.
+class Sheet:
+	var at := PackedVector2Array()
+	var ink := PackedColorArray()
+	var order := PackedInt32Array()
+	var move := Transform2D.IDENTITY
+
+	func poly(shape: PackedVector2Array, color: Color) -> void:
+		var first := at.size()
+		at.append_array(move * shape)
+		for i in shape.size(): ink.append(color)
+		for i in Geometry2D.triangulate_polygon(shape): order.append(first + i)
+
+	func disc(c: Vector2, r: Vector2, color: Color, points := 24) -> void:
+		var first := at.size()
+		at.append_array(move * Look.round_shape(c, r, points))
+		for i in points: ink.append(color)
+		for i in points - 2: order.append_array([first, first + i + 1, first + i + 2])
+
+	## A line with a soft edge a pixel wide on each side of it.
+	func line(path: PackedVector2Array, color: Color, width: float) -> void:
+		var clear := Color(color, 0.0)
+		for i in path.size() - 1:
+			var a := move * path[i]
+			var b := move * path[i + 1]
+			var out := (b - a).normalized().orthogonal()
+			var first := at.size()
+			for side: float in [-width * 0.5 - 0.7, -width * 0.5 + 0.3, width * 0.5 - 0.3, width * 0.5 + 0.7]:
+				at.append_array([a + out * side, b + out * side])
+			ink.append_array([clear, clear, color, color, color, color, clear, clear])
+			for k in [0, 2, 4]: order.append_array([first + k, first + k + 1, first + k + 3, first + k, first + k + 3, first + k + 2])
+
+	func print_on(ci: CanvasItem) -> void:
+		if not order.is_empty(): RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), order, at, ink)
+
+	func mesh() -> ArrayMesh:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = at
+		arrays[Mesh.ARRAY_COLOR] = ink
+		arrays[Mesh.ARRAY_INDEX] = order
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		return m
 
 # --- Printing -------------------------------------------------------------------
 
