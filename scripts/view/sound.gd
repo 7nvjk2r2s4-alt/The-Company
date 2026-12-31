@@ -25,8 +25,10 @@ const MIX := {
 ## The air on each floor, under everything.
 const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
-const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "press_1": 2,
+const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "badge": 2, "press_1": 2,
 	"zap": 3, "look": 3, "door": 2, "paper": 2}
+## Sounds with a chord of their own. The band stops for them, or the two would fight.
+const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4}
 ## What to play until a sound exists.
 const STAND_IN := {"press_1": "place", "press_2": "place", "press_3": "slam", "press_ready": "windup", "spoiled": "paper",
 	"note_slide": "paper", "lamp_click": "click", "lamp_dim": "click", "pen": "tick", "envelope_pin": "place", "letter_open": "paper",
@@ -155,7 +157,8 @@ func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
 	p.volume_db = volume
 	p.pitch_scale = pitch
 	p.play()
-	if sound in ["slam", "legendary", "epic", "held", "lost"]: _duck = 0.9 if sound == "slam" else 2.4
+	if sound == "slam": _duck = 0.9
+	elif STOPS.has(sound) and volume > -9.0: hush(STOPS[sound])
 
 ## A coin leaving them. The pitch climbs while a chain lasts.
 func coin(chain: int) -> void:

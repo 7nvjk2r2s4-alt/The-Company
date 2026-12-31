@@ -237,6 +237,42 @@ def letter_open(i):
     lay(x, .5, paper(.3, 1.1), .8); lay(x, .86, paper(.2, 1.3, 1200), .55)
     return room(x, .4, .3)
 
+@sound("lock", 1, .65)
+def lock(i):
+    """A padlock, and the chain it's on."""
+    x = buf(.7)
+    for k in range(7): lay(x, .015 + .024 * k + rng.uniform(0, .012), iron(rng.uniform(1700, 2900), .08, .25), .22)
+    lay(x, .27, iron(740, .2, .5), .8); lay(x, .275, wood(210, .2), .8); lay(x, .30, iron(2150, .07, .2), .4)
+    return room(x, .35, .3)
+@sound("badge", 2, .45)
+def badge(i):
+    """A ticket punch, and somebody's three coins."""
+    x = buf(.45)
+    lay(x, 0, iron(1120, .07, .2), .5); lay(x, .001, wood(520, .07, 2), .7); lay(x, .055, iron(1650, .06, .18), .35)
+    for k in range(3): lay(x, .11 + .055 * k + rng.uniform(0, .01), coin_ring(3492 * (1, 1.12, 1.26)[k], .16, .7), .34)
+    return room(x, .25, .2)
+@sound("gift", 1, .55)
+def gift(i):
+    """Tissue paper, and he can't help himself."""
+    x = buf(1.4)
+    lay(x, 0, paper(.34, 1.8, 1500), .6); lay(x, .3, wood(480, .08, 1.8), .4)
+    lay(x, .36, lips([(.02, .10, 89, .8), (.13, .10, 91, .8), (.25, .42, 93, 1)], .8, .1, 63), .7)
+    return room(x, .35, .3)
+@sound("given", 1, .5)
+def given(i):
+    """Somebody hands him something. Brown paper, and two notes from the tune."""
+    x = buf(1.0)
+    lay(x, 0, paper(.22, 1.0, 700, 6000), .55); lay(x, .16, wood(300, .1, 1.5), .5)
+    lay(x, .22, lips([(.02, .13, 84, .8), (.17, .42, 93, .9)], .75, .1, 57), .55)
+    return room(x, .4, .3)
+@sound("keep", 1, .7)
+def keep_note(i):
+    """Yours: counted, stamped and put in the drawer."""
+    x = buf(1.0)
+    lay(x, 0, press_hit(.8), .55); lay(x, .02, celesta(84, .8, .7), .4)
+    lay(x, .15, swish(.16, 900, 6000, 1.2), .4); lay(x, .30, wood(150, .22), .9); lay(x, .30, celesta(89, 1, .9), .6); lay(x, .31, iron(900, .1, .3), .15)
+    return room(x, .35, .35)
+
 # --- The press ---------------------------------------------------------------------
 @sound("press_ready", 1, .5)
 def press_ready(i):
