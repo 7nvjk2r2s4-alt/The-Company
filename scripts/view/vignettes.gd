@@ -64,18 +64,19 @@ static var _printed := {}
 static func small(ci: CanvasItem, id: String, c: Vector2, s: float) -> void: _print(ci, id, c, s, Look.INK, _engrave)
 static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void: _print(ci, id, c, s, SNOW, _paint)
 
-static func big(ci: CanvasItem, id: String, c: Vector2, s: float, ink := Look.INK) -> void: _print(ci, id, c, s, ink, _engrave)
+static func big(ci: CanvasItem, id: String, c: Vector2, s: float, ink := Look.INK, shrunk := 1.0) -> void: _print(ci, id, c, s, ink, _engrave, shrunk)
 
-## Each picture is drawn once at each size and kept, words and all.
-static func _print(ci: CanvasItem, id: String, c: Vector2, s: float, ink: Color, how: Callable) -> void:
+## Each picture is drawn once at each size and kept, words and all. If the whole page is being drawn
+## `shrunk`, it's drawn for the size it'll come out, so the lines don't break up.
+static func _print(ci: CanvasItem, id: String, c: Vector2, s: float, ink: Color, how: Callable, shrunk := 1.0) -> void:
 	var solid := Color(ink, 1.0)
-	var key := [id, s, solid]
+	var key := [id, s * shrunk, solid]
 	if not _printed.has(key):
-		var p := Pen.new(s, solid)
+		var p := Pen.new(s * shrunk, solid)
 		how.call(p, id)
 		_printed[key] = {"mesh": p.sheet.mesh(), "words": p.words}
-	ci.draw_mesh(_printed[key].mesh, null, Transform2D(0.0, c), Color(1, 1, 1, ink.a))
-	for w in _printed[key].words: Look.text(ci, Look.number, c + w.at, w.says, w.size, Color(w.color, ink.a), 1)
+	ci.draw_mesh(_printed[key].mesh, null, Transform2D(0.0, Vector2.ONE / shrunk, 0.0, c), Color(1, 1, 1, ink.a))
+	for w in _printed[key].words: Look.text(ci, Look.number, c + w.at / shrunk, w.says, int(w.size / shrunk), Color(w.color, ink.a), 1)
 
 static func _engrave(p: Pen, id: String) -> void:
 	match id:

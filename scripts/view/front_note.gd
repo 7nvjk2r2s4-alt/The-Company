@@ -215,7 +215,7 @@ func _process(delta: float) -> void:
 			game.sound.play("pen")
 		if _spoken == _ending.lines.size() and _items.is_empty() and _t > 1.4 + 2.2 * _ending.lines.size() + 1.0:
 			for i in 2:
-				var b := Ticket.new([Story.UI.new_run, Story.UI.get("title_page", "Title page")][i], Rect2(430 + i * 220, 638, 200, 44))
+				var b := Ticket.new([Story.UI.new_run, Story.UI.title_page][i], Rect2(430 + i * 220, 638, 200, 44))
 				b.flat_style = true
 				b.size_big = 26
 				b.pressed.connect([game.new_run, game.to_title][i])

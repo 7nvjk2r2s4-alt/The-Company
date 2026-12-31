@@ -9,14 +9,16 @@ const TWO_INKS := [Color("a62b57"), Color("34589c")]
 
 static func pic_at(size: Vector2) -> Vector2: return Vector2(-size.x * 0.5 + 92.0, -13.0)
 
-static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, second: Color, t: float, hot: bool) -> void:
+## `shrunk` is the scale it's being drawn at in the album, where a hairline still has to be a whole pixel.
+static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, second: Color, t: float, hot: bool, shrunk := 1.0) -> void:
+	var hair := 1.0 / shrunk
 	var info := PowerUps.info(n.id)
 	var r := Rect2(-size * 0.5, size)
 	var strikes: int = n.strikes
 	var gold := strikes == 4
 	var both := strikes == 5
 	var spoiled: bool = n.spoiled > 0.0
-	Look.hatch(ci, Look.shape_of(Rect2(r.position + Vector2.ONE * (12.0 if hot else 6.0), r.size)), 0.5, Color(Look.INK, 0.75), 3.0, -0.5)
+	Look.hatch(ci, Look.shape_of(Rect2(r.position + Vector2.ONE * (12.0 if hot else 6.0), r.size)), 0.5, Color(Look.INK, 0.75), 3.0 * hair, -0.5)
 	ci.draw_rect(r, Look.GOLD if gold else Look.PAPER_LIGHT)
 	if strikes == 0:
 		ci.draw_rect(r, Look.FADED, false, 1.0)
@@ -41,8 +43,8 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 		# The third strike lays a pale weave under the words, and a border at each end.
 		for i in 7: Look.weave(ci, Vector2(-34, r.position.y + 46 + i * 21), Vector2(r.end.x - 26, r.position.y + 46 + i * 21), 22.0, Color(tint, 0.20), i * 1.3 + t * 0.2)
 		for x in [r.position.x + 13, r.end.x - 13]: Look.weave(ci, Vector2(x, r.position.y + 24), Vector2(x, r.end.y - 24), 10.0, tint)
-	ci.draw_rect(r, Look.INK, false, 2.0)
-	ci.draw_rect(r.grow(-5.0), Color(Look.INK, 0.6), false, 1.0)
+	ci.draw_rect(r, Look.INK, false, maxf(2.0, 1.4 * hair), shrunk < 1.0)
+	ci.draw_rect(r.grow(-5.0), Color(Look.INK, 0.6), false, hair, shrunk < 1.0)
 	if not n.done and not spoiled:
 		# It isn't finished, and that is the good news: the picture is still missing.
 		Look.outline(ci, Look.round_shape(pic, Vector2(50, 58)), Look.INK, 1.5)
@@ -50,10 +52,10 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	# The portrait: an oval of fine ruled lines, the way faces sit on money.
 	var oval := Look.round_shape(pic, Vector2(51, 60), 44)
 	ci.draw_colored_polygon(oval, Look.GOLD_LIGHT if gold else Look.PAPER_LIGHT)
-	Look.hatch(ci, oval, 0.16, Color(Look.INK, 0.45), 3.4, 0.0)
-	Vignettes.big(ci, n.id, pic, 80.0)
-	Look.outline(ci, oval, Look.INK, 2.5)
-	Look.outline(ci, Look.round_shape(pic, Vector2(55, 64), 44), Look.INK, 1.0)
+	Look.hatch(ci, oval, 0.16, Color(Look.INK, 0.45), 3.4 * hair, 0.0)
+	Vignettes.big(ci, n.id, pic, 80.0, Look.INK, shrunk)
+	Look.outline(ci, oval, Look.INK, maxf(2.5, 1.3 * hair))
+	Look.outline(ci, Look.round_shape(pic, Vector2(55, 64), 44), Look.INK, hair)
 	var number: Color = TWO_INKS[1] if both else (tint if strikes >= 2 and not gold else Look.INK)
 	Look.text(ci, Look.title, Vector2(r.end.x - 24, r.position.y + (47 if strikes >= 3 else 58)), worth, 31 if strikes >= 3 else 40, number, 2)
 	# The other corner sits on cleared ground, so the figures never fight the pattern.

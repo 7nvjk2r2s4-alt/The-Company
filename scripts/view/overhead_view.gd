@@ -1050,7 +1050,7 @@ func _draw_route() -> void:
 	_dots(last, spot(sim.x) + Vector3(0, 0.05, 0))
 	for cell in _room_taken:
 		_tag(on_screen(center(cell) + Vector3(0, 0.1, 0)), "%d taken" % _room_taken[cell], 20, Look.INK)
-	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.3, 0)), Story.UI.get("wants", "Wants %d more") % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
+	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.3, 0)), Story.UI.wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
 
 func _dots(a: Vector3, b: Vector3) -> void:
 	var n := int(a.distance_to(b) / 0.6)

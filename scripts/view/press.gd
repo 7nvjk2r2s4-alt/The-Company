@@ -22,6 +22,7 @@ var _choice := ""
 var _go := 0                          # goes up with every draw, so an old one stops
 var _fast := false
 var _ready_now := false
+var _still := 0.0                 # seconds they've all been lying there to look at
 var _dark := 0.0
 var _lamp := -400.0                   # where the blacklight is pointing
 var _found := 0.0
@@ -253,7 +254,8 @@ func _tick() -> float: return 0.0 if game.front.visible else get_process_delta_t
 
 # --- Choosing --------------------------------------------------------------------
 
-func ready_to_choose() -> bool: return visible and _ready_now and _choice == ""
+## A moment after the last one stops moving, so nobody takes a note they never saw with a double click.
+func ready_to_choose() -> bool: return visible and _ready_now and _choice == "" and _still > 0.35
 func skip() -> void: _fast = true
 func note_rect(i: int) -> Rect2: return _rect(_notes[i])
 
@@ -340,6 +342,7 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	_t += dt
 	_jolt = maxf(0.0, _jolt - dt * 3.0)
+	_still = _still + dt if _ready_now and _notes.all(func(n): return n.slide <= 0.0) else 0.0
 	if _beam > 0.0: _beam = minf(1.0, _beam + dt * 2.4)
 	for i in _notes.size():
 		var folded := _fold(_notes[i].plate)

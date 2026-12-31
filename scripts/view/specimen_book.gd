@@ -245,7 +245,9 @@ class Specimen extends Ticket:
 			var away := clampf(loose / 0.45, 0.0, 1.0)
 			if loose > 0.45: return
 			draw_set_transform(c + Vector2(26, -44) * away * away, lean + 0.14 * away, Vector2.ONE * k * (1.0 + 0.10 * away))
-			NoteCard.face(self, Vector2(380, 214), plate(), 0, second(), 0.0, false)
+			Look.sharp = 2.0 * k * get_viewport().get_final_transform().get_scale().x
+			NoteCard.face(self, Vector2(380, 214), plate(), 0, second(), 0.0, false, k)
+			Look.sharp = 0.0
 			if Records.kept_with.has(id): SpecimenBook.stamp(self, Transform2D(lean, Vector2.ONE * k, 0.0, c), id)
 		else:
 			draw_set_transform(c, lean)
