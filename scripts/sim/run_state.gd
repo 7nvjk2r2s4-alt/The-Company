@@ -31,7 +31,6 @@ var yours := {}
 var theirs := {}
 var locks_left := 0              # doors you may still lock on this floor
 var plan: FloorPlan
-var streak := 0                  # right calls in a row
 var presses := 0                 # notes you have put back under the press this run
 var hand: Array[String] = []     # the notes on the table right now
 var dealt := false               # they've been dealt for this draw, even if you've ruined them all since
@@ -62,7 +61,6 @@ func won() -> bool: return age() >= end_age and not lost()
 func lost() -> bool: return floor_no >= Defs.STAKES.size()
 func here() -> Dictionary: return Defs.STAKES[mini(floor_no, Defs.STAKES.size() - 1)].merged(Defs.DEPTS[dept])
 func rule() -> Dictionary: return {"name": here().rule_name, "text": here().rule_text}
-func gift_rooms() -> Array: return plan.gifts
 func letter() -> Dictionary: return post
 func subject() -> String: return Story.NAME if Records.letters.size() > 0 else Story.NO_NAME
 
@@ -152,8 +150,6 @@ func bet(call: String) -> Dictionary:
 	out.after = "year" if out.years == 1 else "years"
 	out.small = out.small % wage() if hold and calls().size() > 1 else ""
 	out.can = can_call(call)
-	out.adds = wage()                # these two go when the view has switched
-	out.years_top = out.years
 	return out
 
 func ghosts(call: String) -> Ghosts:
@@ -213,9 +209,8 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 ## in as well, and a full gate sends him up a floor.
 func finish_attempt(sim: FloorSim) -> void:
 	var right := sim.end == ("broke" if sim.called == "hold" else "short")
-	streak = streak + 1 if right else 0
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
-		"bounty": 0, "earned": sim.earned(), "streak": streak, "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age(),
+		"earned": sim.earned(), "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age(),
 		"packet_was": packet, "wages": 0, "hours": 0, "gate_was": sim.paid, "staff": {}, "filled": false, "climbed": sim.escaped}
 	walking = {}
 	money += sim.earned()
@@ -424,7 +419,7 @@ func leave_press() -> void:
 # --- Stopping and carrying on -------------------------------------------------
 
 const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
-	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
+	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 
 ## Writes the run down so it can be picked up later. It's done before and after every attempt and at
 ## the press; the game should too when you leave for the title. A finished run is thrown away instead.

@@ -234,7 +234,7 @@ func calls() -> void:
 	check(climbs and years[-1] == sim.years_now(), "the years climb while he pays (%s, then %d)" % [years, sim.years_now()])
 	check(run.money == Defs.START_MONEY, "a call costs nothing up front")
 	run.finish_attempt(sim)
-	check(run.result.right and run.streak == 1 and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
+	check(run.result.right and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
 	check(int(run.bet("bait").big) > run.here().year and run.bet("hold").big == "1" and run.bet("hold").after == "year" and run.bet("hold").small.contains(" %d " % run.wage()), "the slips say what each call is worth")
 	var g := run.ghosts("bait")
 	var before := range(Ghosts.COUNT).map(func(i): return str(g.play(i)))
@@ -243,10 +243,10 @@ func calls() -> void:
 	run.sell(0)
 	var again := run.ghosts("bait")
 	check(range(Ghosts.COUNT).map(func(i): return str(again.play(i))) == before, "the same floor gives the same ghosts")
-	run = RunState.new(2); run.streak = 1
+	run = RunState.new(2)
 	sim = begin(run, 5, "bait"); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(sim.end == "through" and not run.result.letter.is_empty() and run.result.years == Defs.CLIMB_YEARS and run.subject() == Story.NAME, "he reads his letter on a baited climb, and then you know his name")
-	check(run.streak == 0 and run.floor_no == 1, "that was the wrong call, and he's upstairs")
+	check(not run.result.right and run.floor_no == 1, "that was the wrong call, and he's upstairs")
 
 	# A first run explains one thing at a time, and never the same thing twice.
 	for good in [true, false]:
@@ -485,7 +485,7 @@ func calls() -> void:
 	check(Records.letters == ["bike"], "a damaged records file doesn't lose his letters")
 	run.floor_no = 4; run.in_gate = run.toll() - 1
 	sim = begin(run, 2); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.lost() and not RunState.has_saved() and Records.past.size() == 1 and Story.past_line(0).begins_with("Proof 1. Signed for"), "a finished run is filed, not kept")
+	check(run.lost() and not RunState.has_saved() and Records.past.size() == 1 and not Records.past[0].kept, "a finished run is filed, not kept")
 	Records.scrap(Records.path)
 	Records.path = ""; Records.clear()
 

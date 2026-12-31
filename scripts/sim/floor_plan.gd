@@ -29,11 +29,6 @@ func _init(shut: Array = [], rule := "") -> void:
 			grid.append(Vector2i(x, y))
 	locked.assign(shut)
 
-func slot_count() -> int:
-	var n := 0
-	for s in slots: n += s
-	return n
-
 ## The doors they can still use from a room.
 func ways(cell: int) -> Array:
 	return exits[cell].filter(func(to): return not locked.has(Vector2i(cell, to)))

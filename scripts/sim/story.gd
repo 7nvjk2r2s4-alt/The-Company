@@ -226,7 +226,6 @@ static func opening(run: RunState, pick: int) -> String:
 	return says("start", run.age(), pick)
 
 static func says(trigger: String, age: int, pick: int, n := 0) -> String:
-	if trigger == "trap": trigger = "bill"      # goes when the view names the trap
 	var lines: Array = SAYS[trigger][0 if age < 35 else (1 if age < 55 else 2)]
 	var line: String = lines[absi(pick) % lines.size()]
 	return line % n if line.contains("%d") else line
@@ -350,11 +349,6 @@ static func counts(run: RunState) -> Array:
 	if run.ruined > 0: out.append(["Ruined at the press", str(run.ruined)])
 	return out.slice(0, 5)      # five fit across the page
 
-## A finished run in one line, for the list on the title screen.
-static func past_line(i: int) -> String:
-	var p: Dictionary = Records.past[i]
-	return "Proof %d. %s at %d, on floor %d." % [i + 1, "Delivered" if p.kept else "Signed for", p.age, p.floor]
-
 ## Where he goes depends on which of Dot's letters ever got to him.
 static func _outside(sim: FloorSim) -> String:
 	if Records.letters.has("soup"): return "Outside it was raining, and it was a Thursday."
@@ -363,19 +357,16 @@ static func _outside(sim: FloorSim) -> String:
 
 # --- Labels -----------------------------------------------------------------
 const UI := {
-	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "past": "Proofs", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
-	"resume": "Carry on", "to_title": "Leave this run", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "speed": "Speed",
-	"proof": "Proof %d", "post_empty": "Nothing's reached him yet.", "post_sealed": "Not delivered",
-	"floor": "Floor %d", "your_money": "Your money", "gate_wants": "The gate wants %d more", "age": "%s, %d",
-	"shop": "Shop", "shop_note": "Each one you own puts the price up", "your_cards": "Your policies", "his_cards": "What he's got", "beaten_by": "Beaten by",
-	"taken": "Taken", "bounty": "Called it", "postage": "Postage", "fees": "Fees", "total": "Yours",
-	"ghosts": "Ten practice runs. X is where he drops.", "sealed": "There's a letter for him on this floor.", "pinned": "His post is on the gate.",
-	"years_at_gate": "%d years",
-	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back", "no_postage": "Sell a trap to pay the postage.",
-	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "send_to": "Who gets him next?", "next_letter": "Read his letter", "finish": "Finish",
+	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
+	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Proof %d",
+	"your_money": "Your money", "gate_wants": "The gate wants %d more", "wants": "Wants %d more", "age": "%s, %d",
+	"shop": "Shop", "his_cards": "What he's got", "beaten_by": "Beaten by",
+	"postage": "Postage", "fees": "Fees", "total": "Yours",
+	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
+	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
-	"packet": "His packet", "add_year": "+1 year", "up_to": "up to", "staff": "Whip-round", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
-	"best_short": "Closest he's come: %d short", "runs": "Runs", "held": "Kept to 70", "out": "Signed for",
+	"add_year": "+1 year", "up_to": "up to", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
+	"best_short": "Closest he's come: %d short",
 }
 
 ## What the ten practice men under his coins are about to do. `men` is what Ghosts.play gave you for each.
@@ -395,9 +386,6 @@ static func ten(call: String, men: Array) -> String:
 	var gaps: Array = men.filter(func(m): return m.end == "short").map(func(m): return m.short)
 	gaps.sort()
 	return "About %d short" % gaps[gaps.size() / 2] if gaps.size() > 0 else "It could go either way"
-
-## Who signs for each half when two notes merge.
-const SIGNED := {"branch": "G. Pell", "bundle": "T. Adeyemi", "red_tape": "W. Crisp", "sunk": "F. Mortimer", "compound": "J. Lund", "cross_sell": "P. Sidhu", "toll": "A. Brack", "service": "N. Vane"}
 
 ## The small print on a note that's half of a merger.
 static func merge_line(run: RunState, id: String) -> String:
