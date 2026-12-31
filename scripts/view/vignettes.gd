@@ -129,6 +129,37 @@ static func _engrave(p: Pen, id: String) -> void:
 				var w := []
 				for k in 9: w.append_array([-0.46 + k * 0.115, 0.20 + i * 0.11 + (0.035 if k % 2 else -0.02)])
 				p.line(w, 0.04)
+		"red_tape":         # an hourglass nobody can turn over, tied up in it
+			p.box(-0.26, -0.46, 0.52, 0.09, 0.7)
+			p.box(-0.26, 0.37, 0.52, 0.09, 0.7)
+			p.poly([-0.21, -0.37, 0.21, -0.37, 0.19, -0.18, 0.03, 0.0, 0.19, 0.18, 0.21, 0.37, -0.21, 0.37, -0.19, 0.18, -0.03, 0.0, -0.19, -0.18], 0.12)
+			p.poly([-0.13, -0.20, 0.13, -0.20, 0.0, -0.03], 0.8)
+			for i in 4:
+				var y := -0.27 + i * 0.17
+				p.poly([-0.42, y + 0.07, 0.40, y - 0.06, 0.42, y + 0.02, -0.40, y + 0.15], 0.0)
+			p.poly([0.36, 0.22, 0.48, 0.30, 0.38, 0.46, 0.30, 0.40, 0.38, 0.32, 0.30, 0.27], 0.0)
+			for s in [-1.0, 1.0]: p.oval(0.13 * s, -0.10, 0.12, 0.07, 0.0)
+			p.oval(0, -0.10, 0.045, 0.05, 0.9)
+		"admin":            # a collection tin with a drawer in the bottom
+			p.poly([-0.30, -0.26, 0.30, -0.26, 0.34, 0.18, -0.34, 0.18], 0.12)
+			p.oval(0, -0.26, 0.30, 0.09, 0.3)
+			p.line([-0.11, -0.27, 0.11, -0.27], 0.05)
+			p.coin(-0.02, -0.42, 0.09)
+			p.box(-0.40, 0.18, 0.80, 0.24, 0.55)
+			p.poly([-0.02, 0.24, 0.36, 0.24, 0.48, 0.36, 0.10, 0.36], 0.0)
+			for q in [[0.12, 0.29], [0.24, 0.30], [0.34, 0.31]]: p.coin(q[0], q[1], 0.06)
+			p.line([-0.30, 0.30, -0.14, 0.30], 0.05)
+			Look.text(p.ci, Look.number, p.at(0, 0.09), "50%", maxi(6, int(0.24 * p.s)), p.ink, 1)
+		"deferred":         # half a packet, and the other half after
+			p.box(-0.38, -0.40, 0.58, 0.74, 0.35)
+			p.poly([-0.38, -0.40, 0.20, -0.40, 0.12, -0.26, -0.30, -0.26], 0.7)
+			p.line([-0.28, -0.14, 0.08, -0.14], 0.025)
+			p.oval(0.18, 0.18, 0.26, 0.26, 0.0)
+			var half := PackedVector2Array()
+			for i in 13: half.append(p.at(0.18, 0.18) + Vector2.from_angle(PI * 0.5 + PI * i / 12.0) * 0.25 * p.s)
+			p.shape(half, 0.8)
+			p.line([0.18, 0.18, 0.18, 0.0], 0.05)
+			p.line([0.18, 0.18, 0.30, 0.24], 0.045)
 		"goodwill":         # the last eight, under glass
 			for i in 4: p.coin(-0.07 + 0.14 * (i % 2), 0.22 - 0.09 * (i / 2), 0.085)
 			var dome := PackedVector2Array()
@@ -250,6 +281,14 @@ static func his(ci: CanvasItem, id: String, c: Vector2, s: float) -> void:
 			ci.draw_arc(p.at(-0.08, -0.08), 0.26 * s, 0, TAU, 28, SNOW, maxf(2.0, 0.10 * s), true)
 			p.line([0.12, 0.12, 0.38, 0.38], 0.13)
 			p.dot(-0.08, -0.08, 0.10, SUN)
+		"cards":            # a strip of them, one gone
+			p.fill([-0.46, -0.30, 0.40, -0.40, 0.44, -0.10, -0.42, 0.0], SUN)
+			p.fill([-0.42, 0.04, 0.44, -0.06, 0.48, 0.24, -0.38, 0.34], Color("ef4d8a"))
+			for row in 2:
+				for i in 3:
+					var at := Vector2(-0.27 + i * 0.27 + row * 0.04, -0.17 - i * 0.03 + row * 0.34)
+					p.fill([at.x - 0.09, at.y - 0.08, at.x + 0.09, at.y - 0.10, at.x + 0.10, at.y + 0.08, at.x - 0.08, at.y + 0.10], SNOW if row == 0 or i > 0 else Color("b7bcc0"))
+			p.coin(0.30, 0.36, 0.10)
 		"cash_back":        # a biscuit tin
 			p.fill([-0.30, -0.38, -0.14, -0.44, -0.08, -0.10, -0.26, -0.08])
 			p.fill([0.0, -0.44, 0.18, -0.40, 0.16, -0.08, 0.0, -0.10], SUN)
