@@ -1,7 +1,7 @@
 extends Node2D
 ## Runs the game: title, shop and build, call it, watch, report, his letter, the press, go again.
 
-enum Phase { TITLE, BUILD, WATCH, REPORT, LETTER, DRAFT, ENDING }
+enum Phase { TITLE, BUILD, WATCH, REPORT, LETTER, DRAFT, ENDING, LANDING }
 
 var phase := Phase.TITLE
 var run: RunState
@@ -14,6 +14,7 @@ var view: OverheadView
 var panels := Panels.new()
 var press := Press.new()
 var letter := LetterView.new()
+var landing := Landing.new()
 var front := FrontNote.new()      # the title, the pause menu and the endings, all on one big note
 var sound := Sound.new()
 
@@ -44,6 +45,9 @@ func _ready() -> void:
 	ui.add_child(press)
 	letter.game = self
 	ui.add_child(letter)
+	landing.game = self
+	ui.add_child(landing)
+	landing.sent.connect(_sent)
 	front.game = self
 	ui.add_child(front)
 	panels.pick_started.connect(_pick)
@@ -63,6 +67,7 @@ func to_title() -> void:
 	sim = null
 	press.visible = false
 	letter.visible = false
+	landing.visible = false
 	_open_floor()
 	_dress_floor()
 	view.reset(null)
@@ -73,6 +78,7 @@ func new_run() -> void:
 	run = RunState.new()
 	press.visible = false
 	letter.visible = false
+	landing.visible = false
 	paused = false
 	front.close()
 	_open_floor()
@@ -95,6 +101,7 @@ func carry_on() -> void:
 	run = left
 	press.visible = false
 	letter.visible = false
+	landing.visible = false
 	paused = false
 	front.close()
 	_open_floor()
@@ -331,7 +338,7 @@ func _camera(dt: float, d: float) -> void:
 	if phase == Phase.WATCH and sim: want = maxf(d, 0.4 if sim.at_gate() else 0.0)
 	_zoom = lerpf(_zoom, want, minf(1.0, dt * 3.0))
 	var jolt := Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _shake * _shake * 13.0
-	var shots := {Phase.TITLE: OverheadView.Shot.TITLE, Phase.WATCH: OverheadView.Shot.WATCH, Phase.LETTER: OverheadView.Shot.LETTER, Phase.REPORT: OverheadView.Shot.REPORT, Phase.ENDING: OverheadView.Shot.TITLE}
+	var shots := {Phase.TITLE: OverheadView.Shot.TITLE, Phase.WATCH: OverheadView.Shot.WATCH, Phase.LETTER: OverheadView.Shot.LETTER, Phase.REPORT: OverheadView.Shot.REPORT, Phase.ENDING: OverheadView.Shot.TITLE, Phase.LANDING: OverheadView.Shot.LANDING}
 	view.aim(dt, shots.get(phase, OverheadView.Shot.BUILD), _zoom, jolt)
 
 func jolt(n: float) -> void: _shake = maxf(_shake, n)
@@ -472,6 +479,7 @@ func next_word() -> String:
 	if phase != Phase.REPORT or run.result.is_empty(): return ""
 	if not run.result.letter.is_empty(): return Story.UI.next_letter
 	if run.lost() or run.won(): return Story.UI.finish
+	if sim.escaped and run.next_depts().size() > 1: return Story.UI.upstairs
 	return Story.UI.next_floor % run.here().name if sim.escaped else Story.UI.next_draw
 
 ## The report's button: his letter, the next floor, the press, or the ending.
@@ -502,10 +510,26 @@ func _letter_read() -> void:
 func _move_on() -> void:
 	if run.lost() or run.won(): _end()
 	elif sim.escaped:
+		if run.next_depts().size() > 1:
+			# At the top of the stairs there's a sign, and you're the one who points it.
+			phase = Phase.LANDING
+			view.nobody = false
+			view.carried = run.kept
+			view.land()
+			view.speak(Story.opening(run, 3))
+			landing.open(run.next_depts())
+			return
 		_open_floor()
 		_to_build()
 		sound.play("door")
 	else: _to_press()
+
+func _sent(dept: int) -> void:
+	if phase != Phase.LANDING: return
+	run.send_to(dept)
+	_open_floor()
+	_to_build()
+	sound.play("door")
 
 func _to_press() -> void:
 	phase = Phase.DRAFT

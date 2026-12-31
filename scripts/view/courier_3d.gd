@@ -21,6 +21,7 @@ var mood := ""              # "" follows what is happening; "sad", "glad", "shoc
 var reading := 0.0          # 1 = sitting with a letter
 var asleep := 0.0           # 1 = two minutes, in a chair
 var waiting := false        # on the front step, looking up at the building
+var stroll := -1.0           # a walk that isn't part of an attempt: how fast, or -1
 var painted := false        # never turns into an engraving, whatever his age
 var pure := false           # nothing left but ink
 var upright := false        # chin level, for the last portrait
@@ -205,6 +206,7 @@ func face_point() -> Vector3: return _joints.neck.to_global(Vector3(0, 0.22, 0.0
 func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: float) -> void:
 	var speed := absf(sim.vel) if sim else 0.0
 	if sim and sim.escaped: speed = 60.0
+	if stroll >= 0.0: speed = stroll
 	var walking := speed > 1.0
 	var old := clampf((age - 22.0) / 48.0, 0.0, 1.0)
 	_phase += speed * dt * lerpf(0.105, 0.14, old)
@@ -214,7 +216,7 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 		if walking and stepped.is_valid(): stepped.call()
 	_squash = maxf(0.0, _squash - dt * 4.0)
 	for p in ["jacket", "skin", "trousers"]: _paints[p].set_shader_parameter("flash", hurt * 0.55)
-	var busy := sim != null and (sim.prying or sim.paying or sim.hustle_t > 0.0)
+	var busy := sim != null and stroll < 0.0 and (sim.prying or sim.paying or sim.hustle_t > 0.0)
 	var stride := lerpf(0.75, 0.36, old)
 	var hop := absf(sin(_phase)) * lerpf(0.075, 0.018, old)
 	var body: Node3D = _joints.body

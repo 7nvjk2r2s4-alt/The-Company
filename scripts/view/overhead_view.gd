@@ -9,9 +9,10 @@ const TOOL_SCALE := 1.3
 const SLOTS: Array[Vector3] = [Vector3(2, 0, -2), Vector3(-2, 0, 2), Vector3(2, 0, 2)]      # corners, clear of the paths
 const PX := 52.0                  # sim units in a metre
 const TILT := deg_to_rad(40.0)
+const POST := 4.5                 # the signpost at the top of the stairs
 const FACE_CAM := -PI / 4.0       # turns a prop to face the camera
 
-enum Shot { BUILD, WATCH, REPORT, LETTER, TITLE }
+enum Shot { BUILD, WATCH, REPORT, LETTER, TITLE, LANDING }
 
 var sim: FloorSim                 # null while building
 var plan: FloorPlan
@@ -81,6 +82,10 @@ var _year_t := 9.0
 var _pop_t := 9.0
 var _speech := ""
 var _speech_t := 9.0
+var _landing: Node3D             # the top of the stairs, once he's paid his way there
+var _climb := -1                  # which flight he's been sent up
+var _climb_t := 0.0
+var carried := 0                 # what he still had after lunch
 var _pick := {}                   # the door they just chose: {to, odds, t}
 
 func _ready() -> void:
@@ -480,6 +485,18 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t)
 		elif sim.at_gate(): face = Vector3(1, 0, 0.75)           # half turned, so you can see what it does to him
 		elif sim.moment == "nap" and sim.still_t > 0.0: face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
+	if _landing:
+		var up := Vector3(0, 0, -1) if _climb == 0 else Vector3(1, 0, 0)
+		at = _landing.position + Vector3(-0.35, 0, 0.35)
+		face = Vector3(0.50, 0, 0.90)      # side on to us, looking up at the sign
+		if _climb >= 0:
+			_climb_t += dt
+			var foot := _landing.position + up * 1.6
+			var k := minf(1.0, _climb_t * 1.6)
+			var on := maxf(0.0, _climb_t - 0.62) * 2.2
+			at = at.lerp(foot, k) + up * on + Vector3(0, on * 0.25 / 0.45, 0)
+			face = up if k >= 1.0 else foot - at
+	_courier.stroll = -1.0 if _landing == null else (0.0 if _climb < 0 else 62.0)
 	if read_letter:
 		at = building.gate_at() + Vector3(-1.75, 0.12, 0.35)
 		face = Vector3(-0.75, 0, 1)
@@ -493,7 +510,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	(line.next_pass as ShaderMaterial).set_shader_parameter("width", lerpf(3.6, 2.4, smoothstep(22.0, 42.0, _dist)))
 	RenderingServer.global_shader_parameter_set("him", Vector4(at.x, at.y, at.z, 0.62 * _courier.scale.x))
 	_courier.rotation.y = lerp_angle(_courier.rotation.y, atan2(face.x, face.z), 1.0 - exp(-dt * 11.0))
-	_courier.pose(sim, sim.coins if sim else start_coins, sim_dt, time, _hurt, _sit)
+	_courier.pose(sim, carried if _landing else (sim.coins if sim else start_coins), sim_dt, time, _hurt, _sit)
 	var debt: float = sim.debt if sim and not sim.over else 0.0
 	_ball.visible = debt > 0.6
 	var r := 0.12 + minf(debt, 24.0) * 0.014
@@ -519,7 +536,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 
 	_courier.visible = not nobody
 	_courier.asleep = move_toward(_courier.asleep, 1.0 if sim and sim.moment == "nap" and sim.still_t > 0.0 and not sim.over else 0.0, dt * 3.0)
-	_courier.waiting = sim == null and not read_letter
+	_courier.waiting = (sim == null and not read_letter) or (_landing != null and _climb < 0)
 	if _bea:
 		# She goes back to work when he does.
 		var busy := sim != null and sim.still_t > 0.0 and not sim.over
@@ -662,6 +679,9 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 	elif view == Shot.LETTER:
 		want = _courier.position + Vector3(0, 1.0, 0) - cam.basis.x * 1.55
 		dist = 8.0
+	elif view == Shot.LANDING and _landing:
+		want = _landing.position + Vector3(0.66, 2.05, -0.22)
+		dist = 12.8
 	elif view == Shot.TITLE: dist = 60.0
 	var k := 1.0 - exp(-dt * (3.0 if view in [Shot.WATCH, Shot.LETTER] else 5.0))
 	if _dist == 0.0: k = 1.0
@@ -669,7 +689,7 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 	_dist = lerpf(_dist if _dist > 0.0 else dist, dist, k)
 	_shot = view
 	# Everything is seen from above, except this: for his post we come down to his height.
-	_low = lerpf(_low, 1.0 if view == Shot.LETTER else (0.55 if view == Shot.WATCH and sim and (sim.at_gate() or sim.still_t > 0.0) else 0.0), k)
+	_low = lerpf(_low, 1.0 if view == Shot.LETTER else 0.82 if view == Shot.LANDING else (0.55 if view == Shot.WATCH and sim and (sim.at_gate() or sim.still_t > 0.0) else 0.0), k)
 	cam.look_at_from_position(_at + _toward_cam.lerp(Vector3(-0.60, 0.34, 0.72), _low).normalized() * _dist, _at)
 	var per_px := 2.0 * _dist * tan(deg_to_rad(cam.fov * 0.5)) / 720.0
 	cam.h_offset = -jolt.x * per_px
@@ -683,7 +703,8 @@ func _tag(at: Vector2, s: String, size: int, color: Color, back := Look.PAPER_LI
 	Look.text(_over, Look.head, at, s, size, color, 1)
 
 func _draw_over() -> void:
-	if _shot in [Shot.TITLE, Shot.LETTER]: return
+	if _shot == Shot.LANDING: _draw_speech()
+	if _shot in [Shot.TITLE, Shot.LETTER, Shot.LANDING]: return
 	if sim == null:
 		_draw_slots()
 		if explain and not _marks.is_empty():
@@ -785,6 +806,33 @@ func _draw_years() -> void:
 		var ww := Look.wide(Look.head, word, 24)
 		_over.draw_string_outline(Look.head, at + Vector2(-ww * 0.5, 28), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 10, Look.PAPER_LIGHT)
 		Look.text(_over, Look.head, at + Vector2(0, 28), word, 24, Look.INK, 1)
+
+# --- The landing ---------------------------------------------------------------
+
+## He's through the gate and up the stairs. Two more flights, and a post with a sign on it.
+func land() -> void:
+	_climb = -1
+	_climb_t = 0.0
+	_landing = Node3D.new()
+	_landing.position = building.gate_at() + Vector3(0.6 + 9 * 0.45 + 0.22 + 1.8, 2.4, 0)
+	add_child(_landing)
+	var ink: Color = Look.NOTES[floor_no].ink
+	var pale := Kit.print_pale(ink, 0.62)
+	var trim := Kit.print_pale(ink, 0.85, Look.PAPER_DARK)
+	Kit.box(_landing, Vector3(3.6, 0.3, 3.6), Vector3(0, -0.15, 0), trim)
+	Kit.box(_landing, Vector3(3.4, 2.4, 3.4), Vector3(0, -1.5, 0), pale)
+	for i in 9:
+		var h := 0.25 * (i + 1)
+		Kit.box(_landing, Vector3(2.2, h + 2.4, 0.45), Vector3(0, h * 0.5 - 1.2, -2.02 - i * 0.45), pale)
+		Kit.box(_landing, Vector3(0.45, h + 2.4, 2.2), Vector3(2.02 + i * 0.45, h * 0.5 - 1.2, 0), pale)
+	Kit.cyl(_landing, 0.30, 0.16, Vector3(1.35, 0.08, -1.35), trim)
+	Kit.cyl(_landing, 0.09, POST, Vector3(1.35, POST * 0.5, -1.35), trim)
+	Kit.ball(_landing, 0.19, Vector3(1.35, POST + 0.1, -1.35), trim)
+	for c in _coins: _to_vault.append({"p": on_screen(c.p), "t": 0.0})
+	_coins.clear()
+
+func post_top() -> Vector3: return _landing.position + Vector3(1.35, POST, -1.35)
+func climb(i: int) -> void: _climb = i
 
 func _draw_lockable() -> void:
 	for d in building.doors:
