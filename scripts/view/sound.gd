@@ -6,7 +6,7 @@ extends Node
 ## The parts of the score run side by side for the whole game and only their levels change, so
 ## nothing ever starts late or out of step. tools/make_audio.py writes every file.
 ##
-## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1) and `scene()`,
+## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1), `floor_no` and `scene()`,
 ## and calls play(), coin(), step(), year() and hush().
 
 const MUSIC := "res://audio/music/"
@@ -35,6 +35,7 @@ var whistle := 0.0
 var band := 0.0
 var age := 22
 var tension := 0.0
+var floor_no := 0                 # a year goes faster upstairs, and so does the waltz
 var muted := false
 var volume_music := 1.0: set = _set_music
 var volume_effects := 1.0: set = _set_effects
@@ -57,6 +58,10 @@ func _ready() -> void:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limit := AudioEffectHardLimiter.new()          # a slam on top of the whole band can't crackle
+		limit.ceiling_db = -0.6
+		AudioServer.add_bus_effect(0, limit)
 	for i in 28:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Effects"
@@ -78,6 +83,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_hush = maxf(0.0, _hush - delta)
 	_duck = maxf(0.0, _duck - delta)
+	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
 	var want := _wanted()
 	var i := 0
 	for part in PARTS:
@@ -89,6 +95,9 @@ func _process(delta: float) -> void:
 		_level[i] = lerpf(_level[i], to, minf(1.0, delta * rate))
 		_score.set_sync_stream_volume(i, PARTS[part] + linear_to_db(maxf(0.001, _level[i])))
 		i += 1
+
+## Every floor up plays 3.5% faster. The coins and the bells follow, so they stay in key.
+func _pace() -> float: return 1.0 + 0.035 * floor_no if _scene in ["build", "watch", "draft"] else 1.0
 
 func _wanted() -> Dictionary:
 	if _scene != "watch": return MIX.get(_scene, {})
@@ -128,12 +137,12 @@ func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
 
 ## A coin leaving them. The pitch climbs while a chain lasts.
 func coin(chain: int) -> void:
-	play("coin", -7.0 + randf_range(-1.5, 0.5), 0.8 * pow(2.0, CLIMB[mini(chain, CLIMB.size() - 1)] / 12.0))
+	play("coin", -7.0 + randf_range(-1.5, 0.5), 0.8 * _pace() * pow(2.0, CLIMB[mini(chain, CLIMB.size() - 1)] / 12.0))
 
 func step() -> void: play("step", -17.0 + randf_range(-2.0, 1.0), randf_range(0.95, 1.05) * (1.0 - 0.0022 * (age - 22)))
 
 ## One more year on the counter at the gate. The nth one is higher and closer to the bell.
-func year(n: int) -> void: play("year", -5.0 + minf(n, 10) * 0.3, pow(2.0, CLIMB[mini(maxi(n - 1, 0), CLIMB.size() - 1)] / 12.0))
+func year(n: int) -> void: play("year", -5.0 + minf(n, 10) * 0.3, _pace() * pow(2.0, CLIMB[mini(maxi(n - 1, 0), CLIMB.size() - 1)] / 12.0))
 
 func toggle_mute() -> void:
 	muted = not muted
