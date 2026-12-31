@@ -132,6 +132,7 @@ func _open_floor() -> void:
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
 	view.watchers.sound = func(what: String): if phase == Phase.WATCH and not sim.over: sound.play(what, -8.0)
 	view.on_filled = func(): sound.play("filled")
+	view.on_reach = func(): sound.play("tongs", -8.0)
 	view.on_all_at_once = func():
 		sound.play("epic", -2.0)
 		jolt(0.6)
@@ -301,7 +302,7 @@ func press_play(call := "hold") -> void:
 	view.reset(sim)
 	view.hang(call == "bait", run.packet, not run.letter().is_empty())
 	panels.men.start()
-	panels.card.start(sim, run.subject())
+	panels.card.start(sim, run.subject(), call == "hold" and (run.attempt > 2 or Records.runs > 0))      # nobody's told you he's paid by the room before that
 	if call == "bait": sound.play("envelope_pin")
 	paused = false
 	_said.clear()
@@ -465,7 +466,7 @@ func _on_event(e: Dictionary) -> void:
 				if tool.kind in ["paperwork", "loan"] and sim.t - _said_at > 5.0: _say(tool.kind)
 		"hour":
 			panels.card.punch(e.n)
-			sound.hour(e.n)
+			if panels.card.up: sound.hour(e.n)
 		"look": if e.options.size() > 1: sound.play("look")
 		"choose":
 			view.chose(e.cell)
@@ -514,7 +515,7 @@ func _on_event(e: Dictionary) -> void:
 		"pay":
 			_say("gate")
 			view.pay()
-			if sim.called == "hold" and panels.card.spoil():
+			if panels.card.spoil():
 				sound.play("packet_gone")
 				jolt(0.6)
 			sound.pay(e.paid)

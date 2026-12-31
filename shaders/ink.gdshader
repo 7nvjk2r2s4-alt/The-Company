@@ -85,6 +85,7 @@ void fragment() {
 	float cover = 1.0 - smoothstep(0.26, 0.96, aged);
 	float soft = max(lines.z * broad, 0.02);
 	left = aged < 0.27 ? 1.0 : 1.0 - smoothstep(cover - soft, cover + soft, comb(lines.x * broad));
+	left *= 1.0 - smoothstep(0.96, 0.99, aged);            // the very last of it goes
 	vec3 mine = mix(vec3(0.976, 0.953, 0.89), tint, left) * milled;
 	vec3 low = dark_of(mine);
 	vec3 day = mix(mix(low, mine, bare(fill, own.x, lines) * (1.0 - paint_left())), mine, own.w);

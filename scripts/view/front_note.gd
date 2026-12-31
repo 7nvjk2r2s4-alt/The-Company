@@ -215,7 +215,7 @@ func _process(delta: float) -> void:
 			game.sound.play("pen")
 		if _spoken == _ending.lines.size() and _items.is_empty() and _t > 1.4 + 2.2 * _ending.lines.size() + 1.0:
 			for i in 2:
-				var b := Ticket.new([Story.UI.new_run, Story.UI.get("title_page", "Title page")][i], Rect2(430 + i * 220, 650, 200, 44))
+				var b := Ticket.new([Story.UI.new_run, Story.UI.get("title_page", "Title page")][i], Rect2(430 + i * 220, 638, 200, 44))
 				b.flat_style = true
 				b.size_big = 26
 				b.pressed.connect([game.new_run, game.to_title][i])
@@ -243,7 +243,9 @@ func _draw_note(ink: Color) -> void:
 	for c in [Vector2(84, 84), Vector2(1196, 84), Vector2(84, 636), Vector2(1196, 636)]:
 		Look.rosette(self, c, 24.0, 44.0, 14, Color(ink, 0.8), _t * 0.05)
 		var worth: String = Look.NOTES[0 if _mode == "title" else game.view.floor_no].worth
-		var big := 40 if worth.length() < 3 else 27       # a hundred has to stay inside its rosette
+		var big: int = [40, 32, 25][worth.length() - 1]
+		draw_circle(c, 27.0, Look.PAPER, true, -1.0, true)
+		draw_string_outline(Look.title, c + Vector2(-Look.wide(Look.title, worth, big) * 0.5, big * 0.37), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 9, Look.PAPER)
 		Look.text(self, Look.title, c + Vector2(0, big * 0.37), worth, big, Look.INK, 1)
 	if _mode == "post": return
 	var at := FACE_AT if _mode != "ending" else LAST_AT
@@ -296,18 +298,18 @@ func _draw_free() -> void:
 func _signs_at() -> float: return 1.4 + 2.2 * _ending.lines.size() + 0.2
 
 func _draw_ending() -> void:
-	if not _free: Look.text(self, Look.title, Vector2(640, 474), _ending.title, 50, Look.INK, 1)
+	if not _free: Look.text(self, Look.title, Vector2(640, 466), _ending.title, 50, Look.INK, 1)
 	for i in _spoken:
 		var fresh := clampf((_t - 1.4 - (i + 1) * 2.2) * 2.0, 0.0, 1.0)
-		Look.text(self, Look.body, Vector2(640, 514 + i * 28), _ending.lines[i], 20, Color(Look.INK, fresh), 1)
+		Look.text(self, Look.body, Vector2(640, 508 + i * 28), _ending.lines[i], 20, Color(Look.INK, fresh), 1)
 	# The small print of the run comes last, once the words have had their time.
 	if _items.is_empty(): return
 	var rows := Story.counts(game.run)
 	var wide := 212.0
 	for i in rows.size():
 		var x := 640.0 + (i - (rows.size() - 1) * 0.5) * wide
-		Look.text(self, Look.hand, Vector2(x, 611), rows[i][0], 15, Look.INK, 1)
-		Look.text(self, Look.number, Vector2(x, 632), rows[i][1], 16, Look.INK, 1)
+		Look.text(self, Look.hand, Vector2(x, 603), rows[i][0], 15, Look.INK, 1)
+		Look.text(self, Look.number, Vector2(x, 624), rows[i][1], 16, Look.INK, 1)
 
 # --- Settings ------------------------------------------------------------------
 

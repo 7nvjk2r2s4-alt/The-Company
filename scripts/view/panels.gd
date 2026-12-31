@@ -37,6 +37,8 @@ var _notice_run: RunState
 var _notice_t := 0.0
 var _notice_heard := false
 var _stamped := false             # RETURNED has landed on his letter
+var _news := ""
+var _news_in := 0.0
 var _roll := 0.0                  # how much of the receipt has printed
 
 func _ready() -> void:
@@ -318,7 +320,8 @@ func _draw_price_list(r: Rect2) -> void:
 	draw_circle(pin - Vector2(2, 2), 2.0, Look.GOLD_LIGHT, true, -1.0, true)
 
 func _draw_watch() -> void:
-	if game.sim.called == "hold": card.draw(self)
+	_draw_news()
+	card.draw(self)
 	_draw_policies(Vector2(1252, 110))
 	_draw_moves(Vector2(1256, 636), false)
 	_draw_receipt()
@@ -329,6 +332,17 @@ func _draw_watch() -> void:
 	for i in 6: strip.append(Vector2(966 - (5 if i % 2 == 0 else 0), 698 - i * 8))
 	draw_colored_polygon(strip, Look.PAPER_LIGHT)
 	Look.outline(self, strip, Look.INK, 1.5)
+
+## Once ever for each thing: a sentence on a slip at the top, while it's happening.
+func _draw_news() -> void:
+	var words := Story.watch_news(game.run, game.sim)
+	if words != "": _news = words
+	_news_in = move_toward(_news_in, 1.0 if words != "" else 0.0, get_process_delta_time() * 4.0)
+	if _news_in <= 0.0: return
+	var w := Look.wide(Look.hand, _news, 20) + 40.0
+	var y := -56.0 * pow(1.0 - _news_in, 2.0)
+	Look.slip(self, Rect2(640 - w * 0.5, y + 12, w, 42), Look.INK, Look.PAPER_LIGHT, 4.0)
+	Look.text(self, Look.hand, Vector2(640, y + 40), _news, 20, Look.INK, 1)
 
 # --- What each side has --------------------------------------------------------
 

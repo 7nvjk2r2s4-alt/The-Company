@@ -634,7 +634,11 @@ func controls() -> void:
 	await press(g.view.door_point(Vector2i(0, 1)))
 	check(g.run.plan.locked == [Vector2i(0, 1)] and g.run.locks_left == 0, "clicking a door locks it")
 
-	# The practice runs come back from their own thread and mark the floor.
+	# The practice runs come back from their own thread and mark the floor. An empty one has none.
+	for i in 90: await process_frame
+	check(g.run.layout.is_empty() and g.view._marks.is_empty() and g.panels.men.open == 0.0, "there are no practice runs on an empty floor")
+	click(middle(g.panels.cards[1]), true); await process_frame
+	click(slot.call(4, 0), false); await process_frame
 	for i in 400:
 		await process_frame
 		OS.delay_msec(5)
@@ -662,8 +666,11 @@ func controls() -> void:
 	check(g.phase == g.Phase.DRAFT and g.press.visible, "then both sides pick a power-up")
 	await until_ready(g)
 	check(g.press.ready_to_choose(), "a click skips the wait")
+	check(g.press._again.all(func(b): return not b.visible), "the first press anyone sees has three notes and no levers")
+	Records.runs = 1
+	await process_frame
 	var levers: Array = g.press._again.filter(func(b): return b.visible)
-	check(not levers.is_empty(), "a note can go back under the press")
+	check(not levers.is_empty(), "after that a note can go back under the press")
 	g.run.money = 1000
 	var had: int = g.run.money
 	await press(middle(levers[0]))

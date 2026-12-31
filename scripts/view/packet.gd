@@ -73,13 +73,14 @@ func advance(delta: float, here: bool, run: RunState) -> void:
 		game.sound.packet(_heard)
 	position.x = 330.0 * pow(1.0 - _in, 3.0)
 	add.price = run.stuff_cost()
+	add.visible = run.may_stuff()
 	add.disabled = not run.can_stuff()
 	back.visible = run.can_unstuff()
 	if back.visible: back.price = run.stuffed[-1]
 	queue_redraw()
 
 func at() -> Rect2: return Rect2(1152, 430, 112, 118)
-func covers(p: Vector2) -> bool: return visible and (at().has_point(p) or add.get_rect().has_point(p) or back.visible and back.get_rect().has_point(p))
+func covers(p: Vector2) -> bool: return visible and (at().has_point(p) or add.visible and add.get_rect().has_point(p) or back.visible and back.get_rect().has_point(p))
 
 func _draw() -> void:
 	var run: RunState = game.run

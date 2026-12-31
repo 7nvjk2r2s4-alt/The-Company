@@ -34,6 +34,7 @@ var vault := 0
 var chain := 0
 var on_pipe_coin: Callable
 var on_step: Callable
+var on_reach: Callable            # a trap has just had a coin off him from another room
 var on_all_at_once: Callable      # Going Global: every trap in the building has just reached for him
 var on_filled: Callable           # the last coin of a whip-round has filled the gate
 var _staff_in := 0
@@ -405,7 +406,9 @@ func _pop(p: Vector3, s: String, color: Color, size: int) -> void:
 func take(e: Dictionary) -> void:
 	var kind: String = e.kind
 	flash(e.tool)
-	if e.get("far", false) and kind != "bill": _tongs.grab(_shelf(_props[e.tool]))      # a bill comes over the wall by itself
+	if e.get("far", false) and kind != "bill":      # a bill comes over the wall by itself
+		_tongs.grab(_shelf(_props[e.tool]))
+		if on_reach.is_valid(): on_reach.call()
 	chain += 1
 	_chain_t = 1.1
 	_hurt = minf(1.0, _hurt + 0.2 + e.n * 0.06)
@@ -589,7 +592,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	var line := Kit.his_outline()
 	line.set_shader_parameter("width", lerpf(1.3, 0.6, smoothstep(22.0, 42.0, _dist)))
 	(line.next_pass as ShaderMaterial).set_shader_parameter("width", lerpf(3.6, 2.4, smoothstep(22.0, 42.0, _dist)))
-	RenderingServer.global_shader_parameter_set("him", Vector4(at.x, at.y, at.z, 0.62 * _courier.scale.x))
+	RenderingServer.global_shader_parameter_set("him", Vector4(at.x, at.y, at.z, 0.62 * _courier.scale.x if _landing == null else 0.0))      # nothing's in front of him up there
 	_courier.rotation.y = lerp_angle(_courier.rotation.y, atan2(face.x, face.z), 1.0 - exp(-dt * 11.0))
 	# His tray goes on whichever side of him we aren't.
 	var from_us := wrapf(atan2(-_toward_cam.x, -_toward_cam.z) - _courier.rotation.y, -PI, PI)
@@ -1037,7 +1040,7 @@ func _draw_route() -> void:
 	_dots(last, spot(sim.x) + Vector3(0, 0.05, 0))
 	for cell in _room_taken:
 		_tag(on_screen(center(cell) + Vector3(0, 0.1, 0)), "%d taken" % _room_taken[cell], 20, Look.INK)
-	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.6, 0)) - Vector2(64, 0), Story.UI.gate_wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
+	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.3, 0)), Story.UI.get("wants", "Wants %d more") % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
 
 func _dots(a: Vector3, b: Vector3) -> void:
 	var n := int(a.distance_to(b) / 0.6)

@@ -6,6 +6,7 @@ extends RefCounted
 const CARD := Rect2(262, -6, 116, 150)
 const BUFF := Color("ecd9a6")
 
+var up := false                   # there's one hanging there today
 var years := 0
 var _holes := 0
 var _boxes := 8
@@ -14,7 +15,8 @@ var _void := -1.0                 # since it stopped being worth anything
 var _in := 0.0
 var _name := ""
 
-func start(sim: FloorSim, name_of: String) -> void:
+func start(sim: FloorSim, name_of: String, hangs: bool) -> void:
+	up = hangs
 	years = sim.wage_now()
 	_holes = 0
 	_boxes = 16 if sim.has("queue") > 0 else 8
@@ -29,7 +31,7 @@ func punch(n: int) -> void:
 	_t = 0.0
 
 func spoil() -> bool:
-	if _void >= 0.0: return false
+	if _void >= 0.0 or not up: return false
 	_void = 0.0
 	return true
 
@@ -39,6 +41,7 @@ func advance(dt: float) -> void:
 	if _void >= 0.0: _void += dt
 
 func draw(ci: CanvasItem) -> void:
+	if not up: return
 	var bite := exp(-_t * 9.0) * cos(_t * 26.0)
 	ci.draw_set_transform(CARD.position + Vector2(0, -160.0 * pow(1.0 - _in, 3.0) - 12.0 * bite), 0.0, Vector2.ONE)
 	var r := Rect2(Vector2.ZERO, CARD.size)

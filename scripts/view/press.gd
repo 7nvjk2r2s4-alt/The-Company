@@ -428,7 +428,7 @@ func _draw_floor(ink: Color) -> void:
 	Look.text(self, Look.hand, Vector2(640, 192), "He isn't here yet.", 20, Color(Look.INK, _sheet), 1)
 
 func _draw_his(shake: Vector2) -> void:
-	for h in _his:
+	for h in _his.filter(func(q): return q.id != _their_pick) + _his.filter(func(q): return q.id == _their_pick):      # what he takes comes across the top of the others
 		var k := clampf(h.at, 0.0, 1.0)
 		if k <= 0.0: continue
 		var c := Vector2(640 + h.side * 290.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 94.0 - 190.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
