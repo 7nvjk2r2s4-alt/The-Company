@@ -10,17 +10,21 @@ extends Node
 ## and calls play(), coin(), step(), year() and hush().
 
 const MUSIC := "res://audio/music/"
-const PARTS := ["harmonium", "pizzicato", "tuba", "full", "clock", "whistle_young", "whistle_middle", "whistle_old"]
 const SILENT := -60.0
-## How loud each part is in each scene. `watch` is worked out from the band instead.
+## Every part of the score, and how loud it is when it's fully in. The files are written hot, so
+## these are the mix. Measured, they land between -26 and -31 LUFS each.
+const PARTS := {"harmonium": -17.0, "pizzicato": -9.5, "press": -11.5, "winds": -19.0, "full": -11.5, "clock": -12.0,
+	"whistle_young": -19.0, "whistle_middle": -18.5, "whistle_old": -15.0}
+## What plays outside an attempt, from 0 to 1. During one, the band and the whistle decide.
 const MIX := {
-	"title": {"harmonium": -11.0, "whistle_young": -9.0},
-	"build": {"harmonium": -17.0, "pizzicato": -13.0},
-	"draft": {"harmonium": -21.0},
+	"title": {"harmonium": 1.0, "whistle_young": 0.9},
+	"build": {"harmonium": 0.7, "pizzicato": 0.8},
+	"draft": {"harmonium": 0.35, "clock": 0.4},
 	"letter": {}, "end": {}, "off": {},
 }
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
-const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "press_1": 2}
+const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "press_1": 2,
+	"zap": 3, "look": 3, "door": 2, "paper": 2}
 ## What to play until a sound exists.
 const STAND_IN := {"press_1": "place", "press_2": "place", "press_3": "slam", "press_ready": "windup", "spoiled": "paper",
 	"note_slide": "paper", "lamp_click": "click", "lamp_dim": "click", "pen": "tick", "envelope_pin": "place", "letter_open": "paper",
@@ -60,8 +64,8 @@ func _ready() -> void:
 		_voices.append(p)
 	_score.stream_count = PARTS.size()
 	for i in PARTS.size():
-		_level.append(SILENT)
-		var s := _open(MUSIC + PARTS[i])
+		_level.append(0.0)
+		var s := _open(MUSIC + PARTS.keys()[i])
 		if s is AudioStreamOggVorbis: s.loop = true
 		if s != null: _score.set_sync_stream(i, s)
 		_score.set_sync_stream_volume(i, SILENT)
@@ -75,23 +79,23 @@ func _process(delta: float) -> void:
 	_hush = maxf(0.0, _hush - delta)
 	_duck = maxf(0.0, _duck - delta)
 	var want := _wanted()
-	for i in PARTS.size():
-		var to: float = want.get(PARTS[i], SILENT)
-		if _hush > 0.0 or _solo.playing and _scene in ["letter", "end"]: to = SILENT
-		elif _duck > 0.0: to -= 7.0
+	var i := 0
+	for part in PARTS:
+		var to: float = want.get(part, 0.0)
+		if _hush > 0.0 or _solo.playing and _scene in ["letter", "end"]: to = 0.0
+		elif _duck > 0.0: to *= 0.45
 		# Parts leave faster than they arrive: a hush is a slammed door, a new player walks in.
-		var rate := 30.0 if _hush > 0.0 else (5.0 if to < _level[i] else 2.2)
-		_level[i] = linear_to_db(maxf(0.001, lerpf(db_to_linear(_level[i]), db_to_linear(to), minf(1.0, delta * rate))))
-		_score.set_sync_stream_volume(i, _level[i])
+		var rate := 30.0 if _hush > 0.0 else (9.0 if to < _level[i] else 2.2)
+		_level[i] = lerpf(_level[i], to, minf(1.0, delta * rate))
+		_score.set_sync_stream_volume(i, PARTS[part] + linear_to_db(maxf(0.001, _level[i])))
+		i += 1
 
 func _wanted() -> Dictionary:
 	if _scene != "watch": return MIX.get(_scene, {})
-	var calm := 1.0 - tension
-	var out := {"harmonium": -13.0 - 5.0 * tension, "clock": linear_to_db(maxf(0.001, tension * 0.5))}
-	var parts := ["pizzicato", "tuba", "full"]
-	for i in 3: out[parts[i]] = linear_to_db(maxf(0.001, clampf(band - i + (1.0 if i == 0 else 0.0), 0.0, 1.0) * lerpf(0.12, 0.34, calm)))
-	var who := "whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")
-	out[who] = linear_to_db(maxf(0.001, whistle * 0.4))
+	var out := {"harmonium": 1.0 - 0.5 * tension, "clock": tension, "pizzicato": 1.0 - 0.6 * tension}
+	var joins := ["press", "winds", "full"]
+	for n in 3: out[joins[n]] = clampf(band - n, 0.0, 1.0) * (1.0 - 0.6 * tension)
+	out["whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")] = whistle
 	return out
 
 # --- What the view calls ----------------------------------------------------
