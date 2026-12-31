@@ -4,22 +4,19 @@ A roguelite the wrong way round. You run the building. A courier walks in with a
 
 ![Late in a run: the Archive full of traps, and everything the Courier has picked up so far](docs/late_in_a_run.png)
 
-Buy traps, set them out, then make a call:
+Buy traps, set them out, and let him in. Then you watch, because there's nothing to press while he's walking.
 
-- **Hold.** Stop him before the gate. It costs him a year, and he's paid by the room, so the later he drops the more goes in his pay packet. You keep the packet.
-- **Bait.** Hang the packet on the gate. He borrows what he can and runs for it. Stop him anywhere and he loses the years on the slip. If he gets to the gate and comes up short he loses everything in the packet on top, and more the closer he came. If he fills the gate, he's upstairs with your money.
+**The clock on the wall is his life.** A year goes by every 15 seconds he's in the building, and it stops when he goes home. Slow him down and it runs longer. Take all his coins too early and he's gone before it's done much. Whatever he has left when he reaches the paywall goes in, and stays in.
 
-Get a Hold wrong, or let him through, and the packet's empty.
+Ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the paywall, or out. They stand there while you build, too, so you can see what moving a trap does.
 
-Then you watch. There's nothing to press while he's walking, but ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the gate, or out. They stand there while you build, too, so you can see what moving a trap does.
-
-**One run is one life,** and about twenty minutes. He starts at 22. Keep him until he's 70 and you win. If he gets through all five floors first, he's out.
+**One run is one life,** and about twenty minutes. He starts at 22. Keep him until he's 70 and you win. If he pays his way through all five paywalls first, he's out.
 
 - **His coins are his health.** What you take off him is yours to spend.
-- **The gate keeps what he puts in it,** and nobody else puts anything in. Keep him broke and he stays on that floor.
+- **The paywall keeps what he puts in it,** and nobody else puts anything in. Keep him broke and he stays on that floor.
 - **There's a cooling-off period.** Nothing can finish him off in his first two rooms.
-- **They lock up after a minute.** If he isn't at the gate by then, he goes home.
-- **Some days he finds a scratch card.** It depends what you called, who you'll be cheering for.
+- **They lock up after a minute and a half.** If he isn't at the paywall by then, he goes home.
+- **Some days he finds a scratch card.**
 - **Everyone gets something.** After each attempt he takes one of the things people gave him, and you take one note off the press. Notes are worth 1, 5, 20 or 100. Most runs won't show you a 100. Some pairs of notes merge into a 50.
 - **A note can go through the press again.** It comes out better or it comes out ruined.
 - **What you've printed and what he's been sent are kept** from one run to the next, in the album and the post on the title page.
@@ -47,7 +44,7 @@ The run is saved as you go. Close the window whenever you like, and the title pa
 
 ## Change it
 
-Ages, floors, gates and prices are in `scripts/sim/defs.gd`. Every power-up, its words and the odds are in `scripts/sim/power_ups.gd`. Everything anybody says or writes is in `scripts/sim/story.gd`.
+Ages, the clock, floors, paywalls and prices are in `scripts/sim/defs.gd`. Every power-up, its words and the odds are in `scripts/sim/power_ups.gd`. Everything anybody says or writes is in `scripts/sim/story.gd`.
 
 | Folder | What's inside |
 | --- | --- |

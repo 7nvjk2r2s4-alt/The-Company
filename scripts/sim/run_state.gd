@@ -5,20 +5,16 @@ extends RefCounted
 
 var attempt := 1
 var years := 0                   # how much of his life you have taken so far
+var part := 0.0                  # and how far he is into the next one. The clock picks up where it left off
 var end_age := Defs.END_AGE     # keep him until this and you win; it rises with every win
-var sent_back := 0               # letters returned unread
 var ruined := 0                  # notes the press spoiled
-var most := 0                    # the most years one Bait has cost him
+var most := 0                    # the most years one attempt has cost him
 var closest := 0                 # the fewest coins he fell short by, 0 for never
 var floor_no := 0
 var dept := 0                    # whose floor it is, from Defs.DEPTS
 var offer: Array = []            # the departments you could have sent him to
 var been: Array = [0]            # departments that have had him
 var floor_attempts := 0          # how many attempts this floor has held
-var packet := 0                  # years in his pay packet, for the next Bait
-var packet_coins := 0            # and the coins, which he takes upstairs if he ever gets it
-var stuffed: Array = []          # what you've put in it yourself since the last attempt, so you can take it back out
-var stuffs := 0                  # how many times you have, all run
 var shrunk := 0                  # times this gate has got bigger
 var last_card := false           # he found a scratch card last time
 var pity := 0                    # times in a row he went broke before he saw the gate
@@ -39,8 +35,7 @@ var table: Array = []            # what you were dealt last time and didn't take
 var his_table: Array = []
 var post := {}                   # the sealed letter on this floor
 var delivered: Array = []        # letters he has read in this run
-var calling := "hold"            # what you called for the attempt he's on
-var walking := {}                # the attempt he's on: {seed, call}. Leave and come back, and it happens again
+var walking := {}                # the attempt he's on: {seed}. Leave and come back, and it happens again
 var pending_draw := false        # an attempt has ended and nobody has chosen a power-up yet
 var result := {}                 # how the last attempt went; see finish_attempt
 var rng := RandomNumberGenerator.new()
@@ -54,9 +49,8 @@ func _init(run_seed := -1) -> void:
 func age() -> int: return mini(Defs.START_AGE + years, end_age)
 func toll() -> int: return Defs.toll_for(floor_no, yours) + Defs.SHRINK * shrunk
 func price(kind: String) -> int: return Defs.price(kind, layout.size(), mini(floor_no, Defs.STAKES.size() - 1), yours.get("discount", 0))
-func coins(call := "hold") -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0) + borrowed(call)
-## Hang his packet on the gate and he borrows on the strength of it.
-func borrowed(call := "bait") -> int: return roundi(packet * Defs.BORROW * here().toll) if call == "bait" else 0
+func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0)
+func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
 func won() -> bool: return age() >= end_age and not lost()
 func lost() -> bool: return floor_no >= Defs.STAKES.size()
 func here() -> Dictionary: return Defs.STAKES[mini(floor_no, Defs.STAKES.size() - 1)].merged(Defs.DEPTS[dept])
@@ -94,71 +88,18 @@ func lock_door(door: Vector2i) -> bool:
 	locks_left -= 1
 	return true
 
-# --- The call ---------------------------------------------------------------
+# --- An attempt -------------------------------------------------------------
 
-## What you can call. The first time anyone plays there's only one slip on the table, and Bait
-## is dealt after they've seen him go down once.
-func calls() -> Array: return ["hold"] if attempt == 1 and Records.runs == 0 else ["hold", "bait"]
-func can_call(call: String) -> bool: return calls().has(call)
-func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
-
-## The most a right Hold can put in the packet: he's paid for every door he gets through.
-func wage() -> int: return yours.get("sunk", 0) + Defs.pay_for((Defs.ROOMS - 1) * (2 if yours.has("queue") else 1)) + (floori(Defs.CLOSING / Defs.WAITING) if yours.has("important") else 0)
-
-## Put a year in the packet yourself. It costs more every time, all run.
-func stuff_cost() -> int: return roundi(Defs.STUFF_COST * pow(Defs.STUFF_RISE, stuffs) / 5.0) * 5
-## The first time anybody plays, that comes a few attempts after Bait does.
-func may_stuff() -> bool: return calls().has("bait") and (Records.runs > 0 or attempt > 4)
-func can_stuff() -> bool: return may_stuff() and money >= stuff_cost()
-func stuff() -> bool:
-	if not can_stuff(): return false
-	stuffed.append(stuff_cost())
-	money -= stuffed[-1]
-	packet_coins += stuffed[-1]
-	packet += 1
-	stuffs += 1
-	return true
-
-func can_unstuff() -> bool: return not stuffed.is_empty()
-func unstuff() -> bool:
-	if stuffed.is_empty(): return false
-	var back: int = stuffed.pop_back()
-	money += back
-	packet_coins -= back
-	packet -= 1
-	stuffs -= 1
-	return true
-
-func _empty_packet() -> void:
-	packet = 0
-	packet_coins = 0
-
-## What to print on each slip. The big number is always the years he loses if you stop him, never fewer.
-## `small` is what else is in it: the packet on a Hold, and how high a Bait could go.
-func bet(call: String) -> Dictionary:
-	var out: Dictionary = Story.CALLS[call].duplicate()
-	var hold := call == "hold"
-	var sim := practice(0, call)
-	out.years = here().year if hold else sim.bait_years()
-	out.most = out.years if hold else sim.years_at(mini(in_gate + sim.coins * (2 if theirs.has("loophole") else 1), toll() - 1))
-	out.big = str(out.years)
-	out.after = "year" if out.years == 1 else "years"
-	out.small = out.small % (wage() if hold else out.most) if calls().size() > 1 else ""
-	out.can = can_call(call)
-	return out
-
-func ghosts(call: String) -> Ghosts:
+func ghosts() -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "floor_no", "dept", "floor_attempts", "kept", "packet", "shrunk", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "part", "end_age", "floor_no", "dept", "floor_attempts", "kept", "shrunk", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
 	twin.plan = FloorPlan.new(here().shut, here().rule)
 	twin.plan.locked = plan.locked.duplicate()
 	g.run = twin
-	g.called = call
-	g.plain = calls().size() == 1
 	g.dice = hash([attempt, floor_no, _dice])
 	return g
 
@@ -166,34 +107,30 @@ func ghosts(call: String) -> Ghosts:
 func ghosts_from(sim: FloorSim) -> Ghosts:
 	var g := Ghosts.new()
 	g.now = sim.fork(0)
-	g.called = sim.called
-	g.plain = calls().size() == 1
 	g.dice = hash([attempt, floor_no, _dice, "walk"])
 	return g
 
 var _dice := randi()
 
-## Starts the attempt for real. What you put in the packet stays in it from here on.
-func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
-	walking = {"seed": rng_seed, "call": call}
+## Starts the attempt for real.
+func start_attempt(rng_seed: int) -> FloorSim:
+	walking = {"seed": rng_seed}
 	save()
 	Story.heard(self)
 	money -= rent()
-	stuffed.clear()
-	calling = call
-	return practice(rng_seed, call)
+	return practice(rng_seed)
 
 ## The same attempt with nothing at stake.
-func practice(rng_seed: int, call: String) -> FloorSim:
+func practice(rng_seed: int) -> FloorSim:
 	var sim := FloorSim.new()
 	sim.floor_no = floor_no
 	sim.dept = dept
 	sim.rule = here().rule
-	sim.called = call
-	sim.packet = packet
+	sim.clock = part
+	sim.years_left = end_age - age()
 	sim.may_card = not last_card
 	sim.age = age()
-	sim.setup(layout, coins(call), rng_seed, plan, yours, theirs)
+	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
 	sim.toll = toll()
 	sim.paid = in_gate
 	sim.paid_before = in_gate
@@ -202,39 +139,26 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 
 ## Banks what you took and ages him. The coins he paid stay in the gate, and only those.
 func finish_attempt(sim: FloorSim) -> void:
-	var right := sim.right()
-	var met := sim.called == "bait" and sim.end == "short"      # he got as far as his packet
-	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
-		"earned": sim.earned(), "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age(),
-		"packet_was": packet, "close": sim.close_years(sim.paid) if met else 0, "wages": 0, "hours": 0, "gate_was": sim.paid, "climbed": sim.escaped}
+	result = {"end": sim.end, "years": sim.years_now(), "extra": sim.extra, "seconds": roundi(sim.t), "short_by": sim.short_by(),
+		"earned": sim.earned(), "letter": {}, "for_you": {}, "floor": floor_no, "age_was": age(), "gate_was": sim.paid, "climbed": sim.escaped}
 	walking = {}
 	money += sim.earned()
 	years += result.years
+	part = sim.clock - result.years
 	asked_again = sim.asked_again
 	last_card = sim.carded
 	attempt += 1
 	floor_attempts += 1
 	pity = pity + 1 if sim.end == "broke" else 0
-	if right and sim.called == "bait": most = maxi(most, result.years)
+	most = maxi(most, result.years)
 	if sim.end == "short":
 		if closest == 0 or sim.short_by() < closest: closest = sim.short_by()
 		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
 	kept = sim.coins / 2
-	if right and sim.called == "hold":
-		result.hours = sim.wage_now()
-		packet += sim.wage_now()
-		packet_coins += here().wages
-		result.wages = here().wages
-	elif not right or met:      # stop him before he reaches it and it's still there tomorrow
-		if sim.called == "bait" and sim.escaped: kept += packet_coins / 2
-		var stays := packet / 2 if met and yours.has("deferred") else 0
-		_empty_packet()
-		packet = stays
 	if not sim.escaped: in_gate = sim.paid
 	if not sim.escaped and age() < end_age: _close_gate()
-	result.packet = 0 if result.climbed else packet
 	result.gate_now = toll() if result.climbed else in_gate
-	if result.climbed: _his_post(sim)
+	if result.climbed: _his_post()
 	result.merge(Story.report(self, sim))
 	Story.seen(self, sim)
 	if result.climbed: _climb()
@@ -258,18 +182,14 @@ func _close_gate() -> void:
 	in_gate -= fee
 	money += fee
 
-func _his_post(sim: FloorSim) -> void:
+## What was waiting for him on the other side of the paywall.
+func _his_post() -> void:
 	if post.is_empty(): return
-	if sim.called == "bait" or Records.letters.is_empty():      # the very first one always finds him
-		result.letter = post
-		delivered.append(post.id)
-		if not Records.letters.has(post.id): Records.letters.append(post.id)
-		result.for_you = Story.for_you()
-		if not result.for_you.is_empty(): Records.mine.append(result.for_you.id)
-	else:
-		result.returned = true
-		result.outside = post.outside
-		sent_back += 1
+	result.letter = post
+	delivered.append(post.id)
+	if not Records.letters.has(post.id): Records.letters.append(post.id)
+	result.for_you = Story.for_you()
+	if not result.for_you.is_empty(): Records.mine.append(result.for_you.id)
 
 func _climb() -> void:
 	while layout.size() > 0: sell(0)      # you pack up and get it all back
@@ -298,7 +218,6 @@ func send_to(which: int) -> void:
 func _open_floor() -> void:
 	floor_attempts = 0
 	shrunk = 0
-	_empty_packet()
 	in_gate = 0
 	asked_again = false
 	plan = FloorPlan.new(here().shut, here().rule)
@@ -399,7 +318,8 @@ func leave_press() -> void:
 # --- Stopping and carrying on -------------------------------------------------
 
 const RETIRED := ["admin", "autopay"]
-const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
+const LATER := ["part"]            # runs saved before these existed carry on without them
+const KEPT := ["attempt", "years", "end_age", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 
 ## Writes the run down so it can be picked up later. It's done before and after every attempt and at
@@ -410,7 +330,7 @@ func save() -> void:
 		drop_saved()
 		return
 	var file := ConfigFile.new()
-	for field in KEPT: file.set_value("run", field, get(field))
+	for field in KEPT + LATER: file.set_value("run", field, get(field))
 	file.set_value("run", "locked", plan.locked)
 	file.set_value("run", "dice", rng.state)
 	Records.put(file, _saved_path())
@@ -422,13 +342,14 @@ static func saved() -> RunState:
 	var file := Records.fetch(_saved_path())
 	if file == null: return null
 	var run := RunState.new(1)
-	for field in KEPT + ["locked", "dice"]:
+	for field in LATER + KEPT + ["locked", "dice"]:
+		if field in LATER and not file.has_section_key("run", field): continue
 		if not file.has_section_key("run", field): return null
 		var was: Variant = file.get_value("run", field)
 		var like: Variant = run.plan.locked if field == "locked" else (0 if field == "dice" else run.get(field))
 		if typeof(was) != typeof(like): return null
 		if field == "hand": run.hand.assign(was)
-		elif field in KEPT: run.set(field, was)
+		elif field not in ["locked", "dice"]: run.set(field, was)
 	for gone in RETIRED:      # a run saved with a note that no longer exists carries on without it
 		run.yours.erase(gone)
 		run.theirs.erase(gone)
@@ -444,7 +365,7 @@ static func saved() -> RunState:
 	return run
 
 func _makes_sense() -> bool:
-	if floor_no < 0 or floor_no >= Defs.STAKES.size() or dept < 0 or dept >= Defs.DEPTS.size() or won(): return false
+	if part < 0.0 or part >= 1.0 or floor_no < 0 or floor_no >= Defs.STAKES.size() or dept < 0 or dept >= Defs.DEPTS.size() or won(): return false
 	if not yours.keys().all(func(id): return PowerUps.YOURS.has(id)) or not theirs.keys().all(func(id): return PowerUps.THEIRS.has(id)): return false
 	if not hand.all(func(id): return PowerUps.YOURS.has(id)) or not his_hand.get("cards", []).all(func(id): return PowerUps.THEIRS.has(id)): return false
 	if not (offer + been).all(func(d): return d is int and d >= 0 and d < Defs.DEPTS.size()): return false

@@ -8,7 +8,7 @@ extends Node
 ##
 ## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1), `floor_no`, `dept` and `scene()`,
 ## `lean` (0 to 1: how close the first of the ten little men is to the line you don't want crossed) and `scratching`, and calls play(), coin(),
-## step(), year(), man(), packet(), scratch() and hush().
+## step(), tock(), year(), man(), scratch() and hush().
 
 const MUSIC := "res://audio/music/"
 const SILENT := -60.0
@@ -41,7 +41,7 @@ const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "sp
 const STOPS := {"legendary": 9.0, "held": 2.4, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "final_slam": 1.3, "merger": 3.2}
 ## And things worth hearing over it: the band drops back while they happen. Mostly him.
 const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 0.7, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
-	"gift": 1.1, "hour": 0.7, "packet_gone": 1.4, "shatter": 0.5, "envelope_pin": 0.5, "closing_soon": 1.6, "cooling": 1.0}
+	"gift": 1.1, "year": 0.6, "shatter": 0.5, "closing_soon": 1.6, "cooling": 1.0}
 ## The drum roll, when one of them has a foot on the line.
 const ROLL := -9.0
 ## The waltz one beat at a time, for the gate to play. Semitones above C; 100 more means the note
@@ -282,17 +282,14 @@ func step(coins := 0) -> void:
 func man(up: bool, _standing := 0) -> void:
 	if _feet.size() < 6: _feet.append({"t": 0.045 * _feet.size(), "up": up})
 
-## Coins into his pay packet. Three sizes of packet, and the last one doesn't close.
-func packet(years: int) -> void:
-	_put(["packet", "packet_2", "packet_3"][clampi((years - 1) / 4, 0, 2)], -7.0, randf_range(0.97, 1.03))
-
-## Another room behind him on a Hold, and another year in the packet. It climbs like the coins do.
-func hour(n: int) -> void: _put("hour", -5.0 + minf(n, 5), _pace() * pow(2.0, CLIMB[clampi(n - 1, 0, CLIMB.size() - 1)] / 12.0))
-
 ## The nth panel of the scratch card, 0 to 2. They take longer as they go.
 func scratch(n: int) -> void: _put(["scratch", "scratch_2", "scratch_3"][clampi(n, 0, 2)], -1.0, 1.0)
 
-## One more year on the counter at the gate. The nth one is higher and closer to the bell.
+## The clock on the wall, one month at a time: tick, then tock. `late` goes from 0 to 1 over his last four years.
+func tock(low: bool, late: float) -> void:
+	play("tick", lerpf(-21.0, -8.0, clampf(late, 0.0, 1.0)), 0.52 if low else 0.62)
+
+## Another year gone by. The nth one of a visit is higher and closer to the bell.
 func year(n: int) -> void: play("year", -5.0 + minf(n, 10) * 0.3, _pace() * pow(2.0, CLIMB[mini(maxi(n - 1, 0), CLIMB.size() - 1)] / 12.0))
 
 ## The year he's kept to. The count stops, and so does everything else for a moment.

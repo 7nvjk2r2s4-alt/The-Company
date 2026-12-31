@@ -6,16 +6,11 @@ extends RefCounted
 const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
-const CALLS := {
-	"hold": {"name": "Hold", "line": "if you stop him before the gate.", "small": "And up to %d in his packet for the next Bait."},
-	"bait": {"name": "Bait", "line": "if he doesn't get through.", "small": "Up to %d the closer he gets."},
-}
-
 # --- His post ---------------------------------------------------------------
 ## `age` is how old he was when it was written. He may be a good deal older by the time he gets it.
 ## They turn up in no particular order and years apart, so each one has to make sense by itself: who is
 ## writing, what has happened, and how long he's been gone.
-## `outside` is what's written on the envelope, which is all you see of a letter you send back.
+## `outside` is what's written on the envelope.
 const LETTERS := [
 	{"id": "parcel", "outside": "For my brother. He's in there with a parcel. Dot", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, it's your sister. You went out to deliver one parcel on Monday and you're still not back.", "Did they keep you waiting for a signature?", "I've borrowed your bike till you're home."]},
 	{"id": "van", "outside": "For your courier. It's about his van. R.", "from": "Raymond", "age": 23, "date": "19 June", "lines": ["It's Raymond, from the depot. You still have the keys to your van.", "It's been parked outside that building for a year and it's blocking mine.", "Get the parcel signed for and come back, will you?"]},
@@ -40,7 +35,7 @@ const WRITERS := {"Dot": "From Dot, his sister.", "Raymond": "From Raymond, at t
 ## Letters for you, once enough of his have got through. They come with his, and only once each.
 const FOR_YOU := [
 	{"id": "favour", "after": 3, "from": "Lyle", "lines": ["To whoever puts the traps out.", "Somebody has been letting my letters through. I think it's you.", "Thank you. Nobody else here has ever done me a favour."]},
-	{"id": "sandwich", "after": 7, "from": "Lyle", "lines": ["To whoever puts the traps out.", "I asked Bea, who cleans here, what you're like. She says nobody's ever seen you. You don't go home either, do you?", "I've left you half my sandwich by the gate."]},
+	{"id": "sandwich", "after": 7, "from": "Lyle", "lines": ["To whoever puts the traps out.", "I asked Bea, who cleans here, what you're like. She says nobody's ever seen you. You don't go home either, do you?", "I've left you half my sandwich by the paywall."]},
 	{"id": "money", "after": 12, "from": "Lyle", "lines": ["To whoever puts the traps out.", "I found a room full of pictures of me. There's one for every year I've been here. They're going to put me on the money, aren't they? That's why they need me old.", "The last man had a parcel too. Did you keep him here as well?"]},
 ]
 static func for_you() -> Dictionary:
@@ -73,16 +68,6 @@ const SAYS := {
 		["Parcel for the top floor.", "I'm only parked for ten minutes.", "In and out.", "Is there a form for this?"],
 		["Parcel. Top floor.", "Has anyone moved a van?", "I've brought sandwiches this time.", "Still needs a signature.", "They know me on the door now."],
 		["Morning. Parcel for the top floor.", "Don't get up, I know the way.", "Is the lift still broken?", "This used to weigh nothing.", "New carpet? No? My mistake."],
-	],
-	"bait": [
-		["Is that for me?", "That's my wages!"],
-		["Is that my wages?", "That's got my name on it."],
-		["They've found my wages.", "That's mine, is it?"],
-	],
-	"borrow": [
-		["My sister's lent me twenty.", "I'm good for it. I get paid today."],
-		["Raymond's lent me a bit till later.", "I've told them I'll pay it back tonight."],
-		["I've been in the biscuit tin.", "June wouldn't let me say no."],
 	],
 	"scratch": [
 		["Hang on. I've got one of these.", "You never know."],
@@ -194,6 +179,11 @@ const SAYS := {
 		["%d short. Would you believe it.", "I'll bring the other %d tomorrow.", "%d. I spent that on crisps."],
 		["It's only %d.", "%d. After all that.", "You'll not let me off %d?"],
 	],
+	"old": [
+		["I'll just put this down for a minute."],
+		["I'll just put this down for a minute."],
+		["I'll just put this down for a minute.", "It's got heavy, this. I'll have a sit down.", "I'll wait here. Somebody'll be along for it."],
+	],
 	"through": [
 		["Cheers.", "Is this the top?"],
 		["Thanks. Is there another one?", "Mind the parcel."],
@@ -222,7 +212,6 @@ const SINCE := {
 
 ## The first thing he says when he comes through the door.
 static func opening(run: RunState, pick: int) -> String:
-	if run.calling == "bait" and run.packet >= 3 and pick % 2 == 0: return says("borrow", run.age(), pick / 2)
 	if run.delivered.size() > 0 and run.floor_attempts == 0: return SINCE[run.delivered[-1]]
 	return says("start", run.age(), pick)
 
@@ -235,7 +224,10 @@ static func says(trigger: String, age: int, pick: int, n := 0) -> String:
 static func coins(n: int) -> String: return "1 coin" if n == 1 else "%d coins" % n
 static func years(n: int) -> String: return "1 year" if n == 1 else "%d years" % n
 
-## What he did when the gate still wanted a few, a tenth, up to half, or more.
+## How long you've still got to keep him.
+static func to_go(left: int, last: int) -> String: return "%s to go" % years(left) if left > 0 else "He's %d." % last
+
+## What he did when the paywall still wanted a few, a tenth, up to half, or more.
 const SHORT := [
 	["He turned his pockets out twice.", "He looked under the mat.", "He checked the coin return."],
 	["He asked if they'd do it for a bit less.", "He counted it again, out loud.", "He tried a button."],
@@ -243,47 +235,35 @@ const SHORT := [
 	["He was never going to manage it, but he queued.", "He read the price and paid what he could.", "He put in what he had and said it was a start."],
 ]
 
-## What a right Hold paid him.
-static func into_packet(n: int) -> String: return "Nobody gets paid for that." if n == 0 else ("1 year goes in his packet." if n == 1 else "%d years go in his packet." % n)
-
-## Where the years on a Bait came from, so they can be added up.
-static func sum(run: RunState, r: Dictionary) -> String:
-	var parts := ["%d for the Bait" % (r.years - r.packet_was - r.close)]
-	if r.packet_was > 0: parts.append("%d in his packet" % r.packet_was)
-	if r.close > 0: parts.append("%d for getting that close" % r.close)
-	return "" if parts.size() == 1 else (" and ".join(parts) if parts.size() == 2 else "%s, %s and %s" % parts) + "."
+## Where the years came from, if your power-ups put any on the clock.
+static func sum(r: Dictionary) -> String:
+	var parts: Array = r.extra.keys().filter(func(id): return r.extra[id] > 0).map(func(id): return "%d for %s" % [r.extra[id], PowerUps.YOURS[id].name])
+	if parts.is_empty(): return ""
+	var more: int = r.extra.values().reduce(func(a, b): return a + b, 0)
+	parts.push_front("%d on the clock" % (r.years - more))
+	return " %s and %s." % [", ".join(parts.slice(0, -1)), parts[-1]]
 
 static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var r: Dictionary = run.result
-	var put := sim.paid - sim.paid_before
 	var head := ""
 	var line := ""
-	var back: String = " His packet goes back to Accounts." if r.packet_was > 0 and not r.right else ""
-	match [sim.called, sim.end]:
-		["hold", "broke"]:
-			head = "Held"
-			line = "He went broke in room %d of %d. " % [sim.room + 1, Defs.ROOMS]
-			line += into_packet(r.hours)
-		["hold", "short"]:
-			head = "He got to the gate"
-			line = "You said he wouldn't. " + ("He put in %s." % coins(put) if put > 0 else "He did, with nothing left.") + back
-		["hold", "through"]:
-			head = "He got through"
-			line = "You called Hold, and he walked out of %s." % sim_floor(sim)
-			line += " His letter goes back unopened." if r.returned else back
-		["bait", "short"]:
-			head = "%d short" % r.short_by
-			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3]
-			line += " " + sum(run, r)
-		["bait", "broke"]:
+	match sim.end:
+		"broke":
 			head = "Kept in"
-			line = "He went broke in room %d of %d." % [sim.room + 1, Defs.ROOMS] + (" His packet's still on the gate." if r.packet_was > 0 else "")
-		["bait", "through"]:
+			line = "He went broke in room %d of %d, after %d seconds." % [sim.room + 1, Defs.ROOMS, r.seconds]
+			if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1)
+			line += sum(r)
+		"short":
+			head = "%d short" % r.short_by
+			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3] + sum(r)
+			if sim.asked_again and sim.paid_before > sim.paid: line = "The paywall emptied and asked for it all again. " + line
+		"old":
+			head = "He's %d" % run.age()
+			line = "He'd got as far as %s." % ("the paywall" if sim.at_gate() else "room %d of %d" % [sim.room + 1, Defs.ROOMS])
+		"through":
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
-			line = "He filled the gate and took his packet with him." if r.packet_was > 0 else "He filled the gate."
-	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" " + into_packet(r.hours) if r.right and sim.called == "hold" else back)
-	if run.kept >= 5 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had on lunch and took %d upstairs." % run.kept
-	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
+			line = "He paid off the paywall."
+			if run.kept >= 5 and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on lunch and took %d upstairs." % run.kept
 	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
@@ -334,7 +314,6 @@ static func counts(run: RunState) -> Array:
 	if run.most > 0: out.append(["Most years in one go", "%d%s" % [run.most, ", a record" if run.result.get("record", false) else ""]])
 	if run.closest > 0: out.append(["Closest he came", "%d short" % run.closest])
 	out.append(["Letters he got", "%d of %d" % [Records.letters.size(), LETTERS.size()]])
-	if run.sent_back > 0: out.append(["Sent back unread", str(run.sent_back)])
 	if run.ruined > 0: out.append(["Ruined at the press", str(run.ruined)])
 	return out.slice(0, 5)      # five fit across the page
 
@@ -348,32 +327,26 @@ static func _outside(sim: FloorSim) -> String:
 const UI := {
 	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
 	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Proof %d",
-	"your_money": "Your money", "gate_wants": "The gate wants %d more", "wants": "Wants %d more", "age": "%s, %d",
+	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
 	"shop": "Shop", "his_cards": "What he's got", "beaten_by": "Beaten by",
 	"postage": "Postage", "fees": "Fees", "total": "Yours",
 	"he_took": "He took %s", "his_turn": "%s picks first", "his_turn_more": "People gave him these today. He can keep one.", "your_turn": "Your turn", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
 	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
-	"add_year": "+1 year", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
+	"let_in": "Let him in", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
 	"best_short": "Closest he's come: %d short",
 }
 
 ## What the ten practice men under his coins are about to do. `men` is what Ghosts.play gave you for each.
-static func ten(call: String, men: Array) -> String:
+static func ten(men: Array) -> String:
 	if men.is_empty(): return ""
-	var all: Array = men
-	var n := func(end: String) -> int: return all.filter(func(m): return m.end == end).size()
-	if call == "hold":
-		if n.call("broke") * 2 < men.size(): return "He'll reach the gate"
-		if men[0].pays < 0: return "%d in 10 stop before the gate" % (n.call("broke") * 10 / men.size())
-		var pays: Array = men.filter(func(m): return m.end == "broke").map(func(m): return m.pays)
-		pays.sort()
-		var worth: int = pays[pays.size() / 2]
-		return "Nothing for his packet" if worth == 0 else "About %s for his packet" % years(worth)
+	var n := func(end: String) -> int: return men.filter(func(m): return m.end == end).size()
 	if n.call("through") * 2 > men.size(): return "He's going to make it"
+	if n.call("old") * 2 > men.size(): return "This is his last visit"
 	var costs: Array = men.filter(func(m): return m.right).map(func(m): return m.years)
 	costs.sort()
-	return "It'll cost him about %s" % years(costs[costs.size() / 2])
+	var worth: int = costs[costs.size() / 2]
+	return "He'll hardly be any older" if worth == 0 else "About %s older" % years(worth)
 
 ## The small print on a note that's half of a merger.
 static func merge_line(run: RunState, id: String) -> String:
@@ -384,13 +357,12 @@ static func merge_line(run: RunState, id: String) -> String:
 ## Things that are news once, and only once ever: the first of these that's true and hasn't been said.
 ## Each is a plain sentence about the one thing that has changed since the last attempt.
 static func _news(run: RunState) -> Array:
-	if not run.can_call("bait"): return []
-	if not Records.told.has("bait"): return ["bait", "New today: Bait. It costs him more years, and the closer he gets the more it costs him. " + ("He borrows to come for his packet, though." if run.packet > 0 else "But he walks faster.")]
+	if run.attempt == 1: return []
+	if not Records.told.has("clock"): return ["clock", "The clock only runs while he's in here. Once you've had all his coins he goes home, and it stops."]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
-	if not Records.told.has("wages"): return ["wages", "He's paid by the room. The more rooms you let him through on a Hold, the more goes in his packet."]
-	if not Records.told.has("stuff") and run.can_stuff(): return ["stuff", "You can put a year in his packet yourself. It's worth it if the Bait works."]
-	if not Records.told.has("post") and Records.letters.size() > 0 and not run.letter().is_empty(): return ["post", "There's a letter waiting for him at the gate. He only gets to read it if he gets through on a Bait."]
-	if not Records.told.has("borrow") and run.packet >= 5: return ["borrow", "The more there is in his packet, the more he borrows to come and get it."]
+	if not Records.told.has("slow"): return ["slow", "The slower he goes, the older he gets. Paperwork slows him down."]
+	if not Records.told.has("stays") and run.in_gate > 0: return ["stays", "What he pays stays in the paywall. One day there'll be enough in it to let him through."]
+	if not Records.told.has("post") and Records.letters.size() > 0 and not run.letter().is_empty(): return ["post", "There's a letter waiting for him on the other side of the paywall."]
 	return []
 
 ## He has set off, so whatever was new has been read.
@@ -401,7 +373,7 @@ static func heard(run: RunState) -> void:
 ## The one sentence on the screen while you build: what's new, or what you need next, or nothing.
 static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
-	if run.attempt == 1 and run.layout.is_empty(): return "He's %d. You win if he's still in the building at %d. Drag a trap into a room." % [run.age(), run.end_age]
+	if run.attempt == 1 and run.layout.is_empty(): return "He's %d, and a year goes by every %d seconds he's in here. You win when he gets to %d. Drag a trap into a room." % [run.age(), int(Defs.YEAR), run.end_age]
 	if run.attempt == 1: return "Whatever your traps take off him is yours to spend."
 	var news := _news(run)
 	if not news.is_empty(): return news[1]
@@ -412,9 +384,9 @@ const COOLING := "The first two rooms can't take more than half of what he's got
 
 ## The one sentence while he walks, or "". The first time any of these happens, and never again.
 static func watch_news(run: RunState, sim: FloorSim) -> String:
-	if run.attempt == 1 and Records.runs == 0 and sim.t > 1.5 and sim.t < 9.0: return "When he's out of coins, he goes home."
+	if run.attempt == 1 and Records.runs == 0 and sim.t > 1.5 and sim.t < 9.0: return "When he's out of coins he goes home, and the clock stops."
 	if sim.scratching() and not Records.told.has("card"): return "Three the same and he carries on."
-	if sim.bell and not sim.at_gate() and not sim.over and not Records.told.has("bell"): return "They're locking up. If he isn't at the gate in ten seconds, he goes home."
+	if sim.bell and not sim.at_gate() and not sim.over and not Records.told.has("bell"): return "They're locking up. If he isn't at the paywall in ten seconds, he goes home."
 	return ""
 
 ## After an attempt: what you've now seen, so it needn't be said again.

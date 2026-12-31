@@ -1,26 +1,24 @@
 class_name Panels
 extends Control
-## What is printed round the picture: his portrait, both purses, the price list, the two calls,
+## What is printed round the picture: his portrait, both purses, the price list, his clock,
 ## the receipt that prints while you watch, and the report.
 
 signal pick_started(kind: String)
-signal called(call: String)
+signal let_in
 signal next_pressed
-signal packet_changed(by: int)
 signal speed_chosen(n: int)
 
 const CHIP := 40.0
 const MINI := Vector2(58, 36)
 const COLUMN := Rect2(5, 236, 238, 178)      # what's known about him, under his face
 const PURSE := 98.0               # as far down it as his money goes. The ten men have the rest
-const BOTH: Array[Rect2] = [Rect2(690, 534, 288, 168), Rect2(988, 534, 274, 168)]      # the two calls
+const PLAY := Rect2(1000, 598, 256, 96)         # the button that opens the door
 const SLIP := Rect2(872, 110, 388, 592)         # the report
 
 var game: Node
 var cards: Array[ShopLine] = []
-var calls := {}                   # "hold" and "bait" -> button
-var packet := Packet.new()
-var card := TimeCard.new()
+var play_btn: Ticket
+var clock := LifeClock.new()
 var men := TenMen.new()
 var _men_strip := Control.new()   # only as long as the paper they're printed on
 var next_btn: Ticket
@@ -36,7 +34,6 @@ var _notice_floor := -1
 var _notice_run: RunState
 var _notice_t := 0.0
 var _notice_heard := false
-var _stamped := false             # RETURNED has landed on his letter
 var _news := ""
 var _news_in := 0.0
 var _roll := 0.0                  # how much of the receipt has printed
@@ -49,7 +46,7 @@ func _ready() -> void:
 	_men_strip.position = COLUMN.position + Vector2(0, PURSE)
 	_men_strip.clip_contents = true
 	_men_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_men_strip.draw.connect(func(): men.draw(_men_strip, Vector2(COLUMN.size.x * 0.5, 40), game.sim.called if game.sim else game.practice.call))
+	_men_strip.draw.connect(func(): men.draw(_men_strip, Vector2(COLUMN.size.x * 0.5, 40)))
 	add_child(_men_strip)
 	for i in Defs.TOOL_ORDER.size():
 		var c := ShopLine.new(Defs.TOOL_ORDER[i])
@@ -58,17 +55,12 @@ func _ready() -> void:
 		c.button_down.connect(func(): pick_started.emit(c.kind))
 		add_child(c)
 		cards.append(c)
-	for i in 2:
-		var id: String = ["hold", "bait"][i]
-		var b := BetTicket.new(Story.CALLS[id].name, BOTH[i])
-		b.airmail = id == "bait"
-		b.pressed.connect(func(): called.emit(id))
-		add_child(b)
-		calls[id] = b
-	packet.game = game
-	add_child(packet)
-	packet.stuffed.connect(func(): packet_changed.emit(1))
-	packet.unstuffed.connect(func(): packet_changed.emit(-1))
+	play_btn = Ticket.new(Story.UI.let_in, PLAY)
+	play_btn.heavy = true
+	play_btn.size_big = 34
+	play_btn.size_line = 17
+	play_btn.pressed.connect(func(): let_in.emit())
+	add_child(play_btn)
 	next_btn = Ticket.new("", Rect2(SLIP.position.x + 24, SLIP.end.y - 74, SLIP.size.x - 48, 54))
 	next_btn.heavy = true
 	next_btn.size_big = 22
@@ -84,7 +76,7 @@ func _ready() -> void:
 
 func start_report() -> void:
 	_roll = 0.0
-	_stamped = false
+
 func knock(n: int) -> void: _hit = minf(1.0, _hit + 0.25 + n * 0.08)
 
 func _process(delta: float) -> void:
@@ -97,26 +89,12 @@ func _process(delta: float) -> void:
 		c.visible = build
 		c.price = run.price(c.kind)
 		c.affordable = run.money >= c.price
-	var on_offer: Array = run.calls()
-	for id in calls:
-		var b: BetTicket = calls[id]
-		b.visible = build and on_offer.has(id)
-		if not b.visible: continue
-		# On his very first day there's one slip on the table. The second is dealt in beside it later.
-		var home := BOTH[0 if id == "hold" and on_offer.size() > 1 else 1]
-		b.position = b.position.lerp(home.position, 1.0 - exp(-delta * 9.0))
-		b.size = home.size
-		var bet: Dictionary = game.bets[id]
-		b.amount = bet.big
-		b.after = bet.after
-		b.line = bet.line
-		b.small = bet.small
-		b.only = on_offer.size() == 1
-	packet.advance(delta, build and on_offer.has("bait"), run)
+	play_btn.visible = build
+	play_btn.line = Story.to_go(run.end_age - run.age(), run.end_age)
 	if build: men.settle(delta, true)
 	if watch:
 		men.advance(delta, run, game.sim, game.sound)
-		card.advance(delta)
+		if not game.paused or game.sim.over: clock.advance(delta, game.sim, game.sound)
 	next_btn.visible = game.phase == game.Phase.REPORT
 	next_btn.big = game.next_word()
 	for i in 4:
@@ -132,7 +110,7 @@ func _process(delta: float) -> void:
 	portrait.until = run.end_age
 	portrait.name_of = run.subject()
 	portrait.ink = Look.NOTES[game.view.floor_no].ink
-	var target: float = game.sim.coins if game.sim else run.coins(game._leaning())
+	var target: float = game.sim.coins if game.sim else run.coins()
 	_shown_coins = lerpf(_shown_coins, target, minf(1.0, delta * 14.0))
 	var money: float = run.money + (game.view.vault if watch else 0)
 	_shown_money = lerpf(_shown_money, money, minf(1.0, delta * 10.0))
@@ -178,7 +156,7 @@ func _draw_column() -> void:
 	Look.coin(self, Vector2(mid - wide * 0.5 - 4, 283), 17 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	Look.text(self, Look.number, Vector2(mid + 18, 302), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
-	if more > 0: Look.text(self, Look.hand, Vector2(mid, 325), Story.UI.gate_wants % more, 17, Look.INK, 1)
+	if more > 0: Look.text(self, Look.hand, Vector2(mid, 325), Story.UI.gate_wants % more, 17 if more < 100 else 16, Look.INK, 1)
 
 func _men_open() -> float: return smoothstep(0.0, 1.0, men.open)
 
@@ -234,7 +212,7 @@ func _draw_build() -> void:
 	_draw_notice(run)
 	_draw_price_list(Rect2(16, 460, 260, 242))
 	_draw_policies(Vector2(1252, 110))
-	_draw_moves(Vector2(1256, 420 if run.calls().size() > 1 else 520), true)
+	_draw_moves(PLAY.position + Vector2(PLAY.size.x, -26), true)
 
 ## The very first thing anyone's told, in the middle of the empty building it's about.
 func _say_on_the_floor(words: String) -> void:
@@ -308,8 +286,8 @@ func _draw_price_list(r: Rect2) -> void:
 	draw_circle(pin - Vector2(2, 2), 2.0, Look.GOLD_LIGHT, true, -1.0, true)
 
 func _draw_watch() -> void:
+	clock.draw(self, game.sim, game.run.age(), game.run.end_age)
 	_draw_news()
-	card.draw(self)
 	_draw_policies(Vector2(1252, 110))
 	_draw_moves(Vector2(1256, 636), false)
 	_draw_receipt()
@@ -330,8 +308,9 @@ func _draw_news() -> void:
 	var lines := Look.lines(Look.hand, _news, 20, 440.0)
 	var w := 40.0
 	for line in lines: w = maxf(w, Look.wide(Look.hand, line, 20) + 40.0)
-	var y := -86.0 * pow(1.0 - _news_in, 2.0)
-	var mid := maxf(640.0, 392.0 + w * 0.5)          # clear of his time card
+	var y := -240.0 * pow(1.0 - _news_in, 2.0)
+	var mid := LifeClock.AT.x
+	y += LifeClock.AT.y + LifeClock.R + 28.0          # clear of his clock
 	Look.slip(self, Rect2(mid - w * 0.5, y + 12, w, 16 + 26 * lines.size()), Look.INK, Look.PAPER_LIGHT, 4.0)
 	for i in lines.size(): Look.text(self, Look.hand, Vector2(mid, y + 40 + i * 26), lines[i], 20, Look.INK, 1)
 
@@ -440,60 +419,12 @@ func _receipt_line(row: Array, x0: float, x1: float, y: float) -> void:
 
 # --- The report ------------------------------------------------------------------
 
-## A letter he never got. You don't get to read it, only what's written on the outside.
-func _draw_returned(outside: String) -> void:
-	var k := clampf((_roll - 2.2) * 2.2, 0.0, 1.0)      # once you've read the rest
-	if k <= 0.0: return
-	var size := Vector2(430, 236)
-	draw_set_transform(Vector2(268, 566 + 420.0 * pow(1.0 - k, 3.0)), -0.05)
-	var r := Rect2(-size * 0.5, size)
-	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(7, 9), r.size)), 0.5, Color(Look.INK, 0.7), 3.4, -0.5)
-	draw_rect(r, Color("fffaf0"))
-	for i in 24:
-		var c := Color("35506b") if i % 2 else Look.COURIER
-		var x := r.position.x + 5 + i * (r.size.x - 6) / 24.0
-		for y in [r.position.y + 4, r.end.y - 11]: draw_colored_polygon(PackedVector2Array([Vector2(x + 3, y), Vector2(x + 12, y), Vector2(x + 9, y + 7), Vector2(x, y + 7)]), c)
-	draw_rect(r, Look.INK, false, 1.5)
-	var typed := outside.ends_with("R.")
-	var hand: Font = LetterView.HANDS["" if typed else "Dot"]
-	var ink := Color("2a2622") if typed else Color("2b4a8c")
-	Look.text(self, hand, Vector2(4, -14), "Lyle", 34 if typed else 60, ink)
-	Look.text(self, hand, Vector2(4, 18), "at The Company", 21 if typed else 34, ink)
-	var by := "R." if typed else "Dot"
-	var note := outside.trim_suffix(by).strip_edges()
-	var big := 19 if typed else 29
-	while big > (15 if typed else 22) and Look.wide(hand, note, big) > r.size.x - 44.0: big -= 1
-	var fits := Look.wide(hand, note, big) <= r.size.x - 44.0
-	Look.block(self, hand, Vector2(r.position.x + 22, 66 if fits else 54), note, r.size.x - 44.0, big, ink)
-	Look.text(self, hand, Vector2(r.end.x - 26, 94), by, 21 if typed else 34, ink, 2)
-	var stamp := Rect2(r.end.x - 70, r.position.y + 22, 48, 58)
-	draw_rect(stamp, Color("6fae8d"))
-	draw_rect(stamp.grow(-4), Look.PAPER_LIGHT, false, 1.5)
-	Look.coin(self, stamp.get_center(), 11)
-	draw_rect(stamp, Look.INK, false, 1.2)
-	# and the Company's stamp over the top of it
-	var hit := clampf((_roll - 2.95) * 7.0, 0.0, 1.0)
-	if hit > 0.0:
-		if not _stamped and hit >= 1.0:
-			_stamped = true
-			game.sound.play("returned")
-			game.jolt(0.35)
-		draw_set_transform(Vector2(162, 520), -0.17, Vector2.ONE * lerpf(1.9, 1.0, hit * hit))
-		var words: String = "RETURNED"
-		var w := Look.wide(Look.number, words, 32)
-		var dark := Color(Look.INK, 0.88 * hit)
-		draw_rect(Rect2(-w * 0.5 - 16, -29, w + 32, 52), dark, false, 4.0)
-		draw_rect(Rect2(-w * 0.5 - 10, -23, w + 20, 40), dark, false, 1.5)
-		Look.text(self, Look.number, Vector2(0, 9), words, 32, dark, 1)
-	draw_set_transform(Vector2.ZERO)
-
 func _draw_report() -> void:
 	var out: Dictionary = game.run.result
 	if out.is_empty(): return
 	var drop := (1.0 - pow(1.0 - clampf(_roll * 2.6, 0.0, 1.0), 3.0) - 1.0) * 660.0
 	next_btn.position.y = SLIP.end.y - 74 + drop
 	var r := Rect2(SLIP.position + Vector2(0, drop), SLIP.size)
-	if out.returned: _draw_returned(out.outside)
 	_till_roll(r)
 	var x := r.position.x + 24.0
 	var right := r.end.x - 24.0
@@ -510,8 +441,7 @@ func _draw_report() -> void:
 		Look.text(self, Look.number, Vector2(past, y + 58), "year" if n == 1 else "years", 36, Look.INK)
 		Look.text(self, Look.hand, Vector2(past, y + 86), ("He was %d. He's %d now." % [out.age_was, game.run.age()]) if out.has("age_was") else "He's %d now." % game.run.age(), 22, Look.INK)
 		y += 100.0
-	if out.line == "He gave it %s." % Story.years(out.years): y += 26.0       # that's the big number
-	else: y = Look.block(self, Look.body, Vector2(x, y + 22), out.line, wide, 17, Look.INK) + 10.0
+	y = Look.block(self, Look.body, Vector2(x, y + 22), out.line, wide, 17, Look.INK) + 10.0
 	if out.says != "":
 		draw_rect(Rect2(x, y - 13, 4, 22), Look.COURIER)
 		y = Look.block(self, Look.hand, Vector2(x + 14, y + 4), out.says, wide - 14, 20, Look.COURIER.darkened(0.12)) - 8.0

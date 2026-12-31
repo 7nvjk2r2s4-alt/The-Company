@@ -190,14 +190,17 @@ func _gate() -> void:
 		Kit.box(front, Vector3(0.7, 0.22, 0.7), foot + Vector3(0, 0.11, 0), heavy)
 		Kit.cyl(front, 0.24, 1.75, foot + Vector3(0, 1.09, 0), heavy, 0.2)
 		Kit.box(front, Vector3(0.6, 0.16, 0.6), foot + Vector3(0, 2.03, 0), heavy)
-	Kit.box(front, Vector3(0.7, 0.24, 3.9), at + Vector3(-0.2, 2.23, 0), heavy)
-	Kit.box(front, Vector3(0.3, 1.3, 3.7), at + Vector3(-0.1, 3.0, 0), Kit.print_heavy(Look.PAPER_DARK))
-	Kit.box(front, Vector3(0.7, 0.14, 4.0), at + Vector3(-0.2, 3.72, 0), heavy)
+	Kit.box(front, Vector3(0.7, 0.54, 3.9), at + Vector3(-0.2, 2.38, 0), heavy)
+	Kit.box(front, Vector3(0.3, 1.3, 3.7), at + Vector3(-0.1, 3.3, 0), Kit.print_heavy(Look.PAPER_DARK))
+	Kit.box(front, Vector3(0.7, 0.14, 4.0), at + Vector3(-0.2, 4.02, 0), heavy)
 	var gable := PrismMesh.new()
 	gable.size = Vector3(4.0, 0.8, 0.6)
-	var g := Kit.add(front, gable, at + Vector3(-0.2, 4.18, 0), heavy, Kit.BOX)
+	var g := Kit.add(front, gable, at + Vector3(-0.2, 4.48, 0), heavy, Kit.BOX)
 	g.rotation.y = PI / 2
 	Kit.join(front)
+	Kit.box(front, Vector3(0.04, 0.46, 2.9), at + Vector3(-0.56, 2.38, 0), Kit.flat(Look.PAPER_LIGHT))
+	var sign := Kit.words(self, "PAYWALL", 0.50, at + Vector3(-0.60, 2.38, 0), Look.INK, Look.number)
+	sign.rotation.y = -PI / 2
 	var row := Node3D.new()
 	add_child(row)
 	for i in 6: Kit.cyl(row, 0.05, 2.0, at + Vector3(0, 0, -0.6 + i * 0.24), heavy)
@@ -228,7 +231,7 @@ func set_gate(total: int, paid: int) -> void:
 		for i in total:
 			@warning_ignore("integer_division")
 			var row := i / per_row
-			slots.append(gate_at() + Vector3(-0.28, 3.45 - row * 0.92 / (rows - 1), (i % per_row - (per_row - 1) * 0.5) * gap))
+			slots.append(gate_at() + Vector3(-0.28, 3.75 - row * 0.92 / (rows - 1), (i % per_row - (per_row - 1) * 0.5) * gap))
 		var lying := Basis(Vector3(0, 0, 1), PI / 2)
 		_slots_empty = Kit.many(self, Kit.coin_mesh(r, 0.02), total, Kit.paint(Color.WHITE))
 		_slots_full = Kit.many(self, Kit.coin_mesh(r * 1.08, 0.09), total, Kit.paint(Color.WHITE))

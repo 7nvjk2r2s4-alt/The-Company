@@ -310,8 +310,8 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	if upright: lean = -0.02
 	_joints.torso.rotation.x = lean + 0.25 * sit
 	_joints.pack.rotation.x = -lean * 0.8         # the load stays upright; only he bends
-	# At the gate he puts his money down beside him, on the far side from us, and counts it out.
-	_down = move_toward(_down, 1.0 if sim and sim.at_gate() and not sim.over else 0.0, dt * 2.5)
+	# At the gate he puts his money down beside him, on the far side from us, and counts it out. When he's as old as he'll be he puts it down too.
+	_down = move_toward(_down, 1.0 if sim and (sim.at_gate() and not sim.over or sim.end == "old") else 0.0, dt * (2.5 if sim == null or not sim.over else 1.2))
 	var ease_down := smoothstep(0.0, 1.0, _down)
 	var floor_spot := Basis(Vector3.RIGHT, -lean) * Vector3(0.50, 0.04 - _joints.torso.position.y, -0.30)
 	# Up to eighty coins ride on the parcel. A tray goes round him to the front, if that's the far side of him.

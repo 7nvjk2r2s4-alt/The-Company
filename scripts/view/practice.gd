@@ -7,7 +7,6 @@ extends RefCounted
 const WAIT := 0.3                 # seconds of peace after a change before they start
 const EVERY := 0.09               # between one X and the next
 
-var call := ""
 var _batch := 0                   # goes up with every change, so results from an old floor are thrown away
 var _wait := -1.0
 var _run: RunState
@@ -16,8 +15,7 @@ var _lock := Mutex.new()
 var _shown := 0
 var _gap := 0.0
 
-func start(run: RunState, which: String) -> void:
-	call = which
+func start(run: RunState) -> void:
 	_run = run
 	_batch += 1
 	_wait = WAIT
@@ -33,7 +31,7 @@ func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 			view.clear_marks()
 			_shown = 0
 			_lock.lock(); _found.clear(); _lock.unlock()
-			var g := _run.ghosts(call)
+			var g := _run.ghosts()
 			var batch := _batch
 			WorkerThreadPool.add_task(_play.bind(g, batch), false, "practice runs")
 		return

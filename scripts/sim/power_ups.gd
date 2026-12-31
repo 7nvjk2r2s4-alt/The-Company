@@ -17,9 +17,9 @@ const RARITY := [
 const YOURS := {
 	"sticky": {"rarity": COMMON, "max": 3, "name": "Sticky Handles", "text": "He leaves %d coins on every door handle.", "n": [2, 4, 6]},
 	"compound": {"rarity": COMMON, "max": 2, "name": "Compound Interest", "text": "His Debt grows by %s at every door.", "n": ["a quarter", "half"]},
-	"toll": {"rarity": COMMON, "max": 4, "name": "Price Increase", "text": "Every gate wants %d more coins.", "n": [15, 30, 45, 60]},
-	"service": {"rarity": COMMON, "max": 3, "name": "Service Fee", "text": "After every attempt, you take %d coins back out of the gate.", "n": [5, 10, 15]},
-	"rounding": {"rarity": COMMON, "max": 2, "name": "Rounding Up", "text": "On a Bait, falling short by 5 coins or less costs him %d more years.", "n": [3, 6]},
+	"toll": {"rarity": COMMON, "max": 4, "name": "Price Increase", "text": "Every paywall wants %d more coins.", "n": [15, 30, 45, 60]},
+	"service": {"rarity": COMMON, "max": 3, "name": "Service Fee", "text": "After every attempt, you take %d coins back out of the paywall.", "n": [5, 10, 15]},
+	"rounding": {"rarity": COMMON, "max": 2, "name": "Rounding Up", "text": "When he goes home, the year he's in the middle of counts as %s.", "n": ["a whole one", "two"]},
 	"parking": {"rarity": COMMON, "max": 3, "name": "Parking Fine", "text": "It costs him %d coins to walk in.", "n": [8, 16, 24]},
 	"wet_floor": {"rarity": COMMON, "max": 3, "name": "Wet Floor", "text": "He walks slowly for %d seconds after every door.", "n": [4, 8, 12]},
 	"cover": {"rarity": COMMON, "max": 2, "name": "Cover Charge", "text": "Every trap that can reach him takes %s as he walks into a room.", "n": ["1 coin", "2 coins"]},
@@ -31,30 +31,30 @@ const YOURS := {
 	"renew": {"rarity": RARE, "max": 2, "name": "Auto-Renew", "text": "Subscriptions keep draining him for %d seconds after he leaves.", "n": [6, 12]},
 	"cross_sell": {"rarity": RARE, "max": 2, "name": "Cross-Sell", "text": "When a Surprise Bill lands, every other trap in the room takes %d coins too.", "n": [3, 6]},
 	"branch": {"rarity": RARE, "max": 3, "name": "Branch Offices", "text": "Your traps also reach the rooms next door, at %s of their strength. Rent is %d coins a trap, every attempt.", "n": [["a quarter", 2], ["half", 4], ["three quarters", 6]]},
-	"sunk": {"rarity": RARE, "max": 3, "name": "Sunk Cost", "text": "Every Hold you get right puts %s in his packet.", "n": ["another year", "another 2 years", "another 3 years"]},
+	"sunk": {"rarity": RARE, "max": 3, "name": "Sunk Cost", "text": "If he pays the paywall and still doesn't get through, it costs him %s.", "n": ["another year", "another 2 years", "another 3 years"]},
 	"red_tape": {"rarity": RARE, "max": 3, "name": "Red Tape", "text": "Anything that slows him down slows him down %s as much.", "n": ["twice", "four times", "eight times"]},
-	"goodwill": {"rarity": RARE, "max": 2, "name": "Goodwill Gesture", "text": "On a Bait, your traps leave him his last %d coins.", "n": [8, 16]},
+	"goodwill": {"rarity": RARE, "max": 2, "name": "Goodwill Gesture", "text": "Your traps leave him his last %d coins, so he walks all the way to the paywall.", "n": [8, 16]},
 
 	"lock": {"rarity": EPIC, "max": 3, "name": "Out of Order", "text": "Pick %s on every floor, and lock it for good.", "n": ["a door", "another door", "one more door"]},
 	"double_bill": {"rarity": EPIC, "max": 1, "name": "Double Billing", "text": "Surprise Bills slam twice in a row."},
 	"rock_bottom": {"rarity": EPIC, "max": 1, "name": "Rock Bottom", "text": "Once he's down to 20 coins, every charge is doubled."},
-	"postage": {"rarity": EPIC, "max": 1, "name": "Postage Due", "text": "On a Bait, every coin he pays the gate is paid to you as well."},
-	"deferred": {"rarity": EPIC, "max": 1, "name": "Deferred Payment", "text": "When a Bait works, half of the years stay in his packet."},
+	"postage": {"rarity": EPIC, "max": 1, "name": "Postage Due", "text": "Every coin he pays the paywall is paid to you as well."},
+	"deferred": {"rarity": EPIC, "max": 1, "name": "Deferred Payment", "text": "While he's in Debt, he ages twice as fast."},
 
-	"terms": {"rarity": LEGENDARY, "max": 1, "name": "Terms Have Changed", "text": "The first time a floor's gate is full, it empties and asks for it all again."},
+	"terms": {"rarity": LEGENDARY, "max": 1, "name": "Terms Have Changed", "text": "The first time a floor's paywall is full, it empties and asks for it all again."},
 	"everything": {"rarity": LEGENDARY, "max": 1, "name": "Everything's a Subscription", "text": "Every trap you own also drains him like a Subscription."},
 	"global": {"rarity": LEGENDARY, "max": 1, "name": "Going Global", "text": "Every trap reaches every room.", "small": "At half strength outside its own."},
 	"queue": {"rarity": LEGENDARY, "max": 1, "name": "Back of the Queue", "text": "The first time he gets to the last room, it's the first room again."},
 	"time": {"rarity": LEGENDARY, "max": 1, "name": "Time Is Money", "text": "He loses a coin every second, wherever he is."},
 
 	"franchise": {"rarity": MERGER, "max": 1, "of": ["branch", "bundle"], "name": "Franchise", "text": "Your traps are just as strong in the rooms next door."},
-	"important": {"rarity": MERGER, "max": 1, "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "On a Hold, every 10 seconds you keep him waiting puts another year in his packet."},
+	"important": {"rarity": MERGER, "max": 1, "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "Once he's been here 30 seconds, he ages twice as fast."},
 	"consolidation": {"rarity": MERGER, "max": 1, "of": ["compound", "cross_sell"], "name": "Debt Consolidation", "text": "When a Surprise Bill lands, it collects his Debt as well. He still owes it."},
-	"shrinkflation": {"rarity": MERGER, "max": 1, "of": ["toll", "service"], "name": "Shrinkflation", "text": "Every time he doesn't get through, the gate gets 15 coins bigger."},
+	"shrinkflation": {"rarity": MERGER, "max": 1, "of": ["toll", "service"], "name": "Shrinkflation", "text": "Every time he doesn't get through, the paywall gets 15 coins bigger."},
 }
 
-## What the very first press never deals, because nobody has seen a Bait or a packet yet.
-const NOT_FIRST := ["rounding", "service", "sunk", "goodwill", "postage", "deferred"]
+## What the very first press never deals, because he may not have been as far as the paywall yet.
+const NOT_FIRST := ["rounding", "service", "sunk", "goodwill", "postage"]
 
 ## His are things people gave him or taught him. `from` is who.
 const THEIRS := {
@@ -76,7 +76,7 @@ const THEIRS := {
 	"walkout": {"rarity": EPIC, "max": 1, "name": "Walkout", "needs": "strike", "from": "From the whole night shift", "text": "His Strike shuts off every trap in the room."},
 
 	"master_key": {"rarity": LEGENDARY, "max": 1, "name": "Spare Keys", "from": "From Olu, the caretaker", "text": "Every door is already unlocked."},
-	"loophole": {"rarity": LEGENDARY, "max": 1, "name": "A Friend in Accounts", "from": "She owed him one", "text": "Every coin he puts in a gate counts as two."},
+	"loophole": {"rarity": LEGENDARY, "max": 1, "name": "A Friend in Accounts", "from": "She owed him one", "text": "Every coin he puts in a paywall counts as two."},
 }
 
 static func info(id: String) -> Dictionary: return YOURS[id] if YOURS.has(id) else THEIRS[id]

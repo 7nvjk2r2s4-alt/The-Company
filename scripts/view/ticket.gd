@@ -6,6 +6,7 @@ var big := ""                     # the word you read first
 var line := ""                    # one short line under it
 var note := ""                    # smaller print under that
 var size_big := 26
+var size_line := 14
 var heavy := false                # printed solid black, for the thing you came to press
 var flat_style := false           # just words, for menus and small controls
 var on := false                   # the chosen one of a group
@@ -50,7 +51,7 @@ func _draw() -> void:
 		return
 	var tag := Look.wide(Look.number, str(price), 18) + 32.0 if price > 0 else 0.0
 	Look.text(self, Look.number, Vector2(cx - tag * 0.5, r.position.y + 14 + size_big), big, size_big, word, 1)
-	var y2 := Look.block(self, Look.body, Vector2(r.position.x + 10, r.position.y + 36 + size_big), line, r.size.x - 20, 14, word, true)
+	var y2 := Look.block(self, Look.body, Vector2(r.position.x + 10, r.position.y + 36 + size_big), line, r.size.x - 20, size_line, word, true)
 	if price > 0:
 		var w := Look.wide(Look.number, str(price), 18)
 		Look.text(self, Look.number, Vector2(r.end.x - 13, r.position.y + 36), str(price), 18, word, 2)

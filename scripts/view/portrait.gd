@@ -7,7 +7,7 @@ const FACE := Vector2(148, 184)
 
 var age := 22.0                   # what the picture shows; it eases towards `years`
 var years := 22.0                 # what it should show
-var maybe := 0.0                  # years an attempt would cost if it ended now, inked in lightly
+var maybe := 0.0                  # years gone by on this visit, and the part of one he's in the middle of
 var ink := Look.INK
 var mood := ""
 var name_of := ""                 # what the band across the bottom calls him
@@ -81,7 +81,7 @@ func as_himself() -> void:
 	_him.rotation.y = -0.45
 	_cam.look_at_from_position(Vector3(0, 1.80, 3.9), Vector3(0, 1.62, 0))
 
-## The years they nearly lost, given back: the face snaps young again.
+## Another year has gone by.
 func pop() -> void: _pop = 1.0
 
 func jump(to: float) -> void:
@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_pop = maxf(0.0, _pop - delta * 2.0)
 	hurt = maxf(0.0, hurt - delta * 2.5)
-	age = lerpf(age, minf(years + maybe, until), 1.0 - exp(-delta * 5.0))
+	age = lerpf(age, minf(years + int(maybe), until), 1.0 - exp(-delta * 5.0))
 	_him.age = age
 	_him.mood = mood
 	_him.pose(null, 0, delta, _t, hurt, 0.0)
@@ -114,9 +114,9 @@ func _draw() -> void:
 		var a := -PI * 0.5 + TAU * (i + 0.5) / span
 		var d := Vector2.from_angle(a)
 		var spent := i < years - Defs.START_AGE
-		var risk := not spent and i < years + maybe - Defs.START_AGE
-		var col := Look.INK if spent else (Look.COURIER if risk else Color(Look.INK, 0.28))
-		draw_line(c + d * (r + Vector2(7, 7)), c + d * (r + Vector2(18, 18)), col, 5.0 if spent or risk else 1.5, true)
+		var going := 0.0 if spent else clampf(years + maybe - Defs.START_AGE - i, 0.0, 1.0)
+		draw_line(c + d * (r + Vector2(7, 7)), c + d * (r + Vector2(18, 18)), Look.INK if spent else Color(Look.INK, 0.28), 5.0 if spent else 1.5, true)
+		if going > 0.0: draw_line(c + d * (r + Vector2(7, 7)), c + d * (r + Vector2.ONE * lerpf(7.0, 18.0, going)), Look.COURIER, 5.0, true)
 
 ## His name and age, on a ribbon across the bottom of the oval.
 func _draw_band() -> void:

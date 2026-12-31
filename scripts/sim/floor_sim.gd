@@ -22,7 +22,10 @@ var next_cell := -1              # the door they have picked, or -1 at an undeci
 var path: Array[int] = [0]
 var look_t := 0.0
 var room_time := 0.0
-var hours := 0                   # doors he's got through this time. On a Hold he's paid for each one
+var hours := 0                   # doors he's got through this time
+var clock := 0.0                 # years gone by since he came in. It starts with the part of a year he brought with him
+var years_left := 48             # and when it gets to this he's as old as he'll ever be
+var extra := {}                  # years your power-ups put on the clock at the end: id -> how many
 var coins := 0
 var start_coins := 0
 var debt := 0.0
@@ -30,8 +33,6 @@ var peak_debt := 0.0
 var floor_no := 0                # how high up, which sets the stakes
 var dept := 0                    # whose floor it is
 var rule := ""                   # this floor's one rule, from Defs.DEPTS
-var called := "hold"               # what you said would happen: "hold" or "bait"
-var packet := 0                  # years in his pay packet, which hangs on the gate if you called Bait
 var card := {}                   # the scratch card he's uncovering: {panels, n, shown, t}
 var may_card := true             # false if he had one last time
 var carded := false              # he has had one this time
@@ -65,7 +66,7 @@ var at_gate_when_over := false
 var closed := false              # they shut the building with him still in it
 var bell := false                # somebody has rung to say they're about to
 var cooled := false              # the cooling-off period has saved him some money
-var end := ""                    # "broke" on the way, "short" at the gate, or "through"
+var end := ""                    # "broke" on the way, "short" at the gate, "old" anywhere, or "through"
 
 # For the report
 var dodged := 0
@@ -87,7 +88,6 @@ var _held := {}                  # every power-up in play -> copies, both sides
 var _everything := false
 var _pay_t := 0.0
 var _fed := 0                    # coins he has put in this time
-var _year_shown := 0
 var _goodwill := false
 var _queued := false
 var _pocket := 0.0
@@ -97,7 +97,6 @@ var _surveyed := false
 var _own_luck := -1              # set on a fork
 var _hole := 0                   # coins he has still to lose through the hole in it
 var _pace := 1.0                 # his walking speed for his age, and for what he's eaten
-var _letter_seen := false
 var _gifts: Array = []
 var _hustle_tick := 0.0
 var _second := 0.0
@@ -193,29 +192,27 @@ func earned() -> int:
 ## How many coins the gate still wants.
 func short_by() -> int: return maxi(0, toll - paid)
 
-## What this attempt would cost him if it ended right now.
-func years_now() -> int:
-	if end == "through": return Defs.CLIMB_YEARS
-	var f: Dictionary = Defs.STAKES[floor_no]
-	if called == "hold": return f.year
-	return years_at(paid) if at_gate() or paid > paid_before else bait_years()
+## Whole years that have gone by since he came in.
+func years_now() -> int: return int(clock)
 
-## What a Bait costs him if he never even gets to the gate. It can only go up from here.
-func bait_years() -> int: return Defs.STAKES[floor_no].year + Defs.BAIT_MORE
+## How fast the clock is running: 1 is a year every Defs.YEAR seconds.
+func ageing() -> float:
+	return (Defs.FASTER if has("deferred") > 0 and debt >= 1.0 else 1.0) * (Defs.FASTER if has("important") > 0 and t >= Defs.WAITING else 1.0)
 
-## A Bait's price in years with this many coins in the gate: everything in his packet, and more the closer he is.
-func years_at(in_gate: int) -> int: return bait_years() + packet + close_years(in_gate)
-func close_years(in_gate: int) -> int:
-	var n := int((Defs.STAKES[floor_no].hope - 1) * pow(float(in_gate) / toll, Defs.HOPE_CURVE))
-	return n + (3 * has("rounding") if toll - in_gate <= 5 else 0)
+## Runs the clock on by this many years, and says so every time a whole one goes by.
+func _tick(more: float) -> void:
+	var was := int(clock)
+	clock = minf(clock + more, years_left)
+	if is_equal_approx(clock, roundf(clock)): clock = roundf(clock)
+	for n in range(was + 1, int(clock) + 1): _emit("year", {"n": n})
 
-## You said you'd stop him, and you did. A Bait only goes wrong if he gets through.
-func right() -> bool: return end == "broke" if called == "hold" else end in ["broke", "short"]
-
-## Years a Hold puts in his packet if he goes broke right now.
-func wage_now() -> int: return Defs.pay_for(hours) + has("sunk") + (int(t / Defs.WAITING) if has("important") > 0 else 0)
-
-func years_top() -> int: return Defs.STAKES[floor_no].year if called == "hold" else years_at(toll - 1)
+## Years a power-up adds when he has to go home.
+func _put_on(id: String, more: float) -> void:
+	if more <= 0.0 or clock >= years_left: return
+	var was := years_now()
+	_emit("perk", {"id": id})
+	_tick(more)
+	extra[id] = years_now() - was
 
 ## The same moment with other dice, for asking what happens next. Nothing it does reaches this one.
 ## Each number has his own luck in each room, so he only ends up somewhere new if something happened.
@@ -253,6 +250,10 @@ func _fields() -> Array:
 func step() -> void:
 	if over: return
 	t += STEP
+	_tick(STEP / Defs.YEAR * ageing())
+	if clock >= years_left:
+		_finish("old")
+		return
 	room_time += STEP
 	recent_small = maxf(0.0, recent_small - STEP)
 	if scratching():
@@ -266,18 +267,15 @@ func step() -> void:
 	if t >= shuts_at() and not at_gate():
 		closed = true
 		_emit("closing")
-		_finish(false)
+		_finish("broke")
 		return
-	if called == "hold" and has("important") > 0 and int(t / Defs.WAITING) > int((t - STEP) / Defs.WAITING): _emit("hour", {"n": wage_now()})
+	if has("important") > 0 and t >= Defs.WAITING and t - STEP < Defs.WAITING: _emit("perk", {"id": "important"})
 	if not _parked and x > Defs.START_X:
 		_parked = true
 		if has("parking") > 0:
 			_emit("perk", {"id": "parking"})
 			_fee(Defs.PARKING * has("parking"))
 			if over or scratching(): return
-	if called == "bait" and not _letter_seen and x > Defs.START_X:
-		_letter_seen = true
-		_emit("letter_seen")
 	slowed = false
 	slow = 1.0
 	for tool in live:
@@ -365,7 +363,6 @@ func _act(act: Dictionary) -> void:
 		return
 	elif act.dir != 0:
 		var speed := Defs.WALK_SPEED * _pace * (1.0 + 0.12 * has("shoes"))
-		if called == "bait": speed *= Defs.HURRY
 		if rule == "carpet": speed *= red_tape(Defs.CARPET)
 		if slowed: speed *= slow
 		if not at_gate(): speed *= maxf(Defs.DESPERATE_SPEED if coins <= Defs.DESPERATE_AT else 1.0, Defs.CLOSING_SPEED if bell else 1.0)
@@ -446,7 +443,6 @@ func _move_room() -> void:
 		_plan_next()
 		debt *= 1.0 + 0.25 * has("compound")
 		_emit("room", {"room": r, "cell": cell})
-		if called == "hold": _emit("hour", {"n": wage_now()})
 		if rule == "badge":
 			_emit("badge", {"n": Defs.BADGE_FEE})
 			_fee(Defs.BADGE_FEE)
@@ -490,7 +486,6 @@ func _back_of_the_queue() -> void:
 	_enter()
 	_plan_next()
 	_emit("queue")
-	if called == "hold": _emit("hour", {"n": wage_now()})
 
 func _plan_next() -> void:
 	look_t = 0.0
@@ -659,10 +654,10 @@ func _fee(amount: int) -> void:
 	if coins <= 0: _broke()
 
 ## How much of this he can really be charged. There's a cooling-off period on the way in, and with
-## Goodwill Gesture nothing takes his last few coins on a Bait until he has seen the gate.
+## Goodwill Gesture nothing takes his last few coins until he has seen the gate.
 func _spare(amount: int) -> int:
 	var cooling := ceili(start_coins * Defs.COOLING) if hours < Defs.COOLING_DOORS else 0
-	var kept := 8 * has("goodwill") if called == "bait" else 0
+	var kept := 8 * has("goodwill")
 	var n := clampi(coins - maxi(cooling, kept), 0, amount)
 	if n < amount and cooling > kept and not cooled:
 		cooled = true
@@ -682,14 +677,13 @@ func _pay() -> void:
 	if not paying:
 		_pay_t = 0.0
 		return
-	if _year_shown == 0: _count_years()
 	_pay_t += STEP
 	var wait := pay_wait()
 	if _pay_t < wait: return
 	_pay_t -= wait
 	_fed += 1
 	coins -= 1
-	if called == "bait": postage += has("postage")
+	postage += has("postage")
 	paid += 2 if has("loophole") > 0 else 1
 	_emit("pay", {"paid": paid})
 	if paid >= toll:
@@ -698,9 +692,8 @@ func _pay() -> void:
 			paid = 0
 			_emit("perk", {"id": "terms"})
 		else:
-			_finish(true)
+			_finish("through")
 			return
-	_count_years()
 	if coins <= 0: _broke()
 
 ## Seconds before his next coin goes in. He hurries once he's started, and the last few come slowly,
@@ -711,19 +704,12 @@ func pay_wait() -> float:
 	for step_at in Defs.PAY_LAST: if left <= step_at[0]: slow_down = step_at[1]
 	return maxf(slow_down, lerpf(Defs.PAY_FIRST, minf(Defs.PAY_FAST, Defs.PAY_WITHIN / maxi(1, _fed + left)), minf(1.0, _fed / 20.0)))
 
-## On a Bait the years climb while he pays.
-func _count_years() -> void:
-	if called != "bait": return
-	var n := years_now()
-	if n > _year_shown: _emit("year", {"n": n})
-	_year_shown = n
-
 func _broke() -> void:
 	if _funds > 0:
 		_funds -= 1
 		_find(15, "fund")
 	elif _finds_card(): _start_card()
-	else: _finish(false)
+	else: _finish("broke")
 
 # --- The scratch card ---------------------------------------------------------
 
@@ -758,16 +744,18 @@ func _scratch() -> void:
 	card = {}
 	_emit("scratch_over", {"n": n})
 	if n > 0: _find(n, "")
-	else: _finish(false)
+	else: _finish("broke")
 
-func _finish(did_escape: bool) -> void:
+## `how` is "through", "old", or "broke", which is "short" if he got as far as the gate.
+func _finish(how: String) -> void:
 	over = true
-	escaped = did_escape
+	escaped = how == "through"
 	at_gate_when_over = at_gate() or paid > paid_before
-	end = "through" if did_escape else ("short" if at_gate_when_over else "broke")
-	if did_escape and called == "bait": _emit("year_pop", {"n": _year_shown})
+	end = "short" if how == "broke" and at_gate_when_over else how
+	if end == "short" and _fed > 0: _put_on("sunk", has("sunk"))
+	if end in ["short", "broke"] and has("rounding") > 0: _put_on("rounding", ceilf(clock) - clock + has("rounding") - 1)
 	vel = 0.0
-	_emit("over", {"escaped": did_escape})
+	_emit("over", {"escaped": escaped})
 
 func run_to_end() -> void:
 	while not over and t < 300.0:

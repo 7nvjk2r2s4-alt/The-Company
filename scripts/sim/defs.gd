@@ -8,23 +8,18 @@ const START_AGE := 22
 const END_AGE := 70              # keep him this long and you win
 const LATER_EACH_WIN := 2        # and every time you do, the retirement age goes up by this
 const LATEST_AGE := 80
+const YEAR := 15.0               # a year of his life goes by in this many seconds. The clock only runs while he's in the building
 const START_MONEY := 460         # what you can spend before the first attempt
 
-## What each floor up is worth. `toll` is what its gate costs. `year` is what any failed attempt
-## costs him there, and `hope` is how many more a Bait costs him if he comes up just short.
-## `wages` is the coins a right Hold puts in his packet, beside the years in WAGES. `step` is how much
-## dearer every trap you own makes the next one. `note` is the banknote the floor is printed on.
+## The floors, from the bottom up. `toll` is what its paywall costs (the code calls it the gate). `step` is
+## how much dearer every trap you own makes the next one. `note` is the banknote the floor is printed on.
 const STAKES := [
-	{"note": 1, "toll": 75, "year": 1, "hope": 5, "wages": 20, "step": 8},
-	{"note": 5, "toll": 140, "year": 1, "hope": 6, "wages": 30, "step": 9},
-	{"note": 20, "toll": 185, "year": 2, "hope": 7, "wages": 40, "step": 11},
-	{"note": 50, "toll": 250, "year": 3, "hope": 8, "wages": 55, "step": 13},
-	{"note": 100, "toll": 370, "year": 4, "hope": 11, "wages": 80, "step": 15},
+	{"note": 1, "toll": 75, "step": 8},
+	{"note": 5, "toll": 125, "step": 9},
+	{"note": 20, "toll": 165, "step": 11},
+	{"note": 50, "toll": 215, "step": 13},
+	{"note": 100, "toll": 300, "step": 15},
 ]
-## Years in his packet for a Hold that drops him after this many doors. He's paid by the room, and
-## the last ones pay best. MORE_WAGES is for every door after that, if he's sent round again.
-const WAGES := [0, 0, 1, 4, 8]
-const MORE_WAGES := 2
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.
 const DEPTS := [
@@ -36,22 +31,13 @@ const DEPTS := [
 	{"name": "The Showroom", "shut": [],
 		"rule": "gift", "rule_name": "Free gifts", "rule_text": "Two rooms have a gift worth 10 coins. He'll go out of his way for one."},
 	{"name": "The Executive Suite", "shut": [Vector2i(1, 2), Vector2i(3, 6)],
-		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "The carpet slows him down. This gate is the front desk, and there's nothing after it but outside."},
+		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "The carpet slows him down. This paywall is the front desk, and there's nothing after it but outside."},
 ]
 const BADGE_FEE := 3
 const GIFT_ROOMS := [2, 6]
 const GIFT_COINS := 10
 const GIFT_PULL := 0.9           # how often he picks the door that leads to a gift
 const CARPET := 0.9
-
-# --- The call --------------------------------------------------------------
-const BAIT_MORE := 2             # what a Bait costs him over a Hold, wherever you stop him. The slip promises this much.
-const CLIMB_YEARS := 2           # getting through a gate
-const HOPE_CURVE := 2.0          # above 1, the last few coins cost him the most years
-const HURRY := 1.12              # how much faster he walks when his packet is on the gate
-const BORROW := 0.03             # and what he borrows on the strength of it, for every year that's in it, as a share of the toll
-const STUFF_COST := 30           # putting a year in the packet yourself
-const STUFF_RISE := 1.25         # and how much dearer each one after it gets, all run
 
 # --- The scratch card ------------------------------------------------------
 const CARD_FROM := 2             # he has to have got this many rooms before he finds one
@@ -73,7 +59,7 @@ const MERGER_ODDS := 0.6         # when you hold both halves, how often a draw h
 const ROOMS := 5                 # rooms on any route
 const ROOM_W := 312.0            # 52 to a metre
 const START_X := 64.0            # where the first room begins
-const CLOSING := 62.0            # seconds until the building shuts and he has to go home
+const CLOSING := 90.0            # seconds until the building shuts and he has to go home
 const CLOSING_SOON := 10.0       # with this long left somebody rings a bell...
 const CLOSING_SPEED := 1.35      # ...and he runs for it
 const AGAIN := 12.0              # how much longer they stay open if he's sent to the Back of the Queue
@@ -91,8 +77,8 @@ const WALK_SPEED := 76.0
 const DESPERATE_AT := 10         # at this many coins they start to sprint
 const DESPERATE_SPEED := 1.35
 const START_COINS := 70          # attempt 1
-const COINS_PER_ATTEMPT := 12    # added for every attempt after that
-const COINS_GROWTH := 0.8         # and this much more each time, so late attempts get serious
+const COINS_PER_ATTEMPT := 16    # added for every attempt after that
+const COINS_GROWTH := 1.1         # and this much more each time, so late attempts get serious
 
 const PACE_YOUNG := 1.06         # he walks this much faster at 22
 const PACE_OLD := 0.9           # and this much slower by 70
@@ -143,7 +129,8 @@ const STAMPS := 10               # Loyalty Card: every charge that fills one tak
 const SURVEY := 6.0              # Exit Survey: seconds
 const BRANCH_RENT := 2           # what each trap costs you every attempt once you have Branch Offices
 const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
-const WAITING := 10.0            # Your Call Is Important: seconds of waiting he's paid a year for
+const WAITING := 30.0            # Your Call Is Important: seconds in the building before it starts
+const FASTER := 2.0              # and how much faster the clock runs then. Deferred Payment runs it this fast too
 const SHRINK := 15               # Shrinkflation: coins on the gate every time he fails to get through it
 const GLOBAL_GRIP := 0.5         # and anywhere at all, with Going Global
 
@@ -165,8 +152,6 @@ const MOVES := {
 	"strike": {"name": "Strike", "does": "Shuts off one trap for 6 seconds.", "beaten_by": "collector"},
 }
 
-## Years in his packet for getting through this many doors and no further.
-static func pay_for(doors: int) -> int: return WAGES[mini(doors, WAGES.size() - 1)] + MORE_WAGES * maxi(0, doors - WAGES.size() + 1)
 static func retire_at(wins: int) -> int: return mini(END_AGE + LATER_EACH_WIN * wins, LATEST_AGE)
 static func coins_for(attempt: int) -> int: return START_COINS + COINS_PER_ATTEMPT * (attempt - 1) + int(COINS_GROWTH * (attempt - 1) * (attempt - 1))
 

@@ -3,9 +3,8 @@ extends RefCounted
 ## Ten paper men on a line that leads out of the building: five rooms, the gate, ten coins' worth of paying
 ## it, and a step up for the ones who get away. Each is a practice run from exactly where he's standing,
 ## played on a spare thread, and again whenever something happens to him. Each stands where he'd stop, and
-## keeps his own luck, so when one shuffles along it's because of what just happened. The red ones make
-## your call right, and on both calls you want them as near the next mark as you dare. While you build, they
-## stand for the practice runs (practice.gd).
+## keeps his own luck, so when one shuffles along it's because of what just happened. The red ones don't
+## get out. While you build, they stand for the practice runs (practice.gd).
 
 const FALL := 0.055               # between one man and the next
 const ROOMS_FROM := -114.0        # along the strip, from its middle
@@ -63,9 +62,8 @@ func advance(dt: float, run: RunState, sim: FloorSim, sound: Sound) -> void:
 	settle(dt, not sim.over)
 	_walked = move_toward(_walked, _along("short" if sim.at_gate() else "broke", sim.x, sim.paid - sim.paid_before, sim.toll - sim.paid_before), dt * 0.5)
 	# The band leans in as the nearest of the red ones comes up to the mark he mustn't pass.
-	var mark := 0.5 if sim.called == "hold" else 1.0
 	var nearest: float = _men.reduce(func(best, m): return maxf(best, m.along) if m.right else best, 0.0)
-	sound.lean = open * clampf(1.0 - (mark - nearest) / 0.3, 0.0, 1.0)
+	sound.lean = open * clampf(1.0 - (1.0 - nearest) / 0.3, 0.0, 1.0)
 
 ## Practice run `i` came out like this. True if it sent him somewhere new.
 func take(i: int, out: Dictionary) -> bool:
@@ -119,7 +117,7 @@ func _play(g: Ghosts, batch: int) -> void:
 		_lock.unlock()
 
 ## Drawn on a strip of till roll, with `at` in the middle of the line they stand on.
-func draw(ci: CanvasItem, at: Vector2, call: String) -> void:
+func draw(ci: CanvasItem, at: Vector2) -> void:
 	var sheet := Look.Sheet.new()
 	sheet.move = Transform2D(0.0, at)
 	_ground(sheet)
@@ -127,7 +125,7 @@ func draw(ci: CanvasItem, at: Vector2, call: String) -> void:
 	back.sort_custom(func(a, b): return a.at.y < b.at.y)
 	for m in back: _man(sheet, at + m.at, m)
 	sheet.print_on(ci)
-	Look.text(ci, Look.hand, at + Vector2(0, 27), Story.ten(call, _men.filter(func(m): return m.end != "").map(func(m): return m.out)), 17, Look.INK, 1)
+	Look.text(ci, Look.hand, at + Vector2(0, 27), Story.ten(_men.filter(func(m): return m.end != "").map(func(m): return m.out)), 17, Look.INK, 1)
 
 func _ground(sheet: Look.Sheet) -> void:
 	var pale := Color(Look.INK, 0.5)

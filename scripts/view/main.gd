@@ -1,5 +1,5 @@
 extends Node2D
-## Runs the game: title, shop and build, call it, watch, report, his letter, the press, go again.
+## Runs the game: title, shop and build, let him in, watch, report, his letter, the press, go again.
 
 enum Phase { TITLE, BUILD, WATCH, REPORT, LETTER, DRAFT, ENDING, LANDING }
 
@@ -8,7 +8,6 @@ var run: RunState
 var sim: FloorSim
 var speed := 1
 var paused := false
-var bets := {}                    # what each call pays, kept up to date while you build
 
 var view: OverheadView
 var panels := Panels.new()
@@ -61,8 +60,7 @@ func _ready() -> void:
 	front.game = self
 	ui.add_child(front)
 	panels.pick_started.connect(_pick)
-	panels.called.connect(press_play)
-	panels.packet_changed.connect(_packet)
+	panels.let_in.connect(func(): press_play())
 	panels.next_pressed.connect(next)
 	panels.speed_chosen.connect(_set_speed)
 	press.picked.connect(_drafted)
@@ -99,7 +97,7 @@ func _begin() -> void:
 	_open_floor()
 	panels.portrait.jump(run.age())
 	_to_build()
-	if not run.walking.is_empty(): press_play(run.walking.call, run.walking.seed)      # he was on his way when you left. It goes just the same
+	if not run.walking.is_empty(): press_play(run.walking.seed)      # he was on his way when you left. It goes just the same
 	elif run.pending_draw: _to_press()
 	elif run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _at_the_sign()
 	elif run.attempt == 1 and run.yours.is_empty() and (run.presses == 0 or run.dealt): _first_draw()
@@ -166,6 +164,7 @@ func _to_build() -> void:
 	view.gate_total = run.toll()
 	view.gate_paid = run.in_gate
 	view.age = run.age()
+	view.hang(not run.letter().is_empty())
 	view.reset(null)
 	panels.portrait.years = run.age()
 	panels.portrait.maybe = 0.0
@@ -177,35 +176,19 @@ func _to_build() -> void:
 	sound.scene("build")
 	panels.men.start()
 	_changed()
-	var was: int = run.result.get("packet_was", run.packet)
-	panels.packet.open(was, run.result.get("wages", 0) if run.packet > was else 0)
-
-## A year of your own in his packet, or one of them back out.
-func _packet(by: int) -> void:
-	if phase != Phase.BUILD: return
-	if not (run.stuff() if by > 0 else run.unstuff()): return
-	panels.packet.bump()
-	if by > 0: sound.packet(run.packet)
-	else: sound.play("packet_gone", -4.0)
-	_changed()
 
 ## Something on the floor moved, so the odds did too.
 func _changed() -> void:
-	bets.clear()
-	for call in run.calls(): bets[call] = run.bet(call)
 	_rehearse()
 	run.save()                                     # there's nothing you can do in here that closing the window loses
 
 ## Ten goes at the floor as it stands. An empty one has nothing to tell you.
 func _rehearse() -> void:
-	practice.start(run, _leaning())
+	practice.start(run)
 	if not run.layout.is_empty(): return
 	practice.stop()
 	view.clear_marks()
 	panels.men.leave()
-
-## The call the mouse is over. The practice runs show that one.
-func _leaning() -> String: return "bait" if panels.calls.has("bait") and panels.calls.bait.is_hovered() else "hold"
 
 var practice := Practice.new()
 
@@ -269,7 +252,7 @@ func _input(e: InputEvent) -> void:
 					_changed()
 
 func _over_panel(p: Vector2) -> bool:
-	return Rect2(16, 460, 260, 242).has_point(p) or Panels.COLUMN.has_point(p) or panels.packet.covers(p) or panels.calls.values().any(func(b): return b.visible and b.get_rect().has_point(p))
+	return Rect2(16, 460, 260, 242).has_point(p) or Panels.COLUMN.has_point(p) or Panels.PLAY.has_point(p)
 
 func _key(code: int) -> void:
 	if code == KEY_M: sound.toggle_mute()
@@ -291,19 +274,18 @@ func _key(code: int) -> void:
 
 # --- Watching ---------------------------------------------------------------
 
-func press_play(call := "hold", with_seed := _rng.randi()) -> void:
-	if phase != Phase.BUILD or not bets[call].can: return
+func press_play(with_seed := _rng.randi()) -> void:
+	if phase != Phase.BUILD: return
 	practice.stop()
 	view.clear_marks()
 	view.ghost = ""
 	view.locking = false
 	phase = Phase.WATCH
-	sim = run.start_attempt(with_seed, call)
+	sim = run.start_attempt(with_seed)
 	view.reset(sim)
-	view.hang(call == "bait", run.packet, not run.letter().is_empty())
+	view.hang(not run.letter().is_empty())
 	panels.men.start()
-	panels.card.start(sim, run.subject(), call == "hold" and (run.attempt > 2 or Records.runs > 0))      # nobody's told you he's paid by the room before that
-	if call == "bait": sound.play("envelope_pin")
+	panels.clock.start(sim)
 	paused = false
 	_said.clear()
 	_said_at = 0.0
@@ -353,6 +335,7 @@ func _process(delta: float) -> void:
 			sim.events.clear()
 			if _stirred: panels.men.stir()
 			_stirred = false
+		panels.portrait.maybe = sim.clock
 		_score(d)
 		if d > 0.35:
 			_heart -= dt
@@ -363,12 +346,9 @@ func _process(delta: float) -> void:
 		if sim.over:
 			_after += dt
 			sim_dt = dt
-			if _after > (2.8 if sim.escaped else 2.0): _report()
+			if _after > {"through": 2.8, "old": 4.6}.get(sim.end, 2.0): _report()
 	elif phase != Phase.BUILD: sim_dt = dt
 	if phase == Phase.BUILD:
-		view.start_coins = run.coins(_leaning())      # lean on Bait and he borrows against the years
-		if practice.call != _leaning(): _rehearse()
-		view.hang(_leaning() == "bait" and run.calls().has("bait"), run.packet, not run.letter().is_empty())
 		practice.advance(dt, view, sound, panels.men)
 	view.advance(0.0 if held_up and phase == Phase.WATCH else dt, sim_dt)
 	_camera(dt, d)
@@ -464,9 +444,6 @@ func _on_event(e: Dictionary) -> void:
 				if tool.room != e.cell or tool.off > 0.0: continue
 				if tool.kind == "paperwork": sound.play("paper", -4.0)
 				if tool.kind in ["paperwork", "loan"] and sim.t - _said_at > 5.0: _say(tool.kind)
-		"hour":
-			panels.card.punch(e.n)
-			if panels.card.up: sound.hour(e.n)
 		"look": if e.options.size() > 1: sound.play("look")
 		"choose":
 			view.chose(e.cell)
@@ -480,7 +457,6 @@ func _on_event(e: Dictionary) -> void:
 			sound.play("gift", -2.0)
 			view.say("+%d" % e.n, Look.INK, 30)
 			_say("gift")
-		"letter_seen": _say("bait")
 		"scratch":
 			card.open(e.panels, e.n)
 			sound.scratching = true
@@ -498,26 +474,17 @@ func _on_event(e: Dictionary) -> void:
 			sound.scratching = false
 			_say("scratch_win" if e.n > 0 else "scratch_no")
 		"year":
-			# The count stops on the year he'd be too old to leave. After that there's nothing left to win.
-			var left := run.end_age - run.age()
-			if e.n > left: return
-			view.year(e.n, run.end_age if e.n == left else 0)
-			panels.portrait.maybe = e.n
-			if e.n == left: sound.retire()
-			else: sound.year(e.n)
-			jolt(0.15 if e.n < left else 0.7)
-		"year_pop":
-			view.pop_years()
-			panels.portrait.maybe = 0.0
+			# He looks it, too.
+			view.age = run.age() + e.n
+			panels.clock.strike(e.n)
 			panels.portrait.pop()
-			sound.play("year_pop")
-			jolt(0.8)
+			if view.age >= run.end_age:
+				view.dusk = true
+				sound.retire()
+			else: sound.year(e.n)
 		"pay":
 			_say("gate")
 			view.pay()
-			if panels.card.spoil():
-				sound.play("packet_gone")
-				jolt(0.6)
 			sound.pay(e.paid)
 		"moment":
 			sound.play(e.id)
@@ -536,7 +503,8 @@ func _on_event(e: Dictionary) -> void:
 			_say("queue")
 		"over":
 			sound.whistle = 1.0 if e.escaped else 0.0
-			sound.play("gate_open" if e.escaped else "held", -2.0)
+			if e.escaped: sound.play("gate_open", -2.0)
+			elif sim.end != "old": sound.play("held", -2.0)
 			if e.escaped and view.pinned: view.give_letter()
 			sound.lean = 0.0
 			_said.erase(sim.end)

@@ -28,9 +28,7 @@ var gate_total := 60
 var gate_paid := 0                # what is in the gate while building
 var start_coins := 52
 var time := 0.0
-var pinned := false               # his packet is on the gate, and any letter for him
-var _at_last := 0                 # the age he'd be, once this Bait would keep him for good
-var years_shown := 0              # the count over the gate during a Bait
+var pinned := false               # there's a letter for him on the gate
 var vault := 0
 var chain := 0
 var on_pipe_coin: Callable
@@ -86,11 +84,7 @@ var _marks: Array[Node3D] = []    # where the practice runs fell
 const PINNED := Vector3(-0.42, 1.15, 0)
 var _letter := Node3D.new()
 var _post := Node3D.new()
-var _wages := Node3D.new()
-var _wage_label: Label3D
 var _letter_t := -1.0             # he has it: it flies to his hand
-var _year_t := 9.0
-var _pop_t := 9.0
 var _speech := ""
 var _speech_left := false
 var _speech_t := 9.0
@@ -157,7 +151,7 @@ func slot_pos(room: int, slot: int) -> Vector3:
 
 # --- His letter, and the practice runs ---------------------------------------
 
-## His packet, and behind it an airmail envelope if somebody's written. They're his, so they're in color.
+## An airmail envelope, if somebody's written. It's his, so it's in color.
 func _make_letter() -> void:
 	_letter.position = building.gate_at() + PINNED
 	_letter.rotation = Vector3(0, -PI / 2, 0.06)
@@ -170,23 +164,8 @@ func _make_letter() -> void:
 		for y in [-0.33, 0.33]: Kit.box(_post, Vector3(0.07, 0.06, 0.05), Vector3(-0.5 + i * 0.125, y, 0.002), Kit.paint(Color("35506b") if i % 2 else Look.COURIER)).material_overlay = null
 	Kit.box(_post, Vector3(0.15, 0.18, 0.05), Vector3(0.42, 0.16, 0.006), Kit.paint(Color("6fae8d")))
 	Kit.join(_post)
-	_letter.add_child(_wages)
-	Kit.box(_wages, Vector3(0.66, 0.72, 0.10), Vector3(0, -0.02, 0.05), Kit.paint(Packet.KRAFT))
-	Kit.box(_wages, Vector3(0.60, 0.26, 0.05), Vector3(0, 0.40, 0.03), Kit.paint(Packet.KRAFT_DARK))
-	Kit.box(_wages, Vector3(0.44, 0.03, 0.02), Vector3(-0.04, 0.20, 0.11), Kit.paint(Packet.KRAFT_DARK)).material_overlay = null
-	for i in 3: Kit.cyl(_wages, 0.11, 0.05, Vector3(-0.19 + 0.19 * i, 0.38 + 0.05 * (i % 2), 0.06), Kit.paint(Look.GOLD)).rotation.x = PI / 2
-	Kit.join(_wages)
-	_wage_label = Kit.words(_wages, "", 0.40, Vector3(-0.02, -0.14, 0.106), Look.INK, Look.number)
-
-## What's on the gate for him, if this is a Bait.
-func hang(yes: bool, years: int, post: bool) -> void:
-	pinned = yes
-	if not yes: return
-	_post.visible = post
-	_wages.visible = years > 0 or not post
-	_wage_label.text = "+%d" % years if years > 0 else ""
-	var fat := clampf(years / 12.0, 0.0, 1.0)
-	_wages.scale = Vector3(1.0 + 0.25 * fat, 1.0 + 0.15 * fat, 1.0 + 2.2 * fat)
+## Puts his letter up on the gate, if there is one.
+func hang(post: bool) -> void: pinned = post
 
 func clear_marks() -> void:
 	for m in _marks: m.queue_free()
@@ -212,14 +191,6 @@ func speak(s: String) -> void:
 	_speech_left = false
 	_speech = s
 	_speech_t = 0.0
-
-func year(n: int, at_last := 0) -> void:
-	years_shown = n
-	_at_last = at_last
-	_year_t = 0.0
-
-## The gate filled: every year on the counter is lost.
-func pop_years() -> void: _pop_t = 0.0
 
 # --- The tools ---------------------------------------------------------------
 
@@ -360,7 +331,7 @@ func reset(new_sim: FloorSim) -> void:
 	_room_taken.clear()
 	_open.clear()
 	_pick.clear()
-	years_shown = 0; _at_last = 0; _year_t = 9.0; _pop_t = 9.0; _speech_t = 9.0; _letter_t = -1.0
+	_speech_t = 9.0; _letter_t = -1.0
 	_tally = 0; _tally_t = 9.0
 	for q in _lost: q.queue_free()
 	_lost.clear()
@@ -532,7 +503,7 @@ func advance(dt: float, sim_dt: float) -> void:
 		if on_all_at_once.is_valid(): on_all_at_once.call()
 	_tongs.advance(sim_dt, _courier.top(), _toward_cam, clampf(_dist / 19.0, 1.0, 2.0))
 	_sun.light_energy = move_toward(_sun.light_energy, 0.3 if closing else (0.66 if dusk else 1.0), dt * (0.5 if closing else 0.05))
-	_year_t += dt; _pop_t += dt; _speech_t += dt
+	_speech_t += dt
 	_letter.visible = pinned and _letter_t < 0.5
 	if pinned and _letter_t < 0.0: _letter.rotation.z = 0.06 + sin(time * 2.2) * 0.03
 	if _letter_t >= 0.0:
@@ -558,6 +529,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			var gone := minf(_end_t * 1.5, 3.4)
 			at += Vector3(gone, maxf(0.0, gone - 0.9) * 0.56, 0)
 			face = Vector3.RIGHT
+		elif sim.end == "old": face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
 		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t) if _landing == null else 0.0
 		elif sim.at_gate(): face = Vector3(1, 0, 0.75)           # half turned, so you can see what it does to him
 		elif sim.moment == "nap" and sim.still_t > 0.0: face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
@@ -620,7 +592,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			(q2.material_override as StandardMaterial3D).albedo_color.a = 1.0
 
 	_courier.visible = not nobody
-	_courier.asleep = move_toward(_courier.asleep, 1.0 if sim and sim.moment == "nap" and sim.still_t > 0.0 and not sim.over else 0.0, dt * 3.0)
+	_courier.asleep = move_toward(_courier.asleep, 1.0 if sim and (sim.end == "old" and _end_t > 0.8 or sim.moment == "nap" and sim.still_t > 0.0 and not sim.over) else 0.0, dt * (3.0 if sim == null or not sim.over else 1.1))
 	_courier.waiting = (sim == null and not read_letter) or (_landing != null and _climb < 0)
 	if _bea:
 		# She goes back to work when he does.
@@ -652,7 +624,7 @@ func _over_his_shoulder() -> Vector3: return building.gate_at() + Vector3(-1.75,
 func _shelf(p: Dictionary) -> Vector3: return (p.home as Vector3) + Vector3(0, 1.7 * TOOL_SCALE, 0)
 
 ## He's stopped for something that isn't us: Bea, a nap, a scratch card. The camera goes in to see.
-func _close_up() -> bool: return sim != null and not sim.over and (sim.still_t > 0.0 or sim.scratching())
+func _close_up() -> bool: return sim != null and (sim.end == "old" or not sim.over and (sim.still_t > 0.0 or sim.scratching()))
 
 ## Is this trap standing between him and the camera while it's in close? Then it makes room, unless it's busy hitting him.
 func _spoils_it(tool: Dictionary, p: Dictionary) -> bool:
@@ -823,7 +795,7 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 	_dist = lerpf(_dist if _dist > 0.0 else dist, dist, k)
 	_shot = view
 	# Everything is seen from above, except this: for his post we come down to his height.
-	_low = lerpf(_low, 1.0 if view == Shot.LETTER else 0.82 if view == Shot.LANDING else (0.55 if view == Shot.WATCH and sim and (sim.at_gate() or sim.still_t > 0.0) else 0.0), k)
+	_low = lerpf(_low, 1.0 if view == Shot.LETTER else 0.82 if view == Shot.LANDING else (0.55 if view == Shot.WATCH and sim and (sim.at_gate() or sim.still_t > 0.0 or sim.end == "old") else 0.0), k)
 	cam.look_at_from_position(_at + _toward_cam.lerp(LOW_CAM, _low).normalized() * _dist, _at)
 	var per_px := 2.0 * _dist * tan(deg_to_rad(cam.fov * 0.5)) / 720.0
 	cam.h_offset = -jolt.x * per_px
@@ -855,7 +827,6 @@ func _draw_over() -> void:
 		if yours.has("time") and not sim.over and sim.x > Defs.START_X and _shot == Shot.WATCH: _draw_watch_hand()
 		if _shot == Shot.REPORT: _draw_route()
 	_draw_speech()
-	_draw_years()
 	_draw_tally()
 	var tally := _tally_box()
 	for q in _pops:
@@ -942,7 +913,7 @@ func _tally_box() -> Rect2:
 	if _tally <= 0 or _tally_t > 0.9: return Rect2()
 	var size := _tally_size()
 	var at := on_screen(_courier.top()) + Vector2(0, -16 - 22.0 * maxf(0.0, _tally_t - 0.5))
-	if sim and sim.at_gate(): at = on_screen(_courier.position) + Vector2(-96, 18)      # over the gate belongs to the years
+	if sim and sim.at_gate(): at = on_screen(_courier.position) + Vector2(-96, 18)      # clear of the clock
 	var w := Look.wide(Look.number, "-%d" % _tally, size)
 	return Rect2(at.x - w * 0.5, at.y - size * 0.8, w, size * 0.8)
 
@@ -970,31 +941,6 @@ func _draw_speech() -> void:
 	_over.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + tail[0], r.end.y - 1), Vector2(r.position.x + tail[1], r.end.y - 1), Vector2(r.position.x + tail[2], r.end.y + 20)]), Color(Look.COURIER, a))
 	_over.draw_rect(r, Color(Look.COURIER, a))
 	Look.text(_over, Look.hand, Vector2(r.position.x + 13, r.end.y - 13), _speech, 21, Color(Look.PAPER_LIGHT, a))
-
-## The years this Bait would cost him, counting up over the gate as he pays. If the gate fills, they all go.
-func _draw_years() -> void:
-	if sim == null or sim.called != "bait" or years_shown == 0: return
-	if sim.over and not sim.escaped and _end_t > 1.6: return
-	var at := on_screen(building.gate_at() + Vector3(0, 4.9, 0))
-	at.y = maxf(at.y, 96.0)
-	var bump := maxf(0.0, 1.0 - _year_t * 5.0)
-	var size := int(84 + 34 * bump)
-	var a := 1.0
-	if _pop_t < 9.0:
-		a = clampf(1.0 - _pop_t * 1.6, 0.0, 1.0)
-		size = int(84 + 90 * _pop_t)
-		at += Vector2(-150, 30) * _pop_t      # off to the side, clear of his total
-	if a <= 0.0: return
-	var n := str(years_shown)
-	var w := Look.wide(Look.title, n, size)
-	_over.draw_string_outline(Look.title, at - Vector2(w * 0.5, 0), n, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 16, Color(Look.PAPER_LIGHT, a))
-	Look.text(_over, Look.title, at, n, size, Color(Look.INK, a), 1)
-	if _pop_t >= 9.0:
-		var word := "year" if years_shown == 1 else "years"
-		if _at_last > 0: word = "years. He'd be %d." % _at_last
-		var ww := Look.wide(Look.head, word, 24)
-		_over.draw_string_outline(Look.head, at + Vector2(-ww * 0.5, 28), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 10, Look.PAPER_LIGHT)
-		Look.text(_over, Look.head, at + Vector2(0, 28), word, 24, Look.INK, 1)
 
 # --- The landing ---------------------------------------------------------------
 
@@ -1055,7 +1001,7 @@ func _draw_route() -> void:
 	_dots(last, spot(sim.x) + Vector3(0, 0.05, 0))
 	for cell in _room_taken:
 		_tag(on_screen(center(cell) + Vector3(0, 0.1, 0)), "%d taken" % _room_taken[cell], 20, Look.INK)
-	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.3, 0)), Story.UI.wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
+	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.6, 0)), Story.UI.wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
 
 func _dots(a: Vector3, b: Vector3) -> void:
 	var n := int(a.distance_to(b) / 0.6)

@@ -281,14 +281,6 @@ def cooling(i):
         lay(x, at, np.sin(2 * np.pi * np.cumsum(f * (1 + 7 * t)) / SR) * np.exp(-t / .012), .6 if at < .62 else .32)
     lay(x, .62, wood(1350, .06, 2.2), 1.3); lay(x, .625, iron(980, .12, .3), .5); lay(x, .665, wood(820, .07, 2.4), .7)
     return room(x, .3, .3)
-@sound("returned", 1, .6)
-def returned(i):
-    """RETURN TO SENDER, twice, because the first one didn't take."""
-    x = buf(1.2)
-    lay(x, 0, paper(.18, 1.0), .4)
-    for at, g in ((.24, .7), (.52, 1)): lay(x, at, wood(230, .2), g); lay(x, at, thud(120, 70, .2, .05), g); lay(x, at + .05, wood(420, .08, 2), .2)
-    lay(x, .8, swish(.2, 900, 6500, 1.2), .4)
-    return room(x, .4, .3)
 
 # --- The desk: buttons, traps, ghosts, letters -----------------------------------
 @sound("click", 1, .4)
@@ -347,25 +339,13 @@ def year(i):
     lay(x, 0, ratchet([0, .018], 1150, .009), .5); lay(x, .004, wood(392, .12, 1.4), .7)
     lay(x, .012, modes(.8, [(698.5, 1, .22), (698.5 * 2.76, .35, .09), (698.5 * 5.4, .15, .04)]), .42)
     return room(x, .35, .3)
-@sound("year_pop", 1, .75)
-def year_pop(i):
-    """The whole count undone: the numbers spin back and one coin drops."""
-    x = buf(1.7)
-    lay(x, 0, thud(150, 70, .3), .7)
-    lay(x, .02, ratchet(list(.55 * np.linspace(0, 1, 24) ** .75), 1500), .5)
-    for k, m in enumerate((89, 86, 82, 79, 77, 74, 70, 65)): lay(x, .02 + k * .062, celesta(m, .6), .30)
-    lay(x, .75, coin_ring(1750, .4), .4); lay(x, .98, coin_ring(1780, .3), .22); lay(x, 1.10, coin_ring(1800, .3), .13); lay(x, 1.17, coin_ring(1810, .25), .08)
-    return room(x, .4)
+
 @sound("pen", 4, .3)
 def pen(i):
     x = buf(.17)
     for k in range(rng.integers(2, 4)): lay(x, k * .05 + rng.uniform(0, .012), band(scrape(.045, 3600, rng.uniform(210, 330)), 1800, 9500) * 1.2, rng.uniform(.5, 1))
     return room(x, .18, .1)
-@sound("envelope_pin", 1, .55)
-def envelope_pin(i):
-    x = buf(.6)
-    lay(x, 0, paper(.16, 1.2), .5); lay(x, .17, wood(610, .1, 1.5), .9); lay(x, .17, iron(2600, .06, .15), .25); lay(x, .24, paper(.1, .8), .2)
-    return room(x, .4, .3)
+
 @sound("letter_open", 1, .5)
 def letter_open(i):
     x = buf(1.35)
@@ -514,32 +494,7 @@ def held(i):
         lay(x, at, tuba(low, .3 if k == 0 else .8, 1), 1.0); lay(x, at, bass(low, 1), .7)
     lay(x, .84, till(0), .55)
     return room(x, .4)
-@sound("packet", 3, .55)
-def packet(i):
-    """His wages going into a brown packet: a little, a good deal, and one that won't close."""
-    n = (3, 7, 13)[i]
-    x = buf(1.25)
-    lay(x, 0, paper(.12, 1.0, 600, 5000), .5)
-    at = .08
-    for k in range(n):                                       # each coin lands on the ones before it, so it gets duller and closer
-        full = k / 13
-        lay(x, at, band(coin_ring(rng.choice([2489, 2794, 3322, 3729]) * rng.uniform(.98, 1.02), .16, .9 - .5 * full), 500, 7000 - 3500 * full), .55 - .2 * full)
-        lay(x, at, thud(260 - 90 * full, 150, .07, .018), .35 + .5 * full)
-        at += rng.uniform(.03, .07) * (1 - .45 * full)
-    lay(x, at + .06, paper(.16, 1.4, 500, 4500), .75)
-    lay(x, at + .20, thud(150 - 25 * i, 78, .16, .045), .5 + .25 * i)      # a thumb along the flap, and down on the desk
-    lay(x, at + .20, wood(230 - 30 * i, .12, 1.7), .4)
-    return room(x[:int(SR * (at + .5))], .28, .2)
-@sound("packet_gone", 1, .62)
-def packet_gone(i):
-    """You called it wrong. The packet's torn open, there's nothing in it, and one coin has the manners to roll away."""
-    x = buf(1.7)
-    n = int(SR * .20)
-    lay(x, 0, band(noise(n) * (rng.random(n) < .3), 1100, 7500) * np.linspace(.3, 1, n), 1.9)
-    lay(x, .20, paper(.16, 1.6, 600), .8)
-    for k, m in enumerate((65, 64)): lay(x, .30 + .26 * k, tuba(m - 24, .22 + .24 * k, .9), .42)
-    lay(x, .92, pocket(1)[:int(SR * .75)], .4)
-    return room(x, .35, .25)
+
 @sound("whip_round", 2, .5)
 def staff_round(i):
     """After you've gone home. Different hands, different coins, one at a time through the gate's slot,
@@ -710,14 +665,7 @@ def corner(i):
     return room(x, .3, .2)
 
 # --- Hours, and a Final Demand -----------------------------------------------------------------------
-@sound("hour", 1, .5)
-def hour(i):
-    """The time clock by the door: his card goes in, it bites, and it dings. sound.gd pitches it up a step for every room."""
-    x = buf(1.0)
-    lay(x, 0, paper(.05, 2.2, 1500, 8000), .3); lay(x, .045, ratchet([0, .02], 900, .010), .5)
-    lay(x, .085, iron(350, .16, .4), .7); lay(x, .085, wood(190, .14, 1.4), .8); lay(x, .087, thud(150, 80, .12, .03), .6)
-    lay(x, .15, modes(.8, [(1396.9, 1, .26), (1396.9 * 2.76, .4, .10), (1396.9 * 5.4, .18, .05)]), .50)
-    return room(x, .35, .3)
+
 @sound("final_windup", 1, .6)
 def final_windup(i):
     """The same spring, but this one is attached to something. .75 seconds, like the other."""
