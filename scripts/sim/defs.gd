@@ -19,8 +19,8 @@ const STAKES := [
 	{"note": 1, "toll": 65, "year": 1, "hope": 8, "bounty": 50, "postage": 30},
 	{"note": 5, "toll": 140, "year": 1, "hope": 9, "bounty": 80, "postage": 50},
 	{"note": 20, "toll": 185, "year": 2, "hope": 10, "bounty": 120, "postage": 80},
-	{"note": 50, "toll": 235, "year": 2, "hope": 10, "bounty": 160, "postage": 120},
-	{"note": 100, "toll": 290, "year": 3, "hope": 12, "bounty": 220, "postage": 160},
+	{"note": 50, "toll": 250, "year": 2, "hope": 10, "bounty": 160, "postage": 120},
+	{"note": 100, "toll": 340, "year": 3, "hope": 12, "bounty": 220, "postage": 160},
 ]
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.

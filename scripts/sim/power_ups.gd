@@ -22,7 +22,7 @@ const YOURS := {
 	"bundle": {"rarity": RARE, "max": 3, "icon": "bundle", "name": "Bundle Deal", "text": "A trap hits a fifth harder for each other trap in its room."},
 	"renew": {"rarity": RARE, "max": 2, "icon": "subscription", "name": "Auto-Renew", "text": "Subscriptions keep draining him for 6 seconds after he leaves."},
 	"cross_sell": {"rarity": RARE, "max": 2, "icon": "bill", "name": "Cross-Sell", "text": "When a Surprise Bill lands, every other trap in the room takes 3 coins too."},
-	"branch": {"rarity": RARE, "max": 1, "icon": "reach", "name": "Branch Offices", "without": "global", "text": "Your traps also reach every room next to theirs.", "small": "At a sixth of their strength next door."},
+	"branch": {"rarity": RARE, "max": 1, "icon": "reach", "name": "Branch Offices", "without": "global", "text": "Your traps also reach the rooms next door, at an eighth of their strength."},
 	"sunk": {"rarity": RARE, "max": 2, "icon": "clock", "name": "Sunk Cost", "text": "Each time he falls short on a floor, his next try there costs 2 more years."},
 	"goodwill": {"rarity": RARE, "max": 2, "icon": "coin", "name": "Goodwill Gesture", "text": "On a Bait, nothing takes his last 8 coins before the gate does."},
 
