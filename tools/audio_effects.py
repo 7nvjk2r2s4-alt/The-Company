@@ -514,16 +514,6 @@ def held(i):
         lay(x, at, tuba(low, .3 if k == 0 else .8, 1), 1.0); lay(x, at, bass(low, 1), .7)
     lay(x, .84, till(0), .55)
     return room(x, .4)
-@sound("lost", 1, .7)
-def lost(i):
-    """He's through. He whistles the bit you've been waiting for."""
-    x = buf(3.0)
-    for k in range(6): lay(x, .1 + k * .19, footstep(1 - k * .12), .5)
-    lay(x, .2, lips([(.02, .14, 84, .7), (.22, .14, 84, .8), (.42, .14, 84, .85), (.62, 1.15, 93, 1)], 2.2, .1, 77), 1.2)
-    for m in (53, 60, 65): lay(x, .82, pluck(m, 1.0), .5); lay(x, .82, strings(m + 12, 1.1, .7), .5)
-    return big(x, .35, .8)
-
-# --- The packet, and what goes in it ---------------------------------------------------
 @sound("packet", 3, .55)
 def packet(i):
     """His wages going into a brown packet: a little, a good deal, and one that won't close."""
