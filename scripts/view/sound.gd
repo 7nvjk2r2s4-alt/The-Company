@@ -315,6 +315,7 @@ func _set_effects(v: float) -> void:
 	_bus("Effects", v)
 
 func _bus(bus: String, v: float) -> void:
+	if muted: toggle_mute()                  # turning a dial means you want to hear something
 	var i := AudioServer.get_bus_index(bus)
 	if i >= 0: AudioServer.set_bus_volume_db(i, linear_to_db(maxf(0.0001, v)))
 
