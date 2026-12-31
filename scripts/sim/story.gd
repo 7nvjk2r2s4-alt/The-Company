@@ -311,6 +311,7 @@ static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
 	if run.attempt == 1: return "Drag a trap into a room. What it takes from him is yours to spend."
 	if run.attempt == 2 and run.near_misses == 0: return "Bait pins his letter to the gate. The closer he gets to paying it off, the more years he loses."
+	if run.near_misses >= 2 and run.floor_no + 1 < Defs.STAKES.size(): return "He's not running for this gate like he used to. He would upstairs."
 	if run.in_gate * 4 >= run.toll() * 3 and run.floor_no + 1 < Defs.STAKES.size(): return "The gate's nearly full. One more visit and he's upstairs, where a year goes faster."
 	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
 	return ""

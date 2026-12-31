@@ -180,7 +180,8 @@ func years_now() -> int:
 ## A Bait's price in years with this many coins in the gate.
 func years_at(in_gate: int) -> int:
 	var f: Dictionary = Defs.STAKES[floor_no]
-	var n: int = f.year + 1 + int((f.hope - 1) * pow(float(in_gate) / toll, Defs.HOPE_CURVE)) + 2 * has("sunk") * near_misses
+	var hope: int = maxi(Defs.LEAST_HOPE, f.hope - Defs.WORN_HOPE * maxi(0, near_misses - 1))
+	var n: int = f.year + 1 + int((hope - 1) * pow(float(in_gate) / toll, Defs.HOPE_CURVE)) + 2 * has("sunk") * near_misses
 	if toll - in_gate <= 5: n += 3 * has("rounding")
 	return n
 

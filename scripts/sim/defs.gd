@@ -17,10 +17,10 @@ const PRICE_STEP := 8            # every tool you own makes the next one cost th
 ## `postage` is what a Bait costs you up front. `note` is the banknote the floor is printed on.
 const STAKES := [
 	{"note": 1, "toll": 65, "year": 1, "hope": 8, "bounty": 50, "postage": 30},
-	{"note": 5, "toll": 140, "year": 1, "hope": 9, "bounty": 80, "postage": 50},
-	{"note": 20, "toll": 185, "year": 2, "hope": 10, "bounty": 120, "postage": 80},
-	{"note": 50, "toll": 250, "year": 2, "hope": 10, "bounty": 160, "postage": 120},
-	{"note": 100, "toll": 340, "year": 3, "hope": 12, "bounty": 220, "postage": 160},
+	{"note": 5, "toll": 140, "year": 1, "hope": 8, "bounty": 80, "postage": 50},
+	{"note": 20, "toll": 185, "year": 2, "hope": 9, "bounty": 120, "postage": 80},
+	{"note": 50, "toll": 250, "year": 2, "hope": 9, "bounty": 160, "postage": 120},
+	{"note": 100, "toll": 340, "year": 3, "hope": 11, "bounty": 220, "postage": 160},
 ]
 ## Who works there: the doors that are shut for good, and the one rule. The Office is always first
 ## and the Executive Suite always last. You choose the order of the ones between.
@@ -44,9 +44,11 @@ const CARPET := 0.87
 
 # --- The call --------------------------------------------------------------
 const WASTED_YEARS := 1          # a Bait he never got close enough to see
-const CLIMB_YEARS := 1           # getting through a gate
+const CLIMB_YEARS := 2           # getting through a gate
 const WHIP_ROUND := [0, 25, 75, 175, 350, 600, 950, 1400]      # what people chip in after 1, 2, 3... early captures in a row
 const HOPE_CURVE := 1.6          # above 1, the last few coins cost him the most years
+const WORN_HOPE := 3             # from his third near miss on a floor, each one can cost him this much less
+const LEAST_HOPE := 2
 const HURRY := 1.15              # how much faster he walks when his post is on the gate
 
 # --- The press -------------------------------------------------------------

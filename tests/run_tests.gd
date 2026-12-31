@@ -122,9 +122,13 @@ func power_ups() -> void:
 	check(play(hard, 30, 3, {"goodwill": 1}, {}, FORCED, "hold").end == "broke", "but only on a Bait")
 	check(play([], 40, 3, {"postage": 1}, {}, [], "bait").earned() == 40 and play([], 40, 3, {"postage": 1}).earned() == 0, "Postage Due pays you what he pays the gate, on a Bait")
 	var worn := FloorSim.new()
-	worn.moments = false; worn.called = "bait"; worn.near_misses = 2
+	worn.moments = false; worn.called = "bait"; worn.near_misses = 1
 	worn.setup([], 40, 3, FloorPlan.new(), {"sunk": 1}, {}); worn.run_to_end()
-	check(worn.years_now() == play([], 40, 3, {}, {}, [], "bait").years_now() + 4, "Sunk Cost adds 2 years for every near miss before it")
+	var fed_up := FloorSim.new()
+	fed_up.moments = false; fed_up.called = "bait"; fed_up.near_misses = 3
+	fed_up.setup([], 58, 3, FloorPlan.new(), {}, {}); fed_up.run_to_end()
+	check(fed_up.years_now() < short.years_now(), "a gate wears out: after two near misses the next ones cost him less")
+	check(worn.years_now() == play([], 40, 3, {}, {}, [], "bait").years_now() + 2, "Sunk Cost adds 2 years for every near miss before it")
 	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "terms", "loophole", "smarts", "toll", "service", "lock", "raise", "autopay"]
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
 
