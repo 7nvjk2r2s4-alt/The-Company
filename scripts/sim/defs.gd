@@ -58,6 +58,9 @@ const PAPER_SLOW := 0.6          # walking and prying speed inside Paperwork
 const DEBT_PER_SEC := 1.0
 const DEBT_BONUS := 0.065        # each point of Debt makes charges this much bigger
 
+const BRANCH_GRIP := 0.15        # how strong a trap is in the room next door, with Branch Offices
+const GLOBAL_GRIP := 0.3         # and anywhere at all, with Going Global
+
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
 const TOOLS := {
 	"subscription": {"name": "Subscription", "price": 14, "does": "Keeps draining coins while they're in the room.", "tip": "Stops a Side Hustle"},

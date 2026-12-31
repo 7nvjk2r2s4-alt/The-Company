@@ -82,6 +82,7 @@ func power_ups() -> void:
 		"cross_sell": ["earned", mix, 1], "monopoly": ["earned", sub, 1], "double_bill": ["earned", bill, 1], "cover": ["earned", [], 1],
 		"everything": ["earned", paper, 1], "time": ["earned", [], 1], "skim": ["earned", sub, 1],
 		"shoes": ["t", [], -1], "crowbar": ["t", [], -1], "master_key": ["t", [], -1], "haggle": ["earned", bill, -1], "credit": ["earned", debt, -1],
+		"branch": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "global": ["earned", [at("subscription", 6, 0), at("collector", 2, 0)], 1],
 		"reflexes": ["dodged", bills, 1], "limit": ["earned", sub, -1], "reader": ["t", paper, -1], "cash_back": ["found", sub, 1], "adrenaline": ["found", bill, 1],
 		"insurance": ["earned", sub, -1], "hustle": ["hustled", debt, 1], "strike": ["earned", sub, -1], "walkout": ["earned", mix, -1, {"strike": 1}],
 	}

@@ -26,7 +26,7 @@ func think(sim: FloorSim) -> Dictionary:
 
 	if sim.can("dash") and not sim.slowed:
 		for tool in sim.tools:
-			if tool.kind != "bill" or tool.state != "windup" or tool.room != sim.cell: continue
+			if tool.kind != "bill" or tool.state != "windup" or not sim.reaches(tool): continue
 			if tool.t > 0.32: continue
 			var key: int = tool.id * 100000 + tool.slams
 			if _judged.has(key): continue
@@ -45,7 +45,7 @@ func think(sim: FloorSim) -> Dictionary:
 		var best_rank := 99
 		for i in sim.tools.size():
 			var tool: Dictionary = sim.tools[i]
-			if tool.room != sim.cell or tool.off > 0.0: continue
+			if not sim.reaches(tool) or tool.off > 0.0: continue
 			var rank := Defs.FIXED_TOOLS.find(tool.kind)
 			if rank >= 0 and rank < best_rank:
 				best = i

@@ -34,6 +34,10 @@ func slot_count() -> int:
 func ways(cell: int) -> Array:
 	return exits[cell].filter(func(to): return not locked.has(Vector2i(cell, to)))
 
+## Rooms that share a wall, whether or not the door between them works.
+func next_to(a: int, b: int) -> bool:
+	return absi(grid[a].x - grid[b].x) + absi(grid[a].y - grid[b].y) == 1
+
 ## A door can be locked only while its room keeps another way on.
 func can_lock(door: Vector2i) -> bool:
 	return exits[door.x].has(door.y) and ways(door.x).size() > 1 and not locked.has(door)

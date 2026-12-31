@@ -591,7 +591,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 		(g2.material_override as StandardMaterial3D).albedo_color.a = 0.4
 
 func _live(tool: Dictionary) -> bool:
-	return sim != null and not sim.over and tool.off <= 0.0 and tool.room == sim.cell and sim.x > Defs.START_X
+	return sim != null and not sim.over and tool.off <= 0.0 and sim.reaches(tool) and sim.x > Defs.START_X
 
 func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 	var p: Dictionary = _props[tool.id]
@@ -639,8 +639,11 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 			if p.beam.visible: Kit.beam(p.beam, p.head.global_position, chest, 0.06 * p.pulse)
 			p.lamp.position = p.head.global_position + Vector3(0, 0.3, 0)
 		"paperwork":
-			_papers[tool.room].emitting = on
-			_papers[tool.room].speed_scale = maxf(0.05, sim_dt / maxf(dt, 0.001))
+			var here: int = sim.cell if on else tool.room      # it follows them when it reaches past its own room
+			if not _papers.has(here): _papers[here] = _paper_fall(here)
+			for i in _papers:
+				if on or i == tool.room: _papers[i].emitting = on and i == here
+			_papers[here].speed_scale = maxf(0.05, sim_dt / maxf(dt, 0.001))
 
 func _advance_rooms(dt: float) -> void:
 	var look: Dictionary = THEMES[floor_no]

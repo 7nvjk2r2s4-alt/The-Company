@@ -61,6 +61,7 @@ var limited := 0                 # hits their Spending Limit stopped
 var fee_taken := 0               # coins your power-ups took without a tool
 
 var _pay_t := 0.0
+var _full_slow := 1.0
 var _hustle_tick := 0.0
 var _second := 0.0
 var _cash_back := 0.0
@@ -79,8 +80,8 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 	start_coins = coin_count
 	_funds = has("fund")
 	for r in Defs.ROOMS - 1: doors.append(1.0 if has("master_key") > 0 else 0.0)
-	slow = Defs.PAPER_SLOW / pow(2.0, has("red_tape"))
-	if has("reader") > 0: slow = lerpf(1.0, slow, 0.5)
+	_full_slow = Defs.PAPER_SLOW / pow(2.0, has("red_tape"))
+	if has("reader") > 0: _full_slow = lerpf(1.0, _full_slow, 0.5)
 	_plan_next()
 	var copies := {}
 	var in_room := {}
@@ -133,8 +134,11 @@ func step() -> void:
 	for k in cooldowns: cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
 
 	slowed = false
+	slow = 1.0
 	for tool in tools:
-		if tool.kind == "paperwork" and _active(tool): slowed = true
+		if tool.kind == "paperwork" and _active(tool):
+			slowed = true
+			slow = minf(slow, lerpf(1.0, _full_slow, grip(tool)))
 
 	_act(brain.think(self))
 	_move_room()
@@ -151,7 +155,16 @@ func _emit(type: String, data := {}) -> void:
 	events.append(data)
 
 func _active(tool: Dictionary) -> bool:
-	return tool.off <= 0.0 and tool.room == cell and x > Defs.START_X
+	return tool.off <= 0.0 and reaches(tool) and x > Defs.START_X
+
+## Whether a trap can get at them where they are. Branch Offices and Going Global stretch it.
+func reaches(tool: Dictionary) -> bool:
+	return tool.room == cell or has("global") > 0 or (has("branch") > 0 and plan.next_to(tool.room, cell))
+
+## Traps are weaker outside their own room.
+func grip(tool: Dictionary) -> float:
+	if tool.room == cell or tool.following: return 1.0
+	return Defs.GLOBAL_GRIP if has("global") > 0 else Defs.BRANCH_GRIP
 
 func _act(act: Dictionary) -> void:
 	vel = 0.0
@@ -278,7 +291,7 @@ func _run_tools() -> void:
 				else: tool.linger = maxf(0.0, tool.linger - STEP)
 				if _active(tool) or tool.linger > 0.0: _drain(tool, "t")
 			"loan":
-				if _active(tool): _add_debt(tool.power * STEP)
+				if _active(tool): _add_debt(tool.power * grip(tool) * STEP)
 			"paperwork":
 				if _active(tool) and has("filing") > 0:
 					tool.t += STEP
@@ -303,7 +316,7 @@ func _add_debt(amount: float) -> void:
 	peak_debt = maxf(peak_debt, debt)
 
 func _run_collector(tool: Dictionary) -> void:
-	if x > Defs.START_X and cell == tool.room and tool.woke < 0: tool.woke = room
+	if x > Defs.START_X and reaches(tool): tool.woke = room
 	var near: bool = tool.woke >= 0 and room <= tool.woke + 1 + has("overtime")
 	if near and not tool.following:
 		tool.following = true
@@ -324,7 +337,7 @@ func _run_bill(tool: Dictionary) -> void:
 		if tool.t <= 0.0:
 			tool.state = "idle"
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
-			var hit: bool = tool.room == cell and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
+			var hit: bool = reaches(tool) and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
 			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.75, has("reflexes")) - 1.2
 			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash})
 			if hit:
@@ -335,7 +348,7 @@ func _run_bill(tool: Dictionary) -> void:
 				if by_dash:
 					dodged += 1
 					if has("adrenaline") > 0: _find(4 * has("adrenaline"), "adrenaline")
-			if has("double_bill") > 0 and not tool.second and not over and tool.room == cell:
+			if has("double_bill") > 0 and not tool.second and not over and reaches(tool):
 				tool.second = true
 				_wind_up(tool, 0.55)
 			else: tool.second = false
@@ -365,7 +378,7 @@ func _cross_sell(from: Dictionary) -> void:
 		_charge(tool, 3.0 * has("cross_sell"), false)
 
 func _charge(tool: Dictionary, base: float, big: bool) -> void:
-	var amount: float = base * tool.power * (1.0 + Defs.DEBT_BONUS * (1.0 + 0.5 * has("compound")) * debt)
+	var amount: float = base * tool.power * (grip(tool) if reaches(tool) else 1.0) * (1.0 + Defs.DEBT_BONUS * (1.0 + 0.5 * has("compound")) * debt)
 	if has("rock_bottom") > 0 and coins <= 20: amount *= 2.0
 	tool.rem += amount
 	var n := int(tool.rem)

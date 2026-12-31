@@ -121,6 +121,19 @@ static func power_icon(ci: CanvasItem, icon: String, c: Vector2, s: float, color
 			ci.draw_arc(c + Vector2(0, 0.3) * s, 0.52 * s, PI * 1.2, PI * 1.8, 16, color, 0.08 * s, true)
 			ci.draw_arc(c + Vector2(0, -0.3) * s, 0.52 * s, PI * 0.2, PI * 0.8, 16, color, 0.08 * s, true)
 			ci.draw_circle(c, 0.15 * s, color, true, -1.0, true)
+		"reach":
+			ci.draw_rect(Rect2(c - Vector2(0.17, 0.17) * s, Vector2(0.34, 0.34) * s), color)
+			for i in 4:
+				var d := Vector2.from_angle(i * PI * 0.5)
+				var n := d.orthogonal()
+				ci.draw_colored_polygon(PackedVector2Array([c + d * 0.5 * s, c + (d * 0.27 + n * 0.17) * s, c + (d * 0.27 - n * 0.17) * s]), color)
+		"globe":
+			ci.draw_arc(c, 0.44 * s, 0, TAU, 32, color, 0.08 * s, true)
+			ci.draw_line(c + Vector2(-0.44, 0) * s, c + Vector2(0.44, 0) * s, color, 0.07 * s, true)
+			for flip in [-1.0, 1.0]:
+				var side := PackedVector2Array()
+				for i in 13: side.append(c + Vector2(cos(-PI * 0.5 + PI * i / 12.0) * 0.2 * flip, sin(-PI * 0.5 + PI * i / 12.0) * 0.44) * s)
+				ci.draw_polyline(side, color, 0.07 * s, true)
 		"bundle":
 			for o in [Vector2(-0.24, 0.2), Vector2(0.24, 0.2), Vector2(0, -0.24)]:
 				ci.draw_rect(Rect2(c + (o - Vector2(0.19, 0.19)) * s, Vector2(0.38, 0.38) * s), color)

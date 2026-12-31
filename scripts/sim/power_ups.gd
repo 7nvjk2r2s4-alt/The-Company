@@ -1,7 +1,8 @@
 class_name PowerUps
 extends RefCounted
 ## Every power-up for both sides. FloorSim reads how many copies each side holds.
-## `max` is how many copies can stack. `needs` hides a power-up until they have another one.
+## `max` is how many copies can stack. `needs` hides a power-up until they have another one,
+## and `without` hides one that another has made pointless.
 
 enum { COMMON, RARE, EPIC, LEGENDARY }
 const RARITY := [
@@ -26,6 +27,7 @@ const YOURS := {
 	"bundle": {"rarity": RARE, "max": 3, "icon": "bundle", "name": "Bundle Deal", "text": "A trap hits 20% harder for each other trap in its room."},
 	"renew": {"rarity": RARE, "max": 2, "icon": "subscription", "name": "Auto-Renew", "text": "Subscriptions keep draining for 6 seconds after they leave."},
 	"cross_sell": {"rarity": RARE, "max": 2, "icon": "bill", "name": "Cross-Sell", "text": "When a Surprise Bill lands, every other trap in the room takes 3 coins too."},
+	"branch": {"rarity": RARE, "max": 1, "icon": "reach", "name": "Branch Offices", "without": "global", "text": "Your traps also reach every room next to theirs, more gently."},
 	"service": {"rarity": RARE, "max": 3, "icon": "gate", "name": "Service Fee", "text": "After every attempt, you take 4 coins back out of the gate."},
 
 	"lock": {"rarity": EPIC, "max": 3, "icon": "lock", "name": "Out of Order", "text": "Pick one door on every floor. It stays locked for good."},
@@ -36,6 +38,7 @@ const YOURS := {
 
 	"terms": {"rarity": LEGENDARY, "max": 1, "icon": "gate", "name": "Terms Have Changed", "text": "The first time they fill a floor's gate, it empties and asks for it all again."},
 	"everything": {"rarity": LEGENDARY, "max": 1, "icon": "subscription", "name": "Everything's a Subscription", "text": "Every trap you own also drains them like a Subscription."},
+	"global": {"rarity": LEGENDARY, "max": 1, "icon": "globe", "name": "Going Global", "text": "Every trap reaches every room, more gently than its own."},
 	"time": {"rarity": LEGENDARY, "max": 1, "icon": "clock", "name": "Time Is Money", "text": "They lose a coin every second, wherever they are."},
 }
 
@@ -91,6 +94,7 @@ static func deal(pool: Dictionary, owned: Dictionary, rng: RandomNumberGenerator
 				if d.rarity != rarity or out.has(id) or skip.has(id): continue
 				if owned.get(id, 0) >= d.max: continue
 				if d.has("needs") and not owned.has(d.needs): continue
+				if d.has("without") and owned.has(d.without): continue
 				choices.append(id)
 			if choices.size() > 0:
 				out.append(choices[rng.randi_range(0, choices.size() - 1)])

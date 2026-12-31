@@ -1,6 +1,7 @@
 extends SceneTree
-## Headless balance check: godot --headless --path . -s tests/balance.gd -- <runs> <seed> [care]
+## Headless balance check: godot --headless --path . -s tests/balance.gd -- <runs> <seed> [care] [power-ups]
 ## A simple bot plays whole runs: it shops, tries a few layouts, and picks power-ups.
+## A fourth argument gives you power-ups to start with, comma separated.
 ## `care` is how many layouts it compares before each attempt (default 5; 1 is careless).
 
 var rng := RandomNumberGenerator.new()
@@ -34,6 +35,7 @@ func _init() -> void:
 	var care := int(args[2]) if args.size() > 2 else 5
 	for n in runs:
 		var run := RunState.new()
+		if args.size() > 3: for id in args[3].split(","): run.take(id)
 		var line := ""
 		var secs := 0.0
 		while not run.won() and not run.lost():
