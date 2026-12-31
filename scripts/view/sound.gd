@@ -86,6 +86,7 @@ var _score := AudioStreamSynchronized.new()
 var _level: Array[float] = []
 var _scene := "title"
 var _hush := 0.0
+var _breath := 0.0
 var _turn := -1
 var _settle := 0.0
 var _met := 0                     # the last floor he was heard on
@@ -130,6 +131,7 @@ func _process(delta: float) -> void:
 	_duck = maxf(0.0, _duck - delta)
 	_paying = maxf(0.0, _paying - delta)
 	_settle = maxf(0.0, _settle - delta)
+	_breath = maxf(0.0, _breath - delta)
 	rush = move_toward(rush, 1.0, delta * 6.0)                       # the view sets it every frame he's walking
 	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
 	_breathe(delta)
@@ -222,6 +224,10 @@ func play(sound: String, volume := 0.0, pitch := 1.0) -> void:
 	if sound == "pay":
 		pay(_coins_in + 1)
 		return
+	if sound == "heart" and scratching:          # all you can hear is him, and then not even that
+		if _breath > 0.0: return
+		volume -= 9.0
+	if sound == "scratch_same": _breath = 2.2
 	_put(sound, volume, pitch)
 
 func _put(sound: String, volume: float, pitch: float) -> void:

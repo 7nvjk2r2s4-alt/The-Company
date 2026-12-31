@@ -614,7 +614,7 @@ def scratch_card(i):
     lay(x, 0, scrape(.16, 700, 40), .3); lay(x, .20, paper(.14, 1.6, 1400), .8); lay(x, .36, swish(.1, 1500, 7000), .3)
     lay(x, .50, lips([(.02, .12, 84, .7), (.17, .40, 93, .85)], .7, .15, 141), .75)
     return room(x, .35, .3)
-@sound("scratch_same", 1, .5)
+@sound("scratch_same", 1, .2)
 def scratch_same(i):
     """Two the same. He stops breathing, and so does the drum: one high note, held, and nothing under it."""
     x = buf(1.6)
