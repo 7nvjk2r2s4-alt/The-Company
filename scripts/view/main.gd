@@ -16,7 +16,6 @@ var press := Press.new()
 var letter := LetterView.new()
 var front := FrontNote.new()      # the title, the pause menu and the endings, all on one big note
 var sound := Sound.new()
-var dark := ColorRect.new()       # the lights, for a legendary
 
 var _rng := RandomNumberGenerator.new()
 var _acc := 0.0
@@ -57,6 +56,7 @@ func _ready() -> void:
 	to_title()
 
 func to_title() -> void:
+	if phase == Phase.BUILD: run.save()
 	phase = Phase.TITLE
 	paused = false
 	run = RunState.new()
@@ -85,6 +85,25 @@ func new_run() -> void:
 	_their_pick = ""
 	sound.scene("draft")
 	press.start([] as Array[String], "", first)
+
+## The run that was left last time, picked up where it stopped.
+func carry_on() -> void:
+	var left := RunState.saved()
+	if left == null:
+		new_run()
+		return
+	run = left
+	press.visible = false
+	letter.visible = false
+	paused = false
+	front.close()
+	_open_floor()
+	panels.portrait.jump(run.age())
+	_to_build()
+	if run.pending_draw: _to_press()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and phase == Phase.BUILD: run.save()
 
 func _open_floor() -> void:
 	if view: view.queue_free()
@@ -119,6 +138,7 @@ func _to_build() -> void:
 	sim = null
 	view.layout = run.layout
 	view.start_coins = run.coins()
+	view.explain = run.attempt <= 2 and Records.runs == 0
 	view.gate_total = run.toll()
 	view.gate_paid = run.in_gate
 	view.age = run.age()
@@ -480,17 +500,20 @@ func _move_on() -> void:
 		_open_floor()
 		_to_build()
 		sound.play("door")
-	else:
-		phase = Phase.DRAFT
-		sound.scene("draft")
-		var his := run.deal_theirs()
-		_their_pick = his.pick
-		press.start(his.cards, his.pick, run.deal())
+	else: _to_press()
+
+func _to_press() -> void:
+	phase = Phase.DRAFT
+	sound.scene("draft")
+	var his := run.deal_theirs()
+	_their_pick = his.pick
+	press.start(his.cards, his.pick, run.deal())
 
 ## `id` is "" if you ruined all three.
 func _drafted(id: String) -> void:
 	if _their_pick != "": run.take(_their_pick)
 	if id != "": run.take(id)
+	else: run.leave_press()
 	_to_build()
 
 func _end() -> void:

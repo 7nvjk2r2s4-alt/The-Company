@@ -39,7 +39,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	for i in 3:
-		var b := Lever.new("", Rect2(640 + (i - 1) * APART - 180, 536, 360, 104))
+		var b := Lever.new("", Rect2(640 + (i - 1) * APART - 186, 536, 372, 104))
 		b.pressed.connect(func(): again(i))
 		add_child(b)
 		_again.append(b)
@@ -398,7 +398,9 @@ func _draw_slot(n: Dictionary, shake: Vector2) -> void:
 		Look.sharp = 2.0 * get_viewport().get_final_transform().get_scale().x
 		NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.GOLD_DARK, _t, false)
 		Look.sharp = 0.0
-	elif _gild > 0.0: NoteCard.gilded(self, NOTE, n, _t, _gild)
+	elif _gild > 0.0:
+		if _gild < 1.0: NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, false)
+		NoteCard.gilded(self, NOTE, n, _t, _gild)
 	elif _dark > 0.0: NoteCard.under_blacklight(self, NOTE, n, 0.0 if n.done else _found, _glow_at(c.x), _t)
 	else: NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, hot)
 	draw_set_transform(shake)

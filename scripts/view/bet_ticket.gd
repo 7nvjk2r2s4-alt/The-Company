@@ -44,9 +44,9 @@ func _draw() -> void:
 		if under != "": Look.text(self, Look.head, Vector2(cx, top + 144), under, _fit(Look.head, under, 16), ink, 1)
 		return
 	if under == "":
-		Look.text(self, Look.body, Vector2(cx, top + 140), line, _fit(Look.body, line, 15), ink, 1)
+		Look.text(self, Look.body, Vector2(cx, top + 140), line, _fit(Look.body, Story.CALLS.bait.line, 15), ink, 1)
 		return
-	Look.text(self, Look.body, Vector2(cx, top + 134), line, _fit(Look.body, line, 15), ink, 1)
+	Look.text(self, Look.body, Vector2(cx, top + 135), line, _fit(Look.body, Story.CALLS.bait.line, 15), ink, 1)
 	Look.text(self, Look.head, Vector2(cx, top + 157), under, _fit(Look.head, under, 15), ink, 1)
 
 func _fit(font: Font, words: String, most: int) -> int:

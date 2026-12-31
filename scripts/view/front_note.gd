@@ -72,6 +72,7 @@ func _go(mode: String) -> void:
 	var ui := Story.UI
 	match mode:
 		"title":
+			if RunState.has_saved(): _line(ui.carry_on, func(): game.carry_on())
 			_line(ui.new_run, func(): game.new_run())
 			_line(ui.post, func(): _go("post")).note = ui.post_count % [Records.letters.size(), Story.LETTERS.size()]
 			_line(ui.settings, func(): _go("settings"))

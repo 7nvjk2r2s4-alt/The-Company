@@ -75,12 +75,14 @@ static func hatch(ci: CanvasItem, shape: PackedVector2Array, tone: float, color 
 	for p in shape:
 		lo = minf(lo, p.dot(across))
 		hi = maxf(hi, p.dot(across))
+	var all := PackedVector2Array()          # drawn in one go, because some screens have thousands of these
 	var v := ceilf(lo / gap) * gap
 	while v < hi:
 		var a := across * v - along * 2000.0
 		for piece in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, a + along * 4000.0]), shape):
-			if piece.size() > 1: ci.draw_line(piece[0], piece[-1], color, gap * tone * 0.85, true)
+			if piece.size() > 1: all.append_array([piece[0], piece[-1]])
 		v += gap
+	if all.size() > 1: ci.draw_multiline(all, color, gap * tone * 0.85, true)
 
 static func shape_of(r: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])

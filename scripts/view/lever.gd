@@ -29,7 +29,7 @@ func _draw() -> void:
 	draw_circle(tip, 14.0, ink, true, -1.0, true)
 	draw_circle(tip, 11.5, Color(Look.GOLD if not disabled else Look.PAPER_DARK, a), true, -1.0, true)
 	draw_circle(tip - Vector2(4, 4), 3.0, Color(Look.GOLD_LIGHT, a), true, -1.0, true)
-	var x := 112.0
+	var x := 94.0
 	Look.text(self, Look.number, Vector2(x, 38), big, 16, ink)
 	if _up > 0.05: draw_rect(Rect2(x, 43, Look.wide(Look.number, big, 16) * clampf(_up, 0.0, 1.0), 2), ink)
 	Look.coin(self, Vector2(size.x - 14 - Look.wide(Look.number, str(price), 20) - 14, 32), 8)

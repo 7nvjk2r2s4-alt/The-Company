@@ -66,6 +66,7 @@ var _coins: Array[Dictionary] = []
 var _to_vault: Array[Dictionary] = []
 var _pops: Array[Dictionary] = []
 var _room_taken := {}
+var explain := false              # the first time the crosses land, say what they are
 var _tally := 0                   # what he has lost in the last second, as one number
 var _tally_t := 9.0
 var _lost: Array[Node3D] = []     # coins that fell through his pocket, still lying there
@@ -678,7 +679,16 @@ func _tag(at: Vector2, s: String, size: int, color: Color, back := Look.PAPER_LI
 
 func _draw_over() -> void:
 	if _shot in [Shot.TITLE, Shot.LETTER]: return
-	if sim == null: _draw_slots()
+	if sim == null:
+		_draw_slots()
+		if explain and not _marks.is_empty():
+			var words: String = Story.UI.ghosts
+			var w := Look.wide(Look.hand, words, 18)
+			var at := on_screen(_marks[0].position) + Vector2(0, 40)
+			at.x = clampf(at.x, 300.0 + w * 0.5, 1240.0 - w * 0.5)
+			_over.draw_rect(Rect2(at.x - w * 0.5 - 10, at.y - 19, w + 20, 27), Look.PAPER_LIGHT)
+			_over.draw_rect(Rect2(at.x - w * 0.5 - 10, at.y - 19, w + 20, 27), Look.COURIER, false, 1.5)
+			Look.text(_over, Look.hand, at, words, 18, Look.COURIER.darkened(0.1), 1)
 	else:
 		if not sim.over: _draw_fork()
 		if sim.prying and not sim.over:

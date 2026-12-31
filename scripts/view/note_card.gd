@@ -5,7 +5,7 @@ extends RefCounted
 
 const WORTH := ["1", "5", "20", "100"]
 
-static func pic_at(size: Vector2) -> Vector2: return Vector2(-size.x * 0.5 + 84.0, -6.0)
+static func pic_at(size: Vector2) -> Vector2: return Vector2(-size.x * 0.5 + 92.0, -13.0)
 
 static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, second: Color, t: float, hot: bool) -> void:
 	var info := PowerUps.info(n.id)
@@ -44,8 +44,10 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	Look.outline(ci, Look.round_shape(pic, Vector2(55, 64), 44), Look.INK, 1.0)
 	var number := tint if strikes >= 2 and not gold else Look.INK
 	Look.text(ci, Look.title, Vector2(r.end.x - 24, r.position.y + 58), worth, 40, number, 2)
-	Look.text(ci, Look.title, Vector2(r.position.x + 20, r.end.y - 21), worth, 40, number)
-	var left := pic.x + 92.0
+	# The other corner sits on cleared ground, so the figures never fight the pattern.
+	ci.draw_string_outline(Look.title, Vector2(r.position.x + 18, r.end.y - 17), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 12, Look.GOLD if gold else Look.PAPER_LIGHT)
+	Look.text(ci, Look.title, Vector2(r.position.x + 18, r.end.y - 17), worth, 40, number)
+	var left := pic.x + 88.0
 	var width := r.end.x - 24.0 - left
 	var kind: String = PowerUps.RARITY[info.rarity].name
 	Look.text(ci, Look.hand, Vector2(r.end.x - 24, r.end.y - 25), kind if owned == 0 else "%s. You have %d." % [kind, owned], 16, Look.INK, 2)
@@ -65,7 +67,7 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	var small := 16
 	while small > 12 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 74.0: small -= 1
 	Look.block(ci, Look.body, Vector2(left, r.position.y + 110 + down), words, width, small, Look.INK)
-	if strikes == 3 and n.thread > 0.0: _thread(ci, r, pic.x + 74.0, n.thread, t)
+	if strikes == 3 and n.thread > 0.0: _thread(ci, r, pic.x + 73.0, n.thread, t)
 	if n.pop > 0.0: ci.draw_rect(r, Color(1, 1, 1, n.pop * 0.7))
 	if spoiled: _smear(ci, r, n.id)
 

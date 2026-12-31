@@ -121,6 +121,7 @@ func _draw_frame() -> void:
 	draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
 
 func _draw_him() -> void:
+	var run: RunState = game.run
 	var f: int = game.view.floor_no
 	var ink: Color = Look.NOTES[f].ink
 	# which note this floor is, and what's odd about it
@@ -128,9 +129,10 @@ func _draw_him() -> void:
 	var worth: String = Look.NOTES[f].worth
 	var wide := Look.wide(Look.title, worth, 46)
 	var size_name := 24
-	while Look.wide(Look.number, Defs.FLOORS[f].name, size_name) > 520.0 - x - wide - 18.0: size_name -= 1
+	while Look.wide(Look.number, Defs.FLOORS[f].name, size_name) > (520.0 if game.phase != game.Phase.WATCH else 502.0) - x - wide - 18.0: size_name -= 1
 	_halo(Look.title, Vector2(x + 4, 62), worth, 46, ink)
 	_halo(Look.number, Vector2(x + wide + 18, 54), Defs.FLOORS[f].name, size_name, Look.INK)
+	if game.phase == game.Phase.WATCH and Defs.FLOORS[f].rule_name != "": _halo(Look.hand, Vector2(x + wide + 18, 78), Defs.FLOORS[f].rule_name, 17, Look.INK)
 	# his money, which is his health
 	var low: bool = game.sim != null and game.sim.coins <= Defs.DESPERATE_AT
 	var size := int(60 + 16 * _hit)
@@ -149,7 +151,12 @@ func _draw_him() -> void:
 	Look.coin(self, Vector2(640 - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	_halo(Look.number, Vector2(640 + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
-	_halo(Look.hand, Vector2(640, 92), Story.UI.gate_wants % more, 19, Look.INK, 1)
+	var caption: String = Story.UI.gate_wants % more
+	if game.phase == game.Phase.BUILD and calls.bait.is_hovered():
+		# Leaning on Bait: do the sum for them.
+		var spare: int = run.coins() * (2 if run.theirs.has("loophole") else 1) - more
+		caption = "%d short if nothing takes a coin" % -spare if spare < 0 else "%d to spare if nothing takes a coin" % spare
+	_halo(Look.hand, Vector2(640, 92), caption, 19, Look.INK, 1)
 	_draw_till(1258.0)
 
 ## Words straight on the picture, with a little bare paper left round them.
