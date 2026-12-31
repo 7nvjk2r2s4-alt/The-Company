@@ -28,7 +28,7 @@ func think(sim: FloorSim) -> Dictionary:
 
 	if sim.room != _last_room:
 		_last_room = sim.room
-		_pause = rng.randf_range(0.2, 1.8)     # he looks around a new room
+		_pause = rng.randf_range(0.2, 1.2)     # he looks around a new room
 	if _pause > 0.0:
 		_pause -= FloorSim.STEP
 		act.dir = 0

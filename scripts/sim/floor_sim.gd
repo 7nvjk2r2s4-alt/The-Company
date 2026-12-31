@@ -37,8 +37,9 @@ var may_card := true             # false if he had one last time
 var carded := false              # he has had one this time
 var age := Defs.START_AGE
 var moments := true              # tests turn these off
-var moment := ""                 # one small thing that happens to him this time, or "" (see Defs.MOMENTS)
-var moment_room := 0
+var moment := ""                 # the last small thing that happened to him (see Defs.MOMENTS)
+var coming := ""                 # the next one, or ""
+var coming_room := 0
 var still_t := 0.0               # how much longer he's stopped for it
 var toll := 60                   # what this gate wants in total
 var paid := 0                    # what is in it, counting earlier attempts
@@ -86,8 +87,9 @@ var _pay_t := 0.0
 var _fed := 0                    # coins he has put in this time
 var _year_shown := 0
 var _goodwill := false
+var _cooling := false
+var _bell := false
 var _queued := false
-var _moment_done := false
 var _pocket := 0.0
 var _parked := false
 var _stamps := 0
@@ -122,9 +124,7 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 		sticks.append(luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1]))
 	_gifts = plan.gifts.duplicate()
 	_pace = lerpf(Defs.PACE_YOUNG, Defs.PACE_OLD, clampf((age - Defs.START_AGE) / float(Defs.END_AGE - Defs.START_AGE), 0.0, 1.0))
-	var could := Defs.MOMENTS.keys().filter(func(id): return age >= Defs.MOMENTS[id])
-	moment_room = luck.randi_range(1, Defs.ROOMS - 2)
-	if moments and luck.randf() < Defs.MOMENT_ODDS: moment = could[luck.randi_range(0, could.size() - 1)]
+	_next_moment()
 	_plan_next()
 	for i in layout.size():
 		var p: Dictionary = layout[i]
@@ -136,6 +136,17 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"power": 1.0, "near": false, "grip": 1.0, "next": 0, "final": false,
 		})
 	_enter()
+
+## The next small thing that will happen to him, in one of the rooms he hasn't got to yet.
+func _next_moment() -> void:
+	var could := Defs.MOMENTS.keys().filter(func(id): return id != moment and age >= Defs.MOMENTS[id])
+	coming = ""
+	if not moments: return
+	for r in Defs.MOMENT_ROOMS:
+		if r <= room or luck.randf() >= Defs.MOMENT_ODDS: continue
+		coming_room = r
+		coming = could[luck.randi_range(0, could.size() - 1)]
+		return
 
 ## Works out which tools can get at him from here. Only a change of room changes the answer.
 func _enter() -> void:
@@ -167,6 +178,9 @@ func stop_x() -> float:
 	if room < Defs.ROOMS - 1 and doors[room] < 1.0: return Defs.room_right(room) - 18.0
 	return gate_x()
 
+## When they lock up, in seconds.
+func shuts_at() -> float: return Defs.CLOSING + (Defs.AGAIN if has("queue") > 0 else 0.0)
+
 func gate_x() -> float: return Defs.room_right(Defs.ROOMS - 1) - 34.0
 func at_gate() -> bool: return room == Defs.ROOMS - 1 and x >= gate_x() - 1.0
 
@@ -195,7 +209,7 @@ func years_at(in_gate: int) -> int:
 	return n
 
 ## Years a Hold puts in his packet if he goes broke right now.
-func wage_now() -> int: return Defs.STAKES[floor_no].wage + Defs.pay_for(hours) + has("sunk") + (int(t / Defs.WAITING) if has("important") > 0 else 0)
+func wage_now() -> int: return Defs.pay_for(hours) + has("sunk") + (int(t / Defs.WAITING) if has("important") > 0 else 0)
 
 func years_top() -> int: return Defs.STAKES[floor_no].year if called == "hold" else years_at(toll - 1)
 
@@ -217,6 +231,8 @@ func fork(dice: int) -> FloorSim:
 	for r in range(room + 1, twin.sticks.size()):
 		twin.luck.seed = hash([dice, r, "door"])
 		twin.sticks[r] = twin.luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1])
+	twin.luck.seed = hash([dice, "moment"])
+	if coming != "" and room < coming_room: twin._next_moment()      # nobody knows what's coming
 	twin._new_luck()
 	return twin
 
@@ -240,7 +256,10 @@ func step() -> void:
 		return
 	for k in cooldowns: cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
 
-	if t >= Defs.CLOSING and not at_gate():
+	if not _bell and t >= shuts_at() - Defs.CLOSING_SOON and not at_gate():
+		_bell = true
+		_emit("closing_soon")
+	if t >= shuts_at() and not at_gate():
 		closed = true
 		_emit("closing")
 		_finish(false)
@@ -304,7 +323,7 @@ func _act(act: Dictionary) -> void:
 	prying = false
 	paying = false
 
-	if not _moment_done and moment != "" and room == moment_room and room_time > 1.4 and dash_t <= 0.0 and hustle_t <= 0.0: _have_moment()
+	if coming != "" and room == coming_room and room_time > 1.4 and dash_t <= 0.0 and hustle_t <= 0.0: _have_moment()
 	if still_t > 0.0:
 		still_t -= STEP
 		insure_t = maxf(0.0, insure_t - STEP)
@@ -348,7 +367,7 @@ func _act(act: Dictionary) -> void:
 		if called == "bait": speed *= Defs.HURRY
 		if rule == "carpet": speed *= red_tape(Defs.CARPET)
 		if slowed: speed *= slow
-		if coins <= Defs.DESPERATE_AT and not at_gate(): speed *= Defs.DESPERATE_SPEED
+		if not at_gate(): speed *= maxf(Defs.DESPERATE_SPEED if coins <= Defs.DESPERATE_AT else 1.0, Defs.CLOSING_SPEED if _bell else 1.0)
 		vel = speed * act.dir
 
 	var limit := stop_x()
@@ -371,19 +390,20 @@ func _act(act: Dictionary) -> void:
 			if doors[room] >= 1.0: _emit("door", {"room": room})
 
 func _have_moment() -> void:
-	_moment_done = true
+	moment = coming
 	_emit("moment", {"id": moment})
 	match moment:
 		"chat":
-			still_t = 5.0      # she's got the key to the next one
+			still_t = 4.0      # she's got the key to the next one
 			if next_cell >= 0 or plan.ways(cell).size() == 1: doors[room] = 1.0
-		"nap": still_t = 7.0
+		"nap": still_t = 5.0
 		"sofa": _find(maxi(6, roundi(start_coins * luck.randf_range(Defs.SOFA[0], Defs.SOFA[1]))), "")
 		"snack":
 			_pace *= Defs.SNACK_PACE
 			_fee(maxi(4, roundi(start_coins * Defs.SNACK)))
 		"pocket": _hole = maxi(5, roundi(start_coins * Defs.POCKET))
 		"knack": if next_cell >= 0 or plan.ways(cell).size() == 1: doors[room] = maxf(doors[room], 0.9)
+	_next_moment()
 
 func _hustle() -> void:
 	hustle_t -= STEP
@@ -457,7 +477,7 @@ func _back_of_the_queue() -> void:
 	path = [0]
 	x = Defs.room_left(0) + 14.0
 	dash_t = 0.0
-	for i in doors.size(): doors[i] = 1.0 if has("master_key") > 0 else 0.0
+	for i in doors.size(): doors[i] = 1.0      # nobody's locked them again
 	for tool in tools:
 		tool.woke = -9
 		tool.following = false
@@ -539,7 +559,7 @@ func _run_bill(tool: Dictionary) -> void:
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
 			var hit: bool = tool.near and absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0
 			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.7, has("reflexes")) - 1.2
-			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash, "n": tool.next, "final": tool.final})
+			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash, "n": tool.next, "final": tool.final, "from_room": tool.room, "far": tool.room != cell})
 			if hit:
 				_charge(tool, tool.next, true)
 				if has("consolidation") > 0 and not over and debt >= 1.0:
@@ -618,7 +638,7 @@ func _lose(tool: Dictionary, amount: int) -> void:
 	if n <= 0: return
 	coins -= n
 	tool.taken += n
-	_emit("take", {"tool": tool.id, "kind": tool.kind, "n": n})
+	_emit("take", {"tool": tool.id, "kind": tool.kind, "n": n, "from_room": tool.room, "far": tool.room != cell and not tool.following})
 	if has("cash_back") > 0:
 		_cash_back += n * has("cash_back") / 6.0
 		if _cash_back >= 1.0 and coins > 0:
@@ -635,11 +655,16 @@ func _fee(amount: int) -> void:
 	_emit("take", {"tool": -1, "kind": "fee", "n": n})
 	if coins <= 0: _broke()
 
-## Goodwill Gesture: on a Bait, nothing takes his last few coins until he has seen the gate.
+## How much of this he can really be charged. There's a cooling-off period on the way in, and with
+## Goodwill Gesture nothing takes his last few coins on a Bait until he has seen the gate.
 func _spare(amount: int) -> int:
-	if has("goodwill") == 0 or called != "bait": return mini(amount, coins)
-	var n := clampi(coins - 8 * has("goodwill"), 0, amount)
-	if n < amount and not _goodwill:
+	var cooling := ceili(start_coins * Defs.COOLING) if hours < Defs.COOLING_DOORS else 0
+	var kept := 8 * has("goodwill") if called == "bait" else 0
+	var n := clampi(coins - maxi(cooling, kept), 0, amount)
+	if n < amount and cooling > kept and not _cooling:
+		_cooling = true
+		_emit("cooling")
+	elif n < amount and kept > cooling and not _goodwill:
 		_goodwill = true
 		_emit("perk", {"id": "goodwill"})
 	return n
@@ -681,7 +706,7 @@ func pay_wait() -> float:
 	var left := mini(coins, ceili(short_by() / (2.0 if has("loophole") > 0 else 1.0)))
 	var slow_down := 0.0
 	for step_at in Defs.PAY_LAST: if left <= step_at[0]: slow_down = step_at[1]
-	return maxf(slow_down, lerpf(Defs.PAY_FIRST, Defs.PAY_FAST, minf(1.0, _fed / 20.0)))
+	return maxf(slow_down, lerpf(Defs.PAY_FIRST, minf(Defs.PAY_FAST, Defs.PAY_WITHIN / maxi(1, _fed + left)), minf(1.0, _fed / 20.0)))
 
 ## On a Bait the years climb while he pays.
 func _count_years() -> void:
@@ -701,7 +726,7 @@ func _broke() -> void:
 
 ## Down to nothing, on the way to the gate, some days there's a scratch card in his jacket.
 func _finds_card() -> bool:
-	if carded or at_gate() or room < (1 if has("cards") > 0 else Defs.CARD_FROM): return false
+	if carded or at_gate() or hours < Defs.CARD_FROM: return false
 	return has("cards") > 0 or (may_card and moments and luck.randf() < Defs.CARD_ODDS)
 
 func _start_card() -> void:

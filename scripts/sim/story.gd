@@ -7,8 +7,8 @@ const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 const CALLS := {
-	"hold": {"name": "Hold", "first": "Stop him before the gate.", "line": "Stop him just before the gate.", "detail": "Up to +%d years in his packet."},
-	"bait": {"name": "Bait", "line": "Let him get there, just short.", "detail": "He loses up to %d years."},
+	"hold": {"name": "Hold", "line": "Stop him before he reaches the gate.", "small": "Up to %d in his packet, for a Bait."},
+	"bait": {"name": "Bait", "line": "Let him reach the gate a few coins short.", "small": ""},
 }
 
 # --- His post ---------------------------------------------------------------

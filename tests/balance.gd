@@ -96,17 +96,37 @@ func patient(run: RunState) -> Array:
 			if v > top: top = v; pick = ["bait", more]
 	return pick
 
+var shown := [0, 0, 0, 0, 0]
+var best_seen := 0
+func saw(id: String) -> void:
+	var r: int = PowerUps.YOURS[id].rarity
+	shown[r] += 1
+	if r != PowerUps.MERGER: best_seen = maxi(best_seen, r)
+
+## Six of the practice men, and how far the middle one gets: 0 to 1 is the walk, 1 to 2 is the gate filling.
+func six(g: Ghosts) -> Array: return range(6).map(func(i): return g.play(i))
+func how_far(end: String, x: float, paid: int, toll: int) -> float: return 2.0 if end == "through" else (1.0 + float(paid) / toll if end == "short" else x / 1590.0)
+func middle(men: Array) -> float:
+	var far := men.map(func(m): return how_far(m.end, m.x, m.toll - m.short, m.toll))
+	far.sort()
+	return (far[2] + far[3]) / 2.0
+
 func draft(run: RunState) -> void:
 	run.take(run.deal_theirs().pick)
 	run.deal()
+	for id in run.hand: saw(id)
 	# It gambles a note while it can spare the money, but never an epic it already likes.
 	var tries := 0
 	while tries < 3 and run.hand.size() > 1:
 		var low := run.hand[0]
 		for id in run.hand: if PowerUps.YOURS[id].rarity < PowerUps.YOURS[low].rarity: low = id
 		if not run.can_reprint(low) or run.reprint_cost() > run.money * 0.12: break
-		run.reprint(low)
+		var made := run.reprint(low)
+		if made.ok: saw(made.id)
 		tries += 1
+	take_best(run)
+
+func take_best(run: RunState) -> void:
 	if run.hand.is_empty(): return
 	var best := run.hand[rng.randi_range(0, run.hand.size() - 1)]
 	for id in run.hand: if PowerUps.YOURS[id].rarity > PowerUps.YOURS[best].rarity: best = id
@@ -125,11 +145,19 @@ func _init() -> void:
 	seed(rng.seed)
 	if args.size() > 2: care = int(args[2])
 	if args.size() > 3: style = args[3]
-	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0, "stuffed": 0, "cards": 0, "wins": 0, "filled": 0, "letters": 0, "both": 0}
+	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "right": 0, "legendary": 0, "sure": 0, "odds": 0.0, "holds": 0, "hold_right": 0, "taken": 0, "had": 0, "secs": 0.0, "stuffed": 0, "cards": 0, "wins": 0, "filled": 0, "letters": 0, "watched": 0, "moved": 0}
 	var ends := {"broke": 0, "short": 0, "through": 0}
+	var by := {}                 # floor and call -> [attempts, seconds, seconds at the gate, longest, over in his first two rooms, settled]
+	var minutes := []
 	for n in runs:
 		Records.held = 0
+		Records.runs = n
+		best_seen = 0
+		var spent := 0.0
 		var run := RunState.new(rng.randi())
+		if n > 0:
+			run.opening_draw()
+			take_best(run)
 		var given: Array = Array(args[4].split(",")) if args.size() > 4 else []
 		var from := 1
 		if given.size() > 0 and given[0].is_valid_int(): from = int(given.pop_front())
@@ -163,16 +191,27 @@ func _init() -> void:
 			for i in pick[1]: tally.stuffed += int(run.stuff())
 			var held := run.packet
 			var g := run.ghosts(call)
+			var men := six(g)
 			var fell := {}
-			for i in 6:
-				var e: String = g.play(i).end
-				fell[e] = fell.get(e, 0) + 1
+			for m in men: fell[m.end] = fell.get(m.end, 0) + 1
 			tally.sure += int(fell.values().max() == 6)
 			var sim := run.start_attempt(rng.randi(), call)
+			var at := {}
+			var gate_t := 0.0
 			while not sim.over and sim.t < 300.0:
 				sim.step()
+				if sim.at_gate(): gate_t += sim.STEP
+				for mark in [15, 35]: if not at.has(mark) and sim.t >= mark: at[mark] = middle(six(run.ghosts_from(sim)))
 				for e in sim.events: if e.type == "scratch_over": tally.wins += int(e.n > 0)
 				sim.events.clear()
+			if at.has(15):
+				var then: float = at.get(35, how_far(sim.end, sim.x, sim.paid, sim.toll))
+				tally.watched += 1
+				tally.moved += int(absf(then - at[15]) >= 0.1)
+			var k := "%d %s" % [run.floor_no + 1, call]
+			if not by.has(k): by[k] = [0, 0.0, 0.0, 0.0, 0, 0]
+			by[k][0] += 1; by[k][1] += sim.t; by[k][2] += gate_t; by[k][3] = maxf(by[k][3], sim.t); by[k][4] += int(sim.room < 2 and sim.end == "broke"); by[k][5] += int(fell.values().max() == 6)
+			spent += sim.t
 			tally.cards += int(sim.carded)
 			run.finish_attempt(sim)
 			tally.odds += fell.get("broke" if call == "hold" else "short", 0) / 6.0
@@ -197,11 +236,18 @@ func _init() -> void:
 		if run.lost(): tally.outs.append(run.age())
 		tally.letters += run.delivered.size()
 		tally.floors += mini(run.floor_no + 1, 5)
-		for id in run.yours: tally.legendary += int(PowerUps.YOURS[id].rarity == PowerUps.LEGENDARY)
+		tally.legendary += int(best_seen >= PowerUps.LEGENDARY)
+		minutes.append(spent / 60.0)
 		print("RUN %s floor %d, age %d, %d attempts, money %d, pressed %d:%s" % ["held" if not run.lost() else "OUT ", mini(run.floor_no + 1, 5), run.age(), run.attempt - 1, run.money, run.presses, line])
 	print("CALLS hold %d%% of the time, right %d%%; bait right %d%% | %.0f%% of his coins taken" % [100 * tally.holds / tally.attempts, 100 * tally.hold_right / maxi(1, tally.holds), 100 * (tally.right - tally.hold_right) / maxi(1, tally.attempts - tally.holds), 100.0 * tally.taken / tally.had])
-	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %d%% right | broke %d%% short %d%% through %d%% | %d legendaries | %d%% foregone, ghosts said %d%% | %d%% over 75 s | out at %s" % [
+	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %d%% right | broke %d%% short %d%% through %d%% | %d runs saw a legendary | %d%% foregone, ghosts said %d%% | %d%% over 75 s | out at %s" % [
 		tally.held, tally.out, tally.attempts / float(runs), tally.secs / tally.attempts, tally.floors / float(runs), 100 * tally.right / tally.attempts,
 		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])
 	print("PACKET %.1f years stuffed a run | %.1f cards a run, %d won | staff opened %.1f gates a run | %.1f letters a run" % [tally.stuffed / float(runs), tally.cards / float(runs), tally.wins, tally.filled / float(runs), tally.letters / float(runs)])
+	print("SHOWN a run: %s" % ", ".join(range(5).map(func(r): return "%.2f %s" % [shown[r] / float(runs), PowerUps.RARITY[r].name])))
+	var keys := by.keys()
+	keys.sort()
+	for k in keys: print("FLOOR %s: %d, %.0f s (%.0f at the gate), longest %.0f, %d over in two rooms, %d settled" % [k, by[k][0], by[k][1] / by[k][0], by[k][2] / by[k][0], by[k][3], by[k][4], by[k][5]])
+	minutes.sort()
+	print("MINUTES watching a run: middle %.1f, longest %.1f | seconds 15 to 35 moved him in %d of %d" % [minutes[minutes.size() / 2], minutes[-1], tally.moved, tally.watched])
 	quit()

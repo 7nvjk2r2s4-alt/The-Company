@@ -7,10 +7,10 @@ extends RefCounted
 
 enum { COMMON, RARE, EPIC, LEGENDARY, MERGER }
 const RARITY := [
-	{"name": "Common", "odds": 0.63},
-	{"name": "Rare", "odds": 0.27},
-	{"name": "Epic", "odds": 0.085},
-	{"name": "Legendary", "odds": 0.015},
+	{"name": "Common", "odds": 0.755},
+	{"name": "Rare", "odds": 0.19},
+	{"name": "Epic", "odds": 0.048},
+	{"name": "Legendary", "odds": 0.007},
 	{"name": "Merger", "odds": 0.0},
 ]
 

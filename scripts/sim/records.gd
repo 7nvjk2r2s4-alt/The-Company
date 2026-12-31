@@ -17,8 +17,8 @@ static var most := 0                         # the most years one Bait has ever 
 static var best_short := 0                   # the fewest coins he has ever fallen short by, 0 for never
 
 static func read() -> void:
-	var file := ConfigFile.new()
-	if path == "" or file.load(path) != OK: return
+	var file := fetch(path) if path != "" else null
+	if file == null: return
 	letters = file.get_value("him", "letters", [])
 	mine = file.get_value("you", "mine", [])
 	best_short = file.get_value("him", "best_short", 0)
@@ -47,7 +47,30 @@ static func write() -> void:
 	file.set_value("you", "runs", runs)
 	file.set_value("you", "held", held)
 	file.set_value("you", "out", out)
-	file.save(path)
+	put(file, path)
+
+## Written beside the old one and then swapped, so there's always one whole copy.
+static func put(file: ConfigFile, to: String) -> void:
+	file.set_value("end", "whole", true)
+	if file.save(to + ".new") != OK: return
+	var old := ConfigFile.new()
+	if old.load(to) == OK and old.has_section_key("end", "whole"): DirAccess.rename_absolute(_full(to), _full(to + ".old"))
+	DirAccess.rename_absolute(_full(to + ".new"), _full(to))
+
+## The newest whole copy, or null.
+static func fetch(from: String) -> ConfigFile:
+	var part: ConfigFile = null
+	for at in [from, from + ".old"]:
+		var file := ConfigFile.new()
+		if not FileAccess.file_exists(at) or file.load(at) != OK: continue
+		if file.has_section_key("end", "whole"): return file
+		if part == null: part = file      # written before copies were kept
+	return part
+
+static func scrap(at: String) -> void:
+	for f in [at, at + ".old", at + ".new"]: if FileAccess.file_exists(f): DirAccess.remove_absolute(_full(f))
+
+static func _full(at: String) -> String: return ProjectSettings.globalize_path(at)
 
 static func clear() -> void:
 	letters = []; mine = []; seen = []; past = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0; most = 0

@@ -15,4 +15,4 @@ var now: FloorSim               # where he's standing, or null before he sets of
 func play(i: int) -> Dictionary:
 	var sim := now.fork(dice + i) if now else run.practice(dice + i, called)
 	sim.run_to_end()
-	return {"end": sim.end, "right": sim.end == ("broke" if called == "hold" else "short"), "cell": sim.cell, "room": sim.room, "x": sim.x, "paid": sim.paid - sim.paid_before, "short": sim.short_by(), "pays": -1 if plain else sim.wage_now(), "coins": sim.coins}
+	return {"end": sim.end, "right": sim.end == ("broke" if called == "hold" else "short"), "cell": sim.cell, "room": sim.room, "x": sim.x, "paid": sim.paid - sim.paid_before, "short": sim.short_by(), "toll": sim.toll, "pays": -1 if plain else sim.wage_now(), "coins": sim.coins}

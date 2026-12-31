@@ -51,11 +51,10 @@ func _init(run_seed := -1) -> void:
 
 func age() -> int: return mini(Defs.START_AGE + years, end_age)
 func toll() -> int: return Defs.toll_for(floor_no, yours) + Defs.SHRINK * shrunk
-func price(kind: String) -> int: return Defs.price(kind, layout.size(), yours.get("discount", 0))
+func price(kind: String) -> int: return Defs.price(kind, layout.size(), mini(floor_no, Defs.STAKES.size() - 1), yours.get("discount", 0))
 func coins(call := "hold") -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0) + borrowed(call)
 ## Hang his packet on the gate and he borrows on the strength of it.
 func borrowed(call := "bait") -> int: return roundi(packet * Defs.BORROW * here().toll) if call == "bait" else 0
-func whip_round() -> int: return 0      # goes when the view stops asking
 func won() -> bool: return age() >= end_age and not lost()
 func lost() -> bool: return floor_no >= Defs.STAKES.size()
 func here() -> Dictionary: return Defs.STAKES[mini(floor_no, Defs.STAKES.size() - 1)].merged(Defs.DEPTS[dept])
@@ -103,7 +102,7 @@ func can_call(call: String) -> bool: return calls().has(call)
 func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
 
 ## The most a right Hold can put in the packet: he's paid for every door he gets through.
-func wage() -> int: return here().wage + yours.get("sunk", 0) + Defs.pay_for((Defs.ROOMS - 1) * (2 if yours.has("queue") else 1)) + (int(Defs.CLOSING / Defs.WAITING) if yours.has("important") else 0)
+func wage() -> int: return yours.get("sunk", 0) + Defs.pay_for((Defs.ROOMS - 1) * (2 if yours.has("queue") else 1)) + (floori(Defs.CLOSING / Defs.WAITING) if yours.has("important") else 0)
 
 ## Put a year in the packet yourself. It costs more every time, all run.
 func stuff_cost() -> int: return roundi(Defs.STUFF_COST * pow(Defs.STUFF_RISE, stuffs) / 5.0) * 5
@@ -136,19 +135,20 @@ func staff_tonight() -> int: return _chips(coins()) - _skim(_chips(coins()))
 func _chips(taken: int) -> int: return taken / Defs.WHIP_ROUND
 func _skim(chips: int) -> int: return ceili(chips * 0.5) if yours.has("admin") else 0
 
-## What to print on each slip. `adds` is the most a right Hold can put in the packet, `years` is what a call
-## costs him at the least, and `years_top` is the most a Bait could cost him with what he's carrying tonight.
+## What to print on each slip. The big number is always the years he'd lose tonight. `small` is
+## what a Hold could put in the packet, once there's a packet to talk about.
 func bet(call: String) -> Dictionary:
-	var sim := practice(0, call)
 	var out: Dictionary = Story.CALLS[call].duplicate()
-	if calls().size() == 1: out.line = out.get("first", out.line)
-	out.pays = 0
-	out.costs = 0
+	var hold := call == "hold"
+	var sim := practice(0, call)
+	out.years = here().year if hold else sim.years_at(mini(in_gate + sim.coins * (2 if theirs.has("loophole") else 1), toll() - 1))
+	out.big = str(out.years)
+	out.before = "" if hold else Story.UI.up_to
+	out.after = "year" if out.years == 1 else "years"
+	out.small = out.small % wage() if hold and calls().size() > 1 else ""
 	out.can = can_call(call)
-	out.adds = wage() if call == "hold" else 0
-	out.years = here().year if call == "hold" else sim.years_at(in_gate)
-	out.years_top = sim.years_top() if call == "hold" else sim.years_at(mini(in_gate + sim.coins * (2 if theirs.has("loophole") else 1), toll() - 1))
-	out.detail = out.detail % (out.adds if call == "hold" else out.years_top)
+	out.adds = wage()                # these two go when the view has switched
+	out.years_top = out.years
 	return out
 
 func ghosts(call: String) -> Ghosts:
@@ -179,6 +179,7 @@ var _dice := randi()
 
 ## Starts the attempt for real. What you put in the packet stays in it from here on.
 func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
+	save()
 	money -= rent()
 	stuffed.clear()
 	calling = call
@@ -354,7 +355,7 @@ func reprint_cost() -> int: return roundi(Defs.PRESS_COST * pow(Defs.PRESS_RISE,
 ## The chance that this note comes out one rarity higher. It falls with every step up.
 func reprint_odds(id: String) -> float:
 	var rarity: int = PowerUps.YOURS[id].rarity
-	return Defs.PRESS_ODDS[rarity] + Defs.PRESS_STREAK * mini(streak, Defs.PRESS_STREAK_MAX) if rarity < PowerUps.LEGENDARY else 0.0
+	return Defs.PRESS_ODDS[rarity] if rarity < PowerUps.LEGENDARY else 0.0
 
 func can_reprint(id: String) -> bool:
 	return hand.has(id) and money >= reprint_cost() and _above(id).size() > 0
@@ -403,8 +404,8 @@ func leave_press() -> void:
 const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "table", "his_table", "post", "delivered", "pending_draw", "_dice"]
 
-## Writes the run down so it can be picked up later. The rules do this after every attempt; the
-## game should too when you leave for the title. A finished run is thrown away instead.
+## Writes the run down so it can be picked up later. It's done before and after every attempt and at
+## the press; the game should too when you leave for the title. A finished run is thrown away instead.
 func save() -> void:
 	if Records.path == "": return
 	if won() or lost():
@@ -414,22 +415,34 @@ func save() -> void:
 	for field in KEPT: file.set_value("run", field, get(field))
 	file.set_value("run", "locked", plan.locked)
 	file.set_value("run", "dice", rng.state)
-	file.save(_saved_path())
+	Records.put(file, _saved_path())
 
-## The run you left, or null. If `pending_draw` is true it was left at the press.
+## The run you left, or null. If `pending_draw` is true it was left at the press. A run that's
+## damaged, or written by a version with other cards in it, doesn't count.
 static func saved() -> RunState:
-	var file := ConfigFile.new()
-	if Records.path == "" or file.load(_saved_path()) != OK: return null
+	if Records.path == "": return null
+	var file := Records.fetch(_saved_path())
+	if file == null: return null
 	var run := RunState.new(1)
-	for field in KEPT:
-		if not file.has_section_key("run", field): return null      # from an older version
-		run.set(field, file.get_value("run", field))
+	for field in KEPT + ["locked", "dice"]:
+		if not file.has_section_key("run", field): return null
+		var was: Variant = file.get_value("run", field)
+		var like: Variant = run.plan.locked if field == "locked" else (0 if field == "dice" else run.get(field))
+		if typeof(was) != typeof(like): return null
+		if field in KEPT: run.set(field, was)
+	if not run._makes_sense(): return null
 	run.plan = FloorPlan.new(run.here().shut, run.here().rule)
 	run.plan.locked.assign(file.get_value("run", "locked"))
 	run.rng.state = file.get_value("run", "dice")
 	return run
 
-## A run saved by an older version of the rules can't be carried on, so it doesn't count.
+func _makes_sense() -> bool:
+	if floor_no < 0 or floor_no >= Defs.STAKES.size() or dept < 0 or dept >= Defs.DEPTS.size() or won(): return false
+	if not yours.keys().all(func(id): return PowerUps.YOURS.has(id)) or not theirs.keys().all(func(id): return PowerUps.THEIRS.has(id)): return false
+	if not (offer + been).all(func(d): return d is int and d >= 0 and d < Defs.DEPTS.size()): return false
+	if not delivered.all(func(id): return Story.SINCE.has(id)) or not (post.is_empty() or Story.SINCE.has(post.get("id"))): return false
+	return layout.all(func(t): return t is Dictionary and Defs.TOOLS.has(t.get("kind")) and t.get("room") in range(9) and t.get("slot") in range(3))
+
 static func has_saved() -> bool: return saved() != null
-static func drop_saved() -> void: if Records.path != "" and FileAccess.file_exists(_saved_path()): DirAccess.remove_absolute(ProjectSettings.globalize_path(_saved_path()))
+static func drop_saved() -> void: if Records.path != "": Records.scrap(_saved_path())
 static func _saved_path() -> String: return Records.path.get_basename() + "_run.cfg"

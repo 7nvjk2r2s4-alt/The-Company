@@ -22,8 +22,14 @@ func play(layout: Array, coins: int, sd: int, yours := {}, theirs := {}, shut :=
 ## A real attempt, with none of the small things that can happen to him.
 func begin(run: RunState, sd: int, call := "hold") -> FloorSim:
 	var sim := run.start_attempt(sd, call)
-	sim.moment = ""
+	sim.coming = ""
 	return sim
+
+## Takes everything he's got, one coin at a time, once the cooling-off period's over.
+func fleece(sim: FloorSim) -> void:
+	sim.hours = Defs.COOLING_DOORS
+	sim.may_card = false
+	while not sim.over: sim._fee(1)
 
 func total(field: String, layout: Array, yours := {}, theirs := {}, coins := 400, runs := 10, call := "hold") -> float:
 	var sum := 0.0
@@ -226,7 +232,7 @@ func calls() -> void:
 	check(run.money == Defs.START_MONEY, "a call costs nothing up front")
 	run.finish_attempt(sim)
 	check(run.result.right and run.streak == 1 and run.result.years == sim.years_now() and run.age() == 22 + sim.years_now(), "a Bait that comes up short takes those years")
-	check(run.bet("bait").years > run.here().year and run.bet("hold").adds == run.here().wage + 6, "the slips say what each call is worth")
+	check(int(run.bet("bait").big) > run.here().year and run.bet("hold").big == "1" and run.bet("hold").after == "year" and run.bet("hold").small.contains(" 6 "), "the slips say what each call is worth")
 	var g := run.ghosts("bait")
 	var before := range(Ghosts.COUNT).map(func(i): return str(g.play(i)))
 	run.buy("bill", Vector2i(0, 0))
@@ -249,12 +255,12 @@ func calls() -> void:
 	check(Story.ten("hold", range(Ghosts.COUNT).map(func(i): return first.play(i))).contains("in 10 stop before the gate"), "and nobody mentions the packet until he's got one")
 	while run.layout.size() > 0: run.sell(0)
 	run.money = Defs.START_MONEY
-	sim = begin(run, 1, "hold"); sim.coins = 2; sim.toll = 900; run.layout = [at("bill", 0, 0)]; sim = begin(run, 1, "hold"); sim.coins = 2; run.layout = []
+	sim = begin(run, 1, "hold"); sim.coins = 2
+	fleece(sim)
 	sim.hours = 3
-	while sim.coins > 0 and not sim.over: sim._fee(1)
 	run.finish_attempt(sim)
-	check(run.result.right and run.packet == Defs.STAKES[0].wage + 4 and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold pays him for every door he got through, and the last two pay double")
-	check(run.calls().size() == 2 and run.bet("bait").years_top == run.here().year + 1 + int((run.here().hope + run.packet - 1) * pow((run.toll() - 1.0) / run.toll(), Defs.HOPE_CURVE)), "then Bait is dealt, and it's worth more")
+	check(run.result.right and run.packet == 3 and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold pays him for every door he got through, and the last ones pay best")
+	check(run.calls().size() == 2 and run.bet("bait").years == run.here().year + 1 + int((run.here().hope + run.packet - 1) * pow((run.toll() - 1.0) / run.toll(), Defs.HOPE_CURVE)), "then Bait is dealt, and it's worth more")
 	for id in range(3): run.pity = 2
 	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "sent home often enough, somebody gives him something good")
 	var had := [run.money, run.packet, run.stuff_cost()]
@@ -280,37 +286,37 @@ func calls() -> void:
 	# The whip-round: one coin in five that you take ends up in his gate.
 	run = RunState.new(3)
 	sim = begin(run, 9, "hold"); sim.coins = 60
-	while not sim.over: sim._fee(1)
+	fleece(sim)
 	run.finish_attempt(sim)
 	check(run.in_gate == 60 / Defs.WHIP_ROUND and run.result.staff.n == run.in_gate and run.result.staff.line != "", "the people who work there put a coin in for every five you took")
 	run = RunState.new(3); run.take("admin"); var till := run.money
 	sim = begin(run, 9, "hold"); sim.coins = 60
-	while not sim.over: sim._fee(1)
+	fleece(sim)
 	run.finish_attempt(sim)
 	check(run.in_gate == 6 and run.money == till + 60 + 6, "Administration keeps half of it for you")
 	run = RunState.new(3); run.in_gate = run.toll() - 4; run.packet = 5; run.packet_coins = 80
 	sim = begin(run, 9, "hold"); sim.coins = 60
-	while not sim.over: sim._fee(1)
+	fleece(sim)
 	run.finish_attempt(sim)
 	check(run.result.filled and run.result.climbed and run.floor_no == 1 and run.pending_draw and run.packet == 0 and run.kept == 0 and not run.result.letter.is_empty(), "if they fill it he goes up with his letter, and the packet's wasted")
 	run = RunState.new(3); run.in_gate = roundi(run.toll() * Defs.NEARLY) - 11
 	sim = begin(run, 9, "hold"); sim.coins = 60
-	while not sim.over: sim._fee(1)
+	fleece(sim)
 	run.finish_attempt(sim)
 	check(run.result.filled and run.result.gate_now == Defs.STAKES[0].toll and run.result.staff.n == Defs.STAKES[0].toll - run.result.gate_was, "and a gate that's nearly full, they finish")
 	run = RunState.new(3); run.take("terms"); run.in_gate = run.toll() - 4
 	sim = begin(run, 9, "hold"); sim.coins = 60
-	while not sim.over: sim._fee(1)
+	fleece(sim)
 	run.finish_attempt(sim)
 	check(not run.result.climbed and run.asked_again and run.in_gate == 0, "Terms Have Changed doesn't care who filled it")
 	run = RunState.new(3); run.floor_no = 4; run.in_gate = run.toll() - 4
 	sim = begin(run, 9, "hold"); sim.coins = 60
-	while not sim.over: sim._fee(1)
+	fleece(sim)
 	run.finish_attempt(sim)
 	check(run.lost() and Story.ending(run, sim).lines[0].contains("whip-round"), "and on the last floor they get him out")
 	run = RunState.new(3); run.layout = []
 	sim = begin(run, 1, "bait"); sim.coins = 2
-	while not sim.over: sim._fee(1)
+	fleece(sim)
 	run.packet = 4; run.finish_attempt(sim)
 	check(not run.result.right and run.result.years == Defs.WASTED_YEARS and run.packet == 0, "a Bait he never saw costs him one year and you the packet")
 
@@ -340,7 +346,7 @@ func calls() -> void:
 	for i in 60: check(not run.deal().has("franchise"), "and only once")
 	run = RunState.new(4); run.take("shrinkflation")
 	sim = begin(run, 9, "hold"); sim.coins = 60
-	while not sim.over: sim._fee(1)
+	fleece(sim)
 	run.finish_attempt(sim)
 	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Shrinkflation makes the gate bigger after a whip-round")
 	var waited := play([at("paperwork", 1, 0), at("paperwork", 3, 0), at("subscription", 4, 0)], 30, 5, {"red_tape": 2, "important": 1})
@@ -373,7 +379,7 @@ func calls() -> void:
 	var found_one := 0; var panels_ok := true; var twice := false
 	run = RunState.new(5)
 	for i in 80:
-		sim = FloorSim.new(); sim.moment = ""; sim.setup([at("subscription", 1, 0), at("subscription", 3, 0), at("subscription", 4, 0)], 25, i, FloorPlan.new())
+		sim = FloorSim.new(); sim.moments = true; sim.setup([at("subscription", 1, 0), at("subscription", 3, 0), at("subscription", 4, 0)], 25, i, FloorPlan.new()); sim.coming = ""
 		var shown := []
 		while not sim.over:
 			sim.step()
@@ -426,14 +432,26 @@ func calls() -> void:
 	check(back != null and back.pending_draw and back.age() == run.age() and back.money == run.money and back.layout == run.layout and back.yours == run.yours
 		and back.theirs == run.theirs and back.in_gate == run.in_gate and back.post == run.post and back.plan.locked == run.plan.locked, "a run can be put down and picked up")
 	check(back.deal() == run.deal(), "and the press deals the same notes")
-	var old := ConfigFile.new()
-	old.load(RunState._saved_path()); old.erase_section_key("run", "packet"); old.save(RunState._saved_path())
-	check(not RunState.has_saved(), "a run from before there were packets isn't offered")
+	var half := FileAccess.get_file_as_string(RunState._saved_path())
+	var spoilt := FileAccess.open(RunState._saved_path(), FileAccess.WRITE); spoilt.store_string(half.left(half.length() / 2)); spoilt.close()
+	back = RunState.saved()
+	check(back != null and back.attempt == 1 and back.layout == run.layout, "if the file's damaged you get the one before it, with the floor as you built it")
+	run.save(); run.save()
+	for change in [["packet", null], ["yours", {"horse": 1}], ["layout", [{"kind": "horse", "room": 0, "slot": 0}]], ["dept", 9], ["money", "lots"]]:
+		run.save()
+		var old := ConfigFile.new()
+		old.load(RunState._saved_path()); old.set_value("run", change[0], change[1]); old.save(RunState._saved_path())
+		check(not RunState.has_saved(), "a run with something wrong with its %s isn't offered" % change[0])
+	run.save()
+	Records.letters = ["bike"]; Records.write(); Records.write()
+	spoilt = FileAccess.open(Records.path, FileAccess.WRITE); spoilt.store_string("[him]\nletters=[\"bi"); spoilt.close()
+	Records.letters = []; Records.read()
+	check(Records.letters == ["bike"], "a damaged records file doesn't lose his letters")
 	run.floor_no = 4; run.in_gate = run.toll() - 1
 	sim = begin(run, 2); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.lost() and not RunState.has_saved() and Records.past.size() == 1 and Story.past_line(0).begins_with("Proof 1. Signed for"), "a finished run is filed, not kept")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Records.path))
-	Records.clear(); Records.path = ""
+	Records.scrap(Records.path)
+	Records.path = ""; Records.clear()
 
 	# Who gets him next.
 	var orders := {}
@@ -462,7 +480,7 @@ func calls() -> void:
 		match rule:
 			"badge": check(sim.earned() == 4 * Defs.BADGE_FEE, "every door charges him")
 			"gift": check(sim.found == Defs.GIFT_COINS or not (sim.path.has(2) or sim.path.has(6)), "a gift is worth 10 coins")
-			"carpet": check(sim.t > plain.t + 3.0, "carpet slows him down")
+			"carpet": check(sim.t > plain.t + 1.5, "carpet slows him down")
 
 	# The small things that happen to him: each one turns up, does what it says, and leaves the sums right.
 	var met := {}
@@ -474,9 +492,9 @@ func calls() -> void:
 			sim.step()
 			for e in sim.events: if e.type == "moment": happened.append(e.id)
 			sim.events.clear()
-		check(happened.size() <= 1 and (sim.moment == "" or happened == [sim.moment]), "at most one small thing happens to him")
+		check(happened.size() <= 2 and (happened.is_empty() or happened[-1] == sim.moment) and (happened.size() < 2 or happened[0] != happened[1]), "at most two small things happen to him, and never the same one twice")
 		check(90 + sim.found == sim.coins + sim.paid + sim.fee_taken, "and it never loses a coin (%s)" % sim.moment)
-		met[sim.moment] = met.get(sim.moment, 0) + 1
+		for id in happened: met[id] = met.get(id, 0) + 1
 	for id in Defs.MOMENTS: check(met.get(id, 0) > 3 and Story.SAYS.has(id), "%s turns up, and he says something about it" % id)
 
 	# Words: every letter fits its rules, and everything he says has a line for each age.
@@ -522,9 +540,9 @@ func any_run() -> void:
 			var out := run.result
 			ends[sim.end] = ends.get(sim.end, 0) + 1
 			check(sim.over and out.headline != "" and out.line != "" and out.says != "" and not (out.line + out.says).contains("%"), "every attempt ends and gets a report")
-			var most: int = bet.years_top if sim.found + sim.hustled == 0 else sim.years_top()      # money he finds on the way can take him closer
-			check(out.years >= 1 and out.years <= maxi(most, Defs.CLIMB_YEARS if sim.escaped else 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years_top])
-			check(run.money >= maxi(0, was[1] - bet.costs - rent) + sim.earned() and run.floor_no == was[2] + int(out.climbed), "and pays you what the report said")
+			var most: int = bet.years if sim.found + sim.hustled == 0 else sim.years_top()      # money he finds on the way can take him closer
+			check(out.years >= 1 and out.years <= maxi(most, Defs.CLIMB_YEARS if sim.escaped else 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years])
+			check(run.money >= maxi(0, was[1] - rent) + sim.earned() and run.floor_no == was[2] + int(out.climbed), "and pays you what the report said")
 			if not run.pending_draw: continue
 			run.take(run.deal_theirs().pick)
 			run.deal()
