@@ -223,6 +223,7 @@ func _solo_play(file: String) -> void:
 	var s := _open(MUSIC + file)
 	if s == null: return
 	_solo.stream = s
+	_solo.volume_db = -9.0 if file == "letter" else -4.5
 	_solo.play()
 
 func _open(path: String) -> AudioStream:
