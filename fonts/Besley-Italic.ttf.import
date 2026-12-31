@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cpkea0ep4hikh"
-path="res://.godot/imported/BarlowSemiCondensed-SemiBold.ttf-df3fdd9fc0ff40d91468666c38168dbb.fontdata"
+uid="uid://ctrdxm5hsdr4w"
+path="res://.godot/imported/Besley-Italic.ttf-a160bae498e2257289c9b42aa1951b10.fontdata"
 
 [deps]
 
-source_file="res://fonts/BarlowSemiCondensed-SemiBold.ttf"
-dest_files=["res://.godot/imported/BarlowSemiCondensed-SemiBold.ttf-df3fdd9fc0ff40d91468666c38168dbb.fontdata"]
+source_file="res://fonts/Besley-Italic.ttf"
+dest_files=["res://.godot/imported/Besley-Italic.ttf-a160bae498e2257289c9b42aa1951b10.fontdata"]
 
 [params]
 

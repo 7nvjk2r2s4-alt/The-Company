@@ -1,0 +1,67 @@
+shader_type spatial;
+// Draws a surface as a steel engraving. Shade is ink lines that follow the form and swell where it is
+// darker. Every shape in the game uses this one shader, in one of three weights (see Kit):
+//   underprint  the building: pale, thin lines
+//   intaglio    anything that takes money: near-black and heavy
+//   solid       the person, their things and the coins: flat paint, until age draws the lines in
+render_mode ambient_light_disabled, specular_disabled, cull_back;
+
+#include "res://shaders/engrave.gdshaderinc"
+
+global uniform float blacklight;                    // 1 = lights out, only the hidden ink shows
+
+uniform vec3 paper : source_color = vec3(0.94, 0.89, 0.80);
+uniform vec3 ink : source_color = vec3(0.11, 0.17, 0.165);
+uniform float weight = 1.0;                         // how heavy the lines are
+uniform float spacing = 5.0;                        // pixels between lines, at 720 high
+uniform float solid = 0.0;                          // 1 = paint, 0 = engraving
+uniform float drawn = 0.0;                          // how far age has turned the paint into an engraving
+uniform vec3 hidden : source_color = vec3(0.0);     // what this surface shows under the blacklight
+uniform float flash = 0.0;                          // turns it to bare paper for a moment
+uniform float lift = 0.0;                           // brightens it, for things that are switched on
+uniform bool world_lines = false;                   // for parts that must line up with their neighbours
+uniform bool vertex_paint = false;                  // the vertex color is the paint (coins)
+
+varying vec3 at;                                    // where on the object, in metres
+varying vec3 facing;
+varying vec3 tint;
+varying float crease;                               // baked corners and folds: 1 = open, 0 = deep
+varying vec4 lines;                                 // two sets of lines and their softness, for light()
+varying float fill;
+
+void vertex() {
+	vec3 stretch = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	at = world_lines ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX * stretch;
+	facing = world_lines ? normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz) : NORMAL;
+	tint = vertex_paint ? COLOR.rgb : mix(paper, vec3(0.976, 0.953, 0.89), smoothstep(0.45, 1.0, drawn));
+	crease = vertex_paint ? 1.0 : COLOR.r;
+}
+
+float paint_left() { return solid * (1.0 - smoothstep(0.05, 0.75, drawn)); }
+vec3 dark_of(vec3 c) { return mix(ink, c * vec3(0.66, 0.56, 0.62), paint_left()); }
+
+void fragment() {
+	vec3 n = abs(normalize(facing));
+	float wave = 0.10 * sin(at.x * 1.7 + at.z * 1.1) + 0.05 * sin(at.y * 3.1 + at.x * 0.7);
+	float a;
+	float b;
+	if (n.y > 0.72) { a = (at.x + at.z) * 0.7071 + wave; b = (at.x - at.z) * 0.7071 + wave; }
+	else { a = at.y + wave * 0.35; b = (n.x > n.z ? at.z : at.x) * 0.8 + at.y * 0.6; }
+	float freq = line_rate(spacing, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
+	lines = vec4(a * freq, b * freq * 0.85, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.1, 0.02));
+	fill = (0.16 + 0.10 * n.y) * crease + lift;
+	vec3 low = dark_of(tint);
+	vec3 day = mix(mix(low, tint, bare(fill, weight, lines) * (1.0 - paint_left())), tint, flash);
+	vec3 night = low * 0.03 + hidden * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
+	ALBEDO = vec3(1.0);
+	ROUGHNESS = 1.0;
+	EMISSION = mix(day, night, blacklight);
+}
+
+void light() {
+	float sun = clamp(dot(NORMAL, LIGHT) * 1.15, 0.0, 1.0) * ATTENUATION * crease;
+	vec3 low = dark_of(tint);
+	vec3 unlit = mix(mix(low, tint, bare(fill, weight, lines) * (1.0 - paint_left())), tint, flash);
+	vec3 sunlit = mix(mix(low, tint, mix(bare(fill + sun, weight, lines), smoothstep(0.20, 0.26, sun), paint_left())), tint, flash);
+	DIFFUSE_LIGHT += sun_adds(unlit, sunlit) * (1.0 - blacklight) * LIGHT_COLOR / PI;
+}

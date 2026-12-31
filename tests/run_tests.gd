@@ -277,6 +277,10 @@ func controls() -> void:
 	var g: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(g)
 	for i in 4: await process_frame
+	check(g.phase == g.Phase.TITLE and g.front.visible, "the game opens on the title page")
+	await press(middle(g.front._items[0]))
+	for i in 50: await process_frame
+	check(g.phase == g.Phase.BUILD and not g.front.visible, "New run starts a run")
 	g._rng.seed = 4
 	g.run.money = 9000
 	for r in 9:
@@ -285,7 +289,8 @@ func controls() -> void:
 			click(middle(g.panels.cards[1]), true); await process_frame
 			click(g.view.slot_point(r, s), false); await process_frame
 			check(g.run.placed_at(Vector2i(r, s)) >= 0, "a trap can be dragged into room %d, slot %d" % [r, s])
-	g.new_run(); await process_frame; await process_frame
+	g.new_run()
+	for i in 50: await process_frame
 	var slot := func(r: int, s: int) -> Vector2: return g.view.slot_point(r, s)
 	var purse: int = g.run.money
 	await press(middle(g.panels.cards[0]))
@@ -309,54 +314,106 @@ func controls() -> void:
 	await press(g.view.door_point(Vector2i(0, 1)))
 	check(g.run.plan.locked == [Vector2i(0, 1)] and g.run.locks_left == 0, "clicking a door locks it")
 
+	# The practice runs come back from their own thread and mark the floor.
+	for i in 400:
+		await process_frame
+		OS.delay_msec(5)
+		if g.view._marks.size() == Ghosts.COUNT: break
+	check(g.view._marks.size() == Ghosts.COUNT, "ten practice runs mark the floor")
+
+	# Escape opens the pause menu and closes it again.
+	key(KEY_ESCAPE); await process_frame
+	check(g.front.visible, "Escape opens the menu")
+	key(KEY_ESCAPE)
+	for i in 50: await process_frame
+	check(not g.front.visible and g.phase == g.Phase.BUILD, "and closes it")
+
 	# A capture: the report, both power-ups, then the next attempt.
 	for r in 9: for s in g.run.plan.slots[r]: g.run.layout.append(at(["bill", "subscription", "collector"][s], r, s))
-	await press(middle(g.panels.play_btn))
-	check(g.phase == g.Phase.WATCH, "Press play starts the attempt")
+	g.run.money = 400
+	purse = 400
+	await press(middle(g.panels.calls.hold))
+	check(g.phase == g.Phase.WATCH and g.sim.called == "hold", "Hold starts the attempt")
+	await until_report(g)
+	check(g.phase == g.Phase.REPORT and not g.sim.escaped, "a full floor captures him")
+	check(g.run.money == purse + g.sim.earned() + g.run.result.bounty, "you bank what you took and the bounty")
+	await press(middle(g.panels.next_btn))
+	check(g.phase == g.Phase.DRAFT and g.press.visible, "then both sides pick a power-up")
+	await until_ready(g)
+	check(g.press.ready_to_choose(), "a click skips the wait")
+	check(g.press._again[0].visible, "a note can go back under the press")
+	g.run.money = 1000
+	var had: int = g.run.money
+	await press(middle(g.press._again[0]))
+	await until_ready(g)
+	check(g.run.money < had, "running it through again costs money")
+	var left: Array = g.press._notes.filter(func(n): return n.spoiled <= 0.0)
+	var want: String = left[-1].id
+	await press(g.press.note_rect(left[-1].slot).get_center())
+	for i in 60: await process_frame
+	check(g.phase == g.Phase.BUILD and g.run.yours.get(want, 0) >= 1 and g.run.theirs.size() == 1, "your pick and his both last")
+
+	# An empty floor on a Bait: he climbs, and we read his letter with him.
+	g.run.layout.clear()
+	g.run.in_gate = g.run.toll() - 10
+	var post: Dictionary = g.run.letter()
+	g._changed()
+	g.press_play("bait")
+	await until_report(g)
+	check(g.sim.escaped and g.run.floor_no == 1, "a full gate sends him to the next floor")
+	await press(middle(g.panels.next_btn))
+	if not post.is_empty():
+		check(g.phase == g.Phase.LETTER and g.letter.visible, "a Bait that fills the gate gives him his letter")
+		for i in 3:
+			await press(Vector2(900, 400))
+			for k in 40: await process_frame
+	check(g.phase == g.Phase.BUILD and g.view.floor_no == 1 and g.view.plan == g.run.plan, "the next floor opens")
+
+	# Both endings.
+	for ending in ["old", "out"]:
+		g.new_run()
+		if ending == "old":
+			g.run.attempt = 16
+			g.run.years = 47
+			for s in 2: g.run.layout.append(at("subscription", 0, s)); g.run.layout.append(at("bill", 8, s))
+			g.run.yours = {"time": 1, "terms": 1}
+		else:
+			g.run.floor_no = 4
+			g.run.in_gate = g.run.toll() - 8
+		g._open_floor(); g._to_build(); g.press_play("hold")
+		await until_report(g)
+		await press(middle(g.panels.next_btn))
+		check(g.phase == g.Phase.ENDING and g.front._free == (ending == "out"), "the run ends when he turns 70 or leaves the last floor (%s)" % ending)
+		for i in 900:
+			await process_frame
+			if g.front._items.size() > 0: break
+		await press(middle(g.front._items[0]))
+		for i in 50: await process_frame
+		check(g.phase == g.Phase.BUILD and g.run.attempt == 1 and g.run.yours.is_empty(), "a new run starts clean")
+	g.practice.stop()
+	g.queue_free()
+	for i in 3: await process_frame
+
+func key(code: int) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func until_report(g: Node) -> void:
 	g._set_speed(4)
 	for i in 9000:
 		await process_frame
 		if g.phase == g.Phase.REPORT: break
-	check(g.phase == g.Phase.REPORT and not g.sim.escaped, "a full floor captures them")
-	check(g.run.money == purse + g.sim.earned(), "you bank what you took")
-	await press(middle(g.panels.next_btn))
-	check(g.phase == g.Phase.DRAFT and g.draft.visible, "then both sides pick a power-up")
-	await press(Vector2(640, 300))
-	check(g.draft.ready_to_choose(), "a click skips the spin")
-	var want: String = g.draft._yours[2].id
-	await press(middle(g.draft._yours[2]))
-	for i in 60: await process_frame
-	check(g.phase == g.Phase.BUILD and g.run.yours.get(want, 0) >= 1 and g.run.theirs.size() == 1, "your pick and theirs both last")
+	for i in 50: await process_frame      # the report slides in
 
-	# An empty floor: they climb.
-	g.run.layout.clear()
-	g.run.in_gate = 50
-	g.press_play(); g._set_speed(4)
-	for i in 9000:
-		await process_frame
-		if g.phase == g.Phase.REPORT: break
-	check(g.sim.escaped and g.run.floor_no == 1, "a full gate sends them to the next floor")
-	await press(middle(g.panels.next_btn))
-	check(g.phase == g.Phase.BUILD and g.view.floor_no == 1 and g.view.plan == g.run.plan, "the next floor opens")
-
-	# Both endings.
-	for ending in [["old", 16, 0], ["out", 5, 4]]:
-		g.new_run()
-		g.run.attempt = ending[1]
-		g.run.floor_no = ending[2]
-		g.run.in_gate = 0 if ending[0] == "old" else 90
-		if ending[0] == "old": for s in 2: g.run.layout.append(at("subscription", 0, s)); g.run.layout.append(at("bill", 8, s))
-		if ending[0] == "old": g.run.yours = {"time": 1, "terms": 1}
-		g._open_floor(); g._to_build(); g.press_play(); g._set_speed(4)
-		for i in 9000:
-			await process_frame
-			if g.phase == g.Phase.REPORT: break
-		await press(middle(g.panels.next_btn))
-		check(g.phase == g.Phase.ENDING and g.panels.headline == ("Term complete" if ending[0] == "old" else "They got out"), "the run ends when they turn 70 or leave the last floor (%s)" % ending[0])
-		await press(middle(g.panels.next_btn))
-		check(g.phase == g.Phase.BUILD and g.run.attempt == 1 and g.run.yours.is_empty(), "a new run starts clean")
-	g.queue_free()
-	for i in 3: await process_frame
+## Click through the show until the notes can be picked.
+func until_ready(g: Node) -> void:
+	for i in 120:
+		if g.press.ready_to_choose(): return
+		await press(Vector2(30, 400))
+		for k in 10: await process_frame
 
 func _init() -> void:
 	Records.path = ""

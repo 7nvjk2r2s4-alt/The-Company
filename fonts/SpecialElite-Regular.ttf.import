@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cw2guo0ypbowv"
-path="res://.godot/imported/B612Mono-Bold.ttf-1e9205b43b1f9924681c064a9876047c.fontdata"
+uid="uid://bw4p5klvjwhoq"
+path="res://.godot/imported/SpecialElite-Regular.ttf-17a11bd5cc9d407a97961a3f4b4e7175.fontdata"
 
 [deps]
 
-source_file="res://fonts/B612Mono-Bold.ttf"
-dest_files=["res://.godot/imported/B612Mono-Bold.ttf-1e9205b43b1f9924681c064a9876047c.fontdata"]
+source_file="res://fonts/SpecialElite-Regular.ttf"
+dest_files=["res://.godot/imported/SpecialElite-Regular.ttf-17a11bd5cc9d407a97961a3f4b4e7175.fontdata"]
 
 [params]
 

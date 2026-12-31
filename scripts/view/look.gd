@@ -1,44 +1,129 @@
 class_name Look
 extends RefCounted
-## Colors, fonts and the tool and move icons, shared by the floor and the panels.
+## The game's one look: the world is an engraving on a banknote.
+##
+## Three ways to print, and each one means something. Keep it that way.
+##   Underprint   the building. Pale, thin lines in the floor's own color.
+##   Intaglio     anything the Company uses to take money. Near-black, heavy, outlined.
+##   Solid paint  the person, what belongs to them, and the money. Nothing else is ever solid color.
+## Vermilion is the Courier's alone. The lights go out only for a legendary.
 
-const INK := Color("0b1014")
-const PANEL := Color("121d23")
-const WALL := Color("17262d")
-const WALL_LIT := Color("1f343b")
-const EDGE := Color("38545a")
-const TEXT := Color("dbe8df")
-const MUTED := Color("86a09c")
-const GOLD := Color("f2b632")
-const GOLD_DARK := Color("a86f12")
-const GOLD_LIGHT := Color("ffe08a")
-const ALERT := Color("ff6b57")
-const PAPER := Color("e9e2cf")
+const PAPER := Color("efe4cb")
+const PAPER_LIGHT := Color("f9f3e3")
+const PAPER_DARK := Color("ddcda9")
+const INK := Color("16201f")
+const FADED := Color("6a6a58")          # ink that matters less
+const COURIER := Color("e2472b")
+const GOLD := Color("f0ae1c")
+const GOLD_DARK := Color("a86a10")
+const GOLD_LIGHT := Color("ffdf86")
+const NIGHT := Color("0b0a12")          # the room under a blacklight
 
-const TOOL_COLOR := {
-	"subscription": Color("5ad7e6"), "bill": Color("ff6b57"), "collector": Color("a892ff"),
-	"paperwork": Color("e9e2cf"), "loan": Color("63d794"),
-}
+## One note per floor: what it is worth, and the color it is printed in.
+const NOTES := [
+	{"worth": "1", "ink": Color("2f6b52"), "hidden": Color("27e0a0")},
+	{"worth": "5", "ink": Color("8a4b25"), "hidden": Color("ff9a3d")},
+	{"worth": "20", "ink": Color("3d4a8c"), "hidden": Color("5a8cff")},
+	{"worth": "50", "ink": Color("a83a62"), "hidden": Color("ff4fa0")},
+	{"worth": "100", "ink": Color("6b5a1e"), "hidden": Color("e8e04a")},
+]
 
-## Common, Rare, Epic, Legendary
-const RARITY: Array[Color] = [Color("9db7b4"), Color("5aa9ff"), Color("c58bff"), Color("ffc53d")]
+static var title: Font = preload("res://fonts/DiplomataSC-Regular.ttf")
+static var head: Font = _cut("res://fonts/Besley.ttf", 700)
+static var body: Font = _cut("res://fonts/Besley.ttf", 480)
+static var number: Font = _cut("res://fonts/Besley.ttf", 850)
+static var hand: Font = preload("res://fonts/Besley-Italic.ttf")
 
-static var head: Font = preload("res://fonts/BarlowSemiCondensed-SemiBold.ttf")
-static var body: Font = preload("res://fonts/BarlowSemiCondensed-Medium.ttf")
-static var mono: Font = preload("res://fonts/B612Mono-Bold.ttf")
+static func _cut(path: String, weight: int) -> Font:
+	var f := FontVariation.new()
+	f.base_font = load(path)
+	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	return f
 
 static func text(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int, color: Color, align := 0) -> void:
 	## align: 0 = pos is the left end, 1 = the middle, 2 = the right end
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	ci.draw_string(font, pos - Vector2(w * align * 0.5, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
+static func wide(font: Font, s: String, size: int) -> float: return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+## Words over several lines. Returns how far down they reach.
+static func block(ci: CanvasItem, font: Font, pos: Vector2, s: String, width: float, size: int, color: Color, middle := false) -> float:
+	var align := HORIZONTAL_ALIGNMENT_CENTER if middle else HORIZONTAL_ALIGNMENT_LEFT
+	ci.draw_multiline_string(font, pos, s, align, width, size, -1, color)
+	return pos.y + font.get_multiline_string_size(s, align, width, size).y
+
 static func coin(ci: CanvasItem, p: Vector2, r: float, turn := 1.0) -> void:
 	var w := maxf(0.18, absf(turn))
-	ci.draw_set_transform(p, 0.0, Vector2(w, 1.0))
-	ci.draw_circle(Vector2.ZERO, r, GOLD_DARK, true, -1.0, true)
-	ci.draw_circle(Vector2(0, -r * 0.08), r * 0.84, GOLD, true, -1.0, true)
-	ci.draw_circle(Vector2(-r * 0.2, -r * 0.28), r * 0.3, GOLD_LIGHT, true, -1.0, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_colored_polygon(round_shape(p, Vector2(r + 1.5, r + 1.5) * Vector2(w, 1) + Vector2(0.6, 0), 24), INK)
+	ci.draw_colored_polygon(round_shape(p, Vector2(r * w, r), 24), GOLD_DARK)
+	ci.draw_colored_polygon(round_shape(p - Vector2(0, r * 0.1), Vector2(r * w * 0.9, r * 0.88), 24), GOLD)
+	if w > 0.4: ci.draw_polyline(round_shape(p - Vector2(0, r * 0.1), Vector2(r * w, r) * 0.6, 12, PI * 0.9, PI * 1.75), GOLD_LIGHT, maxf(1.2, r * 0.15), true)
+
+# --- Printing -------------------------------------------------------------------
+
+## Fills a shape with engraved lines. `tone` 0 is bare paper, 1 is nearly solid.
+static func hatch(ci: CanvasItem, shape: PackedVector2Array, tone: float, color := INK, gap := 4.0, slant := -0.6) -> void:
+	if tone <= 0.01: return
+	var along := Vector2.from_angle(slant)
+	var across := along.orthogonal()
+	var lo := INF
+	var hi := -INF
+	for p in shape:
+		lo = minf(lo, p.dot(across))
+		hi = maxf(hi, p.dot(across))
+	var v := ceilf(lo / gap) * gap
+	while v < hi:
+		var a := across * v - along * 2000.0
+		for piece in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, a + along * 4000.0]), shape):
+			if piece.size() > 1: ci.draw_line(piece[0], piece[-1], color, gap * tone * 0.85, true)
+		v += gap
+
+static func shape_of(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+static func round_shape(c: Vector2, r: Vector2, points := 28, from := 0.0, to := TAU) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points: out.append(c + Vector2.from_angle(lerpf(from, to, i / float(points if to - from >= TAU else points - 1))) * r)
+	return out
+
+static func outline(ci: CanvasItem, shape: PackedVector2Array, color := INK, width := 2.0) -> void:
+	var closed := shape.duplicate()
+	closed.append(shape[0])
+	ci.draw_polyline(closed, color, width, true)
+
+## A slip of note paper: pale sheet, printed frame, and an engraved shadow where it lies on the page.
+static func slip(ci: CanvasItem, r: Rect2, color := INK, paper := PAPER_LIGHT, lift := 5.0) -> void:
+	if lift > 0.0: hatch(ci, shape_of(Rect2(r.position + Vector2(lift, lift), r.size)), 0.5, Color(INK, 0.75), 3.0, -0.5)
+	ci.draw_rect(r, paper)
+	ci.draw_rect(r, color, false, 2.0)
+	ci.draw_rect(r.grow(-4.0), Color(color, 0.55), false, 1.0)
+
+## The wave pattern on real money: two or three threads weaving round a ring.
+static func rosette(ci: CanvasItem, c: Vector2, r0: float, r1: float, petals: int, color: Color, turn := 0.0, threads := 3, width := 1.0) -> void:
+	var mid := (r0 + r1) * 0.5
+	var swing := (r1 - r0) * 0.5
+	for t in threads:
+		var line := PackedVector2Array()
+		var n := petals * 10
+		for i in n + 1:
+			var a := TAU * i / n
+			line.append(c + Vector2.from_angle(a + turn) * (mid + swing * sin(a * petals + t * TAU / threads)))
+		ci.draw_polyline(line, color, width, true)
+
+## A border strip of the same weave, for the edges of notes and panels.
+static func weave(ci: CanvasItem, a: Vector2, b: Vector2, high: float, color: Color, turn := 0.0) -> void:
+	var along := (b - a).normalized()
+	var out := along.orthogonal()
+	var length := a.distance_to(b)
+	var waves := maxf(1.0, roundf(length / (high * 2.2)))
+	for t in 3:
+		var line := PackedVector2Array()
+		var n := int(waves * 8)
+		for i in n + 1:
+			var k := float(i) / n
+			line.append(a + along * length * k + out * high * 0.5 * sin(k * waves * TAU + t * TAU / 3.0 + turn))
+		ci.draw_polyline(line, color, 1.0, true)
 
 static func tool_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, color: Color) -> void:
 	var dark := color.darkened(0.55)
@@ -54,8 +139,8 @@ static func tool_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, color:
 			ci.draw_rect(Rect2(c + Vector2(-0.36, 0.34) * s, Vector2(0.72, 0.1) * s), dark)
 		"collector":
 			ci.draw_circle(c, 0.32 * s, color, true, -1.0, true)
-			ci.draw_circle(c + Vector2(0.08, 0.02) * s, 0.15 * s, INK, true, -1.0, true)
-			ci.draw_circle(c + Vector2(0.11, 0.0) * s, 0.06 * s, Color.WHITE, true, -1.0, true)
+			ci.draw_circle(c + Vector2(0.08, 0.02) * s, 0.15 * s, PAPER, true, -1.0, true)
+			ci.draw_circle(c + Vector2(0.11, 0.0) * s, 0.06 * s, INK, true, -1.0, true)
 			ci.draw_line(c + Vector2(-0.5, -0.42) * s, c + Vector2(0.5, -0.42) * s, color, 0.07 * s, true)
 			ci.draw_line(c + Vector2(0, -0.42) * s, c + Vector2(0, -0.3) * s, color, 0.07 * s, true)
 		"paperwork":
@@ -114,7 +199,7 @@ static func power_icon(ci: CanvasItem, icon: String, c: Vector2, s: float, color
 		"lock":
 			ci.draw_arc(c + Vector2(0, -0.1) * s, 0.23 * s, PI, TAU, 16, color, 0.1 * s, true)
 			ci.draw_rect(Rect2(c + Vector2(-0.36, -0.08) * s, Vector2(0.72, 0.54) * s), color)
-			ci.draw_circle(c + Vector2(0, 0.16) * s, 0.09 * s, INK, true, -1.0, true)
+			ci.draw_circle(c + Vector2(0, 0.16) * s, 0.09 * s, PAPER, true, -1.0, true)
 		"shield":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.38, -0.42) * s, c + Vector2(0.38, -0.42) * s, c + Vector2(0.38, 0.06) * s, c + Vector2(0, 0.5) * s, c + Vector2(-0.38, 0.06) * s]), color)
 		"eye":

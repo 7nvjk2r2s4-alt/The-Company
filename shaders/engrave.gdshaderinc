@@ -1,0 +1,27 @@
+// Shared by everything printed: line spacing that suits the camera, and how much paper shows at a tone.
+
+// 0 in the middle of a line, 1 half way to the next one.
+float comb(float u) { return abs(fract(u) - 0.5) * 2.0; }
+
+// How much bare paper shows at this tone. Lines swell as it darkens, then a second set crosses them.
+// l.xy = the two line coordinates, l.zw = how soft their edges are.
+float bare(float tone, float weight, vec4 l) {
+	float w = clamp((0.96 - tone) * weight - 0.06, 0.0, 0.9);
+	float w2 = clamp((0.40 - tone) * 1.3 * weight, 0.0, 0.75);
+	float open = w < 0.01 ? 1.0 : smoothstep(w - l.z, w + l.z, comb(l.x));
+	return open * (w2 < 0.01 ? 1.0 : smoothstep(w2 - l.w, w2 + l.w, comb(l.y)));
+}
+
+// Lines per metre, so they sit `spacing` pixels apart (at 720 high). As the camera nears, new ones appear
+// between the old ones, so nothing slides.
+float line_rate(float spacing, float away, float tall, float lens) {
+	float per_metre = tall * abs(lens) * 0.5 / max(0.1, away);
+	return exp2(floor(log2(per_metre / (spacing * tall / 720.0)) + 0.5));
+}
+
+// This renderer adds the sun on top of the unlit picture, and it converts light for the screen before it
+// adds. So the sun pass works out what has to be added to turn `unlit` into `sunlit`, and converts it back.
+vec3 sun_adds(vec3 unlit, vec3 sunlit) {
+	vec3 c = max(sunlit - unlit, vec3(0.0));
+	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
+}

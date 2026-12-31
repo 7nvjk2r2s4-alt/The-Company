@@ -1,0 +1,385 @@
+class_name Press
+extends Control
+## The power-up screen. He takes one of the things people gave him. Then the press prints your three notes.
+##
+## Every note gets the same first strike. A common is finished by it. A rare is not, so the plate comes
+## down again, and an epic takes three. For a legendary the plate lifts and nothing comes: the lights go
+## out, and a blacklight finds what is hidden in the paper. Nothing else in the game turns the lights off.
+
+signal picked(id: String)
+
+const NOTE := Vector2(252, 322)
+const TOP := 252.0
+const HIS := Vector2(212, 112)
+
+var game: Node
+var _his: Array[Dictionary] = []      # {id, at, taken, fall}
+var _notes: Array[Dictionary] = []    # {id, x, strikes, done, slide, pop, plate, gone, spoiled, thread}
+var _their_pick := ""
+var _choice := ""
+var _go := 0                          # goes up with every draw, so an old one stops
+var _fast := false
+var _ready_now := false
+var _dark := 0.0
+var _lamp := -400.0                   # where the blacklight is pointing
+var _found := 0.0
+var _gold := 0.0
+var _gold_at := Vector2.ZERO
+var _bits: Array[Dictionary] = []
+var _again: Array[Ticket] = []
+var _none: Ticket
+var _t := 0.0
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	visible = false
+	for i in 3:
+		var b := Ticket.new("", Rect2(640 + (i - 1) * 290 - NOTE.x * 0.5, 592, NOTE.x, 92))
+		b.size_big = 18
+		b.pressed.connect(func(): again(i))
+		add_child(b)
+		_again.append(b)
+	_none = Ticket.new(Story.UI.none_next, Rect2(500, 600, 280, 54))
+	_none.pressed.connect(func(): _leave(""))
+	add_child(_none)
+
+func start(his: Array[String], pick: String, mine: Array[String]) -> void:
+	_go += 1
+	_his.clear(); _notes.clear(); _bits.clear()
+	_their_pick = pick
+	_choice = ""
+	_fast = false; _ready_now = false
+	_dark = 0.0; _gold = 0.0; _found = 0.0; _lamp = -400.0
+	for i in his.size(): _his.append({"id": his[i], "at": -1.0 - i * 0.35, "taken": 0.0, "fall": 0.0, "side": (i - (his.size() - 1) * 0.5)})
+	for i in mine.size(): _notes.append(_blank(mine[i], i))
+	visible = true
+	_run(_go)
+
+func _blank(id: String, i: int) -> Dictionary:
+	return {"id": id, "slot": i, "strikes": 0, "done": false, "slide": 1.0, "pop": 0.0, "plate": 0.0, "gone": 0.0, "spoiled": 0.0, "thread": 0.0, "chosen": 0.0}
+
+func _rarity(n: Dictionary) -> int: return PowerUps.info(n.id).rarity
+
+# --- The show -------------------------------------------------------------------
+
+func _run(go: int) -> void:
+	await _wait(1.15)
+	if go != _go: return
+	for h in _his:
+		if h.id == _their_pick: h.taken = 0.01
+		else: h.fall = 0.01
+	game.sound.play("rare" if PowerUps.THEIRS[_their_pick].rarity > 0 else "place", -10.0)
+	await _wait(0.75)
+	for n in _notes:
+		if go != _go: return
+		n.slide = 0.999
+		game.sound.play("note_slide", -4.0)
+		await _wait(0.12)
+	await _wait(0.45)
+	await _print(go, _notes)
+	if go == _go: _ready_now = true
+
+## Brings the plate down on every unfinished note until they are all finished.
+func _print(go: int, notes: Array) -> void:
+	for strike in range(1, 4):
+		var left := notes.filter(func(n): return not n.done and (strike == 1 or _rarity(n) < PowerUps.LEGENDARY))
+		if left.is_empty(): break
+		game.sound.play("press_ready", -8.0 + strike * 2.0)
+		for n in left: n.plate = 0.001
+		await _wait(0.30 + 0.12 * strike)
+		if go != _go: return
+		for n in left:
+			n.plate = 1.0
+			n.strikes = strike
+			n.done = strike >= _rarity(n) + 1 and _rarity(n) < PowerUps.LEGENDARY
+			if n.done: n.pop = 1.0
+		game.sound.play("press_%d" % strike)
+		game.jolt([0.35, 0.6, 0.9][strike - 1])
+		_jolt = [0.4, 0.7, 1.0][strike - 1]
+		if strike == 3:
+			for id in game.view._props: game.view.flash(id)
+			for n in left: n.thread = 0.01
+		await _wait(0.16)
+		for n in left: n.plate = 2.0
+		var best := 0
+		for n in left: if n.done: best = maxi(best, _rarity(n))
+		if best == PowerUps.RARE: game.sound.play("rare", -4.0)
+		elif best == PowerUps.EPIC: game.sound.play("epic", -2.0)
+		await _wait(0.42 + 0.1 * strike)
+		if go != _go: return
+	for n in notes:
+		if go == _go and not n.done: await _legendary(go, n)
+
+func _legendary(go: int, n: Dictionary) -> void:
+	_fast = false
+	game.sound.play("press_ready", -2.0)
+	n.plate = 0.001
+	await _wait(0.42)
+	if go != _go: return
+	# The plate never lands.
+	game.sound.hush(8.0)
+	n.plate = 0.0
+	_dark = 1.0
+	_lights(1.0)
+	await _wait(0.6)
+	if go != _go: return
+	game.sound.play("lamp_click")
+	_lamp = -120.0
+	await _wait(0.15)
+	game.sound.play("uv_hum")
+	var x := _rect(n).get_center().x
+	await _sweep(1390.0, 1.3)
+	await _sweep(x - 90.0, 1.0)
+	await _sweep(x, 0.5)
+	if go != _go: return
+	_found = 0.01
+	await _wait(0.75)
+	if go != _go: return
+	# Gold.
+	n.strikes = 4
+	n.done = true
+	n.pop = 1.0
+	_gold = 1.0
+	_gold_at = _rect(n).get_center()
+	_dark = 0.0
+	_jolt = 1.4
+	game.jolt(1.0)
+	game.sound.play("legendary", 1.0)
+	for id in game.view._props: game.view.flash(id)
+	for i in 120:
+		_bits.append({"p": _gold_at, "v": Vector2.from_angle(randf() * TAU) * randf_range(140, 760) + Vector2(0, -300), "t": randf_range(-0.25, 0.0)})
+	var fade := create_tween()
+	fade.tween_method(_lights, 1.0, 0.0, 0.5)
+	await _wait(1.6)
+
+func _lights(k: float) -> void:
+	RenderingServer.global_shader_parameter_set("blacklight", k)
+	game.view.env.background_color = Look.PAPER.lerp(Look.NIGHT, k)
+
+func _sweep(to: float, seconds: float) -> void:
+	var from := _lamp
+	var t := 0.0
+	while t < seconds and not _fast:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		_lamp = lerpf(from, to, smoothstep(0.0, 1.0, t / seconds))
+	_lamp = to
+
+func _wait(seconds: float) -> void:
+	var t := 0.0
+	while t < seconds and not _fast:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+
+# --- Choosing --------------------------------------------------------------------
+
+func ready_to_choose() -> bool: return visible and _ready_now and _choice == ""
+func skip() -> void: _fast = true
+func note_rect(i: int) -> Rect2: return _rect(_notes[i])
+
+func _gui_input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
+	accept_event()
+	if not ready_to_choose():
+		skip()
+		return
+	for n in _notes: if n.spoiled <= 0.0 and _rect(n).has_point(e.position): choose(n.id)
+
+func choose(id: String) -> void:
+	if not ready_to_choose(): return
+	for n in _notes:
+		if n.id == id: n.chosen = 0.01
+		elif n.spoiled <= 0.0: n.gone = 0.01
+	game.sound.play("note_slide")
+	game.sound.play("held", -12.0, 1.3)
+	_leave(id)
+
+func _leave(id: String) -> void:
+	_choice = id if id != "" else "none"
+	_ready_now = false
+	_fast = false
+	var go := _go
+	await _wait(0.65)
+	if go != _go: return
+	visible = false
+	picked.emit(id)
+
+## Pay to put one note back under the plate. It comes out better, or it comes out ruined.
+func again(i: int) -> void:
+	if not ready_to_choose() or i >= _notes.size(): return
+	var n := _notes[i]
+	if n.spoiled > 0.0 or not game.run.can_reprint(n.id): return
+	_ready_now = false
+	_fast = false
+	var go := _go
+	var out: Dictionary = game.run.reprint(n.id)
+	game.sound.play("till", -2.0)
+	n.done = false
+	game.sound.play("press_ready", 0.0)
+	n.plate = 0.001
+	await _wait(1.1)
+	if go != _go: return
+	if out.ok:
+		n.id = out.id
+		var top := _rarity(n)
+		if top == PowerUps.LEGENDARY:
+			n.strikes = 1
+			await _legendary(go, n)
+		else:
+			n.plate = 1.0
+			n.strikes = top + 1
+			n.done = true
+			n.pop = 1.0
+			if top == PowerUps.EPIC: n.thread = 0.01
+			_jolt = 1.0
+			game.jolt(0.8)
+			game.sound.play("press_3")
+			game.sound.play(["place", "rare", "epic"][top], -1.0)
+			await _wait(0.16)
+			n.plate = 2.0
+	else:
+		n.plate = 1.0
+		n.done = true
+		_jolt = 0.6
+		game.sound.play("press_2")
+		await _wait(0.12)
+		n.plate = 2.0
+		n.spoiled = 0.01
+		game.sound.play("spoiled")
+	await _wait(0.4)
+	if go == _go: _ready_now = true
+
+# --- Every frame ------------------------------------------------------------------
+
+var _jolt := 0.0
+
+func _process(delta: float) -> void:
+	if not visible: return
+	var dt := minf(delta, 0.05)
+	_t += dt
+	_jolt = maxf(0.0, _jolt - dt * 3.0)
+	_gold = maxf(0.0, _gold - dt * 0.45)
+	if _found > 0.0: _found = minf(1.0, _found + dt * 2.0)
+	for h in _his:
+		h.at += dt * 2.6
+		if h.taken > 0.0: h.taken = minf(1.0, h.taken + dt * 3.0)
+		if h.fall > 0.0: h.fall += dt
+	for n in _notes:
+		if n.slide < 1.0: n.slide = maxf(0.0, n.slide - dt * 3.4)
+		n.pop = maxf(0.0, n.pop - dt * 2.2)
+		if n.plate > 0.0 and n.plate < 1.0: n.plate = minf(0.9, n.plate + dt * 3.0)
+		elif n.plate >= 2.0:
+			n.plate += dt * 2.6
+			if n.plate >= 3.0: n.plate = 0.0
+		if n.thread > 0.0: n.thread = minf(1.0, n.thread + dt * 1.4)
+		if n.spoiled > 0.0: n.spoiled += dt
+		if n.gone > 0.0: n.gone += dt
+		if n.chosen > 0.0: n.chosen += dt
+	for i in range(_bits.size() - 1, -1, -1):
+		var b := _bits[i]
+		b.t += dt
+		if b.t < 0.0: continue
+		b.v.y += 760.0 * dt
+		b.p += b.v * dt
+		if b.t > 2.8: _bits.remove_at(i)
+	var open := ready_to_choose()
+	for i in 3:
+		var b := _again[i]
+		var there: bool = i < _notes.size() and _notes[i].spoiled <= 0.0 and open
+		b.visible = there and _rarity(_notes[i]) < PowerUps.LEGENDARY
+		if b.visible:
+			b.disabled = not game.run.can_reprint(_notes[i].id)
+			b.big = Story.UI.again
+			b.line = "%d coins. %s" % [game.run.reprint_cost(), odds_words(game.run.reprint_odds(_notes[i].id))]
+	_none.visible = open and _notes.all(func(n): return n.spoiled > 0.0)
+	queue_redraw()
+
+static func odds_words(odds: float) -> String: return "%d in 10 it's better. Otherwise it's ruined." % roundi(odds * 10.0)
+
+func _rect(n: Dictionary) -> Rect2:
+	var y: float = TOP + 520.0 * pow(n.slide, 2.0)
+	return Rect2(Vector2(640 + (n.slot - 1) * 290 - NOTE.x * 0.5, y), NOTE)
+
+func _draw() -> void:
+	var shake := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _jolt * _jolt * 9.0
+	draw_set_transform(shake)
+	if _dark <= 0.0:
+		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.PAPER, 0.93 * (1.0 - 0.6 * _gold)))
+		var ink: Color = Look.NOTES[game.view.floor_no].ink
+		draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8), false, 2.0)
+		draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
+		_draw_his(shake)
+		_draw_gold()
+	var said := Story.UI.pick if ready_to_choose() else ""
+	if _notes.size() > 0 and _notes.all(func(n): return n.spoiled > 0.0): said = Story.UI.none_left
+	if said != "" and _dark <= 0.0: Look.text(self, Look.head, Vector2(640, TOP - 16), said, 24, Look.INK, 1)
+	for n in _notes: if n.chosen <= 0.0: _draw_slot(n, shake)
+	for n in _notes: if n.chosen > 0.0: _draw_slot(n, shake)
+	draw_set_transform(shake)
+	if _dark > 0.0: _draw_lamp()
+	for b in _bits: if b.t >= 0.0: Look.coin(self, b.p, 9.0, cos(b.t * 9.0 + b.v.x))
+	if _dark <= 0.0:
+		Look.text(self, Look.number, Vector2(1250, 52), str(game.run.money), 34, Look.INK, 2)
+		Look.coin(self, Vector2(1250 - Look.wide(Look.number, str(game.run.money), 34) - 20, 40), 12)
+
+func _draw_his(shake: Vector2) -> void:
+	for h in _his:
+		var k := clampf(h.at, 0.0, 1.0)
+		if k <= 0.0: continue
+		var c := Vector2(640 + h.side * 232.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 92.0 - 180.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
+		if h.fall > 0.9: continue
+		draw_set_transform(c + shake, h.side * 0.05 + h.fall * h.side * 0.6, Vector2.ONE * (1.0 + 0.08 * sin(PI * h.taken)))
+		GiftCard.face(self, Rect2(-HIS * 0.5, HIS), h.id, game.run.theirs.get(h.id, 0), 1.0 - clampf(h.fall * 1.4, 0.0, 1.0))
+	draw_set_transform(shake)
+	if _his.any(func(h): return h.taken > 0.0): Look.text(self, Look.hand, Vector2(640, 202), Story.UI.he_took % PowerUps.info(_their_pick).name, 20, Look.INK, 1)
+
+## A plate on its way down, resting, or lifting away, and the note under it.
+func _draw_slot(n: Dictionary, shake: Vector2) -> void:
+	if n.slide >= 1.0: return
+	var r := _rect(n)
+	var c := r.get_center()
+	var turn := 0.0
+	var big: float = 1.0 + 0.10 * n.pop
+	if n.gone > 0.0:
+		c.y += 1500.0 * n.gone * n.gone
+		turn = (n.slot - 1) * n.gone * 0.8 + n.gone * 0.3
+	if n.spoiled > 0.0:
+		turn = -0.10 * minf(1.0, n.spoiled * 4.0)
+		c.y += 26.0 * minf(1.0, n.spoiled * 4.0)
+	if n.chosen > 0.0:
+		var k: float = smoothstep(0.0, 0.6, n.chosen)
+		c = c.lerp(Vector2(1210, 110), k * k)
+		big = lerpf(1.12, 0.16, k)
+	var hot: bool = ready_to_choose() and n.spoiled <= 0.0 and r.has_point(get_local_mouse_position())
+	if hot: c.y -= 8.0
+	draw_set_transform(c + shake, turn, Vector2.ONE * big)
+	if _dark > 0.0: NoteCard.under_blacklight(self, NOTE, n, 0.0 if n.done else _found, _glow_at(c.x), _t)
+	else: NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, hot)
+	if n.plate > 0.0 and _dark <= 0.0:
+		var high := 0.0
+		if n.plate < 1.0: high = 1.0 - pow(n.plate, 0.5) * 0.35
+		elif n.plate >= 2.0: high = smoothstep(2.0, 3.0, n.plate) * 1.5
+		draw_set_transform(c + shake - Vector2(0, high * 620.0))
+		NoteCard.plate(self, NOTE + Vector2(18, 18))
+	draw_set_transform(shake)
+
+func _glow_at(x: float) -> float: return exp(-pow((x - _lamp) / 190.0, 2.0))
+
+## The blacklight: a hand lamp somewhere above, and a pool of violet where it points.
+func _draw_lamp() -> void:
+	if _lamp < -300.0: return
+	var top := Vector2(lerpf(640.0, _lamp, 0.7), -30)
+	for i in 5:
+		var w := 80.0 + i * 46.0
+		draw_polygon(PackedVector2Array([top + Vector2(-26, 0), top + Vector2(26, 0), Vector2(_lamp + w, 720), Vector2(_lamp - w, 720)]),
+			PackedColorArray([Color(0.55, 0.3, 1.0, 0.10), Color(0.55, 0.3, 1.0, 0.10), Color(0.4, 0.2, 1.0, 0.025), Color(0.4, 0.2, 1.0, 0.025)]))
+
+## When the gold lands: one enormous weave opens out from the note, drawn in gold thread.
+func _draw_gold() -> void:
+	if _gold <= 0.0: return
+	var k := 1.0 - _gold
+	var a := minf(1.0, _gold * 2.0)
+	for i in 4:
+		var r := (180.0 + i * 130.0) * (0.35 + 1.1 * (1.0 - pow(1.0 - minf(1.0, k * 2.2), 3.0)))
+		Look.rosette(self, _gold_at, r * 0.72, r * 1.12, 18 + i * 6, Color(Look.GOLD, a * (0.9 - i * 0.12)), _t * (0.12 if i % 2 else -0.10), 3, 2.4)
+	if _gold > 0.9: draw_rect(Rect2(-20, -20, 1320, 760), Color(1, 1, 1, (_gold - 0.9) * 9.0))

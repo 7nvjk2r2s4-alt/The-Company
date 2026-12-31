@@ -1,110 +1,240 @@
 class_name Courier3D
 extends Node3D
-## The subject, built from simple shapes. The coins on their back are their health bar.
+## The Courier. Modelled in Blender (tools/blender/lyle.py) as separate parts, and posed here.
+## The coins on their back are their health bar. Every year they spend here shows on them: hair, nose,
+## posture and step change with age, and the paint slowly turns into an engraving.
 
+const MODEL := preload("res://art/lyle.glb")
 const LAYER := 0.05
-const STACK := Vector3(0, 0.88, -0.32)
+const STACK := Vector3(0, 0.40, -0.215)         # on top of the parcel, from the waist
+const LOOKS := [22.0, 34.0, 46.0, 58.0, 68.0]   # the age each head and head of hair belongs to
+const HAIR: Array[Color] = [Color("4a2c1c"), Color("4a2c1c"), Color("6b5a50"), Color("a8a29a"), Color("f2eee4")]
+const SKIN := Color("e6ab84")
+const COINS := 220
 
 var tower := 0.0            # height of the coin stack
-var _body := Node3D.new()
-var _head := Node3D.new()
-var _legs: Array[Node3D] = []
-var _arms: Array[Node3D] = []
+var age := 22.0: set = set_age
+var mood := ""              # "" follows what is happening; "sad", "glad", "shock" and "calm" hold a face
+var reading := 0.0          # 1 = sitting with a letter
+
+var _parts := {}            # name -> mesh
+var _joints := {}
+var _paints := {}           # what it colors -> material
+var _look := -1
 var _coins: MultiMeshInstance3D
-var _coat := Kit.mat(Color("3d8f86"))
-var _skin := Kit.mat(Color("d9a07a"))
 var _dome: MeshInstance3D
-var _dome_mat := Kit.mat(Color("ffd9f0"), 0.5, 0.55)
+var _dome_mat := Kit.flat(Look.COURIER, 0.5)
 var _laptop := Node3D.new()
+var _letter: MeshInstance3D
 var _phase := 0.0
 var _sway := 0.0
 var _squash := 0.0
 var _blown := 0.0           # the umbrella flying off after a Surprise Bill
+var _blink := 2.0
+var stepped: Callable       # called on every footfall
+var _foot := 0
 
 func _ready() -> void:
-	scale = Vector3.ONE * 1.2
-	add_child(_body)
-	var trousers := Kit.mat(Color("24414a"))
-	var orange := Kit.mat(Color("d8643f"))
-	var wood := Kit.mat(Color("6b4a2c"))
-	for s in [-1.0, 1.0]:
-		var leg := Node3D.new()
-		leg.position = Vector3(0.1 * s, 0.5, 0)
-		_body.add_child(leg)
-		Kit.pill(leg, 0.075, 0.5, Vector3(0, -0.23, 0), trousers)
-		Kit.box(leg, Vector3(0.12, 0.08, 0.22), Vector3(0, -0.46, 0.05), Kit.mat(Look.INK))
-		_legs.append(leg)
-		var arm := Node3D.new()
-		arm.position = Vector3(0.24 * s, 0.95, 0)
-		_body.add_child(arm)
-		Kit.pill(arm, 0.06, 0.4, Vector3(0, -0.17, 0), _coat)
-		Kit.ball(arm, 0.06, Vector3(0, -0.38, 0), _skin)
-		_arms.append(arm)
-	Kit.pill(_body, 0.2, 0.62, Vector3(0, 0.76, 0), _coat)
-	var strap := Kit.box(_body, Vector3(0.05, 0.62, 0.42), Vector3(0, 0.78, 0), orange)
-	strap.rotation.z = 0.6
-	_head.position = Vector3(0, 1.08, 0)
-	_body.add_child(_head)
-	Kit.ball(_head, 0.17, Vector3(0, 0.1, 0.02), _skin)
-	Kit.cyl(_head, 0.185, 0.12, Vector3(0, 0.2, 0), orange, 0.15)
-	Kit.box(_head, Vector3(0.24, 0.03, 0.2), Vector3(0, 0.155, 0.22), orange)
-	for s in [-1.0, 1.0]: Kit.ball(_head, 0.022, Vector3(0.065 * s, 0.11, 0.18), Kit.mat(Look.INK))
-	Kit.box(_body, Vector3(0.6, 0.24, 0.26), Vector3(0, 0.74, -0.32), wood)
-	_coins = Kit.many(_body, Kit.coin_mesh(0.09, 0.042), 200, Kit.mat(Color.WHITE))
-	(_coins.material_override as StandardMaterial3D).metallic = 0.35
-	(_coins.material_override as StandardMaterial3D).roughness = 0.35
+	scale = Vector3.ONE * 1.25
+	_build()
+	_look = -1
+	set_age(age)
+
+func _build() -> void:
+	var model: Node = MODEL.instantiate()
+	var at := {}
+	for n: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		_parts[String(n.name)] = n
+		at[String(n.name)] = n.position
+	var body := _joint("body", self, Vector3.ZERO, Vector3.ZERO)
+	var waist: Vector3 = at.torso
+	var torso := _joint("torso", body, waist, Vector3.ZERO)
+	var neck := _joint("neck", torso, at.head0, waist)
+	for s in ["L", "R"]:
+		var arm := _joint("arm" + s, torso, at["arm" + s], waist)
+		var fore := _joint("fore" + s, arm, at["fore" + s], at["arm" + s])
+		var leg := _joint("leg" + s, body, at["leg" + s], Vector3.ZERO)
+		var shin := _joint("shin" + s, leg, at["shin" + s], at["leg" + s])
+		_wear(arm, ["arm" + s], "jacket", Look.COURIER)
+		_wear(fore, ["fore" + s], "jacket", Look.COURIER)
+		_wear(fore, ["hand" + s], "skin", SKIN)
+		_wear(leg, ["leg" + s], "trousers", Color("35506b"))
+		_wear(shin, ["shin" + s], "trousers", Color("35506b"))
+		_wear(shin, ["sock" + s, "shoe" + s], "cloth", Look.PAPER_LIGHT)
+		_wear(shin, ["sole" + s], "black", Look.INK)
+		_wear(neck, ["eye" + s], "black", Look.INK)
+		_wear(neck, ["brow" + s], "brow", Color("3a2418"))
+	_wear(torso, ["torso"], "jacket", Look.COURIER)
+	_wear(torso, ["pockets"], "pockets", Look.COURIER.darkened(0.25))
+	_wear(torso, ["zip"], "cloth", Look.PAPER_LIGHT)
+	_wear(torso, ["strap"], "trousers", Color("35506b"))
+	_wear(torso, ["parcel"], "parcel", Color("c0935c"))
+	_wear(torso, ["string", "label"], "cloth", Look.PAPER_LIGHT)
+	for i in 5:
+		_wear(neck, ["head%d" % i], "skin", SKIN)
+		_wear(neck, ["hair%d" % i], "hair", HAIR[0])
+		if i > 0: _wear(neck, ["tash%d" % i], "hair", HAIR[0])
+	_wear(neck, ["mouthFlat", "mouthSmile", "mouthOpen"], "mouth", Color("7a2a22"))
+	_wear(neck, ["glasses"], "black", Look.INK)
+	model.free()
+	_coins = Kit.many(torso, Kit.coin_mesh(0.09, 0.042), COINS, Kit.paint(Color.WHITE))
 	var half := SphereMesh.new()
 	half.radius = 0.62; half.height = 0.5; half.is_hemisphere = true
-	_dome = Kit.add(_body, half, Vector3.ZERO, _dome_mat)
-	_laptop.position = Vector3(0, 0.72, 0.42)
-	_body.add_child(_laptop)
-	Kit.box(_laptop, Vector3(0.42, 0.03, 0.28), Vector3.ZERO, Kit.mat(Look.MUTED))
-	var lid := Kit.box(_laptop, Vector3(0.42, 0.28, 0.02), Vector3(0, 0.15, 0.15), Kit.mat(Color("7fe3ee"), 1.5))
-	lid.rotation.x = 0.25
+	_dome = Kit.add(body, half, Vector3.ZERO, _dome_mat)
+	_laptop.position = Vector3(0, 0.80, 0.42)
+	body.add_child(_laptop)
+	Kit.box(_laptop, Vector3(0.42, 0.03, 0.28), Vector3.ZERO, Kit.paint(Color("35506b")))
+	Kit.box(_laptop, Vector3(0.42, 0.28, 0.02), Vector3(0, 0.15, 0.15), Kit.paint(Color("35506b"))).rotation.x = 0.25
+	_letter = Kit.box(torso, Vector3(0.26, 0.34, 0.012), Vector3(0, 0.24, 0.40), Kit.paint(Look.PAPER_LIGHT))
+	_letter.rotation.x = -0.7
+	_letter.visible = false
+
+func _joint(n: String, parent: Node3D, at: Vector3, parent_at: Vector3) -> Node3D:
+	var j := Node3D.new()
+	j.position = at - parent_at
+	parent.add_child(j)
+	_joints[n] = j
+	return j
+
+func _wear(joint: Node3D, names: Array, paint: String, color: Color) -> void:
+	if not _paints.has(paint): _paints[paint] = Kit.paint(color)
+	var home := Vector3.ZERO
+	var up: Node = joint
+	while up != self:
+		home += (up as Node3D).position
+		up = up.get_parent()
+	for n in names:
+		var m: MeshInstance3D = _parts[n]
+		var at := m.position
+		m.owner = null
+		m.reparent(joint, false)
+		m.position = at - home
+		m.material_override = _paints[paint]
+		if not n.begins_with("eye") and not n.begins_with("mouth"): m.material_overlay = Kit.outline(Kit.ROUND, Color.BLACK, 1.3)
+
+func set_age(years: float) -> void:
+	age = years
+	if _parts.is_empty(): return
+	var look := 0
+	for i in LOOKS.size(): if years >= LOOKS[i] - (6.0 if i < 4 else 0.0): look = i
+	var t := clampf((years - 22.0) / 48.0, 0.0, 1.0)
+	for p in _paints:
+		var late: float = {"trousers": 0.0, "parcel": 0.12, "jacket": 0.18, "pockets": 0.18, "skin": 0.45, "hair": 0.3}.get(p, 0.3)
+		_paints[p].set_shader_parameter("drawn", clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" else 0.8))
+	if look == _look: return
+	_look = look
+	for i in 5:
+		for n in ["head", "hair", "tash"]:
+			if _parts.has(n + str(i)): _parts[n + str(i)].visible = i == look
+	_parts.glasses.visible = look >= 3
+	_paints.hair.set_shader_parameter("paper", HAIR[look])
+	_paints.brow.set_shader_parameter("paper", HAIR[look].darkened(0.15) if look > 1 else Color("3a2418"))
+
+## The same bones with another man's hair and moustache, all in ink. The last one who carried a parcel.
+func set_disguise(on: bool) -> void:
+	_look = -1
+	set_age(age if not on else 70.0)
+	if not on: return
+	for i in 5:
+		_parts["head%d" % i].visible = i == 2
+		_parts["hair%d" % i].visible = i == 1
+		if i > 0: _parts["tash%d" % i].visible = i == 4
+	_parts.glasses.visible = false
+	_paints.hair.set_shader_parameter("paper", Color("8a8378"))
 
 func lose_shield() -> void: _blown = 1.0
 func squash() -> void: _squash = 1.0
-func top() -> Vector3: return to_global(STACK + Vector3(0, tower + 0.05, 0))
-func hand() -> Vector3: return to_global(Vector3(0, 0.8, 0.4))
+func top() -> Vector3: return _joints.torso.to_global(STACK + Vector3(0, tower + 0.05, 0))
+func hand() -> Vector3: return to_global(Vector3(0, 0.85, 0.45))
+func face_point() -> Vector3: return _joints.neck.to_global(Vector3(0, 0.22, 0.05))
 
 func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: float) -> void:
 	var speed := absf(sim.vel) if sim else 0.0
 	if sim and sim.escaped: speed = 60.0
 	var walking := speed > 1.0
-	_phase += speed * dt * 0.12
+	var old := clampf((age - 22.0) / 48.0, 0.0, 1.0)
+	_phase += speed * dt * lerpf(0.105, 0.14, old)
+	var foot := int(floorf(_phase / PI + 0.5))
+	if foot != _foot:
+		_foot = foot
+		if walking and stepped.is_valid(): stepped.call()
 	_squash = maxf(0.0, _squash - dt * 4.0)
-	_coat.albedo_color = Color("3d8f86").lerp(Color.WHITE, hurt * 0.6)
-	_skin.albedo_color = Color("d9a07a").lerp(Look.ALERT, hurt * 0.6)
+	for p in ["jacket", "skin", "trousers"]: _paints[p].set_shader_parameter("flash", hurt * 0.55)
 	var busy := sim != null and (sim.prying or sim.paying or sim.hustle_t > 0.0)
-	_body.position.y = -0.3 * sit + (absf(sin(_phase)) * 0.05 if walking else 0.0)
-	_body.scale = Vector3(1.0 + 0.2 * _squash, 1.0 - 0.35 * _squash, 1.0 + 0.2 * _squash)
-	_body.rotation.x = (0.13 if walking else 0.0) + (0.2 + sin(time * 16.0) * 0.04 if sim and sim.prying else 0.0)
-	_head.rotation.x = 0.5 * sit
+	var stride := lerpf(0.75, 0.36, old)
+	var hop := absf(sin(_phase)) * lerpf(0.075, 0.018, old)
+	var body: Node3D = _joints.body
+	body.position.y = -0.40 * maxf(sit, reading) + (hop if walking else 0.0)
+	body.scale = Vector3(1.0 + 0.2 * _squash, 1.0 - 0.4 * _squash, 1.0 + 0.2 * _squash)
+	body.rotation.z = sin(_phase) * lerpf(0.03, 0.09, old) if walking else 0.0
+	# The older they are, the further they lean into it.
+	var lean := lerpf(0.02, 0.34, old * old) + (lerpf(0.12, 0.05, old) if walking else 0.0)
+	if sim and sim.prying: lean += 0.22 + sin(time * 16.0) * 0.04
+	_joints.torso.rotation.x = lean + 0.25 * sit
+	_joints.torso.rotation.y = sin(_phase) * 0.10 if walking else 0.0
+	var breath := sin(time * 1.9) * 0.018
+	_joints.neck.rotation = Vector3(-lean * 0.75 + 0.45 * sit + 0.35 * reading + breath, sin(time * 0.7) * 0.16 if not walking else 0.0, sin(_phase) * 0.05 if walking else sin(time * 0.5) * 0.05)
 	for i in 2:
-		var s := sin(_phase + i * PI)
-		_legs[i].rotation.x = lerpf(s * 0.7 if walking else 0.0, -1.35, sit)
-		_arms[i].rotation.x = lerpf(-s * 0.6 if walking else 0.0, -1.2 + sin(time * 16.0 + i * 2.0) * 0.12, 1.0 if busy else 0.0)
+		var s: String = ["L", "R"][i]
+		var swing := sin(_phase + i * PI)
+		var down := maxf(sit, reading)
+		_joints["leg" + s].rotation.x = lerpf(-swing * stride if walking else 0.0, -1.5, down)
+		_joints["shin" + s].rotation.x = lerpf(maxf(0.0, -cos(_phase + i * PI)) * stride * 1.3 if walking else 0.0, 1.55 if reading > 0.0 else 0.35, down)
+		var work := sin(time * 16.0 + i * 2.0) * 0.14
+		_joints["arm" + s].rotation = Vector3(lerpf(swing * stride * 0.85 if walking else 0.05, -0.95 + work, 1.0 if busy else 0.0), 0, 0)
+		_joints["fore" + s].rotation = Vector3(-0.35 - (0.35 if walking else 0.0) - (0.45 if busy else 0.0), 0, 0)
+		if reading > 0.0:
+			_joints["arm" + s].rotation = Vector3(-0.75, 0, 0) * reading
+			_joints["fore" + s].rotation = Vector3(-1.05, 0, (-0.5 if i == 0 else 0.5)) * reading
+	_letter.visible = reading > 0.4
+	_make_face(sim, dt, hurt, sit)
+	_stack(coins, speed, dt, time)
+	var insured := sim != null and sim.insure_t > 0.0
+	_blown = maxf(0.0, _blown - dt * 1.6)
+	_dome.visible = insured or _blown > 0.0
+	_dome.rotation.x = 0.0
+	if insured:
+		_dome.position = Vector3(0, maxf(1.6, 0.62 + STACK.y + tower + 0.05), -0.12)
+		_dome_mat.albedo_color.a = 0.5 if sim.insure_t > 1.2 or fmod(time, 0.2) > 0.08 else 0.2
+	elif _blown > 0.0:
+		_dome.position += Vector3(0.6, 2.4, -0.8) * dt
+		_dome.rotation.x = -(1.0 - _blown) * 2.6
+		_dome_mat.albedo_color.a = 0.45 * _blown
+	_laptop.visible = sim != null and sim.hustle_t > 0.0
+
+func _make_face(sim: FloorSim, dt: float, hurt: float, sit: float) -> void:
+	_blink -= dt
+	if _blink < -0.12: _blink = randf_range(1.6, 4.5)
+	var now := mood
+	if now == "":
+		if hurt > 0.25: now = "shock"
+		elif sit > 0.0: now = "sad"
+		elif sim == null: now = "glad" if _look < 2 else "calm"
+		elif sim.escaped: now = "glad"
+		else: now = "sad" if sim.coins <= Defs.DESPERATE_AT else "calm"
+	_parts.mouthOpen.visible = now == "shock"
+	_parts.mouthSmile.visible = now == "glad"
+	_parts.mouthFlat.visible = now == "sad" or now == "calm"
+	var up: float = {"shock": 0.030, "sad": 0.014, "glad": 0.008}.get(now, 0.0)
+	var tip: float = {"shock": 0.25, "sad": 0.42}.get(now, 0.0)
+	for s in ["L", "R"]:
+		var side := 1.0 if s == "L" else -1.0
+		_parts["eye" + s].scale.y = 0.12 if _blink < 0.0 else (1.25 if now == "shock" else 1.0)
+		_parts["brow" + s].rotation.z = -tip * side
+		var home: Vector3 = _parts["brow" + s].get_meta("home", _parts["brow" + s].position)
+		_parts["brow" + s].set_meta("home", home)
+		_parts["brow" + s].position = home + Vector3(0, up, 0)
+
+func _stack(coins: int, speed: float, dt: float, time: float) -> void:
 	_sway = lerpf(_sway, clampf(speed / 160.0, 0.0, 0.6) + sin(time * 2.1) * 0.04, minf(1.0, dt * 6.0))
 	var mm := _coins.multimesh
-	var n := mini(coins, 200)
+	var n := mini(coins, COINS)
 	mm.visible_instance_count = n
 	tower = ceilf(n / 3.0) * LAYER
 	for i in n:
 		@warning_ignore("integer_division")
 		var row := i / 3
 		var k := row / 30.0
-		var p := STACK + Vector3((i % 3 - 1) * 0.185 + sin(time * 5.0 + row * 0.2) * k * 0.03, row * LAYER, -_sway * k * k * 0.7)
+		var p := STACK + Vector3((i % 3 - 1) * 0.185 + sin(time * 5.0 + row * 0.2) * k * 0.03, row * LAYER + 0.02, -_sway * k * k * 0.7)
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, p))
-		mm.set_instance_color(i, Look.GOLD if (row + i) % 2 == 0 else Look.GOLD.darkened(0.18))
-	var insured := sim != null and sim.insure_t > 0.0
-	_blown = maxf(0.0, _blown - dt * 1.6)
-	_dome.visible = insured or _blown > 0.0
-	_dome.rotation.x = 0.0
-	if insured:
-		_dome.position = Vector3(0, maxf(1.4, STACK.y + tower + 0.05), -0.12)
-		_dome_mat.albedo_color.a = 0.42 if sim.insure_t > 1.2 or fmod(time, 0.2) > 0.08 else 0.2
-	elif _blown > 0.0:
-		_dome.position += Vector3(0.6, 2.4, -0.8) * dt
-		_dome.rotation.x = -(1.0 - _blown) * 2.6
-		_dome_mat.albedo_color.a = 0.45 * _blown
-	_laptop.visible = sim != null and sim.hustle_t > 0.0
+		mm.set_instance_color(i, Look.GOLD if (row + i) % 2 == 0 else Look.GOLD.darkened(0.16))

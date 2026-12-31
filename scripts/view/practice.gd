@@ -1,0 +1,57 @@
+class_name Practice
+extends RefCounted
+## Ten practice runs of the attempt you are about to start, played on a spare thread while you build.
+## Each one leaves an X on the floor where he fell, by the gate if he came up short, or on the stairs.
+
+const WAIT := 0.3                 # seconds of peace after a change before they start
+const EVERY := 0.09               # between one X and the next
+
+var call := ""
+var _batch := 0                   # goes up with every change, so results from an old floor are thrown away
+var _wait := -1.0
+var _run: RunState
+var _found: Array = []
+var _lock := Mutex.new()
+var _shown := 0
+var _gap := 0.0
+
+func start(run: RunState, which: String) -> void:
+	call = which
+	_run = run
+	_batch += 1
+	_wait = WAIT
+
+func stop() -> void:
+	_batch += 1
+	_wait = -1.0
+
+func advance(dt: float, view: OverheadView, sound: Sound) -> void:
+	if _wait >= 0.0:
+		_wait -= dt
+		if _wait < 0.0:
+			view.clear_marks()
+			_shown = 0
+			_lock.lock(); _found.clear(); _lock.unlock()
+			var g := _run.ghosts(call)
+			var batch := _batch
+			WorkerThreadPool.add_task(_play.bind(g, batch), false, "practice runs")
+		return
+	_gap -= dt
+	_lock.lock()
+	var ready: bool = _found.size() > _shown and _found[_shown][0] == _batch
+	var next: Dictionary = _found[_shown][2] if ready else {}
+	var i: int = _found[_shown][1] if ready else 0
+	_lock.unlock()
+	if ready and _gap <= 0.0:
+		_shown += 1
+		_gap = EVERY
+		view.mark(i, next)
+		sound.play("ghost", -14.0)
+
+func _play(g: Ghosts, batch: int) -> void:
+	for i in Ghosts.COUNT:
+		if batch != _batch: return
+		var out := g.play(i)
+		_lock.lock()
+		if batch == _batch: _found.append([batch, i, out])
+		_lock.unlock()

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://mw3nuy2cbr22"
-path="res://.godot/imported/BarlowSemiCondensed-Medium.ttf-d3f7a470e8d23f2e82146781dc346a76.fontdata"
+uid="uid://brw8yik7ligci"
+path="res://.godot/imported/ReenieBeanie.ttf-c83f2034e1b7d3b39214b78ffd2bcf2f.fontdata"
 
 [deps]
 
-source_file="res://fonts/BarlowSemiCondensed-Medium.ttf"
-dest_files=["res://.godot/imported/BarlowSemiCondensed-Medium.ttf-d3f7a470e8d23f2e82146781dc346a76.fontdata"]
+source_file="res://fonts/ReenieBeanie.ttf"
+dest_files=["res://.godot/imported/ReenieBeanie.ttf-c83f2034e1b7d3b39214b78ffd2bcf2f.fontdata"]
 
 [params]
 

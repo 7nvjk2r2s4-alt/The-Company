@@ -1,0 +1,22 @@
+shader_type spatial;
+// The heavy line round anything printed in intaglio: the same shape, a little fatter, seen from inside.
+render_mode unshaded, cull_front, shadows_disabled;
+
+global uniform float blacklight;
+uniform vec3 ink : source_color = vec3(0.09, 0.12, 0.12);
+uniform vec3 hidden : source_color = vec3(0.0);
+uniform float width = 1.6;                 // pixels, at 720 high
+uniform int form = 0;                      // 0 = round shapes, 1 = boxes, 2 = upright cylinders
+
+void vertex() {
+	vec3 stretch = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	vec3 out_dir = NORMAL;
+	if (form == 1) out_dir = sign(VERTEX);
+	if (form == 2) out_dir = vec3(normalize(VERTEX.xz + 0.00001).x, sign(VERTEX.y), normalize(VERTEX.xz + 0.00001).y);
+	float away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
+	float metres = width / 720.0 * 2.0 * away / abs(PROJECTION_MATRIX[1][1]);
+	VERTEX += out_dir * metres / stretch;
+	if (PROJECTION_MATRIX[3][3] > 0.5) VERTEX = vec3(0.0);      // the sun's own camera: outlines cast no shadow
+}
+
+void fragment() { ALBEDO = mix(ink, hidden, blacklight); }

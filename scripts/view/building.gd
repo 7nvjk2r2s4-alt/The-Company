@@ -1,0 +1,285 @@
+class_name Building
+extends Node3D
+## One floor of the building: walls, doors, furniture, the gate, and the storeys you have already lost below it.
+## All of it is underprint (pale, in the floor's own color) except the gate, which takes money.
+
+const SIZE := 6.0                 # metres along one room
+const EDGE := SIZE * 1.5          # from the middle of the block to its outer walls
+const DOOR_H := 1.35
+const GAP := 1.5                  # doorway width
+const STOREY := 2.8
+const STUFF := ["desk", "shelf", "rack", "stand", "bust"]
+
+var plan: FloorPlan
+var floor_no := 0
+var doors := {}                   # Vector2i(from, to) -> its hinge
+var floors: Array[ShaderMaterial] = []
+var bars: Array[MeshInstance3D] = []
+var slots: Array[Vector3] = []    # where each coin sits in the gate
+
+var _print: ShaderMaterial        # walls and furniture
+var _dark: ShaderMaterial         # skirting, frames, things that need to read a little stronger
+var _set := Node3D.new()          # everything that never moves; joined into a few meshes at the end
+var _slots_empty: MultiMeshInstance3D
+var _slots_full: MultiMeshInstance3D
+var _full := 0
+var _boards := {}                 # locked door -> its boards
+
+func _ready() -> void:
+	var ink: Color = Look.NOTES[floor_no].ink
+	_print = Kit.print_pale(ink, 0.62)
+	_dark = Kit.print_pale(ink, 0.85, Look.PAPER_DARK)
+	add_child(_set)
+	_ground()
+	_storeys()
+	_rooms()
+	_furnish()
+	_gate()
+	Kit.merge(_set)
+
+func center(cell: int) -> Vector3:
+	var g := plan.grid[cell]
+	return Vector3((g.x - 1) * SIZE, 0, (g.y - 1) * SIZE)
+
+# --- The outside ---------------------------------------------------------------
+
+func _ground() -> void:
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(260, 260)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/note_paper.gdshader")
+	m.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink, 0.8))
+	m.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
+	m.set_shader_parameter("petals", 18.0 + floor_no * 6.0)
+	m.set_shader_parameter("tall", 2.5 - _street())
+	Kit.add(self, sheet, Vector3(0, _street(), 0), m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _street() -> float: return -0.9 - floor_no * STOREY
+
+## The floors they have already paid their way out of, each still in its own color.
+func _storeys() -> void:
+	for i in floor_no + 1:
+		var ground := i == floor_no
+		var top := -0.3 - i * STOREY
+		var h := (0.6 if ground else STOREY)
+		var color: Color = Look.NOTES[maxi(0, floor_no - 1 - i)].ink
+		var wall := Kit.print_pale(color, 0.6)
+		var trim := Kit.print_pale(color, 0.9, Look.PAPER_DARK)
+		var wide := EDGE * 2.0 + (0.7 if ground else 0.0)
+		Kit.box(_set, Vector3(wide, h, wide), Vector3(0, top - h * 0.5, 0), wall)
+		Kit.box(_set, Vector3(wide + 0.35, 0.16, wide + 0.35), Vector3(0, top - 0.08, 0), trim)
+		if ground: continue
+		for q in 9:
+			var o := -EDGE + 1.0 + q * 2.0
+			for side in 2:
+				var at := Vector3(o, top - 1.45, EDGE + 0.02) if side == 0 else Vector3(-EDGE - 0.02, top - 1.45, o)
+				var wide_x := side == 0
+				Kit.box(_set, _flat(1.0, 1.5, 0.10, wide_x), at, trim)
+				Kit.box(_set, _flat(0.82, 0.62, 0.14, wide_x), at + Vector3(0, 0.36, 0), wall)
+				Kit.box(_set, _flat(0.82, 0.62, 0.14, wide_x), at - Vector3(0, 0.36, 0), wall)
+				Kit.box(_set, _flat(1.25, 0.10, 0.34, wide_x), at - Vector3(0, 0.80, 0), trim)
+				Kit.box(_set, _flat(0.26, STOREY - 0.2, 0.18, wide_x), at + (Vector3(1.0, 0.05, 0) if wide_x else Vector3(0, 0.05, 1.0)), wall)
+
+func _flat(w: float, h: float, d: float, wide_x: bool) -> Vector3: return Vector3(w, h, d) if wide_x else Vector3(d, h, w)
+
+# --- Rooms --------------------------------------------------------------------
+
+func _rooms() -> void:
+	for cell in plan.exits.size():
+		var c := center(cell)
+		var tiles := ShaderMaterial.new()
+		tiles.shader = preload("res://shaders/floor.gdshader")
+		tiles.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink, 0.62))
+		tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
+		tiles.set_shader_parameter("pattern", floor_no)
+		Kit.box(self, Vector3(SIZE, 0.3, SIZE), c + Vector3(0, -0.15, 0), tiles)
+		floors.append(tiles)
+		for to in plan.exits[cell]:
+			var along := (center(to) - c).normalized()
+			var mid := c + along * SIZE * 0.5
+			_wall_with_door(mid, along, 0.7)
+			doors[Vector2i(cell, to)] = _door(mid, along)
+	for i in 3:
+		var o := (i - 1) * SIZE
+		_back_wall(Vector3(o, 0, -EDGE), true)
+		if i < 2: _back_wall(Vector3(EDGE, 0, o), false)
+		_low_wall(Vector3(o, 0, EDGE), true)
+		if i > 0: _low_wall(Vector3(-EDGE, 0, o), false)
+	_wall_with_door(Vector3(-EDGE, 0, -SIZE), Vector3.RIGHT, 0.35)
+	Kit.box(_set, Vector3(2.0, 0.3, 2.6), Vector3(-EDGE - 1.05, -0.15, -SIZE), _dark)
+	for i in 3 if floor_no == 0 else 9: Kit.box(_set, Vector3(0.5, 0.2, 2.6), Vector3(-EDGE - 2.25 - i * 0.45, -0.3 - i * 0.2, -SIZE), _print)
+
+func _back_wall(mid: Vector3, wide_x: bool) -> void:
+	var h := 2.5
+	var inward := Vector3(0, 0, 1) if wide_x else Vector3(-1, 0, 0)
+	Kit.box(_set, _flat(SIZE + 0.2, h, 0.2, wide_x), mid + Vector3(0, h * 0.5, 0), _print)
+	Kit.box(_set, _flat(SIZE + 0.3, 0.14, 0.36, wide_x), mid + Vector3(0, h, 0), _dark)
+	Kit.box(_set, _flat(SIZE, 0.26, 0.28, wide_x), mid + Vector3(0, 0.13, 0), _dark)
+	Kit.box(_set, _flat(SIZE, 0.07, 0.26, wide_x), mid + Vector3(0, 0.95, 0), _dark)
+	for s in [-1.0, 1.0]:
+		var at := mid + inward * 0.09 + Vector3(0, 1.68, 0) + (Vector3(s * 1.45, 0, 0) if wide_x else Vector3(0, 0, s * 1.45))
+		Kit.box(_set, _flat(1.5, 1.05, 0.10, wide_x), at, _dark)
+		for q in [-1.0, 1.0]:
+			Kit.box(_set, _flat(0.62, 0.86, 0.14, wide_x), at + (Vector3(q * 0.35, 0, 0) if wide_x else Vector3(0, 0, q * 0.35)), _print)
+
+func _low_wall(mid: Vector3, wide_x: bool) -> void:
+	Kit.box(_set, _flat(SIZE + 0.2, 0.35, 0.2, wide_x), mid + Vector3(0, 0.17, 0), _print)
+	Kit.box(_set, _flat(SIZE + 0.3, 0.08, 0.32, wide_x), mid + Vector3(0, 0.36, 0), _dark)
+
+func _wall_with_door(mid: Vector3, along: Vector3, h: float) -> void:
+	var side := Vector3(absf(along.z), 0, absf(along.x))
+	var part := (SIZE - GAP) * 0.5
+	for s in [-1.0, 1.0]:
+		var c: Vector3 = mid + side * s * (GAP + part) * 0.5
+		var size := side * part + Vector3(absf(along.x), 0, absf(along.z)) * 0.16
+		Kit.box(_set, size + Vector3(0, h, 0), c + Vector3(0, h * 0.5, 0), _print)
+		Kit.box(_set, size + Vector3(0.08, 0.08, 0.08), c + Vector3(0, h, 0), _dark)
+		Kit.box(_set, Vector3(0.22, DOOR_H + 0.12, 0.22), mid + side * s * (GAP * 0.5 + 0.1) + Vector3(0, DOOR_H * 0.5 + 0.06, 0), _dark)
+
+func _door(mid: Vector3, along: Vector3) -> Node3D:
+	var hinge := Node3D.new()
+	hinge.position = mid - Vector3(absf(along.z), 0, absf(along.x)) * GAP * 0.5
+	hinge.rotation.y = 0.0 if along.z > 0.5 else -PI / 2
+	add_child(hinge)
+	var swing := Node3D.new()
+	hinge.add_child(swing)
+	Kit.box(swing, Vector3(GAP, DOOR_H, 0.09), Vector3(GAP * 0.5, DOOR_H * 0.5, 0), _dark)
+	for y in [0.36, 0.95]: Kit.box(swing, Vector3(GAP * 0.72, 0.42, 0.13), Vector3(GAP * 0.5, y, 0), _print)
+	Kit.ball(swing, 0.07, Vector3(GAP * 0.88, 0.66, 0.09), _dark)
+	Kit.ball(swing, 0.07, Vector3(GAP * 0.88, 0.66, -0.09), _dark)
+	return swing
+
+func open_door(d: Vector2i, open: float) -> void:
+	if doors.has(d): doors[d].rotation.y = -1.9 * open
+
+## Boards over every door that is locked for good.
+func board_up() -> void:
+	for d in plan.locked:
+		if _boards.has(d): continue
+		var n := Node3D.new()
+		n.position = (center(d.x) + center(d.y)) * 0.5 + Vector3(0, DOOR_H * 0.55, 0)
+		n.rotation.y = 0.0 if d.y - d.x == 3 else PI / 2
+		add_child(n)
+		_boards[d] = n
+		var plank := Kit.print_heavy()
+		for s in [-1.0, 1.0]: Kit.box(n, Vector3(GAP * 1.3, 0.2, 0.34), Vector3.ZERO, plank).rotation.z = s * 0.55
+
+# --- The gate ------------------------------------------------------------------
+
+func gate_at() -> Vector3: return Vector3(EDGE, 0, SIZE)
+
+func _gate() -> void:
+	var at := gate_at()
+	var heavy := Kit.print_heavy()
+	var part := (SIZE - GAP) * 0.5
+	for s in [-1.0, 1.0]:
+		Kit.box(_set, Vector3(0.2, 2.5, part), at + Vector3(0, 1.25, s * (GAP + part) * 0.5), _print)
+		var foot := at + Vector3(-0.25, 0, s * (GAP * 0.5 + 0.32))
+		Kit.box(self, Vector3(0.7, 0.22, 0.7), foot + Vector3(0, 0.11, 0), heavy)
+		Kit.cyl(self, 0.24, 1.75, foot + Vector3(0, 1.09, 0), heavy, 0.2)
+		Kit.box(self, Vector3(0.6, 0.16, 0.6), foot + Vector3(0, 2.03, 0), heavy)
+	Kit.box(self, Vector3(0.7, 0.24, 3.9), at + Vector3(-0.2, 2.23, 0), heavy)
+	Kit.box(self, Vector3(0.3, 1.3, 3.7), at + Vector3(-0.1, 3.0, 0), Kit.print_heavy(Look.PAPER_DARK))
+	Kit.box(self, Vector3(0.7, 0.14, 4.0), at + Vector3(-0.2, 3.72, 0), heavy)
+	var gable := PrismMesh.new()
+	gable.size = Vector3(4.0, 0.8, 0.6)
+	var g := Kit.add(self, gable, at + Vector3(-0.2, 4.18, 0), heavy, Kit.BOX)
+	g.rotation.y = PI / 2
+	for i in 6:
+		bars.append(Kit.cyl(self, 0.05, 2.0, at + Vector3(0, 1.0, -0.6 + i * 0.24), heavy))
+	for i in 10: Kit.box(_set, Vector3(0.45, 0.25 * (i + 1), 2.2), at + Vector3(0.6 + i * 0.45, 0.125 * (i + 1) - 0.1, 0), _print)
+
+## A slot for every coin the gate wants. The coins you can see in it are the coins they paid.
+func set_gate(total: int, paid: int) -> void:
+	if slots.size() != total:
+		for n in [_slots_empty, _slots_full]: if n: n.queue_free()
+		slots.clear()
+		var rows := clampi(ceili(total / 26.0), 3, 7)
+		var per_row := ceili(total / float(rows))
+		var gap := minf(0.3, 3.4 / per_row)
+		var r := minf(0.115, gap * 0.46)
+		for i in total:
+			@warning_ignore("integer_division")
+			var row := i / per_row
+			slots.append(gate_at() + Vector3(-0.28, 3.45 - row * 0.92 / (rows - 1), (i % per_row - (per_row - 1) * 0.5) * gap))
+		var lying := Basis(Vector3(0, 0, 1), PI / 2)
+		_slots_empty = Kit.many(self, Kit.coin_mesh(r, 0.02), total, Kit.paint(Color.WHITE))
+		_slots_full = Kit.many(self, Kit.coin_mesh(r * 1.08, 0.09), total, Kit.paint(Color.WHITE))
+		for i in total:
+			_slots_empty.multimesh.set_instance_transform(i, Transform3D(lying, slots[i]))
+			_slots_empty.multimesh.set_instance_color(i, Look.FADED)
+			_slots_full.multimesh.set_instance_transform(i, Transform3D(lying, slots[i] - Vector3(0.03, 0, 0)))
+			_slots_full.multimesh.set_instance_color(i, Look.GOLD if i % 2 else Look.GOLD.darkened(0.08))
+		_slots_empty.multimesh.visible_instance_count = total
+	_slots_full.multimesh.visible_instance_count = clampi(paid, 0, total)
+
+# --- Furniture -------------------------------------------------------------------
+
+func _furnish() -> void:
+	var kind: String = STUFF[floor_no]
+	for cell in plan.exits.size():
+		var spots := [Vector3(-2.1, 0, -2.1)]
+		if plan.slots[cell] == 2: spots.append(Vector3(2.1, 0, 2.1))
+		for i in spots.size():
+			var n := Node3D.new()
+			n.position = center(cell) + spots[i]
+			_set.add_child(n)
+			if (cell + i) % 4 == 0: _plant(n)
+			else: _piece(n, kind)
+		if kind == "shelf":        # the Archive's shelves run along every wall, so nobody sees into the next room
+			for side in 2:
+				var n2 := Node3D.new()
+				n2.position = center(cell) + (Vector3(-1.9, 0, -2.72) if side == 0 else Vector3(2.72, 0, -1.9))
+				n2.rotation.y = 0.0 if side == 0 else -PI / 2
+				if side == 0 and cell < 3 or side == 1 and plan.grid[cell].x == 2: continue
+				_set.add_child(n2)
+				_shelf(n2, 2.0)
+
+func _plant(n: Node3D) -> void:
+	Kit.cyl(n, 0.26, 0.5, Vector3(0, 0.25, 0), _dark, 0.36)
+	for i in 9:
+		var a := i * TAU / 9.0
+		var lean := 0.35 + 0.35 * (i % 3) / 2.0
+		var leaf := Kit.pill(n, 0.09, 1.1 - 0.18 * (i % 3), Vector3(cos(a) * 0.26 * lean * 2.0, 0.98 - 0.1 * (i % 3), sin(a) * 0.26 * lean * 2.0), _print if i % 2 else _dark)
+		leaf.rotation = Vector3(sin(a) * lean, 0, -cos(a) * lean)
+
+func _shelf(n: Node3D, h: float) -> void:
+	Kit.box(n, Vector3(1.9, h, 0.42), Vector3(0, h * 0.5, 0), _dark)
+	for row in 4:
+		for q in 6:
+			var tall := 0.30 + 0.08 * ((q * 7 + row * 3) % 3) / 2.0
+			Kit.box(n, Vector3(0.26, tall, 0.12), Vector3(-0.76 + q * 0.305, 0.12 + row * h * 0.245 + tall * 0.5, 0.2), _print)
+
+func _piece(n: Node3D, kind: String) -> void:
+	match kind:
+		"desk":
+			Kit.box(n, Vector3(1.8, 0.1, 0.9), Vector3(0, 0.76, 0), _print)
+			for s in [-1.0, 1.0]: Kit.box(n, Vector3(0.44, 0.7, 0.78), Vector3(0.62 * s, 0.36, 0), _dark)
+			Kit.box(n, Vector3(0.6, 0.34, 0.46), Vector3(-0.1, 0.98, -0.1), _dark)
+			Kit.box(n, Vector3(0.44, 0.05, 0.3), Vector3(-0.1, 1.17, -0.18), _print)
+			Kit.box(n, Vector3(0.36, 0.16, 0.44), Vector3(0.62, 0.89, 0.05), _print)
+			Kit.cyl(n, 0.05, 0.42, Vector3(0, 0.22, 0.85), _dark)
+			Kit.cyl(n, 0.28, 0.1, Vector3(0, 0.46, 0.85), _dark)
+			Kit.box(n, Vector3(0.5, 0.5, 0.09), Vector3(0, 0.8, 1.1), _dark)
+		"shelf": _shelf(n, 1.7)
+		"rack":
+			for i in 2:
+				var x := -0.5 + i * 1.0
+				Kit.box(n, Vector3(0.9, 2.0, 0.8), Vector3(x, 1.0, 0), _dark)
+				for s in [-1.0, 1.0]:
+					Kit.cyl(n, 0.19, 0.06, Vector3(x + s * 0.21, 1.6, 0.41), _print).rotation.x = PI / 2      # tape reels
+				for q in 5: Kit.box(n, Vector3(0.7, 0.12, 0.05), Vector3(x, 0.3 + q * 0.2, 0.41), _print)
+		"stand":
+			Kit.cyl(n, 0.8, 0.3, Vector3(0, 0.15, 0), _dark)
+			Kit.cyl(n, 0.6, 0.14, Vector3(0, 0.37, 0), _print)
+			Kit.box(n, Vector3(0.62, 0.62, 0.62), Vector3(0, 0.76, 0), _print).rotation.y = 0.5
+			Kit.box(n, Vector3(0.66, 0.1, 0.18), Vector3(0, 0.8, 0), _dark).rotation.y = 0.5
+			Kit.box(n, Vector3(0.18, 0.1, 0.66), Vector3(0, 0.8, 0), _dark).rotation.y = 0.5
+			for s in [-1.0, 1.0]: Kit.ball(n, 0.13, Vector3(0.13 * s, 1.16, 0), _dark)
+		"bust":
+			Kit.box(n, Vector3(0.8, 1.0, 0.8), Vector3(0, 0.5, 0), _print)
+			Kit.box(n, Vector3(0.96, 0.12, 0.96), Vector3(0, 1.04, 0), _dark)
+			Kit.pill(n, 0.3, 0.74, Vector3(0, 1.22, 0), _dark).rotation.z = PI / 2
+			Kit.cyl(n, 0.11, 0.3, Vector3(0, 1.5, 0), _dark)
+			Kit.ball(n, 0.24, Vector3(0, 1.78, 0), _print).scale = Vector3(0.85, 1.1, 0.95)
+			Kit.ball(n, 0.06, Vector3(0, 1.76, 0.24), _print)
