@@ -340,11 +340,12 @@ static func ending(run: RunState, sim: FloorSim) -> Dictionary:
 ## The small print under an ending: [what, how much], in the order to print it.
 static func counts(run: RunState) -> Array:
 	var out := [["Attempts", str(run.attempt - 1)]]
+	if run.most > 0: out.append(["Most years in one go", "%d%s" % [run.most, ", a record" if run.result.get("record", false) else ""]])
 	if run.closest > 0: out.append(["Closest he came", "%d short" % run.closest])
 	out.append(["Letters he got", "%d of %d" % [Records.letters.size(), LETTERS.size()]])
 	if run.sent_back > 0: out.append(["Sent back unread", str(run.sent_back)])
 	if run.ruined > 0: out.append(["Ruined at the press", str(run.ruined)])
-	return out
+	return out.slice(0, 5)      # five fit across the page
 
 ## A finished run in one line, for the list on the title screen.
 static func past_line(i: int) -> String:

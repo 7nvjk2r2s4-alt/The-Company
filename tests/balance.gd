@@ -89,6 +89,11 @@ func patient(run: RunState) -> Array:
 		if better: continue
 		while run.layout.size() > 0: run.sell(0)
 		for t in was: run.buy(t.kind, Vector2i(t.room, t.slot))
+	# Then it leans on the button and watches the men.
+	if calls.has("bait") and run.attempt > 1:
+		for more in [1, 2, 3, 5, 8, 12]:
+			var v := looks_like(run, "bait", more)
+			if v > top: top = v; pick = ["bait", more]
 	return pick
 
 func draft(run: RunState) -> void:

@@ -8,6 +8,7 @@ var years := 0                   # how much of his life you have taken so far
 var end_age := Defs.END_AGE     # keep him until this and you win; it rises with every win
 var sent_back := 0               # letters returned unread
 var ruined := 0                  # notes the press spoiled
+var most := 0                    # the most years one Bait has cost him
 var closest := 0                 # the fewest coins he fell short by, 0 for never
 var floor_no := 0
 var dept := 0                    # whose floor it is, from Defs.DEPTS
@@ -213,6 +214,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	attempt += 1
 	floor_attempts += 1
 	pity = pity + 1 if sim.end == "broke" else 0
+	if right and sim.called == "bait": most = maxi(most, result.years)
 	if sim.end == "short":
 		if closest == 0 or sim.short_by() < closest: closest = sim.short_by()
 		if Records.best_short == 0 or sim.short_by() < Records.best_short: Records.best_short = sim.short_by()
@@ -240,6 +242,8 @@ func finish_attempt(sim: FloorSim) -> void:
 			Records.held += 1
 			for id in yours: if not Records.kept_with.has(id): Records.kept_with.append(id)
 		else: Records.out += 1
+		result.record = most > Records.most and Records.runs > 1
+		Records.most = maxi(Records.most, most)
 		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.STAKES.size()), "attempts": attempt - 1, "letters": delivered.size()})
 	Records.write()
 	save()
@@ -393,7 +397,7 @@ func leave_press() -> void:
 
 # --- Stopping and carrying on -------------------------------------------------
 
-const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
+const KEPT := ["attempt", "years", "end_age", "sent_back", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "packet", "packet_coins", "stuffed", "stuffs", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "streak", "presses", "table", "his_table", "post", "delivered", "pending_draw", "_dice"]
 
 ## Writes the run down so it can be picked up later. The rules do this after every attempt; the

@@ -13,6 +13,7 @@ static var past: Array = []                  # one line for every finished run, 
 static var runs := 0
 static var held := 0                         # runs that ended at 70
 static var out := 0                          # runs that ended with a signature
+static var most := 0                         # the most years one Bait has ever cost him
 static var best_short := 0                   # the fewest coins he has ever fallen short by, 0 for never
 
 static func read() -> void:
@@ -21,6 +22,7 @@ static func read() -> void:
 	letters = file.get_value("him", "letters", [])
 	mine = file.get_value("you", "mine", [])
 	best_short = file.get_value("him", "best_short", 0)
+	most = file.get_value("him", "most", 0)
 	seen = file.get_value("you", "seen", [])
 	printed = file.get_value("you", "printed", {})
 	given = file.get_value("him", "given", {})
@@ -35,6 +37,7 @@ static func write() -> void:
 	var file := ConfigFile.new()
 	file.set_value("him", "letters", letters)
 	file.set_value("him", "best_short", best_short)
+	file.set_value("him", "most", most)
 	file.set_value("you", "seen", seen)
 	file.set_value("you", "mine", mine)
 	file.set_value("you", "printed", printed)
@@ -47,5 +50,5 @@ static func write() -> void:
 	file.save(path)
 
 static func clear() -> void:
-	letters = []; mine = []; seen = []; past = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0
+	letters = []; mine = []; seen = []; past = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0; most = 0
 	write()
