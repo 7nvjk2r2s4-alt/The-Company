@@ -7,7 +7,7 @@ extends Node
 ## nothing ever starts late or out of step. tools/make_audio.py writes every file.
 ##
 ## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1), `floor_no`, `dept` and `scene()`,
-## `lean` (0 to 1: how evenly the ten little men are split) and `scratching`, and calls play(), coin(),
+## `lean` (0 to 1: how close the first of the ten little men is to the line you don't want crossed) and `scratching`, and calls play(), coin(),
 ## step(), year(), man(), packet(), scratch() and hush().
 
 const MUSIC := "res://audio/music/"
@@ -33,7 +33,7 @@ const SETTLE := 7.0               # a new floor is just its own room and its own
 const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
 const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "badge": 2, "press_1": 2,
-	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2, "tray": 4, "sign": 2, "man_down": 3, "man_up": 3,
+	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2, "tray": 4, "sign": 2, "nearer": 3, "further": 3,
 	"chair": 3, "ladder": 2, "spring_box": 2, "heads": 2, "page": 2, "whip_round": 2}
 ## The furniture can be asked to notice him many times a second. It's only heard this often.
 const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7}
@@ -42,7 +42,7 @@ const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4, "scratc
 ## And things worth hearing over it: the band drops back while they happen. Mostly him.
 const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 0.7, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
 	"gift": 1.1, "hour": 0.7, "whip_round": 2.4, "packet_gone": 1.4, "shatter": 0.5, "envelope_pin": 0.5}
-## The drum roll, when it's five men against five.
+## The drum roll, when one of them has a foot on the line.
 const ROLL := -9.0
 ## The waltz one beat at a time, for the gate to play. Semitones above C; 100 more means the note
 ## is being held over, and 99 is a rest.
@@ -87,6 +87,7 @@ var _level: Array[float] = []
 var _scene := "title"
 var _hush := 0.0
 var _breath := 0.0
+var _feet: Array[Dictionary] = []
 var _turn := -1
 var _settle := 0.0
 var _met := 0                     # the last floor he was heard on
@@ -136,6 +137,9 @@ func _process(delta: float) -> void:
 	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
 	_breathe(delta)
 	_drum(delta)
+	for f in _feet: f.t -= delta
+	while _feet.size() > 0 and _feet[0].t <= 0.0:
+		_put("nearer" if _feet.pop_front().up else "further", -5.0 + randf_range(-2.0, 0.5), randf_range(0.94, 1.06))
 	if _solo.playing and not _scene in ["letter", "end"]:          # whoever was playing takes their hands off slowly
 		_solo.volume_db -= 32.0 * delta
 		if _solo.volume_db < -48.0: _solo.stop()
@@ -166,9 +170,9 @@ func _breathe(delta: float) -> void:
 	_air_level = lerpf(_air_level, to, minf(1.0, delta * (30.0 if _hush > 0.0 or scratching else 2.0)))
 	_air.volume_db = AIR[clampi(_air_floor, 0, AIR.size() - 1)] + linear_to_db(maxf(0.001, _air_level))
 
-## Up quickly, and off with a knock: the moment the ten men agree there's nothing left to roll for.
+## Up quickly, and off with a knock: the moment they've all backed off there's nothing left to roll for.
 func _drum(delta: float) -> void:
-	var to := lean if _scene == "watch" and _hush <= 0.0 and _paying <= 0.0 and not scratching else 0.0
+	var to := pow(lean, 3.0) if _scene == "watch" and _hush <= 0.0 and _paying <= 0.0 and not scratching else 0.0
 	if _rolling > 0.3 and lean < 0.05 and not scratching:
 		if _hush <= 0.0 and _scene == "watch": _put("settled", -5.0, 1.0)
 		_rolling = 0.0
@@ -195,7 +199,7 @@ func _wanted() -> Dictionary:
 	var joins := {"harmonium": 0.5, "press": 0.5, "winds": 1.2, "pizzicato": 1.2, "full": 1.9}
 	for part in joins: out[part] = maxf(band_in.get(part, 0.0), clampf((band - joins[part]) * 5.0, 0.0, 1.0)) * (1.0 - 0.6 * tension)
 	if desk != "": out[desk] = 1.0 - tension
-	for part in out: out[part] *= 0.84 * (1.0 - 0.35 * lean)            # the band watches too
+	for part in out: out[part] *= 0.84 * (1.0 - 0.35 * pow(lean, 3.0))            # the band watches too
 	out["whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")] = whistle
 	return out
 
@@ -266,9 +270,9 @@ func step(coins := 0) -> void:
 	play("step", -17.0 + randf_range(-2.0, 1.0), randf_range(0.95, 1.05) * (1.0 - 0.0022 * (age - 22)))
 	if coins > 4: play("tray", minf(-15.0, -34.0 + 8.0 * log(coins / 5.0) / log(3.0)) + randf_range(-3.0, 0.0), randf_range(0.96, 1.05))
 
-## One of the ten little men falls over or gets up. The more of them standing, the higher it rings.
-func man(up: bool, standing: int) -> void:
-	_put("man_up" if up else "man_down", -4.0 + randf_range(-1.0, 0.5), 0.84 + 0.035 * standing)
+## One of the ten little men has moved along the line to the gate. A crowd of them goes one after another.
+func man(up: bool, _standing := 0) -> void:
+	if _feet.size() < 6: _feet.append({"t": 0.045 * _feet.size(), "up": up})
 
 ## Coins into his pay packet. Three sizes of packet, and the last one doesn't close.
 func packet(years: int) -> void:

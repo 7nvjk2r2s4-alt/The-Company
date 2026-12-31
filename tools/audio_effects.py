@@ -567,26 +567,9 @@ def filled(i):
     for k in range(5): lay(x, 1.5 + .2 * k, footstep(.9 - .13 * k), .45)
     return big(x, .32, .7)
 
-# --- Ten little men ----------------------------------------------------------------------
-@sound("man_down", 3, .42)
-def man_down(i):
-    """A tin target at a fairground, knocked flat."""
-    x = buf(.34)
-    f = (988, 1047, 932)[i]
-    lay(x, 0, modes(.2, [(f, 1, .035), (f * 1.71, .7, .028), (f * 2.63, .5, .02), (f * 4.2, .3, .011)]), .9)
-    lay(x, .052, wood(300, .08, 2.0), .7); lay(x, .055, iron(f * .8, .08, .2), .28); lay(x, .098, wood(320, .05, 2.4), .22)
-    return room(x, .22, .12)
-@sound("man_up", 3, .32)
-def man_up(i):
-    """And back up on his wire."""
-    x = buf(.24)
-    f = (1397, 1480, 1319)[i]
-    lay(x, 0, ratchet([0, .016, .030], 2100, .004), .35)
-    lay(x, .040, modes(.16, [(f, 1, .05), (f * 1.71, .5, .03), (f * 2.63, .25, .018)]), .8)
-    return room(x, .22, .12)
 @sound("settled", 1, .5)
 def settled(i):
-    """All ten agree. The drummer stops with one knock on the rim."""
+    """They've all backed off. The drummer stops with one knock on the rim."""
     x = buf(.3)
     lay(x, 0, wood(870, .09, 1.7), 1.0); lay(x, 0, wood(1630, .05, 2.2), .5); lay(x, .001, iron(2500, .05, .12), .15)
     return room(x, .4, .25)
@@ -773,3 +756,18 @@ def merger(i):
     for k, m in enumerate((89, 93, 96, 101, 105)): lay(x, 1.04 + .07 * k, celesta(m, 1.5, .9), .5)
     for at in np.sort(rng.uniform(1.1, 2.2, 14)): lay(x, at, coin_ring(rng.choice([2794, 3492, 4186]), .25, .8), .13)
     return big(x, .36, .8)
+
+# --- Ten little men on the line to the gate -------------------------------------------------------------
+def feet(n, f0, f1, dur):
+    """Paper feet, hurrying."""
+    x = buf(dur + .16)
+    for k in range(n):
+        at = dur * k / n + rng.uniform(0, .006)
+        f = f0 + (f1 - f0) * k / max(1, n - 1)
+        lay(x, at, wood(f * rng.uniform(.97, 1.03), .05, 2.6, .8), .6 * (1 if k % 2 else .75))
+        lay(x, at, band(noise(int(SR * .018)), 1800, 7000) * np.hanning(int(SR * .018)), .22)
+    return room(x, .22, .1)
+@sound("nearer", 3, .30)
+def nearer(i): return feet((4, 5, 4)[i], (640, 700, 600)[i], (1010, 1100, 960)[i], .24)
+@sound("further", 3, .30)
+def further(i): return feet((3, 4, 3)[i], (760, 820, 700)[i], (430, 460, 410)[i], .26)
