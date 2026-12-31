@@ -16,10 +16,10 @@ const START_MONEY := 460         # what you can spend before the first attempt
 ## dearer every trap you own makes the next one. `note` is the banknote the floor is printed on.
 const STAKES := [
 	{"note": 1, "toll": 75, "year": 1, "hope": 5, "wages": 20, "step": 8},
-	{"note": 5, "toll": 140, "year": 1, "hope": 5, "wages": 30, "step": 9},
-	{"note": 20, "toll": 185, "year": 2, "hope": 6, "wages": 40, "step": 11},
-	{"note": 50, "toll": 250, "year": 2, "hope": 6, "wages": 55, "step": 13},
-	{"note": 100, "toll": 370, "year": 3, "hope": 8, "wages": 80, "step": 15},
+	{"note": 5, "toll": 140, "year": 2, "hope": 6, "wages": 30, "step": 9},
+	{"note": 20, "toll": 185, "year": 2, "hope": 7, "wages": 40, "step": 11},
+	{"note": 50, "toll": 250, "year": 3, "hope": 8, "wages": 55, "step": 13},
+	{"note": 100, "toll": 370, "year": 4, "hope": 11, "wages": 80, "step": 15},
 ]
 ## Years in his packet for a Hold that drops him after this many doors. He's paid by the room, and
 ## the last ones pay best. MORE_WAGES is for every door after that, if he's sent round again.

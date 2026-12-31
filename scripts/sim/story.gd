@@ -7,7 +7,7 @@ const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 const CALLS := {
-	"hold": {"name": "Hold", "line": "Stop him before the gate.", "small": "And up to %d in his packet, for a Bait."},
+	"hold": {"name": "Hold", "line": "Stop him before the gate.", "small": "And up to %d in his packet for the next Bait."},
 	"bait": {"name": "Bait", "line": "Let him get there a few coins short.", "small": ""},
 }
 
@@ -291,7 +291,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
 	var kind := staff_line(run, sim)
 	if not r.staff.is_empty(): r.staff.line = kind
-	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not Records.told.has("cooling") else (kind if kind != "" else advice(sim)), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not r.filled and not Records.told.has("cooling") else (kind if kind != "" else advice(sim)), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.DEPTS[sim.dept].name
@@ -432,9 +432,9 @@ static func watch_news(run: RunState, sim: FloorSim) -> String:
 	if sim.bell and not sim.at_gate() and not sim.over and not Records.told.has("bell"): return "They're locking up. If he isn't at the gate in ten seconds, he goes home."
 	return ""
 
-## After an attempt: what he and you have now seen.
-static func seen(sim: FloorSim) -> void:
-	for thing in [["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
+## After an attempt: what you've now seen, so it needn't be said again.
+static func seen(run: RunState, sim: FloorSim) -> void:
+	for thing in [["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled and not run.result.filled]]:
 		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
 
 ## A notice on the wall, one for each floor, from somebody who works there. The set changes with

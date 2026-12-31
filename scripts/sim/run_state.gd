@@ -241,7 +241,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	result.gate_now = toll() if result.climbed else in_gate
 	if result.climbed: _his_post(sim)
 	result.merge(Story.report(self, sim))
-	Story.seen(sim)
+	Story.seen(self, sim)
 	if result.climbed: _climb()
 	pending_draw = not sim.escaped and not won() and not lost()
 	if won() or lost():
