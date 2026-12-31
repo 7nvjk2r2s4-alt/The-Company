@@ -152,7 +152,9 @@ func set_age(years: float) -> void:
 		if p in ["black", "mouth"]: continue           # his eyes stay his
 		if seated: _paints[p].set_shader_parameter("broad", 0.25)
 		var late: float = {"trousers": 0.0, "parcel": 0.12, "jacket": 0.18, "pockets": 0.18, "skin": 0.45, "hair": 0.3}.get(p, 0.3)
-		_paints[p].set_shader_parameter("drawn", 0.0 if painted else clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" or pure else 0.8))
+		var drawn := 0.0 if painted else clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" or pure else 0.8)
+		if not seated and p in ["jacket", "pockets"]: drawn = minf(drawn, 0.66)      # out on the floor there's always enough red to find him by
+		_paints[p].set_shader_parameter("drawn", drawn)
 	if look == _look: return
 	_look = look
 	for i in 5:

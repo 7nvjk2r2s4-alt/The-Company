@@ -614,6 +614,10 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 				want = spot(sim.x - 44.0) + far * (1.05 + 0.25 * (tool.id % 3)) + Vector3(0, 0.02, 0)
 			if read_letter: want = _over_his_shoulder()
 			p.head.global_position = p.head.global_position.lerp(want, 1.0 - exp(-dt * 4.0))
+			var gap: Vector3 = p.head.global_position - _courier.position
+			gap.y = 0.0
+			if tool.following and not read_letter and gap.length() < 1.15:      # on its way there it goes round him, not in front
+				p.head.global_position += -Vector3(_toward_cam.x, 0, _toward_cam.z).normalized() * (1.15 - gap.length())
 			if sim:
 				var d: Vector3 = chest - (p.head.global_position + Vector3(0, 1.9, 0))
 				p.head.rotation.y = lerp_angle(p.head.rotation.y, atan2(d.x, d.z), 1.0 - exp(-dt * 5.0))
