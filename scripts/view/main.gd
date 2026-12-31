@@ -611,7 +611,8 @@ func _drafted(id: String) -> void:
 	if _their_pick != "": run.take(_their_pick)
 	if id != "": run.take(id)
 	else: run.leave_press()
-	if run.result.get("filled", false): _upstairs()      # they paid his way, so he's off up the stairs
+	# If they paid his way he's off up the stairs, even if you left the run here and came back to it.
+	if run.result.get("filled", false) or run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _upstairs()
 	else: _to_build()
 
 func _end() -> void:

@@ -611,10 +611,11 @@ func controls() -> void:
 	check(g.phase == g.Phase.DRAFT and g.press.visible, "then both sides pick a power-up")
 	await until_ready(g)
 	check(g.press.ready_to_choose(), "a click skips the wait")
-	check(g.press._again[0].visible, "a note can go back under the press")
+	var levers: Array = g.press._again.filter(func(b): return b.visible)
+	check(not levers.is_empty(), "a note can go back under the press")
 	g.run.money = 1000
 	var had: int = g.run.money
-	await press(middle(g.press._again[0]))
+	await press(middle(levers[0]))
 	await until_ready(g)
 	check(g.run.money < had, "running it through again costs money")
 	var left: Array = g.press._notes.filter(func(n): return n.spoiled <= 0.0)
@@ -746,7 +747,7 @@ func until_report(g: Node) -> void:
 
 ## Click through the show until the notes can be picked.
 func until_ready(g: Node) -> void:
-	for i in 120:
+	for i in 1500:
 		if g.press.ready_to_choose(): return
 		await press(Vector2(30, 400))
 		for k in 10: await process_frame

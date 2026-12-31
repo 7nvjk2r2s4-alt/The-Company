@@ -2,6 +2,8 @@
 
 A roguelite the wrong way round. You run the building. A courier walks in with a parcel and some coins, and you decide what the building charges for.
 
+![Late in a run: the Archive full of traps, and everything the Courier has picked up so far](docs/late_in_a_run.png)
+
 Buy traps, set them out, then make a call:
 
 - **Hold.** Stop him before the gate. His wages get held back: a year goes in his pay packet for every door he got through, so you want him to drop as late as you dare.
@@ -49,7 +51,7 @@ Ages, floors, gates and prices are in `scripts/sim/defs.gd`. Every power-up, its
 | Folder | What's inside |
 | --- | --- |
 | `scripts/sim` | The rules and the words. Nothing here draws or makes sound. `floor_sim.gd` plays one attempt, `run_state.gd` holds what lasts between attempts, `subject_brain.gd` decides what he does, and `records.gd` remembers things between runs. |
-| `scripts/view` | Everything you see and hear. `main.gd` ties it together, `overhead_view.gd` is the building and the camera, `panels.gd` the shop and the report, `press.gd` the power-up screen, `front_note.gd` the title, menus and endings, and `letter_view.gd` his post. The rules of the look are at the top of `look.gd`. |
+| `scripts/view` | Everything you see and hear. `main.gd` ties it together, `overhead_view.gd` is the building and the camera, `panels.gd` the shop and the report, `press.gd` the power-up screen, `front_note.gd` the title, menus and endings, and `letter_view.gd` his post, and `specimen_book.gd` the album of every note you have found. The rules of the look are at the top of `look.gd`. |
 | `shaders` | How things are printed: pale for the building, dark for traps, solid paint for him. |
 | `art` | Models exported from Blender by `tools/blender`. |
 | `tests` | Checks for the rules and the controls, a bot that plays whole runs, and a script that takes screenshots. |

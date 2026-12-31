@@ -153,7 +153,7 @@ func _draw_him() -> void:
 	var big := 46 if worth.length() < 3 else 28
 	var wide := Look.wide(Look.title, worth, big)
 	var size_name := 24
-	var room := (_mid - 180.0 if game.phase != game.Phase.WATCH else 502.0) - x - wide - 18.0
+	var room: float = {game.Phase.BUILD: _mid - 180.0, game.Phase.WATCH: 502.0}.get(game.phase, 860.0) - x - wide - 18.0
 	var dept: Dictionary = Defs.DEPTS[game.view.dept]
 	var title: String = dept.name
 	var second := ""
@@ -347,11 +347,10 @@ func _draw_moves(at: Vector2, detail: bool) -> void:
 	var run: RunState = game.run
 	var ids: Array = FloorSim.moves_of(run.theirs)
 	for id in run.theirs: if not ids.has(id): ids.append(id)
-	var x := at.x
-	for i in range(ids.size() - 1, -1, -1):
+	for i in ids.size():
 		var id: String = ids[i]
-		var r := Rect2(x - CHIP, at.y - CHIP, CHIP, CHIP)
-		x -= CHIP + 7.0
+		@warning_ignore("integer_division")
+		var r := Rect2(at - Vector2((i % 5 + 1) * (CHIP + 7.0) - 7.0, (i / 5) * (CHIP + 7.0) + CHIP), Vector2(CHIP, CHIP))
 		var f: float = used.get(id, 0.0)
 		var ready_now: bool = game.sim == null or not Defs.MOVES.has(id) or game.sim.cooldowns[id] <= 0.0
 		GiftCard.scrap(self, r.grow(6.0 * f), id, 0.0 if ready_now else 0.55)
@@ -360,7 +359,8 @@ func _draw_moves(at: Vector2, detail: bool) -> void:
 			draw_circle(r.end - Vector2(3, 3), 9.0, Look.COURIER, true, -1.0, true)
 			Look.text(self, Look.head, r.end - Vector2(3, -2), str(run.theirs[id]), 14, Look.PAPER_LIGHT, 1)
 		_hover(id, r)
-	if detail and ids.size() > 0: Look.text(self, Look.hand, Vector2(at.x, at.y - CHIP - 10), Story.UI.his_cards, 17, Look.INK, 2)
+	@warning_ignore("integer_division")
+	if detail and ids.size() > 0: Look.text(self, Look.hand, Vector2(at.x, at.y - ((ids.size() - 1) / 5 + 1) * (CHIP + 7.0) - 3.0), Story.UI.his_cards, 17, Look.INK, 2)
 
 func _hover(id: String, r: Rect2) -> void:
 	if not r.has_point(get_local_mouse_position()): return

@@ -32,14 +32,17 @@ func _draw() -> void:
 	var y0 := top + 110.0
 	var small := 18 if before.length() > 1 else tall - 14
 	var lead := Look.wide(Look.body if small == 18 else Look.number, before, small) + (6.0 if small == 18 else 0.0)
-	var tail := 0.0
-	for t in after: tail = maxf(tail, Look.wide(Look.head, t, 21))
-	while tall > 44 and lead + 8.0 + tail + Look.wide(Look.number, amount, tall) > r.size.x - 26.0: tall -= 2
+	if after.is_empty(): return
+	var word := 21
+	var too_wide := func() -> bool: return lead + 8.0 + after.map(func(t): return Look.wide(Look.head, t, word)).max() + Look.wide(Look.number, amount, tall) > r.size.x - 28.0
+	while tall > 60 and too_wide.call(): tall -= 2
+	while word > 16 and too_wide.call(): word -= 1
+	while tall > 44 and too_wide.call(): tall -= 2
 	var span := Look.wide(Look.number, amount, tall)
 	var x := r.position.x + 16.0
 	Look.text(self, Look.body if small == 18 else Look.number, Vector2(x, y0), before, small, ink)
 	Look.text(self, Look.number, Vector2(x + lead, y0), amount, tall, ink)
-	for i in after.size(): Look.text(self, Look.head, Vector2(x + lead + span + 9, y0 - (after.size() - 1 - i) * 24.0), after[i], 21, ink)
+	for i in after.size(): Look.text(self, Look.head, Vector2(x + lead + span + 9, y0 - (after.size() - 1 - i) * 24.0), after[i], word, ink)
 	var fits := 18
 	while fits > 15 and Look.wide(Look.body, line, fits) > r.size.x - 32.0: fits -= 1
 	Look.text(self, Look.body, Vector2(x, r.end.y - 24), line, fits, ink)
