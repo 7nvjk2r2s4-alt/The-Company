@@ -319,6 +319,41 @@ func calls() -> void:
 	Records.letters = []; Records.mine = []
 	for trigger in Story.SAYS: for age in [22, 40, 60]: for i in 2: check(Story.says(trigger, age, i, 3) != "" and not Story.says(trigger, age, i, 3).contains("%"), "he has something to say (%s)" % trigger)
 
+## Whole runs by somebody pressing buttons at random. Whatever they do, the run has to end and the sums have to hold.
+func any_run() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 77
+	var ends := {}
+	for n in 10:
+		Records.letters = []; Records.mine = []
+		var run := RunState.new(n)
+		while not run.won() and not run.lost() and run.attempt < 90:
+			for i in rng.randi_range(0, 14): run.buy(Defs.TOOL_ORDER[rng.randi_range(0, 4)], Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
+			if run.layout.size() > 0 and rng.randf() < 0.3: run.sell(rng.randi_range(0, run.layout.size() - 1))
+			var call: String = ["hold", "bait"][rng.randi_range(0, 1)]
+			if not run.can_call(call): call = "hold"
+			var was := [run.age(), run.money, run.floor_no]
+			var bet := run.bet(call)
+			var sim := run.start_attempt(rng.randi(), call)
+			sim.run_to_end()
+			run.finish_attempt(sim)
+			var out := run.result
+			ends[sim.end] = ends.get(sim.end, 0) + 1
+			check(sim.over and out.headline != "" and out.line != "" and out.says != "" and not (out.line + out.says).contains("%"), "every attempt ends and gets a report")
+			check(out.years >= 1 and out.years <= maxi(bet.years_top, 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years_top])
+			check(run.money >= was[1] - bet.costs + sim.earned() + out.bounty and run.floor_no == was[2] + int(sim.escaped), "and pays you what the report said")
+			if not run.pending_draw: continue
+			run.take(run.deal_theirs().pick)
+			run.deal()
+			while run.hand.size() > 0 and rng.randf() < 0.5: run.reprint(run.hand[rng.randi_range(0, run.hand.size() - 1)])
+			check(run.money >= 0, "the press never puts you in debt")
+			if run.hand.is_empty(): run.leave_press()
+			else: run.take(run.hand[0])
+			for id in run.yours: check(run.yours[id] <= PowerUps.YOURS[id].max, "nothing stacks past its limit")
+		check(run.won() or run.lost(), "a run ends (age %d, floor %d, after %d attempts)" % [run.age(), run.floor_no + 1, run.attempt - 1])
+		check(Story.ending(run, run.practice(1, "hold")).lines.size() == 3 if run.won() else true, "and it has an ending")
+	check(ends.size() == 3, "random play sees all three ways an attempt can end (%s)" % ends)
+	Records.clear()
+
 func click(p: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> void:
 	p = root.get_final_transform() * p      # game position to window position
 	var m := InputEventMouseMotion.new(); m.position = p; m.global_position = p
@@ -486,7 +521,7 @@ func _init() -> void:
 	Records.path = ""
 	await process_frame
 	var only := OS.get_cmdline_user_args()      # `-- rules` or `-- controls` runs one part
-	if only.is_empty() or only.has("rules"): rules(); forks(); whole_run(); calls()
+	if only.is_empty() or only.has("rules"): rules(); forks(); whole_run(); calls(); any_run()
 	if only.is_empty() or only.has("powers"): power_ups()
 	if only.is_empty() or only.has("controls"): await controls()
 	print("%d checks, %d failed" % [ran, failed])

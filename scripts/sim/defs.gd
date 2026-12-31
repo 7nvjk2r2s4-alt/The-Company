@@ -99,7 +99,7 @@ const DEBT_PER_SEC := 1.0
 const DEBT_BONUS := 0.1          # how much bigger Debt makes every charge
 const DEBT_CURVE := 0.75         # below 1, each new point of Debt matters a little less than the last
 
-const BRANCH_GRIP := 0.15        # how strong a trap is in the room next door, with Branch Offices
+const BRANCH_GRIP := 0.13        # how strong a trap is in the room next door, with Branch Offices
 const GLOBAL_GRIP := 0.3         # and anywhere at all, with Going Global
 
 const TOOL_ORDER: Array[String] = ["subscription", "bill", "collector", "paperwork", "loan"]
