@@ -37,6 +37,12 @@ func _draw() -> void:
 	else: Look.text(self, Look.body, Vector2(x, y0), before, 18, ink)
 	Look.text(self, Look.number, Vector2(x + lead, y0), amount, tall, ink)
 	Look.text(self, Look.head, Vector2(x + lead + span + 6, y0), unit, 24, ink)
+	if disabled and under != "":
+		Look.block(self, Look.head, Vector2(r.position.x + 12, top + 134), under, r.size.x - 24.0, 14, Look.INK, true)
+		return
+	if line == "":
+		if under != "": Look.text(self, Look.head, Vector2(cx, top + 144), under, _fit(Look.head, under, 16), ink, 1)
+		return
 	if under == "":
 		Look.text(self, Look.body, Vector2(cx, top + 140), line, _fit(Look.body, line, 15), ink, 1)
 		return

@@ -38,7 +38,7 @@ void vertex() {
 }
 
 float paint_left() { return solid * (1.0 - smoothstep(0.05, 0.75, drawn)); }
-vec3 dark_of(vec3 c) { return mix(ink, c * vec3(0.66, 0.56, 0.62), paint_left()); }
+vec3 dark_of(vec3 c) { return mix(gild(ink), c * vec3(0.66, 0.56, 0.62), paint_left()); }
 
 void fragment() {
 	vec3 n = abs(normalize(facing));
@@ -53,6 +53,9 @@ void fragment() {
 	vec3 low = dark_of(tint);
 	vec3 day = mix(mix(low, tint, bare(fill, weight, lines) * (1.0 - paint_left())), tint, flash);
 	vec3 night = low * 0.03 + hidden * glowing(SCREEN_UV) * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
+	// The person and the coins are never printed in gold. They just light up.
+	vec3 leaf = mix(GOLD_LEAF * (1.0 - bare(fill + 0.22 + 0.25 * n.y, weight, lines)), day, solid);
+	night = mix(night, leaf, gilt);
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
 	EMISSION = mix(day, night, blacklight);

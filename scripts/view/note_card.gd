@@ -50,13 +50,21 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	var kind: String = PowerUps.RARITY[info.rarity].name
 	Look.text(ci, Look.hand, Vector2(r.end.x - 24, r.end.y - 25), kind if owned == 0 else "%s. You have %d." % [kind, owned], 16, Look.INK, 2)
 	var s := 26
-	while Look.wide(Look.number, info.name, s) > width: s -= 1
-	Look.text(ci, Look.number, Vector2(left, r.position.y + 86), info.name, s, Look.INK)
+	while Look.wide(Look.number, info.name, s) > width and s > 20: s -= 1
+	var down := 0.0
+	if Look.wide(Look.number, info.name, s) <= width: Look.text(ci, Look.number, Vector2(left, r.position.y + 86), info.name, s, Look.INK)
+	else:
+		# Too long for one line, so it gets two and stays big.
+		var cut: int = info.name.rfind(" ", int(info.name.length() * 0.6))
+		while Look.wide(Look.number, info.name.substr(cut + 1), s) > width: s -= 1
+		Look.text(ci, Look.number, Vector2(left, r.position.y + 68), info.name.substr(0, cut), s, Look.INK)
+		Look.text(ci, Look.number, Vector2(left, r.position.y + 91), info.name.substr(cut + 1), s, Look.INK)
+		down = 5.0
 	var words := PowerUps.words(n.id, owned)
 	if hot and info.has("small"): words += " " + info.small
 	var small := 16
 	while small > 12 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 74.0: small -= 1
-	Look.block(ci, Look.body, Vector2(left, r.position.y + 110), words, width, small, Look.INK)
+	Look.block(ci, Look.body, Vector2(left, r.position.y + 110 + down), words, width, small, Look.INK)
 	if strikes == 3 and n.thread > 0.0: _thread(ci, r, pic.x + 74.0, n.thread, t)
 	if n.pop > 0.0: ci.draw_rect(r, Color(1, 1, 1, n.pop * 0.7))
 	if spoiled: _smear(ci, r, n.id)
@@ -154,3 +162,15 @@ static func under_blacklight(ci: CanvasItem, size: Vector2, n: Dictionary, k: fl
 		Look.weave(ci, Vector2(pic.x + 124, r.position.y + 48 + i * 30), Vector2(r.end.x - 24, r.position.y + 48 + i * 30), 11.0, Color(glow if i % 2 else warm, a * 0.7), t * 3.0)
 	ci.draw_rect(r.grow(-9), Color(glow, a), false, 2.0)
 	if k > 0.0: Vignettes.big(ci, n.id, pic, 80.0, Color("fff7a8", k))
+
+## The other two notes while the world is gold: only their lines, in gold thread on black.
+static func gilded(ci: CanvasItem, size: Vector2, n: Dictionary, t: float, a: float) -> void:
+	var r := Rect2(-size * 0.5, size)
+	var leaf := Color(Look.GOLD, 0.8 * a)
+	ci.draw_rect(r, Color(0.03, 0.03, 0.04, a))
+	ci.draw_rect(r, leaf, false, 2.0)
+	ci.draw_rect(r.grow(-6), Color(leaf, 0.4 * a), false, 1.0)
+	if n.spoiled > 0.0: return
+	Look.rosette(ci, pic_at(size), 54.0, 82.0, 18, leaf, t * 0.06, 3, 1.2)
+	Look.weave(ci, Vector2(r.position.x + 14, r.position.y + 13), Vector2(r.end.x - 14, r.position.y + 13), 10.0, leaf)
+	Look.weave(ci, Vector2(r.position.x + 14, r.end.y - 13), Vector2(r.end.x - 14, r.end.y - 13), 10.0, leaf)

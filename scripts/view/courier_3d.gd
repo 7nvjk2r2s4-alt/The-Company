@@ -16,6 +16,10 @@ var tower := 0.0            # height of the coin stack
 var age := 22.0: set = set_age
 var mood := ""              # "" follows what is happening; "sad", "glad", "shock" and "calm" hold a face
 var reading := 0.0          # 1 = sitting with a letter
+var asleep := 0.0           # 1 = two minutes, in a chair
+var waiting := false        # on the front step, looking up at the building
+var pure := false           # nothing left but ink
+var upright := false        # chin level, for the last portrait
 var seated := false         # sitting for a portrait, so he holds himself up straighter
 
 var _parts := {}            # name -> mesh
@@ -27,6 +31,7 @@ var _dome: MeshInstance3D
 var _dome_mat := Kit.flat(Look.COURIER, 0.5)
 var _laptop := Node3D.new()
 var _letter: MeshInstance3D
+var _chair: Node3D
 var _phase := 0.0
 var _sway := 0.0
 var _squash := 0.0
@@ -87,6 +92,14 @@ func _build() -> void:
 	body.add_child(_laptop)
 	Kit.box(_laptop, Vector3(0.42, 0.03, 0.28), Vector3.ZERO, Kit.paint(Color("35506b")))
 	Kit.box(_laptop, Vector3(0.42, 0.28, 0.02), Vector3(0, 0.15, 0.15), Kit.paint(Color("35506b"))).rotation.x = 0.25
+	_chair = Node3D.new()
+	add_child(_chair)
+	Kit.box(_chair, Vector3(0.50, 0.06, 0.46), Vector3(0, 0.30, -0.04), Kit.print_heavy())
+	Kit.box(_chair, Vector3(0.50, 0.42, 0.05), Vector3(0, 0.62, -0.42), Kit.print_heavy())
+	for x in [-0.21, 0.21]:
+		for z in [-0.24, 0.15]: Kit.cyl(_chair, 0.022, 0.30, Vector3(x, 0.15, z), Kit.print_dark())
+		Kit.cyl(_chair, 0.02, 0.5, Vector3(x, 0.42, -0.38), Kit.print_dark())
+	_chair.visible = false
 	_letter = Kit.box(torso, Vector3(0.26, 0.34, 0.012), Vector3(0, 0.24, 0.40), Kit.paint(Look.PAPER_LIGHT))
 	_letter.rotation.x = -0.7
 	_letter.visible = false
@@ -122,7 +135,7 @@ func set_age(years: float) -> void:
 	var t := clampf((years - 22.0) / 48.0, 0.0, 1.0)
 	for p in _paints:
 		var late: float = {"trousers": 0.0, "parcel": 0.12, "jacket": 0.18, "pockets": 0.18, "skin": 0.45, "hair": 0.3}.get(p, 0.3)
-		_paints[p].set_shader_parameter("drawn", clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" else 0.8))
+		_paints[p].set_shader_parameter("drawn", clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" or pure else 0.8))
 	if look == _look: return
 	_look = look
 	for i in 5:
@@ -135,6 +148,7 @@ func set_age(years: float) -> void:
 ## The same bones with another man's hair and moustache, all in ink. The last one who carried a parcel.
 func set_disguise(on: bool) -> void:
 	_look = -1
+	pure = on
 	set_age(age if not on else 70.0)
 	if not on: return
 	for i in 5:
@@ -143,6 +157,30 @@ func set_disguise(on: bool) -> void:
 		if i > 0: _parts["tash%d" % i].visible = i == 4
 	_parts.glasses.visible = false
 	_paints.hair.set_shader_parameter("paper", Color("8a8378"))
+
+## Bea, who cleans floor 2. The same clay as him, in a green tabard, with a mop.
+func as_bea() -> void:
+	set_age(34.0)
+	_look = 9
+	for i in 5:
+		_parts["head%d" % i].visible = i == 3
+		_parts["hair%d" % i].visible = i == 0
+		if i > 0: _parts["tash%d" % i].visible = false
+	for n in ["glasses", "parcel", "string", "label", "strap", "zip"]: _parts[n].visible = false
+	for p in _paints: _paints[p].set_shader_parameter("drawn", 0.0)
+	_paints.hair.set_shader_parameter("paper", Color("d9d3c6"))
+	_paints.brow.set_shader_parameter("paper", Color("a8a29a"))
+	_paints.jacket.set_shader_parameter("paper", Color("6fae8d"))
+	_paints.pockets.set_shader_parameter("paper", Color("558f72"))
+	_paints.trousers.set_shader_parameter("paper", Color("5b4a63"))
+	mood = "glad"
+	for n in _parts: if _parts[n].material_overlay: _parts[n].material_overlay = Kit.outline(Kit.ROUND, Color.BLACK, 1.3)
+	var mop := Node3D.new()
+	_joints.foreR.add_child(mop)
+	mop.position = Vector3(0.0, -0.18, 0.06)
+	mop.rotation.x = 1.0
+	Kit.cyl(mop, 0.018, 1.5, Vector3(0, 0.05, 0), Kit.paint(Color("c0935c")))
+	for i in 7: Kit.ball(mop, 0.07, Vector3(sin(i * 0.9) * 0.10, -0.70 + 0.02 * (i % 2), cos(i * 0.9) * 0.10), Kit.paint(Look.PAPER_LIGHT))
 
 func lose_shield() -> void: _blown = 1.0
 func squash() -> void: _squash = 1.0
@@ -166,32 +204,41 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	var stride := lerpf(0.75, 0.36, old)
 	var hop := absf(sin(_phase)) * lerpf(0.075, 0.018, old)
 	var body: Node3D = _joints.body
-	body.position.y = -0.40 * maxf(sit, reading) + (hop if walking else 0.0)
+	var seat := maxf(reading, asleep)
+	_chair.visible = asleep > 0.05
+	body.position.y = -(0.40 * maxf(sit, reading) if asleep <= 0.0 else 0.26 * asleep) + (hop if walking else 0.0)
 	body.scale = Vector3(1.0 + 0.2 * _squash, 1.0 - 0.4 * _squash, 1.0 + 0.2 * _squash)
 	body.rotation.z = sin(_phase) * lerpf(0.03, 0.09, old) if walking else 0.0
 	# The older they are, the further they lean into it.
 	var lean := lerpf(-0.04, 0.52, old * old) + (lerpf(0.12, 0.05, old) if walking else 0.0)
 	if sim and sim.prying: lean += 0.22 + sin(time * 16.0) * 0.04
 	if seated: lean *= 0.30
+	if upright: lean = -0.02
 	_joints.torso.rotation.x = lean + 0.25 * sit
 	_joints.pack.rotation.x = -lean * 0.8         # the load stays upright; only he bends
 	_joints.torso.rotation.y = sin(_phase) * 0.10 if walking else 0.0
 	var breath := sin(time * 1.9) * 0.018
 	if not _joints.neck.has_meta("home"): _joints.neck.set_meta("home", _joints.neck.position)
-	_joints.neck.position = _joints.neck.get_meta("home") + Vector3(0, -0.055, 0.085) * old * old * (0.3 if seated else 1.0)
+	_joints.neck.position = _joints.neck.get_meta("home") + Vector3(0, -0.055, 0.085) * old * old * (0.3 if seated else 1.0) * (0.0 if upright else 1.0)
 	_joints.neck.rotation = Vector3(-lean * lerpf(0.9, 0.42, old) + 0.45 * sit + 0.35 * reading + breath, sin(time * 0.7) * 0.16 if not walking else 0.0, sin(_phase) * 0.05 if walking else sin(time * 0.5) * 0.05)
+	if asleep > 0.0: _joints.neck.rotation = Vector3(0.62 + 0.05 * sin(time * 1.4), 0.12, 0.22) * asleep
+	if waiting: _joints.neck.rotation += Vector3(-0.30 - 0.05 * sin(time * 0.6), 0.55 + 0.25 * sin(time * 0.45), 0)
+	if upright: _joints.neck.rotation = Vector3(breath, 0, 0)
 	for i in 2:
 		var s: String = ["L", "R"][i]
 		var swing := sin(_phase + i * PI)
-		var down := maxf(sit, reading)
+		var down := maxf(sit, seat)
 		_joints["leg" + s].rotation.x = lerpf(-swing * stride if walking else 0.0, -1.5, down)
-		_joints["shin" + s].rotation.x = lerpf(maxf(0.0, -cos(_phase + i * PI)) * stride * 1.3 if walking else 0.0, 1.55 if reading > 0.0 else 0.35, down)
+		_joints["shin" + s].rotation.x = lerpf(maxf(0.0, -cos(_phase + i * PI)) * stride * 1.3 if walking else 0.0, 1.55 if seat > 0.0 else 0.35, down)
 		var work := sin(time * 16.0 + i * 2.0) * 0.14
 		_joints["arm" + s].rotation = Vector3(lerpf(swing * stride * 0.85 if walking else 0.05, -0.95 + work, 1.0 if busy else 0.0), 0, 0)
 		_joints["fore" + s].rotation = Vector3(-0.35 - (0.35 if walking else 0.0) - (0.45 if busy else 0.0), 0, 0)
 		if reading > 0.0:
 			_joints["arm" + s].rotation = Vector3(-0.75, 0, 0) * reading
 			_joints["fore" + s].rotation = Vector3(-1.05, 0, (-0.5 if i == 0 else 0.5)) * reading
+		elif asleep > 0.0:
+			_joints["arm" + s].rotation = Vector3(-0.42, 0, 0) * asleep
+			_joints["fore" + s].rotation = Vector3(-1.05, 0, (-0.75 if i == 0 else 0.75)) * asleep
 	_letter.visible = reading > 0.4
 	_make_face(sim, dt, hurt, sit)
 	_stack(coins, speed, dt, time)
@@ -211,6 +258,7 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 func _make_face(sim: FloorSim, dt: float, hurt: float, sit: float) -> void:
 	_blink -= dt
 	if _blink < -0.12: _blink = randf_range(1.6, 4.5)
+	if asleep > 0.3: _blink = -0.05
 	var now := mood
 	if now == "":
 		if hurt > 0.25: now = "shock"

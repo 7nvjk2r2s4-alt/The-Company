@@ -30,4 +30,11 @@ vec3 sun_adds(vec3 unlit, vec3 sunlit) {
 // lamp.y how wide the pool is, and 0 means the lamp is off.
 global uniform float blacklight;
 global uniform vec2 lamp;
+
+// When a legendary lands, every line in the world is printed in gold: gold on black while the lights are
+// still out, then gold on paper, until the floor's own ink creeps back.
+global uniform float gilt;
+const vec3 GOLD_LEAF = vec3(0.98, 0.72, 0.16);
+const vec3 GOLD_INK = vec3(0.79, 0.54, 0.06);
+vec3 gild(vec3 ink) { return mix(ink, GOLD_INK, gilt); }
 float glowing(vec2 screen) { return lamp.y <= 0.0 ? 0.0 : exp(-pow((screen.x - lamp.x) / lamp.y, 2.0)); }

@@ -82,14 +82,15 @@ void fragment() {
 	base_tone = tone;
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
-	vec3 day = mix(ink, paper, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
+	vec3 day = mix(gild(ink), paper, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
 	vec3 night = ink * 0.02 + hidden * glowing(SCREEN_UV) * (stroke * 0.5 + 0.35 * (1.0 - bare(tone, 0.8, lines)));
+	night = mix(night, GOLD_LEAF * (0.75 * stroke + 0.6 * (1.0 - bare(tone, 0.8, lines))), gilt);
 	EMISSION = mix(day, night, blacklight);
 }
 
 void light() {
 	float sun = ATTENUATION * clamp(dot(NORMAL, LIGHT) * 1.3, 0.0, 1.0);
-	vec3 unlit = mix(ink, paper, bare(base_tone * 0.36, 0.72, lines) * (1.0 - stroke));
-	vec3 sunlit = mix(ink, paper, bare(mix(base_tone * 0.36, base_tone, sun), 0.72, lines) * (1.0 - stroke));
+	vec3 unlit = mix(gild(ink), paper, bare(base_tone * 0.36, 0.72, lines) * (1.0 - stroke));
+	vec3 sunlit = mix(gild(ink), paper, bare(mix(base_tone * 0.36, base_tone, sun), 0.72, lines) * (1.0 - stroke));
 	DIFFUSE_LIGHT += sun_adds(unlit, sunlit) * (1.0 - blacklight) * LIGHT_COLOR / PI;
 }

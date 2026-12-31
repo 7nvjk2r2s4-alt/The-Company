@@ -88,8 +88,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2(SHEET.x + WIDE * 0.5, SHEET.y + high * 0.5 + 640.0 * (1.0 - slide)), -0.018)
 	var r := Rect2(-WIDE * 0.5, -high * 0.5, WIDE, high)
 	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(9, 11), r.size)), 0.5, Color(Look.INK, 0.7), 3.4, -0.5)
-	draw_rect(r, Color("fffaf0"))
+	draw_rect(r, Color("fffaf0") if own else Color("efe9d4"))
 	draw_rect(r, Look.INK, false, 1.5)
+	if own: _folded(r)
+	else: _form(r)
 	var ink := Color("2b4a8c") if own else Color("2a2622")
 	var x := r.position.x + 44.0
 	var y := r.position.y + 78.0
@@ -107,11 +109,34 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if _done and _t > 0.5:
 		var a := clampf((_t - 0.5) * 2.0, 0.0, 1.0)
-		var mark := Story.postmark(_letter, _age) if not alone else ""
+		var mark := Story.postmark(_letter, _age).get_slice(". ", 1) + ". " + Story.postmark(_letter, _age).get_slice(". ", 2) if not alone else ""
+		mark = mark.trim_suffix(". ").trim_suffix(".") + "." if mark != "" else ""
 		var at := Vector2(SHEET.x + 22, SHEET.y + high + 56)
 		var w := Look.wide(Look.head, mark, 20)
 		if mark != "": draw_rect(Rect2(at + Vector2(-12, -26), Vector2(w + 24, 38)), Color(Look.PAPER_LIGHT, a))
 		Look.text(self, Look.head, at, mark, 20, Color(Look.INK, a))
+
+## Dot's paper: folded in four to fit an envelope, and somebody has stood a mug on it.
+func _folded(r: Rect2) -> void:
+	var c := r.get_center()
+	for i in 5:
+		var soft := Color(0.45, 0.38, 0.28, 0.055 * (5 - i) / 5.0 * 2.0)
+		draw_line(Vector2(c.x + i * 1.6, r.position.y), Vector2(c.x + i * 1.6, r.end.y), soft, 1.6)
+		draw_line(Vector2(r.position.x, c.y + i * 1.6), Vector2(r.end.x, c.y + i * 1.6), soft, 1.6)
+	draw_line(Vector2(c.x - 1, r.position.y), Vector2(c.x - 1, r.end.y), Color(1, 1, 1, 0.9), 1.5)
+	draw_line(Vector2(r.position.x, c.y - 1), Vector2(r.end.x, c.y - 1), Color(1, 1, 1, 0.9), 1.5)
+	var cup := Vector2(r.position.x + 92, r.end.y - 50)
+	for i in 3: draw_arc(cup, 40.0 + i * 1.7, 0.4 + i * 0.5, 5.6 - i * 0.7, 48, Color(0.55, 0.36, 0.18, 0.20), 2.0 + i * 0.6, true)
+
+## The depot only has one kind of paper. It is a form, and he types across it.
+func _form(r: Rect2) -> void:
+	var rule := Color(Look.INK, 0.55)
+	draw_rect(Rect2(r.position + Vector2(30, 22), Vector2(r.size.x - 60, 34)), rule, false, 1.2)
+	Look.text(self, Look.number, r.position + Vector2(42, 45), "DEPOT", 17, Look.INK)
+	Look.text(self, Look.body, r.position + Vector2(116, 45), "Reason for writing", 13, rule)
+	draw_line(r.position + Vector2(250, 48), Vector2(r.end.x - 150, r.position.y + 48), rule, 1.0)
+	for y in range(int(r.position.y) + 150, int(r.end.y) - 20, 26): draw_line(Vector2(r.position.x + 30, y), Vector2(r.end.x - 30, y), Color(rule, 0.16), 1.0)
+	for i in 2: draw_circle(Vector2(r.position.x + 14, r.position.y + r.size.y * (0.25 + 0.5 * i)), 7.0, Look.PAPER_DARK, true, -1.0, true)
 
 ## Breaks lines where the finished text will break them, so words never jump down as they are written.
 func _lines(font: Font, at: Vector2, whole: String, part: String, width: float, size: int, ink: Color) -> void:

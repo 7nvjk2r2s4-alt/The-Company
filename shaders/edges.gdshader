@@ -4,6 +4,7 @@ shader_type spatial;
 // unevenness is an edge.
 render_mode unshaded, cull_disabled, depth_test_disabled, shadows_disabled, fog_disabled;
 global uniform float blacklight;
+global uniform float gilt;
 global uniform vec4 him;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
 uniform vec3 ink : source_color = vec3(0.1, 0.15, 0.14);
@@ -23,6 +24,6 @@ void fragment() {
 	vec4 there = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, c * 2.0 - 1.0, 1.0);
 	vec3 spot = (INV_VIEW_MATRIX * vec4(there.xyz / there.w, 1.0)).xyz - him.xyz;
 	if (spot.y > 0.05 && spot.y < 4.0 && length(spot.xz) < him.w) uneven *= 1.0 - smoothstep(24.0, 38.0, -there.z / there.w);
-	ALBEDO = ink;
-	ALPHA = smoothstep(0.00035, 0.0012, uneven) * strength * (1.0 - blacklight);
+	ALBEDO = mix(ink, mix(vec3(0.79, 0.54, 0.06), vec3(0.98, 0.72, 0.16), blacklight), gilt);
+	ALPHA = smoothstep(0.00035, 0.0012, uneven) * strength * max(1.0 - blacklight, gilt);
 }

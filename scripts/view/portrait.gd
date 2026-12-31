@@ -20,6 +20,7 @@ var _face := TextureRect.new()
 var _t := 0.0
 var _pop := 0.0
 var _stranger := false
+var until := Defs.END_AGE         # the age that fills the ring
 
 func _ready() -> void:
 	size = FACE + Vector2(48, 48)
@@ -63,6 +64,19 @@ func as_stranger(yes: bool) -> void:
 	_him.set_disguise(yes)
 	if yes: jump(70)
 
+## The last portrait, and the only one he sits up straight for: dead centre, filling the oval.
+func as_banknote() -> void:
+	_him.upright = true
+	_him.pure = true
+	_him.rotation.y = -0.30
+	_cam.look_at_from_position(Vector3(0, 1.86, 3.1), Vector3(0, 1.66, 0))
+
+func as_himself() -> void:
+	_him.upright = false
+	_him.pure = false
+	_him.rotation.y = -0.45
+	_cam.look_at_from_position(Vector3(0, 1.80, 3.9), Vector3(0, 1.62, 0))
+
 ## The years they nearly lost, given back: the face snaps young again.
 func pop() -> void: _pop = 1.0
 
@@ -90,7 +104,7 @@ func _draw() -> void:
 	draw_colored_polygon(Look.round_shape(c, r + Vector2(22, 22), 72), Look.PAPER_LIGHT)
 	Look.outline(self, Look.round_shape(c, r + Vector2(22, 22), 72), Look.INK, 2.0)
 	Look.outline(self, Look.round_shape(c, r + Vector2(3, 3), 72), Look.INK, 2.5)
-	var span := float(Defs.END_AGE - Defs.START_AGE)
+	var span := float(until - Defs.START_AGE)
 	for i in int(span):
 		var a := -PI * 0.5 + TAU * (i + 0.5) / span
 		var d := Vector2.from_angle(a)

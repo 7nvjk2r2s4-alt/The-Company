@@ -78,6 +78,13 @@ func new_run() -> void:
 	_open_floor()
 	panels.portrait.jump(run.age())
 	_to_build()
+	# From the second run on, the press has something for you before he's even arrived.
+	var first := run.opening_draw()
+	if first.is_empty(): return
+	phase = Phase.DRAFT
+	_their_pick = ""
+	sound.scene("draft")
+	press.start([] as Array[String], "", first)
 
 func _open_floor() -> void:
 	if view: view.queue_free()
@@ -230,6 +237,7 @@ func press_play(call := "hold") -> void:
 	if run.whip_round() > 0:
 		view.collection(run.whip_round())
 		_say("whip")
+		sound.play("whip", -3.0)
 	else: _say("start")
 
 func _set_speed(n: int) -> void:
@@ -398,7 +406,17 @@ func _on_event(e: Dictionary) -> void:
 		"pay":
 			_say("gate")
 			view.pay()
-			sound.play("pay", -6.0, 0.7 + 0.6 * float(e.paid) / sim.toll)
+			sound.pay(e.paid)
+		"moment":
+			sound.play(e.id)
+			_say(e.id)
+			view.moment(e.id)
+		"queue":
+			view.cut()
+			sound.play("door")
+			sound.play("whoosh", -4.0)
+			jolt(0.6)
+			_say("queue")
 		"over":
 			sound.whistle = 1.0 if e.escaped else 0.0
 			sound.play("gate_open" if e.escaped else "held", -2.0)
@@ -461,7 +479,7 @@ func _move_on() -> void:
 
 ## `id` is "" if you ruined all three.
 func _drafted(id: String) -> void:
-	run.take(_their_pick)
+	if _their_pick != "": run.take(_their_pick)
 	if id != "": run.take(id)
 	_to_build()
 

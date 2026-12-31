@@ -179,6 +179,12 @@ static func _engrave(p: Pen, id: String) -> void:
 			p.line([-0.34, 0.10, 0.34, 0.10], 0.025)
 			for y in [-0.08, 0.28]: p.line([-0.28, y, 0.28, y], 0.02)
 			p.box(-0.34, 0.42, 0.68, 0.06, 0.9)
+		"queue":            # a door that opens onto a door
+			for i in 4:
+				var k := 1.0 - i * 0.24
+				var o := Vector2(0.055 * i, 0.035 * i)
+				p.box(-0.32 * k + o.x, -0.45 * k + o.y, 0.64 * k, 0.90 * k, 0.0 if i % 2 else 0.45)
+				p.dot(-0.22 * k + o.x, 0.04 * k + o.y, 0.03 * k + 0.008)
 		"time":             # an hourglass with his money in it
 			p.box(-0.30, -0.46, 0.60, 0.08, 0.7)
 			p.box(-0.30, 0.38, 0.60, 0.08, 0.7)

@@ -25,9 +25,9 @@ var _ready_now := false
 var _dark := 0.0
 var _lamp := -400.0                   # where the blacklight is pointing
 var _found := 0.0
-var _gold := 0.0
-var _gold_at := Vector2.ZERO
-var _bits: Array[Dictionary] = []
+var _gild := 0.0                      # 1 = the whole world is printed in gold
+var _star := {}                       # the note that did it
+var _sheet := 1.0                     # the clean paper everything here lies on
 var _again: Array[Ticket] = []
 var _none: Ticket
 var _t := 0.0
@@ -50,11 +50,12 @@ func _ready() -> void:
 
 func start(his: Array[String], pick: String, mine: Array[String]) -> void:
 	_go += 1
-	_his.clear(); _notes.clear(); _bits.clear()
+	_his.clear(); _notes.clear()
 	_their_pick = pick
 	_choice = ""
 	_fast = false; _ready_now = false
-	_dark = 0.0; _gold = 0.0; _found = 0.0; _lamp = -400.0
+	_dark = 0.0; _gild = 0.0; _sheet = 1.0; _star = {}; _found = 0.0; _lamp = -400.0
+	_gilt(0.0)
 	for i in his.size(): _his.append({"id": his[i], "at": -1.0 - i * 0.35, "taken": 0.0, "fall": 0.0, "side": (i - (his.size() - 1) * 0.5)})
 	for i in mine.size(): _notes.append(_blank(mine[i], i))
 	_beam = 0.0
@@ -69,13 +70,14 @@ func _rarity(n: Dictionary) -> int: return PowerUps.info(n.id).rarity
 # --- The show -------------------------------------------------------------------
 
 func _run(go: int) -> void:
-	await _wait(1.15)
+	await _wait(1.15 if not _his.is_empty() else 0.1)
 	if go != _go: return
 	for h in _his:
 		if h.id == _their_pick: h.taken = 0.01
 		else: h.fall = 0.01
-	game.sound.play("given")
-	await _wait(0.75)
+	if not _his.is_empty():
+		game.sound.play("given")
+		await _wait(0.75)
 	if go != _go: return
 	_beam = 0.001
 	game.sound.play("windup", -12.0)
@@ -148,22 +150,31 @@ func _legendary(go: int, n: Dictionary) -> void:
 	spread.tween_method(func(w): _aim(_lamp, w), 0.13, 1.6, 0.6)
 	await _wait(0.75)
 	if go != _go: return
-	# Gold.
+	# Gold. Not on the note: on everything. Every line in the building is money for two seconds.
 	n.strikes = 4
 	n.done = true
 	n.pop = 1.0
-	_gold = 1.0
-	_gold_at = _rect(n).get_center()
+	_gild = 1.0
+	_star = n
 	_dark = 0.0
-	_jolt = 1.4
-	game.jolt(1.0)
+	_sheet = 0.0
+	_aim(-400.0, 0.0)
+	_gilt(1.0)
+	_jolt = 1.2
+	game.jolt(0.8)
 	game.sound.play("legendary", 1.0)
 	for id in game.view._props: game.view.flash(id)
-	for i in 120:
-		_bits.append({"p": _gold_at, "v": Vector2.from_angle(randf() * TAU) * randf_range(140, 760) + Vector2(0, -300), "t": randf_range(-0.25, 0.0)})
-	var fade := create_tween()
-	fade.tween_method(_lights, 1.0, 0.0, 0.22)
-	await _wait(1.6)
+	await _wait(1.9)
+	if go != _go: return
+	var dawn := create_tween()
+	dawn.tween_method(_lights, 1.0, 0.0, 0.5)
+	dawn.parallel().tween_property(self, "_sheet", 1.0, 0.7)
+	dawn.parallel().tween_property(self, "_gild", 0.0, 0.7)
+	dawn.tween_method(_gilt, 1.0, 0.0, 2.2)
+	await _wait(0.75)
+	_star = {}
+
+func _gilt(k: float) -> void: RenderingServer.global_shader_parameter_set("gilt", k)
 
 func _lights(k: float) -> void:
 	RenderingServer.global_shader_parameter_set("blacklight", k)
@@ -277,7 +288,6 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	_t += dt
 	_jolt = maxf(0.0, _jolt - dt * 3.0)
-	_gold = maxf(0.0, _gold - dt * 0.45)
 	if _beam > 0.0: _beam = minf(1.0, _beam + dt * 2.4)
 	for i in _notes.size():
 		var folded := _fold(_notes[i].plate)
@@ -299,13 +309,6 @@ func _process(delta: float) -> void:
 		if n.spoiled > 0.0: n.spoiled += dt
 		if n.gone > 0.0: n.gone += dt
 		if n.chosen > 0.0: n.chosen += dt
-	for i in range(_bits.size() - 1, -1, -1):
-		var b := _bits[i]
-		b.t += dt
-		if b.t < 0.0: continue
-		b.v.y += 760.0 * dt
-		b.p += b.v * dt
-		if b.t > 2.8: _bits.remove_at(i)
 	var open := ready_to_choose()
 	for i in 3:
 		var b := _again[i]
@@ -333,26 +336,26 @@ func _rect(n: Dictionary) -> Rect2:
 func _draw() -> void:
 	var shake := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _jolt * _jolt * 9.0
 	draw_set_transform(shake)
-	if _dark <= 0.0:
-		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.PAPER, 0.93))
+	var lit := _dark <= 0.0 and _gild < 1.0
+	if lit:
+		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.PAPER, 0.93 * _sheet))
 		var ink: Color = Look.NOTES[game.view.floor_no].ink
-		draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8), false, 2.0)
-		draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
-		_draw_his(shake)
-		_draw_gold()
+		draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8 * _sheet), false, 2.0)
+		draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4 * _sheet), false, 1.0)
+		if _sheet >= 1.0: _draw_his(shake)
 	var said := Story.UI.pick if ready_to_choose() else ""
 	if _notes.size() > 0 and _notes.all(func(n): return n.spoiled > 0.0): said = Story.UI.none_left
-	for n in _notes: if n.chosen <= 0.0: _draw_slot(n, shake)
-	for n in _notes: if n.chosen > 0.0: _draw_slot(n, shake)
-	if _dark <= 0.0 and _beam > 0.0:
-		var y := BEAM - 330.0 * pow(1.0 - _beam, 3.0)
+	for n in _notes: if n.chosen <= 0.0 and n != _star: _draw_slot(n, shake)
+	if lit and _beam > 0.0:
+		var y := BEAM - 330.0 * pow(1.0 - minf(_beam, _sheet), 3.0)
 		draw_set_transform(shake)
 		for n in _notes: NoteCard.plate(self, Vector2(640 + (n.slot - 1) * APART, y + 18), NOTE + Vector2(12, 42), _open[n.slot])
 		NoteCard.press(self, y, _turn, said)
+	if not _star.is_empty(): _draw_slot(_star, shake)
+	for n in _notes: if n.chosen > 0.0: _draw_slot(n, shake)
 	draw_set_transform(shake)
 	if _dark > 0.0: _draw_lamp()
-	for b in _bits: if b.t >= 0.0: Look.coin(self, b.p, 9.0, cos(b.t * 9.0 + b.v.x))
-	if _dark <= 0.0:
+	if lit and _sheet >= 1.0:
 		Look.text(self, Look.number, Vector2(1250, 52), str(game.run.money), 34, Look.INK, 2)
 		Look.coin(self, Vector2(1250 - Look.wide(Look.number, str(game.run.money), 34) - 20, 40), 12)
 
@@ -387,7 +390,15 @@ func _draw_slot(n: Dictionary, shake: Vector2) -> void:
 	var hot: bool = ready_to_choose() and n.spoiled <= 0.0 and r.has_point(get_local_mouse_position())
 	if hot: c.y -= 8.0
 	draw_set_transform(c + shake, turn, Vector2.ONE * big)
-	if _dark > 0.0: NoteCard.under_blacklight(self, NOTE, n, 0.0 if n.done else _found, _glow_at(c.x), _t)
+	if n == _star:
+		# It comes up off the bed towards you, and settles back when the lights do.
+		var near := smoothstep(0.0, 1.0, _gild)
+		draw_set_transform(c.lerp(Vector2(640, 340), near) + shake, 0.0, Vector2.ONE * lerpf(big, 1.55 + 0.02 * sin(_t * 2.0), near))
+		Look.sharp = 2.0 * get_viewport().get_final_transform().get_scale().x
+		NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.GOLD_DARK, _t, false)
+		Look.sharp = 0.0
+	elif _gild > 0.0: NoteCard.gilded(self, NOTE, n, _t, _gild)
+	elif _dark > 0.0: NoteCard.under_blacklight(self, NOTE, n, 0.0 if n.done else _found, _glow_at(c.x), _t)
 	else: NoteCard.face(self, NOTE, n, game.run.yours.get(n.id, 0), Look.NOTES[game.view.floor_no].ink, _t, hot)
 	draw_set_transform(shake)
 
@@ -401,13 +412,3 @@ func _draw_lamp() -> void:
 		var w := 80.0 + i * 46.0
 		draw_polygon(PackedVector2Array([top + Vector2(-26, 0), top + Vector2(26, 0), Vector2(_lamp + w, 720), Vector2(_lamp - w, 720)]),
 			PackedColorArray([Color(0.55, 0.3, 1.0, 0.10), Color(0.55, 0.3, 1.0, 0.10), Color(0.4, 0.2, 1.0, 0.025), Color(0.4, 0.2, 1.0, 0.025)]))
-
-## When the gold lands: one enormous weave opens out from the note, drawn in gold thread.
-func _draw_gold() -> void:
-	if _gold <= 0.0: return
-	var k := 1.0 - _gold
-	var a := minf(1.0, _gold * 2.0)
-	for i in 2:
-		var r := (230.0 + i * 260.0) * (0.3 + 1.2 * (1.0 - pow(1.0 - minf(1.0, k * 2.2), 3.0)))
-		Look.rosette(self, _gold_at, r * 0.70, r * 1.15, 24 + i * 12, Color(Look.GOLD, a), _t * (0.12 if i else -0.10), 3, 3.0)
-	if _gold > 0.9: draw_rect(Rect2(-20, -20, 1320, 760), Color(1, 1, 1, (_gold - 0.9) * 9.0))

@@ -19,4 +19,4 @@ void vertex() {
 	if (PROJECTION_MATRIX[3][3] > 0.5) VERTEX = vec3(0.0);      // the sun's own camera: outlines cast no shadow
 }
 
-void fragment() { ALBEDO = mix(ink, hidden * glowing(SCREEN_UV), blacklight); }
+void fragment() { ALBEDO = mix(gild(ink), mix(hidden * glowing(SCREEN_UV), GOLD_LEAF, gilt), blacklight); }

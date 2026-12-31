@@ -42,6 +42,7 @@ void fragment() {
 	float freq = line_rate(6.0, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
 	vec4 lines = vec4(a * freq, b * freq, fwidth(a) * freq * 1.3, fwidth(b) * freq * 1.3);
 	float open = mix(1.0, bare(0.28, 0.66, lines), shadow(at.xz));
-	vec3 day = mix(ink, mix(paper, ink, net * 0.42), open);
-	ALBEDO = mix(day, paper * 0.012 + hidden * net * 0.6 * glowing(SCREEN_UV), blacklight);
+	vec3 day = mix(gild(ink), mix(paper, gild(ink), net * mix(0.42, 0.9, gilt)), open);
+	vec3 night = mix(paper * 0.012 + hidden * net * 0.6 * glowing(SCREEN_UV), GOLD_LEAF * net * 0.8, gilt);
+	ALBEDO = mix(day, night, blacklight);
 }

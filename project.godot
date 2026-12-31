@@ -34,6 +34,10 @@ blacklight={
 "type": "float",
 "value": 0.0
 }
+gilt={
+"type": "float",
+"value": 0.0
+}
 him={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 1)

@@ -40,17 +40,20 @@ static func _cut(path: String, weight: int) -> Font:
 	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 	return f
 
+## Set this above 0 while drawing words much bigger than their font size, or they come out soft.
+static var sharp := 0.0
+
 static func text(ci: CanvasItem, font: Font, pos: Vector2, s: String, size: int, color: Color, align := 0) -> void:
 	## align: 0 = pos is the left end, 1 = the middle, 2 = the right end
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	ci.draw_string(font, pos - Vector2(w * align * 0.5, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	ci.draw_string(font, pos - Vector2(w * align * 0.5, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color, 3, 0, 0, sharp)
 
 static func wide(font: Font, s: String, size: int) -> float: return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 ## Words over several lines. Returns how far down they reach.
 static func block(ci: CanvasItem, font: Font, pos: Vector2, s: String, width: float, size: int, color: Color, middle := false) -> float:
 	var align := HORIZONTAL_ALIGNMENT_CENTER if middle else HORIZONTAL_ALIGNMENT_LEFT
-	ci.draw_multiline_string(font, pos, s, align, width, size, -1, color)
+	ci.draw_multiline_string(font, pos, s, align, width, size, -1, color, 3, 3, 0, 0, sharp)
 	return pos.y + font.get_multiline_string_size(s, align, width, size).y
 
 static func coin(ci: CanvasItem, p: Vector2, r: float, turn := 1.0) -> void:

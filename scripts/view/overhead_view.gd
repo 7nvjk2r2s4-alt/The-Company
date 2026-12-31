@@ -65,6 +65,11 @@ var _coins: Array[Dictionary] = []
 var _to_vault: Array[Dictionary] = []
 var _pops: Array[Dictionary] = []
 var _room_taken := {}
+var _tally := 0                   # what he has lost in the last second, as one number
+var _tally_t := 9.0
+var _lost: Array[Node3D] = []     # coins that fell through his pocket, still lying there
+var _bea: Courier3D
+var _bea_gone := 0.0
 var _marks: Array[Node3D] = []    # where the practice runs fell
 var _letter := Node3D.new()
 var _letter_t := -1.0             # he has it: it flies to his hand
@@ -301,6 +306,11 @@ func reset(new_sim: FloorSim) -> void:
 	_open.clear()
 	_pick.clear()
 	years_shown = 0; _year_t = 9.0; _pop_t = 9.0; _speech_t = 9.0; _letter_t = -1.0
+	_tally = 0; _tally_t = 9.0
+	for q in _lost: q.queue_free()
+	_lost.clear()
+	if _bea: _bea.queue_free(); _bea = null
+	_bea_gone = 0.0
 	_letter.scale = Vector3.ONE
 	_letter.position = building.gate_at() + Vector3(-0.42, 1.15, 0)
 	_courier.reading = 0.0
@@ -335,7 +345,11 @@ func take(e: Dictionary) -> void:
 		var v := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * 1.3 * push
 		v.y = _rng.randf_range(2.0, 4.0) * (1.0 if kind != "bill" else 1.35)
 		_coins.append({"p": top + v * 0.05, "v": v, "t": 0.0, "spin": _rng.randf() * 6.0, "axis": Vector3(v.z + 0.1, 0, -v.x).normalized(), "mode": 0})
-	_pop(top + Vector3(0, 0.15, 0), "-%d" % e.n, Look.INK, 44 if e.n >= 6 else 30)
+	# One number that adds up while the coins keep coming, instead of a stack of little ones.
+	if _tally_t > 0.9: _tally = 0
+	_tally += e.n
+	_tally_t = 0.0
+	if kind == "fee" and sim.moment == "pocket" and e.n == 1: _lost.append(Kit.add(self, Kit.coin_mesh(0.11, 0.045), _courier.position + Vector3(_rng.randf_range(-0.2, 0.2), 0.04, _rng.randf_range(-0.2, 0.2)), Kit.paint(Look.GOLD)))
 
 ## Presents on the floor with free gifts, and card readers by the doors on the floor that charges for them.
 func _dress() -> void:
@@ -384,6 +398,7 @@ func show_gate() -> void: building.set_gate(gate_total, gate_paid)
 func pay() -> void:
 	_coins.append({"p": _courier.hand(), "v": Vector3(0, 2.5, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 2, "slot": clampi(sim.paid - 1, 0, building.slots.size() - 1)})
 	gate_paid = sim.paid
+	building.beat = 1.0
 
 func slam(e: Dictionary) -> void:
 	var p: Dictionary = _props[e.tool]
@@ -391,6 +406,22 @@ func slam(e: Dictionary) -> void:
 	p.drop = maxf(1.9, _courier.top().y) if e.hit else 0.13      # it lands on the money, not on his face
 	flash(e.tool)
 	if e.hit: _courier.squash()
+
+## One small thing that happens to him that has nothing to do with you.
+func moment(id: String) -> void:
+	if id != "chat": return
+	_bea = Courier3D.new()
+	add_child(_bea)
+	_bea.as_bea()
+	var way := _facing(sim.x).normalized()
+	_bea.position = _courier.position + way * 1.25 + Vector3(-_toward_cam.x, 0, -_toward_cam.z).normalized() * 0.55
+	var back := _courier.position - _bea.position
+	_bea.rotation.y = atan2(back.x, back.z)
+
+## Straight to where he is, with no gliding. For when he opens the last door and it's the first room.
+func cut() -> void:
+	_at = spot(sim.x) + Vector3(0, 0.95, 0)
+	_courier.position = spot(sim.x)
 
 func shield_break() -> void: _courier.lose_shield()
 
@@ -415,6 +446,8 @@ func advance(dt: float, sim_dt: float) -> void:
 	for i in range(_pops.size() - 1, -1, -1):
 		_pops[i].t += dt
 		if _pops[i].t > 1.1: _pops.remove_at(i)
+	_tally_t += dt
+	building.dance(dt)
 	_year_t += dt; _pop_t += dt; _speech_t += dt
 	_letter.visible = pinned and _letter_t < 0.5
 	if pinned and _letter_t < 0.0: _letter.rotation.z = 0.06 + sin(time * 2.2) * 0.03
@@ -426,7 +459,7 @@ func advance(dt: float, sim_dt: float) -> void:
 
 func _advance_courier(dt: float, sim_dt: float) -> void:
 	var at := center(0) + Vector3(-SIZE * 0.5 - 0.77, 0, 0)
-	var face := Vector3.RIGHT
+	var face := Vector3(_toward_cam.x, 0, _toward_cam.z)
 	if sim:
 		at = spot(sim.x)
 		face = _facing(sim.x)
@@ -439,6 +472,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			at += Vector3(gone, maxf(0.0, gone - 0.9) * 0.56, 0)
 			face = Vector3.RIGHT
 		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t)
+		elif sim.moment == "nap" and sim.still_t > 0.0: face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
 	if read_letter:
 		at = building.gate_at() + Vector3(-1.75, 0.12, 0.35)
 		face = Vector3(-0.75, 0, 1)
@@ -475,6 +509,16 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			q2.rotation.y = atan2(way.x, way.z)
 			q2.scale.z = _rng.randf_range(0.9, 2.2)
 			(q2.material_override as StandardMaterial3D).albedo_color.a = 1.0
+
+	_courier.asleep = move_toward(_courier.asleep, 1.0 if sim and sim.moment == "nap" and sim.still_t > 0.0 and not sim.over else 0.0, dt * 3.0)
+	_courier.waiting = sim == null and not read_letter
+	if _bea:
+		# She goes back to work when he does.
+		var busy := sim != null and sim.still_t > 0.0 and not sim.over
+		if not busy: _bea_gone += dt
+		_bea.pose(null, 0, dt, time + 3.0, 0.0, 0.0)
+		_bea.scale = Vector3.ONE * _courier.scale.x * maxf(0.01, 1.0 - _bea_gone * 1.5)
+		if _bea_gone > 0.65: _bea.queue_free(); _bea = null; _bea_gone = 0.0
 
 func _live(tool: Dictionary) -> bool:
 	return sim != null and not sim.over and tool.off <= 0.0 and sim.reaches(tool) and sim.x > Defs.START_X
@@ -597,7 +641,13 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		want = here.lerp(center(sim.cell), 0.3) + Vector3(0, 0.95, 0)
 		dist = lerpf(17.5, 13.0, zoom)
 		if sim.looking(): dist = 15.5
-		if sim.at_gate(): want = building.gate_at() + Vector3(-1.2, 2.0, 0)
+		if sim.still_t > 0.0 and not sim.over:
+			want = here + Vector3(0, 1.1, 0)      # he's stopped for something that isn't us, so we go and look
+			dist = 10.5
+		if sim.at_gate():
+			# A step to the side and a little lower, so you see his face while he counts it out.
+			want = building.gate_at() + Vector3(-1.0, 2.75, 0)
+			dist = lerpf(16.5, 14.0, zoom)
 	elif view == Shot.REPORT:
 		want += cam.basis.x * 6.2
 		dist = 47.0
@@ -611,7 +661,7 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 	_dist = lerpf(_dist if _dist > 0.0 else dist, dist, k)
 	_shot = view
 	# Everything is seen from above, except this: for his post we come down to his height.
-	_low = lerpf(_low, 1.0 if view == Shot.LETTER else 0.0, k)
+	_low = lerpf(_low, 1.0 if view == Shot.LETTER else (0.55 if view == Shot.WATCH and sim and (sim.at_gate() or sim.still_t > 0.0) else 0.0), k)
 	cam.look_at_from_position(_at + _toward_cam.lerp(Vector3(-0.60, 0.34, 0.72), _low).normalized() * _dist, _at)
 	var per_px := 2.0 * _dist * tan(deg_to_rad(cam.fov * 0.5)) / 720.0
 	cam.h_offset = -jolt.x * per_px
@@ -639,6 +689,7 @@ func _draw_over() -> void:
 		if _shot == Shot.REPORT: _draw_route()
 	_draw_speech()
 	_draw_years()
+	_draw_tally()
 	for q in _pops:
 		var a := clampf((1.1 - q.t) * 3.0, 0.0, 1.0)
 		var size := int(q.size * (1.0 + 0.5 * maxf(0.0, 1.0 - q.t * 8.0)))
@@ -671,6 +722,16 @@ func _draw_slots() -> void:
 		Look.tool_icon(_over, ghost, m, 46, Look.INK)
 
 ## What he says, over his head.
+func _draw_tally() -> void:
+	if _tally <= 0 or _tally_t > 0.9: return
+	var a := clampf((0.9 - _tally_t) * 4.0, 0.0, 1.0)
+	var size := int(clampf(28.0 + _tally * 1.1, 28.0, 62.0) * (1.0 + 0.35 * maxf(0.0, 1.0 - _tally_t * 9.0)))
+	var at := on_screen(_courier.top()) + Vector2(0, -16 - 22.0 * maxf(0.0, _tally_t - 0.5))
+	var words := "-%d" % _tally
+	var w := Look.wide(Look.number, words, size)
+	_over.draw_string_outline(Look.number, at - Vector2(w * 0.5, 0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Color(Look.PAPER_LIGHT, a))
+	Look.text(_over, Look.number, at, words, size, Color(Look.INK, a), 1)
+
 func _draw_speech() -> void:
 	if _speech == "" or _speech_t > 2.8: return
 	var a := clampf(minf(_speech_t * 8.0, (2.8 - _speech_t) * 4.0), 0.0, 1.0)
@@ -686,7 +747,8 @@ func _draw_speech() -> void:
 func _draw_years() -> void:
 	if sim == null or sim.called != "bait" or years_shown == 0: return
 	if sim.over and not sim.escaped and _end_t > 1.6: return
-	var at := on_screen(building.gate_at() + Vector3(0, 5.6, 0))
+	var at := on_screen(building.gate_at() + Vector3(0, 4.9, 0))
+	at.y = maxf(at.y, 210.0)
 	var bump := maxf(0.0, 1.0 - _year_t * 5.0)
 	var size := int(84 + 34 * bump)
 	var a := 1.0

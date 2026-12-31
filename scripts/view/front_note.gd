@@ -25,6 +25,8 @@ func _ready() -> void:
 	_load_settings()
 
 func show_title() -> void:
+	_face.as_himself()
+	_face.until = Defs.END_AGE
 	_face.as_stranger(true)
 	_go("title")
 	_drop = 0.0
@@ -32,6 +34,8 @@ func show_title() -> void:
 
 func show_pause() -> void:
 	_face.as_stranger(false)
+	_face.as_himself()
+	_face.until = game.run.end_age
 	_face.jump(game.run.age())
 	_drop = 1.0
 	_go("pause")
@@ -42,7 +46,10 @@ func show_ending(e: Dictionary, free: bool, age: int) -> void:
 	_free = free
 	_spoken = 0
 	_face.as_stranger(false)
-	_face.jump(age if free else Defs.END_AGE)
+	_face.until = game.run.end_age
+	_face.jump(age if free else game.run.end_age)
+	if free: _face.as_himself()
+	else: _face.as_banknote()
 	_face.mood = "glad" if free else "calm"
 	_drop = 1.0
 	_go("ending")
@@ -153,7 +160,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Look.PAPER)
-	var ink: Color = Look.NOTES[0].ink if _mode in ["title", "ending"] else Look.NOTES[game.view.floor_no].ink
+	var ink: Color = Look.NOTES[0].ink if _mode == "title" else Look.NOTES[game.view.floor_no].ink
 	if _mode == "ending" and _free: _draw_free()
 	else: _draw_note(ink)
 	if _mode == "ending": _draw_ending()
@@ -167,7 +174,8 @@ func _draw_note(ink: Color) -> void:
 	for e in [[Vector2(52, 120), Vector2(52, 600)], [Vector2(1228, 120), Vector2(1228, 600)]]: Look.weave(self, e[0], e[1], 22.0, pale, _t * 0.4)
 	for c in [Vector2(84, 84), Vector2(1196, 84), Vector2(84, 636), Vector2(1196, 636)]:
 		Look.rosette(self, c, 24.0, 44.0, 14, Color(ink, 0.8), _t * 0.05)
-		Look.text(self, Look.title, c + Vector2(0, 15), Look.NOTES[0].worth, 40, Look.INK, 1)
+		var worth: String = Look.NOTES[0 if _mode == "title" else game.view.floor_no].worth
+		Look.text(self, Look.title, c + Vector2(0, 15), worth, 40, Look.INK, 1)
 	if _mode == "post": return
 	var at := FACE_AT if _mode != "ending" else LAST_AT
 	var k := 1.0 if _mode != "ending" else 0.76

@@ -15,6 +15,7 @@ var floor_no := 0
 var doors := {}                   # Vector2i(from, to) -> its hinge
 var floors: Array[ShaderMaterial] = []
 var bars: Array[MeshInstance3D] = []
+var beat := 0.0                   # 1 when a coin has just gone in
 var slots: Array[Vector3] = []    # where each coin sits in the gate
 
 var _print: ShaderMaterial        # walls and furniture
@@ -190,6 +191,17 @@ func _gate() -> void:
 	for i in 10: Kit.box(_set, Vector3(0.45, 0.25 * (i + 1), 2.2), at + Vector3(0.6 + i * 0.45, 0.125 * (i + 1) - 0.1, 0), _print)
 
 ## A slot for every coin the gate wants. The coins you can see in it are the coins they paid.
+## The gate is a music box, so its coins hop on every note, the newest one highest.
+func dance(dt: float) -> void:
+	if beat <= 0.0 or _slots_full == null: return
+	beat = maxf(0.0, beat - dt * 5.0)
+	var mm := _slots_full.multimesh
+	var lying := Basis(Vector3(0, 0, 1), PI / 2)
+	for i in range(maxi(0, mm.visible_instance_count - 60), mm.visible_instance_count):
+		var newest := i == mm.visible_instance_count - 1
+		var hop := beat * (0.24 if newest else (0.05 if i % 2 == mm.visible_instance_count % 2 else 0.0))
+		mm.set_instance_transform(i, Transform3D(lying.scaled(Vector3.ONE * (1.0 + (0.8 * beat if newest else 0.0))), slots[i] - Vector3(0.03 + hop, 0, 0)))
+
 func set_gate(total: int, paid: int) -> void:
 	if slots.size() != total:
 		for n in [_slots_empty, _slots_full]: if n: n.queue_free()

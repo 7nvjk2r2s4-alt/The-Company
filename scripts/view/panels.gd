@@ -24,6 +24,10 @@ var _shown_money := 0.0
 var _hit := 0.0                   # his total jumps when he loses coins
 var _tip := ""                    # the power-up under the mouse
 var _tip_at := Vector2.ZERO
+var _notice_floor := -1
+var _notice_run: RunState
+var _notice_t := 0.0
+var _notice_heard := false
 var _roll := 0.0                  # how much of the receipt has printed
 
 func _ready() -> void:
@@ -78,7 +82,8 @@ func _process(delta: float) -> void:
 			var bet: Dictionary = game.bets[id]
 			calls[id].amount = str(bet.pays) if id == "hold" else str(bet.years_top)
 			calls[id].unit = "" if id == "hold" else "years"
-			calls[id].under = bet.detail.get_slice(". ", 1) if id == "hold" else ""
+			calls[id].line = bet.line
+			calls[id].under = bet.detail if not bet.can else (bet.detail.get_slice(". ", 1) if id == "hold" else "")
 			calls[id].price = bet.get("costs", 0)
 			calls[id].disabled = not bet.get("can", true)
 	next_btn.visible = game.phase == game.Phase.REPORT
@@ -89,6 +94,8 @@ func _process(delta: float) -> void:
 	for k in used: used[k] = maxf(0.0, used[k] - delta * 1.2)
 	_hit = maxf(0.0, _hit - delta * 4.0)
 	_roll += delta
+	if game.phase == game.Phase.BUILD and not game.front.visible: _notice_t += delta
+	portrait.until = run.end_age
 	portrait.name_of = run.subject()
 	portrait.ink = Look.NOTES[game.view.floor_no].ink
 	var target: float = game.sim.coins if game.sim else run.coins()
@@ -120,22 +127,22 @@ func _draw_him() -> void:
 	var x := portrait.position.x + portrait.size.x + 12.0
 	var worth: String = Look.NOTES[f].worth
 	var wide := Look.wide(Look.title, worth, 46)
-	var rule: String = Defs.FLOORS[f].rule_text
-	var watching: bool = game.phase == game.Phase.WATCH          # the picture is behind it then, so keep it short
-	var size_name := 22
+	var size_name := 24
 	while Look.wide(Look.number, Defs.FLOORS[f].name, size_name) > 520.0 - x - wide - 18.0: size_name -= 1
 	_halo(Look.title, Vector2(x + 4, 62), worth, 46, ink)
-	_halo(Look.number, Vector2(x + wide + 18, 42 if rule != "" and not watching else 54), Defs.FLOORS[f].name, size_name, Look.INK)
-	if rule != "" and not watching: Look.block(self, Look.body, Vector2(x + wide + 18, 62), rule, 498.0 - x - wide - 18.0, 14, Look.INK)
+	_halo(Look.number, Vector2(x + wide + 18, 54), Defs.FLOORS[f].name, size_name, Look.INK)
 	# his money, which is his health
 	var low: bool = game.sim != null and game.sim.coins <= Defs.DESPERATE_AT
 	var size := int(60 + 16 * _hit)
 	var words := str(roundi(_shown_coins))
 	var half := Look.wide(Look.number, words, size) * 0.5
+	if game.phase == game.Phase.REPORT:
+		_draw_till(1258.0)
+		return
 	Look.coin(self, Vector2(640 - half - 8, 44), 19 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	_halo(Look.number, Vector2(640 + 18, 66), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
-	if game.phase != game.Phase.REPORT: _halo(Look.hand, Vector2(640, 92), Story.UI.gate_wants % more, 19, Look.INK, 1)
+	_halo(Look.hand, Vector2(640, 92), Story.UI.gate_wants % more, 19, Look.INK, 1)
 	_draw_till(1258.0)
 
 ## Words straight on the picture, with a little bare paper left round them.
@@ -174,10 +181,38 @@ func _draw_build() -> void:
 		Look.block(self, Look.hand, Vector2(24, y + 8), info.tip, 236, 17, Look.INK)
 	else:
 		var hint := Story.hint(run)
-		if hint != "" and hint != run.here().rule_text: Look.block(self, Look.body, Vector2(24, y), hint, 236, 17, Look.INK)
+		if hint == "": hint = run.here().rule_text
+		if hint != "": Look.block(self, Look.body, Vector2(24, y), hint, 236, 17, Look.INK)
+	_draw_notice(run)
 	_draw_price_list(Rect2(16, 460, 260, 242))
 	_draw_policies(Vector2(1252, 110))
 	_draw_moves(Vector2(1256, 512), true)
+
+## What somebody who works here has pinned up on this floor. It drops into place when the floor opens.
+func _draw_notice(run: RunState) -> void:
+	var n := Story.notice(run)
+	if _notice_floor != run.floor_no or _notice_run != run:
+		_notice_floor = run.floor_no
+		_notice_run = run
+		_notice_t = -0.6
+		_notice_heard = false
+	if _notice_t > 0.0 and not _notice_heard:
+		_notice_heard = true
+		game.sound.play("notice", -4.0)
+	var k := clampf(_notice_t * 3.0, 0.0, 1.0)
+	if k <= 0.0: return
+	var high := 44.0 + Look.body.get_multiline_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, 196, 13).y
+	draw_set_transform(Vector2(262, 92 - 60.0 * pow(1.0 - k, 2.0)), -0.035 + 0.12 * pow(1.0 - k, 2.0))
+	var r := Rect2(0, 0, 220, high)
+	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(4, 5), r.size)), 0.5, Color(Look.INK, 0.7), 3.0, -0.5)
+	draw_rect(r, Color("fffaf0"))
+	draw_rect(r, Look.INK, false, 1.2)
+	Look.block(self, Look.body, Vector2(12, 24), n.text, 196, 13, Look.INK)
+	Look.text(self, Look.hand, Vector2(208, high - 9), n.from, 15, Look.INK, 2)
+	for x in [9.0, 211.0]:
+		draw_circle(Vector2(x, 8), 3.6, Look.INK, true, -1.0, true)
+		draw_circle(Vector2(x, 7), 2.4, Look.FADED, true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
 
 ## The shop is a price list, pinned up by one corner that has started to curl.
 func _draw_price_list(r: Rect2) -> void:
@@ -336,7 +371,8 @@ func _draw_report() -> void:
 		Look.text(self, Look.number, Vector2(past, y + 58), "year" if n == 1 else "years", 36, Look.INK)
 		Look.text(self, Look.hand, Vector2(past, y + 86), "He's %d now." % game.run.age(), 22, Look.INK)
 		y += 100.0
-	y = Look.block(self, Look.body, Vector2(x, y + 22), out.line, wide, 17, Look.INK) + 10.0
+	if out.line == "He gave it %s." % Story.years(out.years): y += 26.0       # that's the big number
+	else: y = Look.block(self, Look.body, Vector2(x, y + 22), out.line, wide, 17, Look.INK) + 10.0
 	if out.says != "":
 		draw_rect(Rect2(x, y - 13, 4, 22), Look.COURIER)
 		y = Look.block(self, Look.hand, Vector2(x + 14, y + 4), out.says, wide - 14, 20, Look.COURIER.darkened(0.12)) + 16.0
