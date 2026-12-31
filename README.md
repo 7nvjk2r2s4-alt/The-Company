@@ -4,17 +4,21 @@ A roguelite the wrong way round. You run the building. A courier walks in with a
 
 Buy traps, set them out, then make a call:
 
-- **Hold.** You're betting he won't reach the gate. Get it right and the Company pays you.
-- **Bait.** You pay the postage to pin a letter from home to the gate. He'll do anything to reach it. If he gets there and comes up a few coins short, it costs him years.
+- **Hold.** Stop him before the gate. His wages get held back: a year goes in his pay packet for every door he got through, so you want him to drop as late as you dare.
+- **Bait.** Hang the packet on the gate. He borrows what he can and runs for it. If he gets there and comes up a few coins short, it costs him everything in the packet and more. If he fills the gate, he's upstairs with your money.
 
-Then you watch. There's nothing to press while he's walking.
+Get either call wrong and the packet's empty. You can put a year in it yourself, and it costs more every time.
 
-**One run is one life.** He starts at 22. Keep him until he's 70 and you win. If he pays his way through all five floors first, he gets out.
+Then you watch. There's nothing to press while he's walking, but ten little men under his coins act out how it could still go.
+
+**One run is one life.** He starts at 22. Keep him until he's 70 and you win. If he gets through all five floors first, he's out.
 
 - **His coins are his health.** What you take off him is yours to spend.
-- **The gate keeps what he puts in it,** so every try leaves him closer.
-- **Everyone gets something.** After each attempt he takes one of the things people gave him, and you take one note off the press. Notes are worth 1, 5, 20 or 100. The 100s are the ones you'll tell people about.
+- **The gate keeps what he puts in it,** and the people who work there put in one coin for every five you take. You can't hold him on a floor for ever.
+- **Some days he finds a scratch card.** It depends what you called, who you'll be cheering for.
+- **Everyone gets something.** After each attempt he takes one of the things people gave him, and you take one note off the press. Notes are worth 1, 5, 20 or 100. The 100s are the ones you'll tell people about, and some pairs of notes merge into a 50.
 - **A note can go through the press again.** It comes out better or it comes out ruined.
+- **Every note you've printed is kept** in the specimen book on the title page.
 - **Letters he gets are kept,** from one run to the next.
 
 ## Play it
