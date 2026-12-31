@@ -7,8 +7,8 @@ const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 const CALLS := {
-	"hold": {"name": "Hold", "line": "Stop him before he reaches the gate.", "small": "Up to %d in his packet, for a Bait."},
-	"bait": {"name": "Bait", "line": "Let him reach the gate a few coins short.", "small": ""},
+	"hold": {"name": "Hold", "line": "Stop him before the gate.", "small": "And up to %d in his packet, for a Bait."},
+	"bait": {"name": "Bait", "line": "Let him get there a few coins short.", "small": ""},
 }
 
 # --- His post ---------------------------------------------------------------
@@ -256,6 +256,9 @@ static func staff_line(run: RunState, sim: FloorSim) -> String:
 		return "%s put in the last %d. He goes up in the morning." % [who, staff.n]
 	return "%s put %s in the gate for him." % [who, coins(staff.n)]
 
+## What a right Hold paid him.
+static func into_packet(n: int) -> String: return "Nobody gets paid for that." if n == 0 else ("1 year goes in his packet." if n == 1 else "%d years go in his packet." % n)
+
 static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var r: Dictionary = run.result
 	var put := sim.paid - sim.paid_before
@@ -266,10 +269,10 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 		["hold", "broke"]:
 			head = "Held"
 			line = "He went broke in room %d of %d. " % [sim.room + 1, Defs.ROOMS]
-			line += "Nobody gets paid for that." if r.hours == 0 else ("A year of wages stays in the packet." if r.hours == 1 else "%d years of wages stay in the packet." % r.hours)
+			line += into_packet(r.hours)
 		["hold", "short"]:
-			head = "Held at the gate"
-			line = "You said he wouldn't get there. He did, and he put in %s." % coins(maxi(put, 0)) + back
+			head = "He got to the gate"
+			line = "You said he wouldn't. " + ("He put in %s." % coins(put) if put > 0 else "He did, with nothing left.") + back
 		["hold", "through"]:
 			head = "He got through"
 			line = "You called Hold, and he walked out of %s." % sim_floor(sim)
@@ -284,12 +287,12 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
 			line = "He filled the gate and took his packet with him." if r.packet_was > 0 else "He filled the gate."
-	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" His wages stay in the packet." if r.right and r.hours > 0 else back)
+	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" " + into_packet(r.hours) if r.right else back)
 	if run.kept >= 5 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
 	var kind := staff_line(run, sim)
 	if not r.staff.is_empty(): r.staff.line = kind
-	return {"headline": head, "line": line, "advice": kind if kind != "" else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not Records.told.has("cooling") else (kind if kind != "" else advice(sim)), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.DEPTS[sim.dept].name
@@ -360,7 +363,7 @@ static func _outside(sim: FloorSim) -> String:
 
 # --- Labels -----------------------------------------------------------------
 const UI := {
-	"title": "The Company", "new_run": "New run", "carry_on": "Carry on with this one", "past": "Proofs", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
+	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "past": "Proofs", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
 	"resume": "Carry on", "to_title": "Leave this run", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "speed": "Speed",
 	"proof": "Proof %d", "post_empty": "Nothing's reached him yet.", "post_sealed": "Not delivered",
 	"floor": "Floor %d", "your_money": "Your money", "gate_wants": "The gate wants %d more", "age": "%s, %d",
@@ -369,7 +372,7 @@ const UI := {
 	"ghosts": "Ten practice runs. X is where he drops.", "sealed": "There's a letter for him on this floor.", "pinned": "His post is on the gate.",
 	"years_at_gate": "%d years",
 	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back", "no_postage": "Sell a trap to pay the postage.",
-	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "send_to": "Who gets him next?", "next_letter": "What does it say?", "finish": "Finish",
+	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "send_to": "Who gets him next?", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
 	"packet": "His packet", "add_year": "+1 year", "up_to": "up to", "staff": "Whip-round", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
 	"best_short": "Closest he's come: %d short", "runs": "Runs", "held": "Kept to 70", "out": "Signed for",
@@ -386,7 +389,7 @@ static func ten(call: String, men: Array) -> String:
 		var pays: Array = men.filter(func(m): return m.end == "broke").map(func(m): return m.pays)
 		pays.sort()
 		var worth: int = pays[pays.size() / 2]
-		return "He won't have earned a thing" if worth == 0 else "Worth about %s" % years(worth)
+		return "Nothing for his packet" if worth == 0 else "About %s for his packet" % years(worth)
 	if n.call("broke") * 2 > men.size(): return "He won't get there"
 	if n.call("through") * 2 > men.size(): return "He's going to make it"
 	var gaps: Array = men.filter(func(m): return m.end == "short").map(func(m): return m.short)
@@ -402,19 +405,49 @@ static func merge_line(run: RunState, id: String) -> String:
 	if other == "" or run.yours.has(PowerUps.merges(id)): return ""
 	return ("You have %s. They merge." if run.yours.has(other) else "Merges with %s") % PowerUps.YOURS[other].name
 
-## One line of help while you build. It only ever says the thing you need next.
+## Things that are news once, and only once ever: the first of these that's true and hasn't been said.
+## Each is a plain sentence about the one thing that has changed since the last attempt.
+static func _news(run: RunState) -> Array:
+	if not run.can_call("bait"): return []
+	if not Records.told.has("bait"): return ["bait", "New today: Bait. " + ("His packet hangs on the gate, and the nearer he gets to it, the more years it costs him." if run.packet > 0 else "The nearer he gets to paying the gate, the more years it costs him.")]
+	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
+	if not Records.told.has("wages") and run.result.get("call") == "hold" and run.result.right: return ["wages", "He's paid by the room. The more rooms he gets through before he drops, the more goes in his packet."]
+	if not Records.told.has("staff") and run.in_gate > 0 and run.attempt > 2: return ["staff", "For every five coins you take, somebody who works here puts one in the gate. When it's full, he goes up."]
+	if not Records.told.has("stuff") and run.can_stuff() and run.attempt > 3: return ["stuff", "You can put a year in his packet yourself. It's worth it if the Bait works."]
+	if not Records.told.has("borrow") and run.packet >= 5: return ["borrow", "The more there is in his packet, the more he borrows to come and get it."]
+	return []
+
+## He has set off, so whatever was new has been read.
+static func heard(run: RunState) -> void:
+	var news := _news(run)
+	if not news.is_empty(): Records.told.append(news[0])
+
+## The one sentence on the screen while you build: what's new, or what you need next, or nothing.
 static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
-	if run.attempt == 1 and run.layout.is_empty(): return "He's %d. Keep him in the building until he's %d. Drag a trap into a room." % [run.age(), run.end_age]
-	if run.attempt == 1: return "Whatever a trap takes off him is yours to spend."
-	if run.most == 0 and run.packet > 0 and run.packet > run.stuffed.size() and run.attempt <= 5 and Records.runs == 0: return "Those are his wages. Hang them on the gate and he'll run for it."
+	if run.attempt == 1 and run.layout.is_empty(): return "He's %d. You win if he's still in the building at %d. Drag a trap into a room." % [run.age(), run.end_age]
+	if run.attempt == 1: return "Whatever your traps take off him is yours to spend."
+	var news := _news(run)
+	if not news.is_empty(): return news[1]
+	if run.floor_attempts == 0: return run.here().rule_text
 	if run.toll() * Defs.NEARLY <= run.in_gate + run.staff_tonight() + 6 * run.theirs.get("autopay", 0) and not (run.yours.has("terms") and not run.asked_again):
 		var who: String = KIND[run.dept].to_lower() if run.dept in [1, 2, 3] else KIND[run.dept]
-		return "The gate only wants %d more. If he goes broke tonight, %s will find it%s." % [run.toll() - run.in_gate, who, ", and his packet goes to waste" if run.packet >= 3 else ""]
-	if run.attempt <= 6 and run.result.get("call") == "hold" and run.result.right and run.result.hours <= 1: return "He's paid by the room. Take a trap or two out and let him work a bit longer before he drops."
-	if run.packet >= 8: return "The more there is in his packet, the more he borrows on the strength of it."
-	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
+		return "The gate only wants %d more. If he goes broke tonight, %s will put in the rest and he'll go up." % [run.toll() - run.in_gate, who]
 	return ""
+
+const COOLING := "The first two rooms can't take more than half of what he's got. It's the law."
+
+## The one sentence while he walks, or "". The first time any of these happens, and never again.
+static func watch_news(run: RunState, sim: FloorSim) -> String:
+	if run.attempt == 1 and Records.runs == 0 and sim.t > 1.5 and sim.t < 9.0: return "When he's out of coins, he goes home."
+	if sim.scratching() and not Records.told.has("card"): return "Three the same and he carries on."
+	if sim.bell and not sim.at_gate() and not sim.over and not Records.told.has("bell"): return "They're locking up. If he isn't at the gate in ten seconds, he goes home."
+	return ""
+
+## After an attempt: what he and you have now seen.
+static func seen(sim: FloorSim) -> void:
+	for thing in [["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
+		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
 
 ## A notice on the wall, one for each floor, from somebody who works there. The set changes with
 ## every run, and what Engraving wants gets clearer. Nobody ever explains it.

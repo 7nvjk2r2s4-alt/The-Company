@@ -245,6 +245,24 @@ func calls() -> void:
 	check(sim.end == "through" and not run.result.letter.is_empty() and run.result.years == Defs.CLIMB_YEARS and run.subject() == Story.NAME, "he reads his letter on a baited climb, and then you know his name")
 	check(run.streak == 0 and run.floor_no == 1, "that was the wrong call, and he's upstairs")
 
+	# A first run explains one thing at a time, and never the same thing twice.
+	for good in [true, false]:
+		Records.clear()
+		run = RunState.new(6)
+		var said := [Story.hint(run)]
+		run.buy("bill", Vector2i(0, 0)); said.append(Story.hint(run)); run.sell(0)
+		for i in 6:
+			sim = begin(run, i)
+			if good: sim.coins = 9; fleece(sim)
+			else: sim.coins = 3; sim.run_to_end()
+			run.finish_attempt(sim); run.in_gate = mini(run.in_gate, 20)
+			said.append(Story.hint(run))
+		check(said[2].begins_with("New today: Bait") and said.filter(func(x): return x != "").all(func(x): return said.count(x) == 1), "one new thing at a time, and nothing twice (%s)" % [said])
+	Records.clear()
+	for i in 60:
+		run = RunState.new(i); run.attempt = 2
+		check(run.deal().all(func(id): return not PowerUps.NOT_FIRST.has(id)), "the first press only deals notes about things you've seen")
+
 	# The packet: Hold fills it, Bait hangs it on the gate, and either call going wrong empties it.
 	Records.letters = []; Records.runs = 0
 	run = RunState.new(3)
@@ -263,6 +281,8 @@ func calls() -> void:
 	check(run.calls().size() == 2 and run.bet("bait").years == run.here().year + 1 + int((run.here().hope + run.packet - 1) * pow((run.toll() - 1.0) / run.toll(), Defs.HOPE_CURVE)), "then Bait is dealt, and it's worth more")
 	for id in range(3): run.pity = 2
 	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "sent home often enough, somebody gives him something good")
+	check(not run.can_stuff(), "one new thing at a time: the button comes later")
+	run.attempt = 4
 	var had := [run.money, run.packet, run.stuff_cost()]
 	check(run.stuff() and run.stuff() and run.packet == had[1] + 2 and run.stuff_cost() > had[2] and run.money < had[0], "you can put years in yourself, and the price goes up")
 	check(run.unstuff() and run.unstuff() and not run.unstuff() and run.money == had[0] and run.packet == had[1] and run.stuff_cost() == had[2], "and take them out again for the same money")
@@ -367,7 +387,7 @@ func calls() -> void:
 	var played := range(Ghosts.COUNT).map(func(i): return next_men.play(i))
 	check(here_now == str([sim.t, sim.x, sim.coins, sim.tools, sim.doors, sim.debt]) and played.all(func(p): return p.room >= 1 and p.right == (p.end == "broke")), "asking how it will end doesn't touch the attempt you're watching")
 	var men := func(ends: Array) -> Array: return ends.map(func(e): return {"end": e[0], "short": e[1], "pays": e[1]})
-	check(Story.ten("hold", men.call([["broke", 2], ["broke", 4], ["broke", 6], ["short", 9]])) == "Worth about 4 years" and Story.ten("hold", men.call([["broke", 0]])) == "He won't have earned a thing", "the line under the men says what a Hold is worth")
+	check(Story.ten("hold", men.call([["broke", 2], ["broke", 4], ["broke", 6], ["short", 9]])) == "About 4 years for his packet" and Story.ten("hold", men.call([["broke", 0]])) == "Nothing for his packet", "the line under the men says what a Hold is worth")
 	check(Story.ten("hold", men.call([["broke", 4], ["short", 9], ["through", 0]])) == "He'll reach the gate", "or that it isn't one")
 	check(Story.ten("bait", men.call([["short", 90], ["short", 40], ["short", 5], ["through", 0]])) == "About 40 short", "and measures for a Bait")
 	check(Story.ten("bait", men.call([["through", 0], ["through", 0], ["short", 5]])) == "He's going to make it" and Story.ten("bait", men.call([["broke", 9], ["broke", 9], ["short", 5]])) == "He won't get there" and Story.ten("bait", []) == "", "or says it's settled")

@@ -106,7 +106,9 @@ func wage() -> int: return yours.get("sunk", 0) + Defs.pay_for((Defs.ROOMS - 1) 
 
 ## Put a year in the packet yourself. It costs more every time, all run.
 func stuff_cost() -> int: return roundi(Defs.STUFF_COST * pow(Defs.STUFF_RISE, stuffs) / 5.0) * 5
-func can_stuff() -> bool: return calls().has("bait") and money >= stuff_cost()
+## The first time anybody plays, that comes a few attempts after Bait does.
+func may_stuff() -> bool: return calls().has("bait") and (Records.runs > 0 or attempt > 3)
+func can_stuff() -> bool: return may_stuff() and money >= stuff_cost()
 func stuff() -> bool:
 	if not can_stuff(): return false
 	stuffed.append(stuff_cost())
@@ -180,6 +182,7 @@ var _dice := randi()
 ## Starts the attempt for real. What you put in the packet stays in it from here on.
 func start_attempt(rng_seed: int, call := "hold") -> FloorSim:
 	save()
+	Story.heard(self)
 	money -= rent()
 	stuffed.clear()
 	calling = call
@@ -238,6 +241,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	result.gate_now = toll() if result.climbed else in_gate
 	if result.climbed: _his_post(sim)
 	result.merge(Story.report(self, sim))
+	Story.seen(sim)
 	if result.climbed: _climb()
 	pending_draw = not sim.escaped and not won() and not lost()
 	if won() or lost():
@@ -325,7 +329,9 @@ func _open_floor() -> void:
 
 ## Your three notes. Taking one, or spoiling them all, ends the draw.
 func deal() -> Array[String]:
-	hand = PowerUps.deal(PowerUps.YOURS, yours, rng, table)      # nothing you turned down comes straight back
+	var not_now := table      # nothing you turned down comes straight back
+	if Records.runs == 0 and attempt == 2: not_now = PowerUps.NOT_FIRST
+	hand = PowerUps.deal(PowerUps.YOURS, yours, rng, not_now)
 	table = hand.duplicate()
 	var ready := PowerUps.mergers(yours)
 	if ready.size() > 0 and rng.randf() < Defs.MERGER_ODDS:      # it takes the place of your most ordinary note

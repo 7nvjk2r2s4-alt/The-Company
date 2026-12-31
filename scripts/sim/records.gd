@@ -10,6 +10,7 @@ static var printed := {}                     # power-ups you have taken -> how m
 static var given := {}                       # things people have given him -> how many times
 static var kept_with: Array = []             # power-ups you were holding when you kept him to the end
 static var past: Array = []                  # one line for every finished run, oldest first
+static var told: Array = []                  # things that have been explained, so they never are again
 static var runs := 0
 static var held := 0                         # runs that ended at 70
 static var out := 0                          # runs that ended with a signature
@@ -28,6 +29,7 @@ static func read() -> void:
 	given = file.get_value("him", "given", {})
 	kept_with = file.get_value("you", "kept_with", [])
 	past = file.get_value("you", "past", [])
+	told = file.get_value("you", "told", [])
 	runs = file.get_value("you", "runs", 0)
 	held = file.get_value("you", "held", 0)
 	out = file.get_value("you", "out", 0)
@@ -44,6 +46,7 @@ static func write() -> void:
 	file.set_value("him", "given", given)
 	file.set_value("you", "kept_with", kept_with)
 	file.set_value("you", "past", past)
+	file.set_value("you", "told", told)
 	file.set_value("you", "runs", runs)
 	file.set_value("you", "held", held)
 	file.set_value("you", "out", out)
@@ -73,5 +76,5 @@ static func scrap(at: String) -> void:
 static func _full(at: String) -> String: return ProjectSettings.globalize_path(at)
 
 static func clear() -> void:
-	letters = []; mine = []; seen = []; past = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0; most = 0
+	letters = []; mine = []; told = []; seen = []; past = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0; most = 0
 	write()

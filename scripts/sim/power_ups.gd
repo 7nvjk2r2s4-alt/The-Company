@@ -7,10 +7,10 @@ extends RefCounted
 
 enum { COMMON, RARE, EPIC, LEGENDARY, MERGER }
 const RARITY := [
-	{"name": "Common", "odds": 0.755},
+	{"name": "Common", "odds": 0.754},
 	{"name": "Rare", "odds": 0.19},
 	{"name": "Epic", "odds": 0.048},
-	{"name": "Legendary", "odds": 0.007},
+	{"name": "Legendary", "odds": 0.008},
 	{"name": "Merger", "odds": 0.0},
 ]
 
@@ -22,10 +22,10 @@ const YOURS := {
 	"rounding": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Rounding Up", "text": "On a Bait, falling short by 5 coins or less costs him 3 more years."},
 	"parking": {"rarity": COMMON, "max": 3, "icon": "coin", "name": "Parking Fine", "text": "It costs him 8 coins to walk in."},
 	"wet_floor": {"rarity": COMMON, "max": 3, "icon": "paperwork", "name": "Wet Floor", "text": "He walks slowly for 4 seconds after every door.", "again": "And for another 4 seconds."},
-	"cover": {"rarity": COMMON, "max": 2, "icon": "door", "name": "Cover Charge", "text": "Every room costs him 1 coin for each trap that can reach him there."},
+	"cover": {"rarity": COMMON, "max": 2, "icon": "door", "name": "Cover Charge", "text": "Every trap that can reach him takes 1 coin as he walks into a room."},
 	"loyalty": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Loyalty Card", "text": "Every tenth charge takes double.", "again": "Every fifth charge takes double."},
 	"survey": {"rarity": COMMON, "max": 2, "icon": "clock", "name": "Exit Survey", "text": "He fills in a survey on his way into the last room. It takes 6 seconds.", "again": "It has a second page. Another 6 seconds."},
-	"discount": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Staff Discount", "text": "Each trap you own puts the price up by 6 coins, not 8.", "again": "By 4 coins, not 6."},
+	"discount": {"rarity": COMMON, "max": 2, "icon": "coin", "name": "Staff Discount", "text": "Each trap you own puts the price up by 2 coins less.", "again": "And 2 less again."},
 
 	"bundle": {"rarity": RARE, "max": 3, "icon": "bundle", "name": "Bundle Deal", "text": "A trap hits a fifth harder for every other trap that can reach him."},
 	"renew": {"rarity": RARE, "max": 2, "icon": "subscription", "name": "Auto-Renew", "text": "Subscriptions keep draining him for 6 seconds after he leaves."},
@@ -33,14 +33,14 @@ const YOURS := {
 	"branch": {"rarity": RARE, "max": 3, "icon": "reach", "name": "Branch Offices", "text": "Your traps also reach the rooms next door, at a quarter of their strength. Rent is 2 coins a trap, every attempt.", "again": "Your traps are another quarter stronger next door. The rent goes up by 2 coins a trap."},
 	"sunk": {"rarity": RARE, "max": 3, "icon": "clock", "name": "Sunk Cost", "text": "Every Hold you get right puts another year in his packet."},
 	"red_tape": {"rarity": RARE, "max": 3, "icon": "paperwork", "name": "Red Tape", "text": "Anything that slows him down slows him down twice as much.", "again": "And twice as much again."},
-	"goodwill": {"rarity": RARE, "max": 2, "icon": "coin", "name": "Goodwill Gesture", "text": "On a Bait, nothing takes his last 8 coins before the gate does."},
+	"goodwill": {"rarity": RARE, "max": 2, "icon": "coin", "name": "Goodwill Gesture", "text": "On a Bait, your traps leave him his last 8 coins.", "again": "And another 8."},
 
 	"lock": {"rarity": EPIC, "max": 3, "icon": "lock", "name": "Out of Order", "text": "Pick one door on every floor. It stays locked for good."},
 	"double_bill": {"rarity": EPIC, "max": 1, "icon": "bill", "name": "Double Billing", "text": "Surprise Bills slam twice in a row."},
 	"rock_bottom": {"rarity": EPIC, "max": 1, "icon": "coin", "name": "Rock Bottom", "text": "Once he's down to 20 coins, every charge is doubled."},
 	"postage": {"rarity": EPIC, "max": 1, "icon": "gate", "name": "Postage Due", "text": "On a Bait, every coin he pays the gate is paid to you as well."},
 	"admin": {"rarity": EPIC, "max": 1, "icon": "coin", "name": "Administration", "text": "Half of every whip-round goes on running the whip-round. You run it."},
-	"deferred": {"rarity": EPIC, "max": 1, "icon": "clock", "name": "Deferred Payment", "text": "When he falls short, half of the years stay in his packet."},
+	"deferred": {"rarity": EPIC, "max": 1, "icon": "clock", "name": "Deferred Payment", "text": "When a Bait works, half of the years stay in his packet."},
 
 	"terms": {"rarity": LEGENDARY, "max": 1, "icon": "gate", "name": "Terms Have Changed", "text": "The first time a floor's gate is full, it empties and asks for it all again."},
 	"everything": {"rarity": LEGENDARY, "max": 1, "icon": "subscription", "name": "Everything's a Subscription", "text": "Every trap you own also drains him like a Subscription."},
@@ -49,10 +49,13 @@ const YOURS := {
 	"time": {"rarity": LEGENDARY, "max": 1, "icon": "clock", "name": "Time Is Money", "text": "He loses a coin every second, wherever he is."},
 
 	"franchise": {"rarity": MERGER, "max": 1, "icon": "reach", "of": ["branch", "bundle"], "name": "Franchise", "text": "Your traps are just as strong in the rooms next door."},
-	"important": {"rarity": MERGER, "max": 1, "icon": "clock", "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "On a Hold, he's also paid for every 10 seconds you keep him waiting."},
+	"important": {"rarity": MERGER, "max": 1, "icon": "clock", "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "On a Hold, every 10 seconds you keep him waiting puts another year in his packet."},
 	"consolidation": {"rarity": MERGER, "max": 1, "icon": "loan", "of": ["compound", "cross_sell"], "name": "Debt Consolidation", "text": "When a Surprise Bill lands, it collects his Debt as well. He still owes it."},
 	"shrinkflation": {"rarity": MERGER, "max": 1, "icon": "gate", "of": ["toll", "service"], "name": "Shrinkflation", "text": "After every whip-round, the gate gets 15 coins bigger."},
 }
+
+## What the very first press never deals, because nobody has seen a Bait, a whip-round or a packet yet.
+const NOT_FIRST := ["rounding", "service", "sunk", "goodwill", "postage", "admin", "deferred"]
 
 ## His are things people gave him or taught him. `from` is who.
 const THEIRS := {

@@ -63,6 +63,8 @@ var over := false
 var escaped := false             # the gate is full, so they climb to the next floor
 var at_gate_when_over := false
 var closed := false              # they shut the building with him still in it
+var bell := false                # somebody has rung to say they're about to
+var cooled := false              # the cooling-off period has saved him some money
 var end := ""                    # "broke" on the way, "short" at the gate, or "through"
 
 # For the report
@@ -87,8 +89,6 @@ var _pay_t := 0.0
 var _fed := 0                    # coins he has put in this time
 var _year_shown := 0
 var _goodwill := false
-var _cooling := false
-var _bell := false
 var _queued := false
 var _pocket := 0.0
 var _parked := false
@@ -256,8 +256,8 @@ func step() -> void:
 		return
 	for k in cooldowns: cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
 
-	if not _bell and t >= shuts_at() - Defs.CLOSING_SOON and not at_gate():
-		_bell = true
+	if not bell and t >= shuts_at() - Defs.CLOSING_SOON and not at_gate():
+		bell = true
 		_emit("closing_soon")
 	if t >= shuts_at() and not at_gate():
 		closed = true
@@ -367,7 +367,7 @@ func _act(act: Dictionary) -> void:
 		if called == "bait": speed *= Defs.HURRY
 		if rule == "carpet": speed *= red_tape(Defs.CARPET)
 		if slowed: speed *= slow
-		if not at_gate(): speed *= maxf(Defs.DESPERATE_SPEED if coins <= Defs.DESPERATE_AT else 1.0, Defs.CLOSING_SPEED if _bell else 1.0)
+		if not at_gate(): speed *= maxf(Defs.DESPERATE_SPEED if coins <= Defs.DESPERATE_AT else 1.0, Defs.CLOSING_SPEED if bell else 1.0)
 		vel = speed * act.dir
 
 	var limit := stop_x()
@@ -661,8 +661,8 @@ func _spare(amount: int) -> int:
 	var cooling := ceili(start_coins * Defs.COOLING) if hours < Defs.COOLING_DOORS else 0
 	var kept := 8 * has("goodwill") if called == "bait" else 0
 	var n := clampi(coins - maxi(cooling, kept), 0, amount)
-	if n < amount and cooling > kept and not _cooling:
-		_cooling = true
+	if n < amount and cooling > kept and not cooled:
+		cooled = true
 		_emit("cooling")
 	elif n < amount and kept > cooling and not _goodwill:
 		_goodwill = true
