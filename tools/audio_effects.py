@@ -725,3 +725,35 @@ def corner(i):
     for k in range(2): lay(x, .22 + .11 * k, paper(.05, 2.0, 1200, 7000), .5); lay(x, .24 + .11 * k, wood(480 + 40 * k, .05, 2.4), .35)
     lay(x, .50, thud(140, 90, .1, .03), .5)
     return room(x, .3, .2)
+
+# --- Hours, and a Final Demand -----------------------------------------------------------------------
+@sound("hour", 1, .5)
+def hour(i):
+    """The time clock by the door: his card goes in, it bites, and it dings. sound.gd pitches it up a step for every room."""
+    x = buf(1.0)
+    lay(x, 0, paper(.05, 2.2, 1500, 8000), .3); lay(x, .045, ratchet([0, .02], 900, .010), .5)
+    lay(x, .085, iron(350, .16, .4), .7); lay(x, .085, wood(190, .14, 1.4), .8); lay(x, .087, thud(150, 80, .12, .03), .6)
+    lay(x, .15, modes(.8, [(1396.9, 1, .26), (1396.9 * 2.76, .4, .10), (1396.9 * 5.4, .18, .05)]), .50)
+    return room(x, .35, .3)
+@sound("final_windup", 1, .6)
+def final_windup(i):
+    """The same spring, but this one is attached to something. .75 seconds, like the other."""
+    x = buf(.76)
+    lay(x, 0, ratchet(list(.72 * np.linspace(0, 1, 26) ** .72), 900, .009), .8)
+    t = T(.74)
+    creak = np.sin(2 * np.pi * np.cumsum(92 + 190 * (t / .74) ** 2.4 + 7 * np.sin(2 * np.pi * 19 * t)) / SR)
+    lay(x, 0, band(np.tanh(creak * 4), 120, 2200) * (t / .74) ** 1.2, .7)
+    lay(x, 0, tuba(29, .70, 1.0) * np.linspace(.2, 1, int(SR * .80)), .8)
+    lay(x, 0, tuba(30, .70, .8) * np.linspace(0, 1, int(SR * .80)) ** 2, .7)
+    return room(x, .3, .1)
+@sound("final_slam", 1, .97)
+def final_slam(i):
+    """FINAL DEMAND. Every pen on the floor falls over."""
+    x = buf(2.0)
+    lay(x, 0, thud(170, 33, 1.3, .30), 1.9); lay(x, 0, wood(74, .5, .6), 1.4); lay(x, .001, iron(110, 1.2, 1.6), .5)
+    lay(x, .002, band(noise(int(SR * .07)), 150, 5200) * np.linspace(1, 0, int(SR * .07)) ** 2, 1.7)
+    lay(x, .05, ratchet([0, .03, .055, .09, .14, .2, .29], 700, .013), .3)
+    for k in range(16): lay(x, rng.uniform(.06, .75), coin_ring(rng.uniform(2400, 5200), .2, .7), .10)
+    for k in range(3): lay(x, .55 + .16 * k + rng.uniform(0, .05), wood(820 + 90 * k, .06, 2.2), .18)
+    lay(x, .16, paper(.6, .8), .2)
+    return np.tanh(big(x, .26, 1.0) * .9)

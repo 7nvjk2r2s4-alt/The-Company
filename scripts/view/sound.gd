@@ -35,7 +35,7 @@ const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4,
 ## The furniture can be asked to notice him many times a second. It's only heard this often.
 const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7}
 ## Sounds with a chord of their own. The band stops for them, or the two would fight.
-const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "filled": 3.0}
+const STOPS := {"legendary": 9.0, "held": 2.4, "lost": 3.0, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "filled": 3.0, "final_slam": 1.3}
 ## The drum roll, when it's five men against five.
 const ROLL := -9.0
 ## The waltz one beat at a time, for the gate to play. Semitones above C; 100 more means the note
@@ -216,7 +216,7 @@ func _put(sound: String, volume: float, pitch: float) -> void:
 	p.volume_db = volume
 	p.pitch_scale = pitch
 	p.play()
-	if sound == "slam": _duck = 0.9
+	if sound == "slam" or sound == "final_windup": _duck = 0.9
 	elif STOPS.has(sound) and volume > -9.0: hush(STOPS[sound])
 
 ## A coin leaving them. The pitch climbs while a chain lasts.
@@ -246,6 +246,9 @@ func man(up: bool, standing: int) -> void:
 ## Coins into his pay packet. Three sizes of packet, and the last one doesn't close.
 func packet(years: int) -> void:
 	_put(["packet", "packet_2", "packet_3"][clampi((years - 1) / 4, 0, 2)], -7.0, randf_range(0.97, 1.03))
+
+## Another room behind him on a Hold, and another year in the packet. It climbs like the coins do.
+func hour(n: int) -> void: _put("hour", -5.0 + minf(n, 5), _pace() * pow(2.0, CLIMB[clampi(n - 1, 0, CLIMB.size() - 1)] / 12.0))
 
 ## The nth panel of the scratch card, 0 to 2. They take longer as they go.
 func scratch(n: int) -> void: _put(["scratch", "scratch_2", "scratch_3"][clampi(n, 0, 2)], -1.0, 1.0)
