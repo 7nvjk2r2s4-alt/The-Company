@@ -33,6 +33,11 @@ static func read() -> void:
 	runs = file.get_value("you", "runs", 0)
 	held = file.get_value("you", "held", 0)
 	out = file.get_value("you", "out", 0)
+	# Letters that have been rewritten are there to be read again. You haven't forgotten his name, though.
+	var read_before := letters.size()
+	letters = letters.filter(func(id): return Story.SINCE.has(id))
+	mine = mine.filter(func(id): return Story.FOR_YOU.any(func(l): return l.id == id))
+	if letters.size() < read_before and not told.has("name"): told.append("name")
 
 static func write() -> void:
 	if path == "": return

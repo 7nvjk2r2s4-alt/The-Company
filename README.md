@@ -7,9 +7,9 @@ A roguelite the wrong way round. You run the building. A courier walks in with a
 Buy traps, set them out, then make a call:
 
 - **Hold.** Stop him before the gate. It costs him a year, and he's paid by the room, so the later he drops the more goes in his pay packet. You keep the packet.
-- **Bait.** Hang the packet on the gate. He borrows what he can and runs for it. If he gets there a few coins short, it costs him years, and everything in the packet on top. If he fills the gate, he's upstairs with your money.
+- **Bait.** Hang the packet on the gate. He borrows what he can and runs for it. Stop him anywhere and he loses the years on the slip. If he gets to the gate and comes up short he loses everything in the packet on top, and more the closer he came. If he fills the gate, he's upstairs with your money.
 
-Get either call wrong and the packet's empty.
+Get a Hold wrong, or let him through, and the packet's empty.
 
 Then you watch. There's nothing to press while he's walking, but ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the gate, or out. They stand there while you build, too, so you can see what moving a trap does.
 

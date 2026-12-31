@@ -4,8 +4,7 @@ extends Ticket
 ## read from across the room.
 
 var airmail := false
-var amount := ""                  # the years he'd lose tonight
-var before := ""                  # "up to", or nothing
+var amount := ""                  # the years he loses if you stop him
 var after := ""                   # "year" or "years"
 var small := ""                   # what else is in it for you
 var only := false                 # his first day: there's nothing to choose between yet
@@ -24,12 +23,8 @@ func _draw() -> void:
 		Look.block(self, Look.body, Vector2(x + 2, top + 116), line, wide, 18, Look.INK)
 		return
 	Look.text(self, Look.number, Vector2(x, top + 35), big, 28, Look.INK)
-	if before != "":
-		Look.text(self, Look.body, Vector2(x, top + 102), before, 18, Look.INK)
-		x += Look.wide(Look.body, before, 18) + 6.0
 	Look.text(self, Look.number, Vector2(x, top + 102), amount, 70, Look.INK)
 	Look.text(self, Look.head, Vector2(x + Look.wide(Look.number, amount, 70) + 8.0, top + 102), after, 24, Look.INK)
-	x = r.position.x + 16.0
 	Look.block(self, Look.close, Vector2(x, top + 124), line, wide, 15, Look.INK)
 	var said := Look.lines(Look.hand, small, 15, wide)
 	for i in said.size(): Look.text(self, Look.hand, Vector2(x, top + 145 + i * 17), said[i], 15, Look.INK)

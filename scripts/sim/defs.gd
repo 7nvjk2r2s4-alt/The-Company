@@ -11,7 +11,7 @@ const LATEST_AGE := 80
 const START_MONEY := 460         # what you can spend before the first attempt
 
 ## What each floor up is worth. `toll` is what its gate costs. `year` is what any failed attempt
-## costs him there, and `hope` is how many more a Bait can add when he comes up just short.
+## costs him there, and `hope` is how many more a Bait costs him if he comes up just short.
 ## `wages` is the coins a right Hold puts in his packet, beside the years in WAGES. `step` is how much
 ## dearer every trap you own makes the next one. `note` is the banknote the floor is printed on.
 const STAKES := [
@@ -45,7 +45,7 @@ const GIFT_PULL := 0.9           # how often he picks the door that leads to a g
 const CARPET := 0.9
 
 # --- The call --------------------------------------------------------------
-const WASTED_YEARS := 1          # a Bait he never got close enough to see
+const BAIT_MORE := 2             # what a Bait costs him over a Hold, wherever you stop him. The slip promises this much.
 const CLIMB_YEARS := 2           # getting through a gate
 const HOPE_CURVE := 2.0          # above 1, the last few coins cost him the most years
 const HURRY := 1.12              # how much faster he walks when his packet is on the gate

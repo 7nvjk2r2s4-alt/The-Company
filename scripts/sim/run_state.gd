@@ -62,7 +62,7 @@ func lost() -> bool: return floor_no >= Defs.STAKES.size()
 func here() -> Dictionary: return Defs.STAKES[mini(floor_no, Defs.STAKES.size() - 1)].merged(Defs.DEPTS[dept])
 func rule() -> Dictionary: return {"name": here().rule_name, "text": here().rule_text}
 func letter() -> Dictionary: return post
-func subject() -> String: return Story.NAME if Records.letters.size() > 0 else Story.NO_NAME
+func subject() -> String: return Story.NAME if Records.letters.size() > 0 or Records.told.has("name") else Story.NO_NAME
 
 # --- Shopping ---------------------------------------------------------------
 
@@ -133,17 +133,17 @@ func _empty_packet() -> void:
 	packet = 0
 	packet_coins = 0
 
-## What to print on each slip. The big number is always the years he'd lose tonight. `small` is
-## what a Hold could put in the packet, once there's a packet to talk about.
+## What to print on each slip. The big number is always the years he loses if you stop him, never fewer.
+## `small` is what else is in it: the packet on a Hold, and how high a Bait could go.
 func bet(call: String) -> Dictionary:
 	var out: Dictionary = Story.CALLS[call].duplicate()
 	var hold := call == "hold"
 	var sim := practice(0, call)
-	out.years = here().year if hold else sim.years_at(mini(in_gate + sim.coins * (2 if theirs.has("loophole") else 1), toll() - 1))
+	out.years = here().year if hold else sim.bait_years()
+	out.most = out.years if hold else sim.years_at(mini(in_gate + sim.coins * (2 if theirs.has("loophole") else 1), toll() - 1))
 	out.big = str(out.years)
-	out.before = "" if hold else Story.UI.up_to
 	out.after = "year" if out.years == 1 else "years"
-	out.small = out.small % wage() if hold and calls().size() > 1 else ""
+	out.small = out.small % (wage() if hold else out.most) if calls().size() > 1 else ""
 	out.can = can_call(call)
 	return out
 
@@ -202,10 +202,11 @@ func practice(rng_seed: int, call: String) -> FloorSim:
 
 ## Banks what you took and ages him. The coins he paid stay in the gate, and only those.
 func finish_attempt(sim: FloorSim) -> void:
-	var right := sim.end == ("broke" if sim.called == "hold" else "short")
+	var right := sim.right()
+	var met := sim.called == "bait" and sim.end == "short"      # he got as far as his packet
 	result = {"call": sim.called, "end": sim.end, "right": right, "years": sim.years_now(), "short_by": sim.short_by(),
 		"earned": sim.earned(), "letter": {}, "for_you": {}, "returned": false, "outside": "", "floor": floor_no, "age_was": age(),
-		"packet_was": packet, "wages": 0, "hours": 0, "gate_was": sim.paid, "climbed": sim.escaped}
+		"packet_was": packet, "close": sim.close_years(sim.paid) if met else 0, "wages": 0, "hours": 0, "gate_was": sim.paid, "climbed": sim.escaped}
 	walking = {}
 	money += sim.earned()
 	years += result.years
@@ -224,9 +225,9 @@ func finish_attempt(sim: FloorSim) -> void:
 		packet += sim.wage_now()
 		packet_coins += here().wages
 		result.wages = here().wages
-	else:
+	elif not right or met:      # stop him before he reaches it and it's still there tomorrow
 		if sim.called == "bait" and sim.escaped: kept += packet_coins / 2
-		var stays := packet / 2 if right and yours.has("deferred") else 0
+		var stays := packet / 2 if met and yours.has("deferred") else 0
 		_empty_packet()
 		packet = stays
 	if not sim.escaped: in_gate = sim.paid
@@ -433,6 +434,9 @@ static func saved() -> RunState:
 		run.theirs.erase(gone)
 		run.hand.erase(gone)
 		if run.his_hand.has("cards"): run.his_hand.cards.erase(gone)
+	# His post has been rewritten since some runs were saved.
+	run.delivered = run.delivered.filter(func(id): return Story.SINCE.has(id))
+	if not run.post.is_empty(): run.post = Story.letter(run.post.get("id", "")) if Story.SINCE.has(run.post.get("id")) else Story.next_letter(run.age(), run.delivered, run.rng)
 	if not run._makes_sense(): return null
 	run.plan = FloorPlan.new(run.here().shut, run.here().rule)
 	run.plan.locked.assign(file.get_value("run", "locked"))

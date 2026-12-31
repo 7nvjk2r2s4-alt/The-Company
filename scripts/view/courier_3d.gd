@@ -11,6 +11,12 @@ const LOOKS := [22.0, 34.0, 46.0, 58.0, 68.0]   # the age each head and head of 
 const HAIR: Array[Color] = [Color("4a2c1c"), Color("4a2c1c"), Color("6b5a50"), Color("a8a29a"), Color("f2eee4")]
 const SKIN := Color("e6ab84")
 const COINS := 220
+# His legs, in his own metres: the hip, the knee and the ankle above the floor, and heel to toe.
+const HIP := 0.60
+const THIGH := 0.27
+const SHIN := 0.26
+const ANKLE := 0.07
+const TOE := 0.13
 ## His coins, pile by pile: which piles fill together, how far across and back, and how high they go.
 ## Past eighty they get wider instead of taller, on a tray, so he never turns into a mast.
 const PILES := [[[-0.185, 0.0], [0.0, 0.0], [0.185, 0.0], 27], [[-0.37, 0.0], [0.37, 0.0], 24], [[-0.555, 0.0], [0.555, 0.0], 20], [[-0.185, -0.185], [0.0, -0.185], [0.185, -0.185], 17]]
@@ -56,6 +62,10 @@ var _blown := 0.0           # the umbrella flying off after a Surprise Bill
 var _blink := 2.0
 var stepped: Callable       # called on every footfall
 var _foot := 0
+var _go := 0.0              # 0 = standing, 1 = in his stride. He takes a moment to get going, and to stop
+var _pace := 0.0            # how fast he's going, in his own metres a second
+var _load := 0.0            # how heavy his money is, 0 to 1
+var glance := 0.0           # which way he's looking while he makes up his mind
 
 func _ready() -> void:
 	scale = Vector3.ONE * 1.25
@@ -91,8 +101,10 @@ func _build() -> void:
 		wear.call("fore" + s, ["hand" + s], "skin", SKIN)
 		wear.call("leg" + s, ["leg" + s], "trousers", Color("35506b"))
 		wear.call("shin" + s, ["shin" + s], "trousers", Color("35506b"))
-		wear.call("shin" + s, ["sock" + s, "shoe" + s], "cloth", Look.PAPER_LIGHT)
-		wear.call("shin" + s, ["sole" + s], "black", Look.INK)
+		_joint("foot" + s, _joints["shin" + s], Vector3(at["leg" + s].x, ANKLE, 0.0), at["shin" + s])
+		wear.call("shin" + s, ["sock" + s], "cloth", Look.PAPER_LIGHT)
+		wear.call("foot" + s, ["shoe" + s], "cloth", Look.PAPER_LIGHT)
+		wear.call("foot" + s, ["sole" + s], "black", Look.INK)
 		_pegs["eye" + s] = _joint("eye" + s, neck, at["eye" + s], at.head0)
 		_pegs["brow" + s] = _joint("brow" + s, neck, at["brow" + s], at.head0)
 		wear.call("eye" + s, ["eye" + s], "black", Look.INK, 0.0)
@@ -261,24 +273,38 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	if stroll >= 0.0: speed = stroll
 	var walking := speed > 1.0
 	var old := clampf((age - 22.0) / 48.0, 0.0, 1.0)
-	_phase += speed * dt * lerpf(0.105, 0.14, old)
-	var foot := int(floorf(_phase / PI + 0.5))
+	_go = move_toward(_go, 1.0 if walking else 0.0, dt * (4.0 if walking else 5.0))
+	_load = lerpf(_load, clampf(coins / 110.0, 0.0, 1.0), minf(1.0, dt * 2.0))
+	if walking: _pace = lerpf(_pace, speed / 52.0 / scale.x, 1.0 - exp(-dt * 9.0))
+	# A step is as long as his pace calls for, and age shortens it. The feet stay where he puts them,
+	# so how often he steps comes from how long the step is and never the other way round.
+	var step := clampf(0.50 * sqrt(_pace), 0.10, 0.62) * lerpf(1.0, 0.76, old) * lerpf(1.0, 0.92, _load)
+	if walking: _phase += minf(speed / 52.0 / scale.x / step, 4.6) * dt * PI
+	var foot := int(floorf(_phase / PI))
 	if foot != _foot:
 		_foot = foot
 		if walking and stepped.is_valid(): stepped.call()
 	_squash = maxf(0.0, _squash - dt * 4.0)
 	_skin.set_shader_parameter("flash", hurt * 0.55)
 	var busy := sim != null and stroll < 0.0 and (sim.prying or sim.paying or sim.hustle_t > 0.0)
-	var stride := lerpf(0.75, 0.36, old)
-	var hop := absf(sin(_phase)) * lerpf(0.075, 0.018, old)
+	var around := _phase / TAU
+	var side: float = signf(_joints.legL.position.x)
+	var gait := [_step_at(fposmod(around, 1.0), step, old), _step_at(fposmod(around + 0.5, 1.0), step, old)]
+	# He rises over the leg he's standing on and comes down between steps, and no lower than that leg allows.
+	var rise := -lerpf(0.018, 0.034, old) - 0.010 * _load + lerpf(0.010, 0.005, old) * cos(TAU * 2.0 * (around - 0.30))
+	for g in gait: if g.down: rise = minf(rise, g.y + sqrt(maxf(0.01, 0.276 - g.z * g.z)) - HIP)
+	rise *= _go
+	var over_leg := cos(TAU * (around - 0.30)) * side * _go      # which foot has his weight: 1 is +x
+	var twist := cos(TAU * (around - 0.03)) * side * _go
 	var body: Node3D = _joints.body
 	var seat := maxf(reading, asleep)
 	_chair.visible = asleep > 0.05
-	body.position.y = -(0.40 * maxf(sit, reading) if asleep <= 0.0 else 0.26 * asleep) + (hop if walking else 0.0)
-	body.scale = Vector3(1.0 + 0.2 * _squash, 1.0 - 0.4 * _squash, 1.0 + 0.2 * _squash)
-	body.rotation.z = sin(_phase) * lerpf(0.03, 0.09, old) if walking else 0.0
+	body.position.y = -(0.40 * maxf(sit, reading) if asleep <= 0.0 else 0.26 * asleep) + rise
+	body.position.x = over_leg * lerpf(0.016, 0.030, old)
+	body.scale = Vector3(1.0 + 0.05 * _squash, 1.0 - 0.10 * _squash, 1.0 + 0.05 * _squash)
 	# The older they are, the further they lean into it.
-	var lean := lerpf(-0.04, 0.52, old * old) + (lerpf(0.12, 0.05, old) if walking else 0.0)
+	var lean := lerpf(-0.04, 0.52, old * old) + (lerpf(0.05, 0.03, old) + 0.10 * _load + 0.10 * smoothstep(1.3, 2.0, _pace)) * _go
+	lean += 0.22 * _squash * _squash      # a blow bends him; it doesn't bounce him
 	if sim and sim.prying: lean += 0.22 + sin(time * 16.0) * 0.04
 	if seated: lean *= 0.30
 	if upright: lean = -0.02
@@ -293,23 +319,29 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	var carry := STACK.rotated(Vector3.UP, PI * round_him) * Vector3(1.6, 1.0 - 0.45 * round_him, 1.0 + 1.1 * round_him)
 	_joints.pack.position = carry.lerp(floor_spot, ease_down) + Vector3(0, 0.25 * sin(PI * ease_down), 0)
 	_joints.pack.rotation.y = PI * 0.5 * ease_down + PI * round_him * (1.0 - ease_down)
-	_joints.torso.rotation.y = sin(_phase) * 0.10 if walking else 0.0
+	_joints.torso.rotation.y = twist * lerpf(0.075, 0.045, old)
+	_joints.torso.rotation.z = -over_leg * lerpf(0.018, 0.050, old)
 	var breath := sin(time * 1.9) * 0.018
 	if not _joints.neck.has_meta("home"): _joints.neck.set_meta("home", _joints.neck.position)
 	_joints.neck.position = _joints.neck.get_meta("home") + Vector3(0, -0.055, 0.085) * old * old * (0.3 if seated else 1.0) * (0.0 if upright else 1.0)
-	_joints.neck.rotation = Vector3(-lean * lerpf(0.9, 0.42, old) + 0.45 * sit + 0.35 * reading + breath, sin(time * 0.7) * 0.16 if not walking else 0.0, sin(_phase) * 0.05 if walking else sin(time * 0.5) * 0.05)
+	_joints.neck.rotation = Vector3(-lean * lerpf(0.9, 0.42, old) + 0.45 * sit + 0.35 * reading + breath, sin(time * 0.7) * 0.10 * (1.0 - _go) + glance, sin(time * 0.5) * 0.03 * (1.0 - _go))
+	_joints.neck.rotation -= Vector3(0, _joints.torso.rotation.y, _joints.torso.rotation.z * 0.8)      # his eyes stay on where he's going
 	if asleep > 0.0: _joints.neck.rotation = Vector3(0.62 + 0.05 * sin(time * 1.4), 0.12, 0.22) * asleep
 	if waiting: _joints.neck.rotation += Vector3(-0.30 - 0.05 * sin(time * 0.6), 0.55 + 0.25 * sin(time * 0.45), 0)
 	if upright: _joints.neck.rotation = Vector3(breath, 0, 0)
 	for i in 2:
 		var s: String = ["L", "R"][i]
-		var swing := sin(_phase + i * PI)
 		var down := maxf(sit, seat)
-		_joints["leg" + s].rotation.x = lerpf(-swing * stride if walking else 0.0, -1.5, down)
-		_joints["shin" + s].rotation.x = lerpf(maxf(0.0, -cos(_phase + i * PI)) * stride * 1.3 if walking else 0.0, 1.55 if seat > 0.0 else 0.35, down)
+		var g: Dictionary = gait[i]
+		var legs := _reach(lerpf(0.02 - 0.04 * i, g.z, _go), lerpf(ANKLE, g.y, _go) - HIP - rise)
+		_joints["leg" + s].rotation = Vector3(lerpf(legs.x, -1.5, down), 0, -body.position.x / HIP * (1.0 - down))
+		_joints["shin" + s].rotation.x = lerpf(legs.y, 1.55 if seat > 0.0 else 0.35, down)
+		_joints["foot" + s].rotation.x = lerpf(g.tilt * _go - legs.x - legs.y, 0.0, down)
 		var work := sin(time * 16.0 + i * 2.0) * 0.14
-		_joints["arm" + s].rotation = Vector3(lerpf(swing * stride * 0.85 if walking else 0.05, -0.95 + work, 1.0 if busy else 0.0), 0, 0)
-		_joints["fore" + s].rotation = Vector3(-0.35 - (0.35 if walking else 0.0) - (0.45 if busy else 0.0), 0, 0)
+		# His arms swing against his legs, a little less with every coin he's carrying.
+		var swing := twist * side * (1.0 if i == 0 else -1.0) * lerpf(0.34, 0.17, old) * lerpf(1.0, 0.45, _load) * clampf(_pace, 0.5, 1.5)
+		_joints["arm" + s].rotation = Vector3(lerpf(swing + 0.04, -0.95 + work, 1.0 if busy else 0.0), 0, 0)
+		_joints["fore" + s].rotation = Vector3(-0.30 - maxf(0.0, -swing) * 0.7 - 0.5 * smoothstep(1.3, 2.0, _pace) * _go - (0.50 if busy else 0.0), 0, 0)
 		if round_him > 0.0 and _down <= 0.0:      # both hands on the tray
 			_joints["arm" + s].rotation = _joints["arm" + s].rotation.lerp(Vector3(-0.55, 0, 0), round_him)
 			_joints["fore" + s].rotation = _joints["fore" + s].rotation.lerp(Vector3(-0.95, 0, 0), round_him)
@@ -335,6 +367,37 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 		_dome_mat.albedo_color.a = 0.45 * _blown
 	_laptop.visible = sim != null and sim.hustle_t > 0.0
 	_move_bones()
+
+## Where a foot is, `at` of the way round its own stride: it lands on the heel, goes flat, carries him while
+## he passes over it, rolls up onto the toe and swings through just clear of the floor.
+func _step_at(at: float, step: float, old: float) -> Dictionary:
+	var stands := lerpf(0.59, 0.44, smoothstep(1.3, 2.2, _pace))      # quick enough and it's a run
+	var reach := step * 2.0 * stands
+	var front := reach * 0.42
+	var heel := lerpf(0.30, 0.12, old)
+	var toe := lerpf(0.62, 0.34, old) * minf(1.0, step / 0.4)
+	var z := 0.0
+	var tilt := 0.0
+	var lift := 0.0
+	var down := at < stands
+	if down:
+		var u := at / stands
+		z = front - reach * u
+		tilt = -heel * (1.0 - smoothstep(0.0, 0.16, u)) + toe * smoothstep(0.62, 1.0, u)
+	else:
+		var u := (at - stands) / (1.0 - stands)
+		z = lerpf(front - reach, front, smoothstep(0.0, 1.0, u))
+		tilt = lerpf(toe, -heel, smoothstep(0.0, 0.8, u))
+		lift = sin(PI * u) * lerpf(0.030, 0.012, old)
+	var up := maxf(0.0, sin(tilt))
+	return {"z": z + TOE * (1.0 - cos(maxf(0.0, tilt))), "y": ANKLE + TOE * up + 0.04 * maxf(0.0, -sin(tilt)) + lift, "tilt": tilt, "down": down}
+
+## How far to bend a hip and a knee to put the ankle there, seen from the hip.
+static func _reach(z: float, y: float) -> Vector2:
+	var far := clampf(Vector2(z, y).length(), 0.10, THIGH + SHIN - 0.002)
+	var hip := acos(clampf((THIGH * THIGH + far * far - SHIN * SHIN) / (2.0 * THIGH * far), -1.0, 1.0))
+	var knee := acos(clampf((THIGH * THIGH + SHIN * SHIN - far * far) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+	return Vector2(-atan2(z, -y) - hip, PI - knee)
 
 func _make_face(sim: FloorSim, dt: float, hurt: float, sit: float) -> void:
 	_blink -= dt
@@ -373,6 +436,6 @@ func _stack(coins: int, speed: float, dt: float, time: float) -> void:
 		var s := _spots[i]
 		var row := int(s.y)
 		var k := row / 30.0
-		var p := Vector3(s.x * (1.0 + 0.10 * k) + sin(time * 5.0 + row * 0.2) * k * 0.03, row * LAYER + 0.02, s.z - _sway * k * k * 0.7)
+		var p := Vector3(s.x * (1.0 + 0.10 * k) + sin(time * 2.6 + row * 0.2) * k * 0.018, row * LAYER + 0.02, s.z - _sway * k * k * 0.7)
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, p))
 		mm.set_instance_color(i, Look.GOLD if (row + i) % 2 == 0 else Look.GOLD.darkened(0.16))

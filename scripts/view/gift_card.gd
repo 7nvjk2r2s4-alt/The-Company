@@ -104,6 +104,37 @@ static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float, bri
 	while Look.wide(Look.hand, info.from, who) > width - inset and who > 13: who -= 1
 	Look.text(ci, Look.hand, Vector2(r.end.x - 14 - inset, r.end.y - 13 - minf(inset, 7.0)), info.from, who, paper, 2)
 
+## How rare it is, on a paper sticker over the top edge: a word, and a gold star for each step up.
+static func sticker(ci: CanvasItem, r: Rect2, id: String, a: float) -> void:
+	var rarity: int = PowerUps.info(id).rarity
+	var word: String = PowerUps.RARITY[rarity].name
+	var wide := Look.wide(Look.head, word, 16) + 30.0 + 19.0 * (rarity + 1)
+	var s := Rect2(r.position.x + 16, r.position.y - 17, wide, 28)
+	ci.draw_rect(Rect2(s.position + Vector2(3, 4), s.size), Color(Look.INK, 0.35 * a))
+	ci.draw_rect(s, Color(Look.GOLD if rarity == PowerUps.LEGENDARY else Color("fffaf0"), a))
+	ci.draw_rect(s, Color(Look.INK, a), false, 1.5)
+	for i in rarity + 1: star(ci, Vector2(s.position.x + 18 + i * 19.0, s.get_center().y), 9.0, Color("fffaf0", a) if rarity == PowerUps.LEGENDARY else Color(Look.GOLD, a), a)
+	Look.text(ci, Look.head, Vector2(s.end.x - 11, s.end.y - 8), word, 16, Color(Look.INK, a), 2)
+
+static func star(ci: CanvasItem, c: Vector2, r: float, color: Color, a: float) -> void:
+	var p := PackedVector2Array()
+	for i in 10: p.append(c + Vector2.from_angle(-PI / 2 + PI * i / 5.0) * (r if i % 2 == 0 else r * 0.45))
+	ci.draw_colored_polygon(p, color)
+	ci.draw_polyline(_closed(p), Color(Look.INK, a), 1.2, true)
+
+## A ring round the one he wants, in his own crayon. `k` is how much of it he has drawn.
+static func ring(ci: CanvasItem, r: Rect2, k: float) -> void:
+	var out := PackedVector2Array()
+	var c := r.get_center()
+	for i in int(96 * k) + 1:
+		var t := i / 96.0
+		var turn := -2.3 + t * TAU * 2.08
+		var wobble := 1.0 + 0.018 * sin(turn * 3.0 + t * 5.0) + 0.05 * (t - 0.5)
+		var d := Vector2.from_angle(turn)
+		# Squarer than an oval, so it goes round the corners of the card.
+		out.append(c + Vector2(signf(d.x) * pow(absf(d.x), 0.55), signf(d.y) * pow(absf(d.y), 0.55)) * (r.size * 0.5) * wobble)
+	if out.size() > 1: ci.draw_polyline(out, Look.COURIER, 4.5, true)
+
 static func _closed(p: PackedVector2Array) -> PackedVector2Array:
 	p.append(p[0])
 	return p

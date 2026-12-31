@@ -129,16 +129,28 @@ static func at_rarity(pool: Dictionary, owned: Dictionary, rarity: int, skip: Ar
 		if d.has("needs") and not owned.has(d.needs): return false
 		return not (d.has("without") and owned.has(d.without)))
 
+## Which of your traps each of these gets him past.
+const ANSWERS := {"reflexes": "bill", "credit": "loan", "hustle": "loan", "limit": "subscription", "insurance": "subscription", "strike": "bill"}
+
+## Why he took it, in words: the same reasons, in the same order, that their_choice() has.
+static func why(cards: Array, pick: String, layout: Array) -> String:
+	var others := cards.filter(func(id): return id != pick)
+	if others.is_empty(): return ""
+	if others.all(func(id): return THEIRS[id].rarity < THEIRS[pick].rarity): return "It's the rarest of the three."
+	var kind: String = ANSWERS.get(pick, "")
+	var yours := layout.filter(func(t): return t.kind == kind).size()
+	if yours > 0: return "It helps him against your %s." % (Defs.TOOLS[kind].name + ("s" if yours > 1 else ""))
+	return "He liked the look of it."
+
 ## What the subject takes: the rarest, then whatever answers the tools you own most of.
 static func their_choice(cards: Array[String], layout: Array, rng: RandomNumberGenerator) -> String:
 	var count := {}
 	for t in layout: count[t.kind] = count.get(t.kind, 0) + 1
-	var answers := {"reflexes": "bill", "credit": "loan", "hustle": "loan", "limit": "subscription", "insurance": "subscription", "strike": "bill"}
 	var best := ""
 	var top := -1.0
 	for id in cards:
 		var score: float = THEIRS[id].rarity * 10.0 + rng.randf()
-		if answers.has(id): score += count.get(answers[id], 0)
+		if ANSWERS.has(id): score += count.get(ANSWERS[id], 0)
 		if score > top:
 			top = score
 			best = id

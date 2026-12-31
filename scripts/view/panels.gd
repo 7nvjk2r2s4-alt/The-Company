@@ -108,7 +108,6 @@ func _process(delta: float) -> void:
 		b.size = home.size
 		var bet: Dictionary = game.bets[id]
 		b.amount = bet.big
-		b.before = bet.before
 		b.after = bet.after
 		b.line = bet.line
 		b.small = bet.small
@@ -395,9 +394,10 @@ func _draw_tip() -> void:
 	var words: String = info.does if move else PowerUps.words(_tip, held - 1)
 	if info.has("small"): words += " " + info.small
 	if not mine and Defs.MOVES.has(_tip): words = "%s %s: %s." % [Defs.MOVES[_tip].does, Story.UI.beaten_by, Defs.TOOLS[Defs.MOVES[_tip].beaten_by].name]
-	var r := Rect2(_tip_at, Vector2(286, 66 + Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, 260, 16).y))
+	var r := Rect2(_tip_at, Vector2(286, (88 if info.has("rarity") else 66) + Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, 260, 16).y))
 	Look.slip(self, r, Look.INK if mine else Look.COURIER)
 	Look.text(self, Look.head, r.position + Vector2(14, 30), info.name + (" x%d" % held if held > 1 else ""), 19, Look.INK)
+	if info.has("rarity"): Look.text(self, Look.hand, Vector2(r.end.x - 12, r.end.y - 10), PowerUps.RARITY[info.rarity].name, 16, Look.INK, 2)
 	Look.block(self, Look.body, r.position + Vector2(14, 54), words, 260, 16, Look.INK)
 
 # --- The receipt ---------------------------------------------------------------
@@ -508,7 +508,7 @@ func _draw_report() -> void:
 		Look.text(self, Look.number, Vector2(x - 4, y + 88), str(n), int(size * pop), Look.INK)
 		var past := x + Look.wide(Look.number, str(n), size) + 8.0
 		Look.text(self, Look.number, Vector2(past, y + 58), "year" if n == 1 else "years", 36, Look.INK)
-		Look.text(self, Look.hand, Vector2(past, y + 86), "He's %d now." % game.run.age(), 22, Look.INK)
+		Look.text(self, Look.hand, Vector2(past, y + 86), ("He was %d. He's %d now." % [out.age_was, game.run.age()]) if out.has("age_was") else "He's %d now." % game.run.age(), 22, Look.INK)
 		y += 100.0
 	if out.line == "He gave it %s." % Story.years(out.years): y += 26.0       # that's the big number
 	else: y = Look.block(self, Look.body, Vector2(x, y + 22), out.line, wide, 17, Look.INK) + 10.0

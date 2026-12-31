@@ -284,6 +284,7 @@ func _key(code: int) -> void:
 		KEY_SPACE:
 			if phase == Phase.WATCH: _set_speed(0)
 			elif phase == Phase.REPORT: next()
+			elif phase == Phase.DRAFT: press.go_on()
 		KEY_1: _set_speed(1)
 		KEY_2: _set_speed(2)
 		KEY_4: _set_speed(4)

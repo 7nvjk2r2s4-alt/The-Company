@@ -35,9 +35,8 @@ func random_floor(run: RunState) -> void:
 func worth(run: RunState, sim: FloorSim) -> float:
 	var coin := 1.0 / (90.0 + run.money * 0.25)
 	var v := float(sim.years_now()) + sim.earned() * coin
-	var right := sim.end == ("broke" if sim.called == "hold" else "short")
-	if right and sim.called == "hold": v += sim.wage_now() * PACKET_WORTH
-	if not right: v -= run.packet * PACKET_WORTH
+	if sim.right() and sim.called == "hold": v += sim.wage_now() * PACKET_WORTH
+	if not sim.right(): v -= run.packet * PACKET_WORTH
 	var gate := float(sim.toll if sim.escaped else sim.paid - sim.paid_before) / sim.toll
 	v -= gate * GATE_WORTH
 	if sim.escaped: v -= (sim.coins + (run.packet_coins if sim.called == "bait" else 0)) * 0.01
@@ -215,7 +214,7 @@ func _init() -> void:
 			spent += sim.t
 			tally.cards += int(sim.carded)
 			run.finish_attempt(sim)
-			tally.odds += fell.get("broke" if call == "hold" else "short", 0) / 6.0
+			tally.odds += men.filter(func(m): return m.right).size() / 6.0
 			var r := run.result
 			line += " %s%d%s(%d/%d)%s" % [call[0].to_upper() if r.right else call[0], r.years, "+%d" % held if call == "bait" else "", r.gate_now, sim.toll, "|" if sim.escaped else ""]
 			ends[sim.end] += 1

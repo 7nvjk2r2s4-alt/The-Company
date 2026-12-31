@@ -198,15 +198,19 @@ func years_now() -> int:
 	if end == "through": return Defs.CLIMB_YEARS
 	var f: Dictionary = Defs.STAKES[floor_no]
 	if called == "hold": return f.year
-	if not at_gate() and paid <= paid_before: return Defs.WASTED_YEARS
-	return years_at(paid)
+	return years_at(paid) if at_gate() or paid > paid_before else bait_years()
 
-## A Bait's price in years with this many coins in the gate.
-func years_at(in_gate: int) -> int:
-	var f: Dictionary = Defs.STAKES[floor_no]
-	var n: int = f.year + 1 + int((f.hope + packet - 1) * pow(float(in_gate) / toll, Defs.HOPE_CURVE))
-	if toll - in_gate <= 5: n += 3 * has("rounding")
-	return n
+## What a Bait costs him if he never even gets to the gate. It can only go up from here.
+func bait_years() -> int: return Defs.STAKES[floor_no].year + Defs.BAIT_MORE
+
+## A Bait's price in years with this many coins in the gate: everything in his packet, and more the closer he is.
+func years_at(in_gate: int) -> int: return bait_years() + packet + close_years(in_gate)
+func close_years(in_gate: int) -> int:
+	var n := int((Defs.STAKES[floor_no].hope - 1) * pow(float(in_gate) / toll, Defs.HOPE_CURVE))
+	return n + (3 * has("rounding") if toll - in_gate <= 5 else 0)
+
+## You said you'd stop him, and you did. A Bait only goes wrong if he gets through.
+func right() -> bool: return end == "broke" if called == "hold" else end in ["broke", "short"]
 
 ## Years a Hold puts in his packet if he goes broke right now.
 func wage_now() -> int: return Defs.pay_for(hours) + has("sunk") + (int(t / Defs.WAITING) if has("important") > 0 else 0)

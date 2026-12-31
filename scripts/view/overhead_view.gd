@@ -374,7 +374,7 @@ func reset(new_sim: FloorSim) -> void:
 	for d in building.doors: building.open_door(d, 0.0)
 	building.bars.position.y = 1.0
 	_weave.clear()
-	for i in Defs.ROOMS * 2: _weave.append(_rng.randf_range(0.45, 1.0) * (1.0 if _rng.randf() < 0.5 else -1.0))
+	for i in Defs.ROOMS * 2: _weave.append(_rng.randf_range(0.10, 0.32) * (1.0 if _rng.randf() < 0.5 else -1.0))
 	if sim: gate_total = sim.toll; gate_paid = sim.paid
 	show_gate()
 	_tongs.fold()
@@ -544,13 +544,16 @@ func advance(dt: float, sim_dt: float) -> void:
 func _advance_courier(dt: float, sim_dt: float) -> void:
 	var at := center(0) + Vector3(-SIZE * 0.5 - 0.77, 0, 0)
 	var face := Vector3(_toward_cam.x, 0, _toward_cam.z)
+	var glance := 0.0
 	if sim:
 		at = spot(sim.x)
 		face = _facing(sim.x)
 		if sim.over: _end_t += dt
 		if sim.looking() and not sim.over:
+			# He stops, and looks down one way and then the other.
 			var options := plan.ways(sim.cell)
-			face = center(options[0 if sin(time * 7.0) > 0.0 else 1]) - center(sim.cell)
+			var way := center(options[0 if sim.look_t < FloorPlan.LOOK_TIME * 0.5 else 1]) - center(sim.cell)
+			glance = clampf(wrapf(atan2(way.x, way.z) - _courier.rotation.y, -PI, PI), -0.95, 0.95)
 		if sim.escaped:
 			var gone := minf(_end_t * 1.5, 3.4)
 			at += Vector3(gone, maxf(0.0, gone - 0.9) * 0.56, 0)
@@ -576,13 +579,19 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	_courier.reading = move_toward(_courier.reading, 1.0 if read_letter else 0.0, dt * 2.5)
 	_courier.age = age
 	_courier.mood = "glad" if read_letter else ""
-	_courier.position = at
+	_courier.glance = lerpf(_courier.glance, glance, 1.0 - exp(-dt * 9.0))
+	# He cuts a corner and slows into a stop, like anybody. A dash or a cut to somewhere else is sudden.
+	var went := at - _courier.position
+	if sim == null or _landing or read_letter or sim.escaped or went.length() > 1.2 or sim.dash_t > 0.0: _courier.position = at
+	else: _courier.position += went * (1.0 - exp(-sim_dt * 9.0))
+	at = _courier.position
 	_courier.scale = Vector3.ONE * lerpf(1.25, 1.75, smoothstep(22.0, 42.0, _dist))     # from far away he's a playing piece
 	var line := Kit.his_outline()
 	line.set_shader_parameter("width", lerpf(1.3, 0.6, smoothstep(22.0, 42.0, _dist)))
 	(line.next_pass as ShaderMaterial).set_shader_parameter("width", lerpf(3.6, 2.4, smoothstep(22.0, 42.0, _dist)))
 	RenderingServer.global_shader_parameter_set("him", Vector4(at.x, at.y, at.z, 0.62 * _courier.scale.x))
-	_courier.rotation.y = lerp_angle(_courier.rotation.y, atan2(face.x, face.z), 1.0 - exp(-dt * 11.0))
+	var turn := wrapf(atan2(face.x, face.z) - _courier.rotation.y, -PI, PI)
+	_courier.rotation.y += clampf(turn * (1.0 - exp(-dt * 7.0)), -3.8 * dt, 3.8 * dt) if sim_dt <= dt * 1.5 else turn * (1.0 - exp(-sim_dt * 7.0))
 	# His tray goes on whichever side of him we aren't.
 	var from_us := wrapf(atan2(-_toward_cam.x, -_toward_cam.z) - _courier.rotation.y, -PI, PI)
 	_courier.ahead = move_toward(_courier.ahead, 1.0 if absf(from_us) < PI * 0.5 else 0.0, dt * 2.6)

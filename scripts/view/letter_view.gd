@@ -5,9 +5,9 @@ extends Control
 signal closed
 
 const SHEET := Vector2(84, 128)  # the top left corner; it is as long as the letter is
-const WIDE := 560.0
+const WIDE := 600.0
 const HANDS := {"Dot": preload("res://fonts/ReenieBeanie.ttf"), "Lyle": preload("res://fonts/CedarvilleCursive.ttf"), "": preload("res://fonts/SpecialElite-Regular.ttf")}
-const PACE := 26.0                # letters a second
+const PACE := 32.0                # letters a second
 const REST := 0.85                # a breath between lines
 
 var game: Node
@@ -89,10 +89,11 @@ func _draw() -> void:
 	var hand: Font = HANDS.get(_letter.get("from", ""), HANDS[""])
 	var own: bool = _letter.get("from", "") == "Dot"
 	var yours: bool = _letter.get("from", "") == "Lyle"      # this one is to you
-	var size := 37 if own else (30 if yours else 23)
+	var size := 37 if own else (27 if yours else 23)
 	var high := 78.0 + (62.0 if not yours else 10.0) + 96.0
 	for l: String in _letter.lines: high += hand.get_multiline_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 88.0, size).y + 14.0
-	draw_set_transform(Vector2(SHEET.x + WIDE * 0.5, SHEET.y + high * 0.5 + 640.0 * (1.0 - slide)), -0.018)
+	var top := clampf(640.0 - high, 14.0, SHEET.y)      # a long one starts higher up, so there's room for the line under it
+	draw_set_transform(Vector2(SHEET.x + WIDE * 0.5, top + high * 0.5 + 640.0 * (1.0 - slide)), -0.018)
 	var r := Rect2(-WIDE * 0.5, -high * 0.5, WIDE, high)
 	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(9, 11), r.size)), 0.5, Color(Look.INK, 0.7), 3.4, -0.5)
 	if yours: _receipt_back(r)
@@ -115,12 +116,12 @@ func _draw() -> void:
 		_lines(hand, Vector2(x, y), l, part, r.size.x - 88.0, size, ink)
 		y += hand.get_multiline_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 88.0, size).y + 14.0
 	if _done:
-		Look.text(self, hand, Vector2(r.end.x - 44, r.end.y - 38), _letter.from.trim_suffix(" at the depot"), size + 3, ink, 2)
+		Look.text(self, hand, Vector2(r.end.x - 44, r.end.y - 38), _letter.from, size + 3, ink, 2)
 	draw_set_transform(Vector2.ZERO)
 	if _done and _t > 0.5:
 		var a := clampf((_t - 0.5) * 2.0, 0.0, 1.0)
-		var mark := Story.postmark(_letter, _age) if not alone and not yours else ""
-		var at := Vector2(SHEET.x + 22, SHEET.y + high + 56)
+		var mark := Story.postmark(_letter, _age)
+		var at := Vector2(SHEET.x + 22, top + high + 48)
 		var w := Look.wide(Look.head, mark, 20)
 		if mark != "": draw_rect(Rect2(at + Vector2(-12, -26), Vector2(w + 24, 38)), Color(Look.PAPER_LIGHT, a))
 		Look.text(self, Look.head, at, mark, 20, Color(Look.INK, a))

@@ -281,7 +281,7 @@ func calls() -> void:
 	sim.hours = 3
 	run.finish_attempt(sim)
 	check(run.result.right and run.packet == Defs.pay_for(3) and run.packet_coins == Defs.STAKES[0].wages and run.result.packet == run.packet, "a right Hold pays him for every door he got through, and the last ones pay best")
-	check(run.calls().size() == 2 and run.bet("bait").years == run.here().year + 1 + int((run.here().hope + run.packet - 1) * pow((run.toll() - 1.0) / run.toll(), Defs.HOPE_CURVE)), "then Bait is dealt, and it's worth more")
+	check(run.calls().size() == 2 and run.bet("bait").years == run.here().year + Defs.BAIT_MORE and run.bet("bait").most > run.bet("bait").years + run.packet, "then Bait is dealt, and it's worth more")
 	for id in range(3): run.pity = 2
 	for id in run.deal_theirs().cards: check(PowerUps.THEIRS[id].rarity >= PowerUps.RARE, "sent home often enough, somebody gives him something good")
 	check(not run.can_stuff(), "one new thing at a time: the button comes later")
@@ -321,7 +321,15 @@ func calls() -> void:
 	sim = begin(run, 1, "bait"); sim.coins = 2
 	fleece(sim)
 	run.packet = 4; run.finish_attempt(sim)
-	check(not run.result.right and run.result.years == Defs.WASTED_YEARS and run.packet == 0, "a Bait he never saw costs him one year and you the packet")
+	check(run.result.right and run.result.years == Defs.STAKES[0].year + Defs.BAIT_MORE and run.packet == 4, "stop him anywhere on a Bait and it costs him what the slip said, and the packet's still there")
+	run = RunState.new(3); run.packet = 4
+	var slip := run.bet("bait")
+	sim = begin(run, 9, "bait"); sim.coins = 40; sim.run_to_end(); run.finish_attempt(sim)
+	check(sim.end == "short" and run.result.years == slip.years + 4 + run.result.close and run.result.close > 0 and run.result.years <= slip.most and run.result.line.contains("%d for the Bait, 4 in his packet and %d for getting that close." % [slip.years, run.result.close]), "get him to the gate and he loses the packet as well, and the report adds it up (%s)" % run.result.line)
+
+	# Why he takes what he takes, in the order he decides it.
+	var bills := [at("bill", 0, 0), at("bill", 1, 0)]
+	check(PowerUps.why(["raise", "strike", "shoes"], "strike", bills) == "It's the rarest of the three." and PowerUps.why(["raise", "reflexes", "shoes"], "reflexes", bills) == "It helps him against your Surprise Bills." and PowerUps.why(["raise", "reflexes", "shoes"], "raise", []) == "He liked the look of it.", "he can say why he took it")
 
 	# Staff Discount, and never the same note twice running.
 	run = RunState.new(4); run.money = 5000
@@ -369,11 +377,11 @@ func calls() -> void:
 	var next_men := run.ghosts_from(sim)
 	var played := range(Ghosts.COUNT).map(func(i): return next_men.play(i))
 	check(here_now == str([sim.t, sim.x, sim.coins, sim.tools, sim.doors, sim.debt]) and played.all(func(p): return p.room >= 1 and p.right == (p.end == "broke")), "asking how it will end doesn't touch the attempt you're watching")
-	var men := func(ends: Array) -> Array: return ends.map(func(e): return {"end": e[0], "short": e[1], "pays": e[1]})
+	var men := func(ends: Array) -> Array: return ends.map(func(e): return {"end": e[0], "short": e[1], "pays": e[1], "years": e[1], "right": e[0] != "through"})
 	check(Story.ten("hold", men.call([["broke", 2], ["broke", 4], ["broke", 6], ["short", 9]])) == "About 4 years for his packet" and Story.ten("hold", men.call([["broke", 0]])) == "Nothing for his packet", "the line under the men says what a Hold is worth")
 	check(Story.ten("hold", men.call([["broke", 4], ["short", 9], ["through", 0]])) == "He'll reach the gate", "or that it isn't one")
-	check(Story.ten("bait", men.call([["short", 90], ["short", 40], ["short", 5], ["through", 0]])) == "About 40 short", "and measures for a Bait")
-	check(Story.ten("bait", men.call([["through", 0], ["through", 0], ["short", 5]])) == "He's going to make it" and Story.ten("bait", men.call([["broke", 9], ["broke", 9], ["short", 5]])) == "He won't get there" and Story.ten("bait", []) == "", "or says it's settled")
+	check(Story.ten("bait", men.call([["short", 90], ["short", 40], ["short", 5], ["through", 0]])) == "It'll cost him about 40 years", "and what a Bait is")
+	check(Story.ten("bait", men.call([["through", 0], ["through", 0], ["short", 5]])) == "He's going to make it" and Story.ten("bait", men.call([["broke", 9], ["broke", 9], ["short", 5]])) == "It'll cost him about 9 years" and Story.ten("bait", []) == "", "or says it's settled")
 	var twin := sim.fork(1); twin.run_to_end()
 	var other := sim.fork(1); other.run_to_end()
 	check(twin.t == other.t and twin.coins == other.coins, "and the same dice give the same answer")
@@ -459,10 +467,17 @@ func calls() -> void:
 		old.load(RunState._saved_path()); old.set_value("run", change[0], change[1]); old.save(RunState._saved_path())
 		check(not RunState.has_saved(), "a run with something wrong with its %s isn't offered" % change[0])
 	run.save()
-	Records.letters = ["bike"]; Records.write(); Records.write()
+	Records.letters = ["van"]; Records.write(); Records.write()
 	spoilt = FileAccess.open(Records.path, FileAccess.WRITE); spoilt.store_string("[him]\nletters=[\"bi"); spoilt.close()
 	Records.letters = []; Records.read()
-	check(Records.letters == ["bike"], "a damaged records file doesn't lose his letters")
+	check(Records.letters == ["van"], "a damaged records file doesn't lose his letters")
+	# Runs and records from before his letters were rewritten.
+	Records.letters = ["bike", "keys"]; Records.mine = ["thanks"]; Records.write(); Records.read()
+	check(Records.letters.is_empty() and Records.mine.is_empty() and run.subject() == Story.NAME, "rewritten letters are all there to be read again, and you still know his name")
+	run.delivered = ["bike"]; run.post = {"id": "soup", "from": "Dot", "outside": "", "age": 61, "date": "", "lines": []}; run.save()
+	back = RunState.saved()
+	check(back != null and back.delivered.is_empty() and Story.SINCE.has(back.post.id), "and a run with an old one in it carries on with a new one")
+	Records.told.clear()
 	run.floor_no = 4; run.in_gate = run.toll() - 1
 	sim = begin(run, 2); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.lost() and not RunState.has_saved() and Records.past.size() == 1 and not Records.past[0].kept, "a finished run is filed, not kept")
@@ -529,7 +544,7 @@ func calls() -> void:
 	Records.letters = ["a", "b"]
 	run = RunState.new(6)
 	sim = begin(run, 5, "bait"); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
-	check(run.result.for_you.get("id") == "thanks" and Story.for_you().is_empty(), "after three letters he writes to you, once")
+	check(run.result.for_you.get("id") == "favour" and Story.for_you().is_empty(), "after three letters he writes to you, once")
 	check(Story.opening(run, 1) == Story.SINCE[run.delivered[-1]], "and he mentions his letter when he comes in")
 	Records.letters = []; Records.mine = []
 	for trigger in Story.SAYS: for age in [22, 40, 60]: for i in 2: check(Story.says(trigger, age, i, 3) != "" and not Story.says(trigger, age, i, 3).contains("%"), "he has something to say (%s)" % trigger)
@@ -556,8 +571,8 @@ func any_run() -> void:
 			var out := run.result
 			ends[sim.end] = ends.get(sim.end, 0) + 1
 			check(sim.over and out.headline != "" and out.line != "" and out.says != "" and not (out.line + out.says).contains("%"), "every attempt ends and gets a report")
-			var most: int = bet.years if sim.found + sim.hustled == 0 else sim.years_top()      # money he finds on the way can take him closer
-			check(out.years >= 1 and out.years <= maxi(most, Defs.CLIMB_YEARS if sim.escaped else 1) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the button said, at most (%s of %s)" % [out.years, bet.years])
+			var most: int = bet.most if sim.found + sim.hustled == 0 else sim.years_top()      # money he finds on the way can take him closer
+			check(out.years <= maxi(most, Defs.CLIMB_YEARS if sim.escaped else 1) and (sim.escaped or out.years >= bet.years) and run.age() == mini(was[0] + out.years, run.end_age), "it costs him what the slip said, and never less (%s, slip %s to %s)" % [out.years, bet.years, bet.most])
 			check(run.money >= maxi(0, was[1] - rent) + sim.earned() and run.floor_no == was[2] + int(out.climbed), "and pays you what the report said")
 			if not run.pending_draw: continue
 			run.take(run.deal_theirs().pick)
@@ -660,8 +675,11 @@ func controls() -> void:
 	check(g.run.money == purse + g.sim.earned(), "you bank what you took")
 	await press(middle(g.panels.next_btn))
 	check(g.phase == g.Phase.DRAFT and g.press.visible, "then both sides pick a power-up")
+	await until(func(): return g.press._took >= 1.0)
+	await process_frame
+	check(g.press.his_turn() and g.press._on.visible and g.press._his.size() == 3 and not g.press.ready_to_choose(), "he goes first, and nothing is printed until you've seen what he took")
 	await until_ready(g)
-	check(g.press.ready_to_choose(), "a click skips the wait")
+	check(g.press.ready_to_choose() and g.press._his.size() == 3, "a click skips the wait, and what he was offered is still there to see")
 	check(g.press._again.all(func(b): return not b.visible), "the first press anyone sees has three notes and no levers")
 	Records.runs = 1
 	await process_frame
@@ -683,9 +701,9 @@ func controls() -> void:
 	check(g.panels.calls.bait.visible and g.panels.packet.visible, "the second slip and his packet are on the table")
 	g.run.money = 500
 	var held: int = g.run.packet
-	var most: int = g.bets.bait.years
+	var most: int = g.bets.bait.most
 	await press(middle(g.panels.packet.add))
-	check(g.run.packet == held + 1 and g.run.money < 500 and g.bets.bait.years > most, "a year in his packet costs you, and the Bait slip goes up")
+	check(g.run.packet == held + 1 and g.run.money < 500 and g.bets.bait.most > most, "a year in his packet costs you, and the Bait slip goes up")
 	await press(middle(g.panels.packet.back))
 	check(g.run.packet == held and g.run.money == 500, "and it comes back out for what you paid")
 

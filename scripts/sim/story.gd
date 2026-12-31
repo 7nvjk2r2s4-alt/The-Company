@@ -7,36 +7,41 @@ const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
 const CALLS := {
-	"hold": {"name": "Hold", "line": "Stop him before the gate.", "small": "And up to %d in his packet for the next Bait."},
-	"bait": {"name": "Bait", "line": "Let him get there a few coins short.", "small": ""},
+	"hold": {"name": "Hold", "line": "if you stop him before the gate.", "small": "And up to %d in his packet for the next Bait."},
+	"bait": {"name": "Bait", "line": "if he doesn't get through.", "small": "Up to %d the closer he gets."},
 }
 
 # --- His post ---------------------------------------------------------------
-## `age` is how old he was when it was posted. He may be a good deal older by the time he gets it.
+## `age` is how old he was when it was written. He may be a good deal older by the time he gets it.
+## They turn up in no particular order and years apart, so each one has to make sense by itself: who is
+## writing, what has happened, and how long he's been gone.
 ## `outside` is what's written on the envelope, which is all you see of a letter you send back.
 const LETTERS := [
-	{"id": "bike", "outside": "If he's not in, please hang on to it. Dot", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, I've borrowed your bike.", "I know you said not to, but it was raining and you weren't using it."]},
-	{"id": "keys", "outside": "Urgent-ish. R.", "from": "Raymond at the depot", "age": 23, "date": "19 June", "lines": ["Van keys. You've still got them.", "Raymond's van is behind yours, and I'm Raymond."]},
-	{"id": "potatoes", "outside": "He's tall. He'll be carrying something. Dot", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Mum's sixty on the ninth and I've told her you're doing the potatoes.", "Bring the big pan, Lyle.", "I've put a bell on your bike. You'll hate it."]},
-	{"id": "initials", "outside": "Second time I've sent this. R.", "from": "Raymond at the depot", "age": 28, "date": "11 January", "lines": ["Van: sold, so stop worrying about the keys.", "Parcel: has to be a full signature. They won't take initials."]},
-	{"id": "bakery", "outside": "New address on the back! Dot", "from": "Dot", "age": 30, "date": "27 April", "lines": ["I got the flat over the bakery, Lyle.", "It smells of bread from four in the morning and I'm never leaving.", "Your boxes are in the back room, so I suppose it's your room."]},
-	{"id": "june", "outside": "Photograph inside. Please don't bend. Dot", "from": "Dot", "age": 34, "date": "8 June", "lines": ["It's a girl. She's very loud and she's called June.", "I've put you down to teach her to ride a bike, so you've got about five years."]},
-	{"id": "flat", "outside": "Third time I've sent this one. R.", "from": "Raymond at the depot", "age": 37, "date": "30 August", "lines": ["Customer rang to ask if the parcel was getting heavier.", "I said I'd ask you. They seemed pleased.", "Keep it flat."]},
-	{"id": "canal", "outside": "There's a drawing in here, so mind the corners. Dot", "from": "Dot", "age": 40, "date": "14 May", "lines": ["June went the whole length of the canal today and only fell in at the end.", "She says to tell you it's a good bike."]},
-	{"id": "scissors", "outside": "It's only about the scissors. Dot", "from": "Dot", "age": 44, "date": "6 February", "lines": ["Lyle, have you got the good scissors?", "I've looked everywhere and I've decided it's you.", "I bought new ones but they only cut paper."]},
-	{"id": "speech", "outside": "Good news inside. R.", "from": "Raymond at the depot", "age": 47, "date": "1 December", "lines": ["You're up for Courier of the Year.", "It's you and a lad who only does Tuesdays, so start on a speech."]},
-	{"id": "goodlad", "outside": "No rush. Dot", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Mum asked after you on Sunday. I said you were at work, and she said good lad.", "I did the potatoes your way and they stuck to the pan."]},
-	{"id": "yellow", "outside": "There's a bit of paint on this. It's dry now. Dot", "from": "Dot", "age": 55, "date": "9 September", "lines": ["June's got a job two towns over and she goes there on your bike.", "I've painted your room yellow, Lyle.", "If you don't like it you can come and say so."]},
-	{"id": "locker", "outside": "Last one from me. R.", "from": "Raymond at the depot", "age": 58, "date": "31 July", "lines": ["Last day today. They've got me a cake.", "I've left your locker how it was, mug and all.", "I never did ask what was in the parcel."]},
-	{"id": "soup", "outside": "Recipe enclosed. Dot", "from": "Dot", "age": 61, "date": "17 November", "lines": ["I've retired. They gave me a clock, so now I've got two.", "I do a soup on Thursdays if you're about."]},
-	{"id": "hall", "outside": "If he's moved, could somebody tell me? Dot", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, you can have your bike back.", "I've oiled the chain and hung it in the hall, so you'll see it when you come in."]},
+	{"id": "parcel", "outside": "For my brother. He's in there with a parcel. Dot", "from": "Dot", "age": 22, "date": "3 March", "lines": ["Lyle, it's your sister. You went out to deliver one parcel on Monday and you're still not back.", "Did they keep you waiting for a signature?", "I've borrowed your bike till you're home."]},
+	{"id": "van", "outside": "For your courier. It's about his van. R.", "from": "Raymond", "age": 23, "date": "19 June", "lines": ["It's Raymond, from the depot. You still have the keys to your van.", "It's been parked outside that building for a year and it's blocking mine.", "Get the parcel signed for and come back, will you?"]},
+	{"id": "sixty", "outside": "It's about our mum's birthday, so please pass it on. Dot", "from": "Dot", "age": 26, "date": "2 October", "lines": ["Lyle, Mum is sixty next week and we're having everyone round.", "I told her you'd be there to do the potatoes. Nobody does them like you.", "Four years is a long time to wait for a signature. Can't you just leave the parcel and come home?"]},
+	{"id": "byhand", "outside": "For your courier. It's about the signature. R.", "from": "Raymond", "age": 28, "date": "11 January", "lines": ["We sold your van, so don't worry about the keys.", "I asked if you could leave the parcel at the front desk. The customer said no.", "It has to be signed for on the top floor, by hand, or it doesn't count as delivered. Sorry, Lyle. Rules are rules."]},
+	{"id": "room", "outside": "My new address is inside. Dot", "from": "Dot", "age": 30, "date": "27 April", "lines": ["Lyle, I've moved. I've got a flat over a bakery and the whole place smells of bread.", "There's a spare room and I've put your things in it.", "It's yours, whenever they let you go."]},
+	{"id": "uncle", "outside": "Baby photo inside. Please don't bend. Dot", "from": "Dot", "age": 34, "date": "8 June", "lines": ["Lyle, you're an uncle! She's called June and she's very loud.", "I've told her all about you. I said you're at work and you'll be back soon.", "You can teach her to ride your bike."]},
+	{"id": "rang", "outside": "For your courier. The customer's been asking. R.", "from": "Raymond", "age": 37, "date": "30 August", "lines": ["Funny thing. The customer rang to ask about you. Not the parcel. You.", "They wanted to know how you're looking these days, and whether you look tired.", "I said I hadn't seen you for fifteen years. They said that was fine, and there's no hurry."]},
+	{"id": "picture", "outside": "There's a child's drawing in here. Please don't bend. Dot", "from": "Dot", "age": 40, "date": "14 May", "lines": ["June is six now. She rode your bike the whole length of the canal and only fell in at the end.", "She's drawn you a picture. She always draws you holding the parcel.", "Lyle, she's never met you, and you're in every one."]},
+	{"id": "visit", "outside": "I'll try again next year. Dot", "from": "Dot", "age": 44, "date": "6 February", "lines": ["Lyle, I came to the building today to fetch you.", "The man at the door was very polite. He said you were nearly finished and I should try again next year.", "That's what he said last year."]},
+	{"id": "award", "outside": "Good news for your courier. R.", "from": "Raymond", "age": 47, "date": "1 December", "lines": ["You've won Courier of the Year, Lyle. Twenty-five years on one delivery. Nobody's ever come close.", "There was a dinner. We put your photo on a chair.", "The customer paid for it all. They sent flowers."]},
+	{"id": "mum", "outside": "It's from home. No rush. Dot", "from": "Dot", "age": 51, "date": "22 March", "lines": ["Lyle, Mum forgets things now. She asked where you were and I said you were at work.", "She said, \"Good lad.\" She was ever so proud.", "I didn't tell her you've been at work for twenty-nine years."]},
+	{"id": "paint", "outside": "Sorry about the paint on this. It's dry now. Dot", "from": "Dot", "age": 55, "date": "9 September", "lines": ["June's grown up, Lyle. She got a job in the next town and she rides there on your bike.", "I've painted your room yellow. I hope you still like yellow.", "If you don't, you'll have to come home and tell me."]},
+	{"id": "sender", "outside": "For your courier. He ought to read this one. R.", "from": "Raymond", "age": 58, "date": "31 July", "lines": ["I retire today. There's cake. I've left your locker just as it was, with your mug in it.", "Before I handed my keys in, I looked up who sent that parcel.", "Lyle, it came from the same building you're delivering it to."]},
+	{"id": "nose", "outside": "Newspaper cutting inside. Dot", "from": "Dot", "age": 61, "date": "17 November", "lines": ["Lyle, they're putting a new man on the banknotes. It was in the paper.", "There's a drawing of him. He's got your nose, your ears, everything.", "I cut it out. It's on the fridge."]},
+	{"id": "latch", "outside": "If he's left, could somebody please tell me? Dot", "from": "Dot", "age": 65, "date": "3 March", "lines": ["Lyle, June's bought herself a car, so you can have your bike back.", "I've oiled the chain and hung it in the hall. It's the first thing you'll see when you come in.", "I leave the door on the latch. I always have."]},
 ]
+
+## Who they are to him, for anybody who has only just picked one up.
+const WRITERS := {"Dot": "From Dot, his sister.", "Raymond": "From Raymond, at the depot.", "Lyle": "From Lyle, to you."}
 
 ## Letters for you, once enough of his have got through. They come with his, and only once each.
 const FOR_YOU := [
-	{"id": "thanks", "after": 3, "from": "Lyle", "lines": ["To whoever does the floors.", "Thank you for letting my post through. I know you don't have to.", "Is there anything you need from outside?"]},
-	{"id": "sunday", "after": 7, "from": "Lyle", "lines": ["To whoever does the floors.", "I asked Bea what you're like. She's never seen you go home either.", "I've left you half a sandwich by the gate."]},
-	{"id": "plate", "after": 12, "from": "Lyle", "lines": ["To whoever does the floors.", "I had a look under the paper. I know I'm not meant to.", "It's me. It's very good. Did you do that?"]},
+	{"id": "favour", "after": 3, "from": "Lyle", "lines": ["To whoever puts the traps out.", "Somebody has been letting my letters through. I think it's you.", "Thank you. Nobody else here has ever done me a favour."]},
+	{"id": "sandwich", "after": 7, "from": "Lyle", "lines": ["To whoever puts the traps out.", "I asked Bea, who cleans here, what you're like. She says nobody's ever seen you. You don't go home either, do you?", "I've left you half my sandwich by the gate."]},
+	{"id": "money", "after": 12, "from": "Lyle", "lines": ["To whoever puts the traps out.", "I found a room full of pictures of me. There's one for every year I've been here. They're going to put me on the money, aren't they? That's why they need me old.", "The last man had a parcel too. Did you keep him here as well?"]},
 ]
 static func for_you() -> Dictionary:
 	for l in FOR_YOU: if Records.letters.size() >= l.after and not Records.mine.has(l.id): return l
@@ -54,9 +59,11 @@ static func next_letter(age: int, had: Array, rng: RandomNumberGenerator) -> Dic
 	if fresh.size() > 0: return fresh[-1] if age - fresh[-1].age <= 12 or fresh.size() == 1 else fresh[rng.randi_range(maxi(0, fresh.size() - 3), fresh.size() - 1)]
 	return sent[-1] if sent.size() > 0 else {}
 
-## The line under the letter. The gap is the whole point, so it only ever states it.
+## The line under the letter: who it's from, and how long it took to get to him.
 static func postmark(l: Dictionary, age: int) -> String:
-	return "Posted this year." if age <= l.age else "Posted when he was %d. He's %d." % [l.age, age]
+	var who: String = WRITERS.get(l.from, "")
+	if not l.has("age"): return who
+	return who + (" He's %d, and it came this year." % l.age if age <= l.age else " He was %d when it was written. He's %d now." % [l.age, age])
 
 # --- What he says -----------------------------------------------------------
 ## Triggers named after a trap are for the first time it gets him in an attempt.
@@ -75,7 +82,7 @@ const SAYS := {
 	"borrow": [
 		["My sister's lent me twenty.", "I'm good for it. I get paid today."],
 		["Raymond's lent me a bit till later.", "I've told them I'll pay it back tonight."],
-		["I've been in the clock tin.", "June wouldn't let me say no."],
+		["I've been in the biscuit tin.", "June wouldn't let me say no."],
 	],
 	"scratch": [
 		["Hang on. I've got one of these.", "You never know."],
@@ -196,21 +203,21 @@ const SAYS := {
 
 ## Once a letter has reached him he can't help mentioning it.
 const SINCE := {
-	"bike": "My sister's got my bike.",
-	"keys": "If anyone sees Raymond, I've got his keys.",
-	"potatoes": "I'm meant to be doing the potatoes.",
-	"initials": "It can't be initials. It has to be the whole name.",
-	"bakery": "I've got a room over a bakery, you know.",
-	"june": "I'm an uncle. June, her name is.",
-	"flat": "I'm keeping it flat.",
-	"canal": "The whole length of the canal, she went.",
-	"scissors": "I have got the scissors. Don't tell her.",
-	"speech": "I'd like to thank Raymond.",
-	"goodlad": "I was at work.",
-	"yellow": "Yellow, though.",
-	"locker": "There's a mug of mine at the depot.",
-	"soup": "What day is it? Is it Thursday?",
-	"hall": "It's in the hall. I'd see it when I came in.",
+	"parcel": "I told my sister I'd be back by now.",
+	"van": "Raymond says my van's in his way.",
+	"sixty": "My mum's sixty. I'm doing the potatoes.",
+	"byhand": "They've sold my van. I'll get the bus.",
+	"room": "My sister's got a room ready for me.",
+	"uncle": "I'm an uncle. She's called June.",
+	"rang": "Somebody's been asking if I look tired.",
+	"picture": "My niece drew me. She got the parcel right.",
+	"visit": "My sister came to fetch me. Nobody said.",
+	"award": "I've won Courier of the Year, you know.",
+	"mum": "My mum says I'm a good lad.",
+	"paint": "My room's yellow now. I do like yellow.",
+	"sender": "This parcel came from here. Is that right?",
+	"nose": "Does the man on the money look like me?",
+	"latch": "My bike's in the hall. She leaves the door open.",
 }
 
 ## The first thing he says when he comes through the door.
@@ -239,6 +246,13 @@ const SHORT := [
 ## What a right Hold paid him.
 static func into_packet(n: int) -> String: return "Nobody gets paid for that." if n == 0 else ("1 year goes in his packet." if n == 1 else "%d years go in his packet." % n)
 
+## Where the years on a Bait came from, so they can be added up.
+static func sum(run: RunState, r: Dictionary) -> String:
+	var parts := ["%d for the Bait" % (r.years - r.packet_was - r.close)]
+	if r.packet_was > 0: parts.append("%d in his packet" % r.packet_was)
+	if r.close > 0: parts.append("%d for getting that close" % r.close)
+	return "" if parts.size() == 1 else (" and ".join(parts) if parts.size() == 2 else "%s, %s and %s" % parts) + "."
+
 static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var r: Dictionary = run.result
 	var put := sim.paid - sim.paid_before
@@ -260,14 +274,14 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 		["bait", "short"]:
 			head = "%d short" % r.short_by
 			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3]
-			if r.packet_was > 0: line += " His packet goes back unopened."
+			line += " " + sum(run, r)
 		["bait", "broke"]:
-			head = "Too much"
-			line = "You took it all by room %d, so he never got there." % (sim.room + 1) + back
+			head = "Kept in"
+			line = "He went broke in room %d of %d." % [sim.room + 1, Defs.ROOMS] + (" His packet's still on the gate." if r.packet_was > 0 else "")
 		["bait", "through"]:
 			head = "He got his letter" if not r.letter.is_empty() else "He got through"
 			line = "He filled the gate and took his packet with him." if r.packet_was > 0 else "He filled the gate."
-	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" " + into_packet(r.hours) if r.right else back)
+	if sim.closed: line = "They locked up with him still in room %d." % (sim.room + 1) + (" " + into_packet(r.hours) if r.right and sim.called == "hold" else back)
 	if run.kept >= 5 and sim.escaped and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had on lunch and took %d upstairs." % run.kept
 	if sim.asked_again and sim.end == "short" and sim.paid_before > sim.paid: line = "The gate emptied and asked for it all again. " + line
 	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
@@ -326,8 +340,8 @@ static func counts(run: RunState) -> Array:
 
 ## Where he goes depends on which of Dot's letters ever got to him.
 static func _outside(sim: FloorSim) -> String:
-	if Records.letters.has("soup"): return "Outside it was raining, and it was a Thursday."
-	if Records.letters.has("hall"): return "Outside it was raining. There was a bike in the hall."
+	if Records.letters.has("latch"): return "Outside it was raining. His sister had left the door on the latch, and his bike was in the hall."
+	if Records.letters.has("room"): return "Outside it was raining. He went to find a flat over a bakery, with a room in it for him."
 	return "Outside it was raining. He had %s, which is plenty for the bus." % coins(sim.coins) if sim.coins > 1 else "Outside it was raining, and somebody had taken the van."
 
 # --- Labels -----------------------------------------------------------------
@@ -337,10 +351,10 @@ const UI := {
 	"your_money": "Your money", "gate_wants": "The gate wants %d more", "wants": "Wants %d more", "age": "%s, %d",
 	"shop": "Shop", "his_cards": "What he's got", "beaten_by": "Beaten by",
 	"postage": "Postage", "fees": "Fees", "total": "Yours",
-	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
+	"he_took": "He took %s", "his_turn": "%s picks first", "his_turn_more": "People gave him these today. He can keep one.", "your_turn": "Your turn", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
 	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
-	"add_year": "+1 year", "up_to": "up to", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
+	"add_year": "+1 year", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him with it",
 	"best_short": "Closest he's come: %d short",
 }
 
@@ -356,11 +370,10 @@ static func ten(call: String, men: Array) -> String:
 		pays.sort()
 		var worth: int = pays[pays.size() / 2]
 		return "Nothing for his packet" if worth == 0 else "About %s for his packet" % years(worth)
-	if n.call("broke") * 2 > men.size(): return "He won't get there"
 	if n.call("through") * 2 > men.size(): return "He's going to make it"
-	var gaps: Array = men.filter(func(m): return m.end == "short").map(func(m): return m.short)
-	gaps.sort()
-	return "About %d short" % gaps[gaps.size() / 2] if gaps.size() > 0 else "It could go either way"
+	var costs: Array = men.filter(func(m): return m.right).map(func(m): return m.years)
+	costs.sort()
+	return "It'll cost him about %s" % years(costs[costs.size() / 2])
 
 ## The small print on a note that's half of a merger.
 static func merge_line(run: RunState, id: String) -> String:
@@ -372,10 +385,11 @@ static func merge_line(run: RunState, id: String) -> String:
 ## Each is a plain sentence about the one thing that has changed since the last attempt.
 static func _news(run: RunState) -> Array:
 	if not run.can_call("bait"): return []
-	if not Records.told.has("bait"): return ["bait", "New today: Bait. " + ("His packet hangs on the gate, and the nearer he gets to it, the more years it costs him." if run.packet > 0 else "The nearer he gets to paying the gate, the more years it costs him.")]
+	if not Records.told.has("bait"): return ["bait", "New today: Bait. It costs him more years, and the closer he gets the more it costs him. " + ("He borrows to come for his packet, though." if run.packet > 0 else "But he walks faster.")]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
 	if not Records.told.has("wages"): return ["wages", "He's paid by the room. The more rooms you let him through on a Hold, the more goes in his packet."]
 	if not Records.told.has("stuff") and run.can_stuff(): return ["stuff", "You can put a year in his packet yourself. It's worth it if the Bait works."]
+	if not Records.told.has("post") and Records.letters.size() > 0 and not run.letter().is_empty(): return ["post", "There's a letter waiting for him at the gate. He only gets to read it if he gets through on a Bait."]
 	if not Records.told.has("borrow") and run.packet >= 5: return ["borrow", "The more there is in his packet, the more he borrows to come and get it."]
 	return []
 

@@ -1,6 +1,7 @@
 class_name Press
 extends Control
-## The power-up screen. He takes one of the things people gave him. Then the press prints your three notes.
+## The power-up screen. First it's his turn: the three things people gave him, how rare each one is, and
+## which he takes. They stay at the top of the page while the press prints your three notes.
 ##
 ## Every note gets the same first strike. A common is finished by it. A rare is not, so the plate comes
 ## down again, and an epic takes three. For a legendary the plate lifts and nothing comes: the lights go
@@ -13,9 +14,15 @@ const APART := 402.0
 const TOP := 290.0
 const BEAM := 236.0                   # the beam the plates hang from
 const HIS := Vector2(272, 148)
+const HIS_BIG := 1.36                 # on his turn they're as big as your notes will be
+const OFFERED := 1.9                  # seconds he spends making up his mind
 
 var game: Node
-var _his: Array[Dictionary] = []      # {id, at, taken, fall}
+var _his: Array[Dictionary] = []      # {id, at, side}
+var _took := 0.0                      # how much of the ring round the one he wants he has drawn
+var _aside := 0.0                     # 0 = his turn, 1 = they've gone up out of your way
+var _why := ""                        # his reason
+var _on: Ticket                       # "Your turn"
 var _notes: Array[Dictionary] = []    # {id, x, strikes, done, slide, pop, plate, gone, spoiled, thread}
 var _their_pick := ""
 var _choice := ""
@@ -48,6 +55,12 @@ func _ready() -> void:
 	_none = Ticket.new(Story.UI.none_next, Rect2(500, 648, 280, 50))
 	_none.pressed.connect(func(): _leave(""))
 	add_child(_none)
+	_on = Ticket.new(Story.UI.your_turn, Rect2(520, 612, 240, 56))
+	_on.heavy = true
+	_on.size_big = 22
+	_on.visible = false
+	_on.pressed.connect(go_on)
+	add_child(_on)
 
 func start(his: Array[String], pick: String, mine: Array[String]) -> void:
 	_go += 1
@@ -57,7 +70,10 @@ func start(his: Array[String], pick: String, mine: Array[String]) -> void:
 	_fast = false; _ready_now = false
 	_dark = 0.0; _gild = 0.0; _sheet = 1.0; _star = {}; _found = 0.0; _lamp = -400.0
 	_gilt(0.0)
-	for i in his.size(): _his.append({"id": his[i], "at": -1.0 - i * 0.35, "taken": 0.0, "fall": 0.0, "side": (i - (his.size() - 1) * 0.5)})
+	for i in his.size(): _his.append({"id": his[i], "at": -0.4 - i * 0.45, "side": (i - (his.size() - 1) * 0.5)})
+	_took = 0.0
+	_aside = 1.0 if his.is_empty() else 0.0
+	_why = PowerUps.why(his, pick, game.run.layout) if not his.is_empty() else ""
 	for i in mine.size(): _notes.append(_blank(mine[i], i))
 	_beam = 0.0
 	_t = 0.0
@@ -88,14 +104,23 @@ func _rarity(n: Dictionary) -> int: return PowerUps.info(n.id).rarity
 # --- The show -------------------------------------------------------------------
 
 func _run(go: int) -> void:
-	await _wait(1.15 if not _his.is_empty() else 0.1)
-	if go != _go: return
-	for h in _his:
-		if h.id == _their_pick: h.taken = 0.01
-		else: h.fall = 0.01
+	await _wait(0.1)
 	if not _his.is_empty():
+		var best: int = _his.map(func(h): return PowerUps.info(h.id).rarity).max()
+		await _wait(0.9)
+		if go != _go: return
+		if best > PowerUps.COMMON: game.sound.play("rare" if best == PowerUps.RARE else "epic", -9.0)
+		await _wait(OFFERED)
+		if go != _go: return
+		for h in _his: h.at = 1.0
+		_took = 0.01
 		game.sound.play("given")
-		await _wait(0.75)
+		_fast = false
+		# Nothing of yours happens until you've seen what he took.
+		while _aside <= 0.0 and go == _go: await get_tree().process_frame
+		if go != _go: return
+		_fast = false
+		await _wait(0.45)
 	if go != _go: return
 	_beam = 0.001
 	game.sound.play("windup", -12.0)
@@ -257,12 +282,24 @@ func _tick() -> float: return 0.0 if game.front.visible else get_process_delta_t
 ## A moment after the last one stops moving, so nobody takes a note they never saw with a double click.
 func ready_to_choose() -> bool: return visible and _ready_now and _choice == "" and _still > 0.35
 func skip() -> void: _fast = true
+func his_turn() -> bool: return visible and _aside <= 0.0
+
+## Hurries him up if he's still choosing. Once he has, it's your turn.
+func go_on() -> void:
+	if not his_turn(): return
+	if _took <= 0.0: skip()
+	elif _took >= 0.5:
+		_aside = 0.01
+		game.sound.play("note_slide", -4.0)
 func note_rect(i: int) -> Rect2: return _rect(_notes[i])
 
 func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
 	accept_event()
 	if _t < 0.4: return              # the second half of a double click on the last page
+	if his_turn():
+		go_on()
+		return
 	if not ready_to_choose():
 		skip()
 		return
@@ -351,8 +388,9 @@ func _process(delta: float) -> void:
 	if _found > 0.0: _found = minf(1.0, _found + dt * 2.0)
 	for h in _his:
 		h.at += dt * 2.6
-		if h.taken > 0.0: h.taken = minf(1.0, h.taken + dt * 3.0)
-		if h.fall > 0.0: h.fall += dt
+	if _took > 0.0: _took = minf(1.0, _took + dt * 1.7)
+	if _aside > 0.0: _aside = minf(1.0, _aside + dt * 2.4)
+	_on.visible = his_turn() and _took >= 1.0
 	for n in _notes:
 		if n.slide < 1.0: n.slide = maxf(0.0, n.slide - dt * 3.4)
 		n.pop = maxf(0.0, n.pop - dt * 2.2)
@@ -430,16 +468,37 @@ func _draw_floor(ink: Color) -> void:
 	Look.text(self, Look.number, Vector2(640, 162), f.name, 32, Color(Look.INK, _sheet), 1)
 	Look.text(self, Look.hand, Vector2(640, 192), "He isn't here yet.", 20, Color(Look.INK, _sheet), 1)
 
+## On his turn they're big and in the middle. On yours they're small, at the top, with the one he took still ringed.
 func _draw_his(shake: Vector2) -> void:
-	for h in _his.filter(func(q): return q.id != _their_pick) + _his.filter(func(q): return q.id == _their_pick):      # what he takes comes across the top of the others
+	if _his.is_empty(): return
+	var up := smoothstep(0.0, 1.0, _aside)
+	var big := lerpf(HIS_BIG, 0.92, up)
+	var took := smoothstep(0.0, 1.0, _took)
+	Look.sharp = big * get_viewport().get_final_transform().get_scale().x
+	for h in _his:
 		var k := clampf(h.at, 0.0, 1.0)
 		if k <= 0.0: continue
-		var c := Vector2(640 + h.side * 290.0 * (1.0 - smoothstep(0.0, 1.0, h.taken)), 94.0 - 190.0 * pow(1.0 - k, 3.0) + 260.0 * h.fall * h.fall)
-		if h.fall > 0.9: continue
-		draw_set_transform(c + shake, h.side * 0.05 + h.fall * h.side * 0.6, Vector2.ONE * (1.0 + 0.08 * sin(PI * h.taken)))
-		GiftCard.face(self, Rect2(-HIS * 0.5, HIS), h.id, game.run.theirs.get(h.id, 0), 1.0 - clampf(h.fall * 1.4, 0.0, 1.0))
+		var his: bool = h.id == _their_pick
+		var c := Vector2(640 + h.side * lerpf(APART, 296.0, up), lerpf(345.0, 104.0, up) - 420.0 * pow(1.0 - k, 3.0))
+		draw_set_transform(c + shake, h.side * 0.03, Vector2.ONE * big * (1.0 if his else lerpf(1.0, 0.94, took)))
+		var r := Rect2(-HIS * 0.5, HIS)
+		GiftCard.face(self, r, h.id, game.run.theirs.get(h.id, 0), 1.0)
+		GiftCard.sticker(self, r, h.id, 1.0)
+		if not his and took > 0.0: draw_colored_polygon(Look.shape_of(Rect2(-HIS * 0.5 - Vector2(12, 24), HIS + Vector2(28, 40))), Color(Look.PAPER, 0.42 * took))
+	for h in _his: if h.id == _their_pick and _took > 0.0:
+		draw_set_transform(Vector2(640 + h.side * lerpf(APART, 296.0, up), lerpf(345.0, 104.0, up)) + shake, h.side * 0.03, Vector2.ONE * big)
+		GiftCard.ring(self, Rect2(-HIS * 0.5 - Vector2(13, 25), HIS + Vector2(26, 38)), _took)
+	Look.sharp = 0.0
 	draw_set_transform(shake)
-	if _his.any(func(h): return h.taken > 0.0): Look.text(self, Look.hand, Vector2(640, 194), Story.UI.he_took % PowerUps.info(_their_pick).name, 20, Look.INK, 1)
+	var name: String = PowerUps.info(_their_pick).name
+	var there := 1.0 - minf(1.0, _aside * 3.0)
+	if there > 0.0:
+		Look.text(self, Look.number, Vector2(640, 120), Story.UI.his_turn % game.run.subject(), 38, Color(Look.INK, there), 1)
+		Look.text(self, Look.hand, Vector2(640, 156), Story.UI.his_turn_more, 22, Color(Look.INK, there), 1)
+		if _took >= 0.5:
+			Look.text(self, Look.number, Vector2(640, 532), Story.UI.he_took % name, 30, Color(Look.INK, there), 1)
+			Look.text(self, Look.hand, Vector2(640, 566), _why, 22, Color(Look.INK, there), 1)
+	if up >= 1.0: Look.text(self, Look.hand, Vector2(640, 206), Story.UI.he_took % name, 19, Look.INK, 1)
 
 ## A plate on its way down, resting, or lifting away, and the note under it.
 func _draw_slot(n: Dictionary, shake: Vector2) -> void:

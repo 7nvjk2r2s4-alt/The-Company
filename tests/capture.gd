@@ -116,8 +116,12 @@ func _init() -> void:
 		await click(Vector2(900, 400)); await frames(40)
 		await click(Vector2(900, 400)); await frames(40)
 	if game.phase == game.Phase.DRAFT:
-		await frames(60)
+		await frames(70)
+		await shot("39_his_three")
+		while not game.press._on.visible: await process_frame
+		await frames(10)
 		await shot("40_his")
+		game.press.go_on()
 		while game.press._notes[0].strikes < 1: await process_frame
 		await frames(30)
 		await shot("41_press")
