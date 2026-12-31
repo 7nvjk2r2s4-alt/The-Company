@@ -6,7 +6,7 @@ extends RefCounted
 const PAINT := [Color("d9582f"), Color("35506b"), Color("5f9f7f"), Color("d98a2b"), Color("8d5a86")]
 const SHAPES := {"raise": "card", "shoes": "cloth", "crowbar": "tag", "credit": "leaflet", "reflexes": "ticket", "insurance": "leaflet",
 	"hustle": "card", "strike": "badge", "limit": "torn", "smarts": "torn", "cash_back": "slip", "fund": "cloth", "walkout": "badge",
-	"autopay": "slip", "master_key": "tag", "loophole": "torn"}
+	"autopay": "slip", "cards": "leaflet", "master_key": "tag", "loophole": "torn"}
 
 static func color_of(id: String) -> Color: return PAINT[absi(id.hash()) % PAINT.size()]
 
@@ -57,7 +57,7 @@ static func outline_of(r: Rect2, id: String) -> PackedVector2Array:
 static func scrap(ci: CanvasItem, r: Rect2, id: String, fade := 0.0) -> void:
 	ci.draw_colored_polygon(outline_of(r, id), color_of(id).lerp(Look.PAPER, fade))
 
-static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float) -> void:
+static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float, brief := false) -> void:
 	if a <= 0.0: return
 	var info := PowerUps.info(id)
 	var body := outline_of(r, id)
@@ -97,7 +97,7 @@ static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float) -> 
 	var words := PowerUps.words(id, owned)
 	var small := 13
 	while small > 11 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 38.0: small -= 1
-	Look.block(ci, Look.body, Vector2(left, r.position.y + 63), words, width, small, paper)
+	if not brief: Look.block(ci, Look.body, Vector2(left, r.position.y + 63), words, width, small, paper)
 	# Who it's from matters more than what it does.
 	var who := 18
 	var inset: float = {"cloth": 10.0, "badge": 12.0, "ticket": 14.0}.get(SHAPES.get(id, ""), 0.0)

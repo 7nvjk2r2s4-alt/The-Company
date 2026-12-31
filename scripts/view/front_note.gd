@@ -13,6 +13,7 @@ var _mode := ""                   # title, pause, settings, post, ending
 var _back := ""                   # where Settings and Post go back to
 var _items: Array[Control] = []
 var _face := Portrait.new()
+var _book := SpecimenBook.new()
 var _t := 0.0
 var _drop := 0.0                  # 1 = off the top of the screen
 var _want := 0.0
@@ -25,6 +26,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_face)
 	_face.scale = Vector2.ONE * 1.55
+	_book.game = game
+	_book.visible = false
+	add_child(_book)
 	_load_settings()
 
 func show_title() -> void:
@@ -65,27 +69,30 @@ func show_ending(e: Dictionary, free: bool, age: int) -> void:
 func close() -> void: _want = 1.0
 
 func back() -> void:
-	if _mode in ["settings", "post"]: _go(_back)
+	if _mode in ["settings", "post", "book"]: _go(_back)
 	elif _mode == "pause": close()
 
 func _go(mode: String) -> void:
-	if mode in ["settings", "post"]: _back = _mode
+	if mode in ["settings", "post", "book"]: _back = _mode
 	_mode = mode
 	_want = 0.0
 	_t = 0.0
 	for i in _items: i.queue_free()
 	_items.clear()
-	_face.visible = mode != "post"
+	_face.visible = not mode in ["post", "book"]
+	_book.visible = mode == "book"
 	var ui := Story.UI
 	match mode:
 		"title":
 			if RunState.has_saved(): _line(ui.carry_on, func(): game.carry_on())
 			_line(ui.new_run, func(): game.new_run())
 			_line(ui.post, func(): _go("post")).note = ui.post_count % [Records.letters.size(), Story.LETTERS.size()]
+			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
 			_line(ui.quit, func(): get_tree().quit())
 		"pause":
 			_line(ui.resume, close)
+			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
 			_line(ui.to_title, func(): game.to_title())
 		"settings":
@@ -97,10 +104,18 @@ func _go(mode: String) -> void:
 		"post":
 			_lay_out_post()
 			_finish_post()
+		"book":
+			_book.open()
+			game.sound.play("page")
+			var done := Ticket.new(ui.back, Rect2(580, 674, 120, 36))
+			done.size_big = 21
+			done.pressed.connect(func(): game.sound.play("click"); _go(_back))
+			add_child(done)
+			_items.append(done)
 		"ending": pass
 
 func _line(word: String, act: Callable) -> Ticket:
-	var b := Ticket.new(word, Rect2(664, 366 + _items.size() * 58, 440, 50))
+	var b := Ticket.new(word, Rect2(664, 326 + _items.size() * 54, 440, 50))
 	b.flat_style = true
 	b.middle = false
 	b.size_big = 30
@@ -111,7 +126,7 @@ func _line(word: String, act: Callable) -> Ticket:
 
 func _dial(word: String, value: float, act: Callable) -> void:
 	var d := Dial.new(word, value)
-	d.position = Vector2(664, 366 + _items.size() * 58)
+	d.position = Vector2(664, 326 + _items.size() * 54)
 	d.size = Vector2(440, 50)
 	d.turned.connect(func(v): act.call(v); game.sound.play("tick"))
 	add_child(d)
@@ -199,6 +214,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if _mode == "book": return
 	draw_rect(Rect2(0, 0, 1280, 720), Look.PAPER)
 	var ink: Color = Look.NOTES[0].ink if _mode == "title" else Look.NOTES[game.view.floor_no].ink
 	if _mode == "ending" and _free: _draw_free()
