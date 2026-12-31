@@ -22,6 +22,8 @@ const MIX := {
 	"draft": {"harmonium": 0.35, "clock": 0.4},
 	"letter": {}, "end": {}, "off": {},
 }
+## The air on each floor, under everything.
+const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 ## Sounds that have several recordings, so the same one is never heard twice in a row.
 const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "press_1": 2,
 	"zap": 3, "look": 3, "door": 2, "paper": 2}
@@ -46,6 +48,9 @@ var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
 var _music := AudioStreamPlayer.new()
 var _solo := AudioStreamPlayer.new()             # the piano under a letter, and the endings
+var _air := AudioStreamPlayer.new()
+var _air_floor := -1
+var _air_level := 0.0
 var _score := AudioStreamSynchronized.new()
 var _level: Array[float] = []
 var _scene := "title"
@@ -77,6 +82,8 @@ func _ready() -> void:
 	for p in [_music, _solo]:
 		p.bus = "Music"
 		add_child(p)
+	_air.bus = "Effects"
+	add_child(_air)
 	_music.stream = _score
 	_music.play()
 
@@ -84,6 +91,7 @@ func _process(delta: float) -> void:
 	_hush = maxf(0.0, _hush - delta)
 	_duck = maxf(0.0, _duck - delta)
 	_music.pitch_scale = lerpf(_music.pitch_scale, _pace(), minf(1.0, delta * 1.5))
+	_breathe(delta)
 	var want := _wanted()
 	var i := 0
 	for part in PARTS:
@@ -95,6 +103,20 @@ func _process(delta: float) -> void:
 		_level[i] = lerpf(_level[i], to, minf(1.0, delta * rate))
 		_score.set_sync_stream_volume(i, PARTS[part] + linear_to_db(maxf(0.001, _level[i])))
 		i += 1
+
+## The room tone fades out, changes floor while nobody can hear it, and fades back.
+func _breathe(delta: float) -> void:
+	var to := 0.0 if _hush > 0.0 else float({"build": 1.0, "watch": 1.0, "draft": 0.3}.get(_scene, 0.0))
+	if _air_floor != floor_no:
+		if _air_level < 0.02:
+			var s := _open(MUSIC + "room_%d" % (floor_no + 1))
+			if s is AudioStreamOggVorbis: s.loop = true
+			_air.stream = s
+			if s != null: _air.play()
+			_air_floor = floor_no
+		to = 0.0
+	_air_level = lerpf(_air_level, to, minf(1.0, delta * (30.0 if _hush > 0.0 else 2.0)))
+	_air.volume_db = AIR[clampi(_air_floor, 0, AIR.size() - 1)] + linear_to_db(maxf(0.001, _air_level))
 
 ## Every floor up plays 3.5% faster. The coins and the bells follow, so they stay in key.
 func _pace() -> float: return 1.0 + 0.035 * floor_no if _scene in ["build", "watch", "draft"] else 1.0

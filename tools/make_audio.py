@@ -4,29 +4,32 @@ Needs numpy, scipy, numba and ffmpeg. The music goes to audio/music, everything 
   audio_kit.py      strings, reeds, brass, a whistle, coins, wood, iron, paper and two rooms
   audio_score.py    The Company Waltz, the letter and the two endings
   audio_effects.py  every one-off sound
+  audio_rooms.py    the air on each floor
 """
 import os, sys, zlib
 import numpy as np
 import audio_kit as kit
 from audio_score import PARTS
 from audio_effects import S
+from audio_rooms import ROOMS
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio")
 ## How loud each music file is written. The balance between them in the game is in sound.gd.
 GAIN = {"harmonium": .85, "pizzicato": 2.6, "press": .7, "winds": 1.45, "full": .75, "clock": .7,
-	"whistle_young": 1.1, "whistle_middle": 1.15, "whistle_old": 1.15, "letter": .66, "ending_held": .48, "ending_free": .55}
+	"whistle_young": 1.1, "whistle_middle": 1.15, "whistle_old": 1.15, "letter": .66, "ending_held": .48, "ending_free": .55,
+	"room_1": .9, "room_2": .7, "room_3": 3.0, "room_4": 1.4, "room_5": .9}
 
 def main(only):
 	os.makedirs(os.path.join(OUT, "music"), exist_ok=True)
 	for name, (fn, take, peak) in S.items():
 		if only and name not in only: continue
 		kit.rng = kit.rng.__class__(np.random.PCG64(zlib.crc32(name.encode())))
-		for m in ("audio_score", "audio_effects"): sys.modules[m].rng = kit.rng
+		for m in ("audio_score", "audio_effects", "audio_rooms"): sys.modules[m].rng = kit.rng
 		kit.save_wav(os.path.join(OUT, name + ".wav"), fn(take), peak)
-	for name, fn in PARTS.items():
+	for name, fn in {**PARTS, **ROOMS}.items():
 		if only and name not in only: continue
 		kit.rng = kit.rng.__class__(np.random.PCG64(zlib.crc32(name.encode())))
-		for m in ("audio_score", "audio_effects"): sys.modules[m].rng = kit.rng
+		for m in ("audio_score", "audio_effects", "audio_rooms"): sys.modules[m].rng = kit.rng
 		kit.save_ogg(os.path.join(OUT, "music", name + ".ogg"), fn(), GAIN[name])
 	print("done")
 
