@@ -407,11 +407,11 @@ static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
 	if run.attempt == 1 and run.layout.is_empty(): return "He's %d. Keep him in the building until he's %d. Drag a trap into a room." % [run.age(), run.end_age]
 	if run.attempt == 1: return "Whatever a trap takes off him is yours to spend."
+	if run.most == 0 and run.packet > 0 and run.packet > run.stuffed.size() and run.attempt <= 5 and Records.runs == 0: return "Those are his wages. Hang them on the gate and he'll run for it."
 	if run.toll() * Defs.NEARLY <= run.in_gate + run.staff_tonight() + 6 * run.theirs.get("autopay", 0) and not (run.yours.has("terms") and not run.asked_again):
 		var who: String = KIND[run.dept].to_lower() if run.dept in [1, 2, 3] else KIND[run.dept]
 		return "The gate only wants %d more. If he goes broke tonight, %s will find it%s." % [run.toll() - run.in_gate, who, ", and his packet goes to waste" if run.packet >= 3 else ""]
 	if run.attempt <= 6 and run.result.get("call") == "hold" and run.result.right and run.result.hours <= 1: return "He's paid by the room. Take a trap or two out and let him work a bit longer before he drops."
-	if run.attempt <= 3 and run.packet > 0: return "Those are his wages. Hang them on the gate and he'll run for it."
 	if run.packet >= 8: return "The more there is in his packet, the more he borrows on the strength of it."
 	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
 	return ""

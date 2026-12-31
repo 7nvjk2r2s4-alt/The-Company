@@ -346,6 +346,11 @@ func calls() -> void:
 	var waited := play([at("paperwork", 1, 0), at("paperwork", 3, 0), at("subscription", 4, 0)], 30, 5, {"red_tape": 2, "important": 1})
 	check(waited.wage_now() == Defs.pay_for(waited.hours) + int(waited.t / Defs.WAITING) and waited.t > 30.0, "Your Call Is Important pays him for waiting")
 
+	# The last attempt of a run you win.
+	run = RunState.new(3); run.years = run.end_age - Defs.START_AGE - 1; run.in_gate = 20
+	sim = begin(run, 9, "bait"); sim.coins = 30; sim.run_to_end(); run.finish_attempt(sim)
+	check(run.won() and run.result.gate_now == sim.paid and run.result.gate_now > 20 and run.result.short_by == run.toll() - sim.paid, "the last report counts what he put in")
+
 	# Asking what happens next, halfway through.
 	run = RunState.new(5); run.money = 900
 	for r in [0, 1, 3, 4, 5, 7]: run.buy("bill", Vector2i(r, 0)); run.buy("subscription", Vector2i(r, 1))

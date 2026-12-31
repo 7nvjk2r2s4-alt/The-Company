@@ -231,6 +231,7 @@ func finish_attempt(sim: FloorSim) -> void:
 		var stays := packet / 2 if right and yours.has("deferred") else 0
 		_empty_packet()
 		packet = stays
+	if not sim.escaped: in_gate = sim.paid
 	if not sim.escaped and age() < end_age: _whip_round(sim)
 	result.packet = 0 if result.climbed else packet
 	result.gate_now = toll() if result.climbed else in_gate
