@@ -175,7 +175,7 @@ const SINCE := {
 	"canal": "The whole length of the canal, she went.",
 	"scissors": "I have got the scissors. Don't tell her.",
 	"speech": "I'd like to thank Raymond.",
-	"goodlad": "I was at work. She was right.",
+	"goodlad": "I was at work.",
 	"yellow": "Yellow, though.",
 	"locker": "There's a mug of mine at the depot.",
 	"soup": "What day is it? Is it Thursday?",
@@ -293,7 +293,7 @@ const UI := {
 	"floor": "Floor %d", "your_money": "Your money", "gate_wants": "The gate wants %d more", "age": "%s, %d",
 	"shop": "Shop", "shop_note": "Each one you own puts the price up", "your_cards": "Your policies", "his_cards": "What he's got", "beaten_by": "Beaten by",
 	"taken": "Taken", "bounty": "Called it", "postage": "Postage", "fees": "Fees", "total": "Yours",
-	"ghosts": "Ten practice runs", "sealed": "There's a letter for him on this floor.", "pinned": "His post is on the gate.",
+	"ghosts": "Ten practice runs. X is where he drops.", "sealed": "There's a letter for him on this floor.", "pinned": "His post is on the gate.",
 	"years_at_gate": "%d years",
 	"he_took": "He took %s", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "ruined": "Ruined", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back", "no_postage": "Sell a trap to pay the postage.",
 	"next_draw": "To the press", "next_floor": "Up to %s", "next_letter": "What does it say?", "finish": "Finish",
@@ -304,7 +304,7 @@ const UI := {
 ## One line of help while you build. It only ever says the thing you need next.
 static func hint(run: RunState) -> String:
 	if run.locks_left > 0: return UI.lock_door
-	if run.attempt == 1: return "Keep him here until he's %d. Drag a trap into a room, and what it takes from him is yours to spend." % run.end_age
+	if run.attempt == 1: return "Drag a trap into a room. What it takes from him is yours to spend."
 	if run.attempt == 2 and run.near_misses == 0: return "Bait pins his letter to the gate. The closer he gets to paying it off, the more years he loses."
 	if run.in_gate * 4 >= run.toll() * 3 and run.floor_no + 1 < Defs.FLOORS.size(): return "The gate's nearly full. One more visit and he's upstairs, where a year goes faster."
 	if run.floor_attempts == 0 and run.here().rule_text != "": return run.here().rule_text
