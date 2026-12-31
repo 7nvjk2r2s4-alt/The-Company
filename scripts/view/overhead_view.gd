@@ -477,10 +477,10 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 			p.mark.visible = tool.state == "windup"
 			if tool.state == "windup":
 				var k: float = 1.0 - tool.t / Defs.BILL_WINDUP
-				var aim := spot(tool.aim)
-				p.aim = aim
-				at = p.home.lerp(aim, smoothstep(0.0, 0.45, k)) + Vector3(0, 2.1 + 0.7 * k, 0)
-				p.mark.position = aim + Vector3(0, 0.03, 0)
+				var under := spot(tool.aim)
+				p.aim = under
+				at = p.home.lerp(under, smoothstep(0.0, 0.45, k)) + Vector3(0, 2.1 + 0.7 * k, 0)
+				p.mark.position = under + Vector3(0, 0.03, 0)
 				(p.mark.material_override as StandardMaterial3D).albedo_color.a = 0.35 + 0.35 * sin(k * 28.0)
 			elif p.slam_t < 1.0 and p.has("aim"):
 				var low: Vector3 = p.aim + Vector3(0, p.drop, 0)

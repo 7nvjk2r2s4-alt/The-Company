@@ -73,7 +73,8 @@ func switch_view() -> void:
 func _open_view() -> void:
 	if view: view.queue_free()
 	plan = FloorPlan.block() if overhead else FloorPlan.line()
-	view = OverheadView.new() if overhead else FloorView.new()
+	if overhead: view = OverheadView.new()
+	else: view = FloorView.new()
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
 	add_child(view)
 	panels.arrange(overhead)
