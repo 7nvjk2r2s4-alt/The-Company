@@ -6,7 +6,7 @@ extends Node
 ## The parts of the score run side by side for the whole game and only their levels change, so
 ## nothing ever starts late or out of step. tools/make_audio.py writes every file.
 ##
-## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1), `floor_no` and `scene()`,
+## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1), `floor_no`, `dept` and `scene()`,
 ## and calls play(), coin(), step(), year() and hush().
 
 const MUSIC := "res://audio/music/"
@@ -51,6 +51,7 @@ var band := 0.0
 var age := 22
 var tension := 0.0
 var floor_no := 0                 # a year goes faster upstairs, and so does the waltz
+var dept := -1                    # whose room you can hear: 0 to 4, or -1 for the floor's usual one
 var muted := false
 var volume_music := 1.0: set = _set_music
 var volume_effects := 1.0: set = _set_effects
@@ -123,13 +124,14 @@ func _process(delta: float) -> void:
 ## The room tone fades out, changes floor while nobody can hear it, and fades back.
 func _breathe(delta: float) -> void:
 	var to := 0.0 if _hush > 0.0 else float({"build": 1.0, "watch": 1.0, "draft": 0.3}.get(_scene, 0.0))
-	if _air_floor != floor_no:
+	var here := dept if dept >= 0 else floor_no
+	if _air_floor != here:
 		if _air_level < 0.02:
-			var s := _open(MUSIC + "room_%d" % (floor_no + 1))
+			var s := _open(MUSIC + "room_%d" % (here + 1))
 			if s is AudioStreamOggVorbis: s.loop = true
 			_air.stream = s
 			if s != null: _air.play()
-			_air_floor = floor_no
+			_air_floor = here
 		to = 0.0
 	_air_level = lerpf(_air_level, to, minf(1.0, delta * (30.0 if _hush > 0.0 else 2.0)))
 	_air.volume_db = AIR[clampi(_air_floor, 0, AIR.size() - 1)] + linear_to_db(maxf(0.001, _air_level))
