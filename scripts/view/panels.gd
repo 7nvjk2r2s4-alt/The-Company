@@ -142,6 +142,14 @@ func _draw_him() -> void:
 		title = title.trim_suffix(" " + second)
 	while maxf(Look.wide(Look.number, title, size_name), Look.wide(Look.number, second, size_name)) > room: size_name -= 1
 	var drop := 0.0
+	if game.phase == game.Phase.WATCH:
+		# The picture moves behind this one too, so it's on a slip of its own, tucked in behind his portrait.
+		var long := maxf(maxf(Look.wide(Look.number, title, size_name), Look.wide(Look.number, second, size_name)), Look.wide(Look.hand, dept.rule_name, 17))
+		var slip := Rect2(x - 60.0, 15, wide + long + 96.0, 58.0 + (28.0 if second != "" else 0.0) + (4.0 if dept.rule_name != "" else -8.0))
+		if second == "" and dept.rule_name != "": slip.size.y = 74.0
+		elif second != "" and dept.rule_name != "": slip.size.y = 88.0
+		draw_rect(slip, Look.PAPER_LIGHT)
+		draw_rect(slip, Look.INK, false, 1.5)
 	_halo(Look.title, Vector2(x + 4, 62 - (46 - big) / 3.0), worth, big, ink)
 	if second != "":
 		drop = 14.0
@@ -196,7 +204,11 @@ func _draw_till(right: float) -> void:
 		var last := i == words.length() - 1
 		Look.text(self, Look.number, Vector2(r.get_center().x, r.end.y - 11 + (moving * 5.0 if last else 0.0)), words[i], 34, Look.INK, 1)
 		draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color(Look.INK, 0.25), 1.0)
-	_halo(Look.hand, Vector2(right, case.end.y + 19), Story.UI.your_money, 17, Look.INK, 2)
+	var tag := Look.wide(Look.hand, Story.UI.your_money, 17)
+	if game.phase == game.Phase.WATCH:
+		draw_rect(Rect2(right - tag - 12, case.end.y, tag + 12, 26), Look.PAPER_LIGHT)
+		draw_rect(Rect2(right - tag - 12, case.end.y, tag + 12, 26), Look.INK, false, 1.2)
+	Look.text(self, Look.hand, Vector2(right - 6 if game.phase == game.Phase.WATCH else right, case.end.y + 19), Story.UI.your_money, 17, Look.INK, 2)
 
 func _draw_build() -> void:
 	var run: RunState = game.run
@@ -401,7 +413,9 @@ func _draw_returned(outside: String) -> void:
 	var ink := Color("2a2622") if typed else Color("2b4a8c")
 	Look.text(self, hand, Vector2(4, -14), "Lyle", 34 if typed else 60, ink)
 	Look.text(self, hand, Vector2(4, 18), "at The Company", 21 if typed else 34, ink)
-	Look.block(self, hand, Vector2(r.position.x + 22, 62 if Look.wide(hand, outside, 20 if typed else 31) > size.x - 44 else 86), outside, size.x - 44, 20 if typed else 31, ink)
+	var by := "R." if typed else "Dot"
+	Look.text(self, hand, Vector2(r.position.x + 22, 66), outside.trim_suffix(by).strip_edges(), 19 if typed else 29, ink)
+	Look.text(self, hand, Vector2(r.end.x - 26, 92), by, 21 if typed else 34, ink, 2)
 	var stamp := Rect2(r.end.x - 70, r.position.y + 22, 48, 58)
 	draw_rect(stamp, Color("6fae8d"))
 	draw_rect(stamp.grow(-4), Look.PAPER_LIGHT, false, 1.5)

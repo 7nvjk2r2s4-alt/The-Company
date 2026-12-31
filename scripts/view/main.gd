@@ -108,6 +108,7 @@ func carry_on() -> void:
 	panels.portrait.jump(run.age())
 	_to_build()
 	if run.pending_draw: _to_press()
+	elif run.floor_attempts == 0 and run.layout.is_empty() and run.next_depts().size() > 1: _at_the_sign()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and phase == Phase.BUILD: run.save()
@@ -361,7 +362,7 @@ func _on_event(e: Dictionary) -> void:
 			sound.play("slam", 0.0 if e.hit else -5.0)
 			_shake = 1.0 if e.hit else 0.55
 			if e.hit: _freeze = 0.09
-			elif e.dodged: view.say("Dodged", Look.INK, 22)
+			elif e.dodged: view.dodged()
 		"dash":
 			sound.play("whoosh", -3.0)
 			panels.used["dash"] = 1.0
@@ -512,18 +513,21 @@ func _move_on() -> void:
 	if run.lost() or run.won(): _end()
 	elif sim.escaped:
 		if run.next_depts().size() > 1:
-			# At the top of the stairs there's a sign, and you're the one who points it.
-			phase = Phase.LANDING
-			view.nobody = false
-			view.carried = run.kept
-			view.land()
-			view.speak(Story.says("sign", run.age(), run.floor_no + Records.runs))
-			landing.open(run.next_depts())
+			_at_the_sign()
 			return
 		_open_floor()
 		_to_build()
 		sound.play("door")
 	else: _to_press()
+
+## At the top of the stairs there's a sign, and you're the one who points it.
+func _at_the_sign() -> void:
+	phase = Phase.LANDING
+	view.nobody = false
+	view.carried = run.kept
+	view.land()
+	view.speak(Story.says("sign", run.age(), run.floor_no + Records.runs))
+	landing.open(run.next_depts())
 
 func _sent(dept: int) -> void:
 	if phase != Phase.LANDING: return

@@ -72,6 +72,7 @@ var _room_taken := {}
 var explain := false              # the first time the crosses land, say what they are
 var _tally := 0                   # what he has lost in the last second, as one number
 var _tally_t := 9.0
+var _dodges := 0
 var _lost: Array[Node3D] = []     # coins that fell through his pocket, still lying there
 var _bea: Courier3D
 var _bea_gone := 0.0
@@ -337,6 +338,12 @@ func reset(new_sim: FloorSim) -> void:
 
 func flash(id: int) -> void: if _props.has(id): _props[id].pulse = 1.0
 
+## One word by his feet that counts up, instead of a pile of them.
+func dodged() -> void:
+	_dodges = _dodges + 1 if _pops.any(func(q): return q.s.begins_with("Dodged")) else 1
+	_pops = _pops.filter(func(q): return not q.s.begins_with("Dodged"))
+	_pop(_courier.position + Vector3(0, -0.55, 0), "Dodged" if _dodges == 1 else "Dodged %d" % _dodges, Look.INK, 24)
+
 func say(s: String, color: Color, size := 20) -> void: _pop(_courier.top() + Vector3(0, 0.35, 0), s, color, size)
 
 func _pop(p: Vector3, s: String, color: Color, size: int) -> void:
@@ -548,15 +555,22 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 		if _bea_gone > 0.65: _bea.queue_free(); _bea = null; _bea_gone = 0.0
 
 ## When he reads his letter there's nothing near him but the gate and the step. Nobody stands between you and him.
+## Except one Debt Collector, if there's one about, who stands behind him and reads it too.
 func _clear_the_step() -> void:
 	var gate := building.gate_at()
+	var reader := false
 	for id in _props:
 		var p: Dictionary = _props[id]
 		var where: Vector3 = p.head.global_position if p.has("head") else p.home
 		var gone: bool = read_letter and minf(where.distance_to(gate), (p.home as Vector3).distance_to(gate)) < SIZE * 1.6
+		if gone and not reader and p.has("face"):
+			reader = true
+			gone = false
 		p.root.visible = not gone
 		for part in ["zone", "beam", "mark"]: if gone and p.has(part): p[part].visible = false
 	for room in _papers: if read_letter: _papers[room].visible = false
+
+func _over_his_shoulder() -> Vector3: return building.gate_at() + Vector3(-1.75, 0.12, 0.35) + Vector3(0.52, -0.1, -1.02)
 
 func _live(tool: Dictionary) -> bool:
 	return sim != null and not sim.over and tool.off <= 0.0 and sim.reaches(tool) and sim.x > Defs.START_X
@@ -598,6 +612,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 			if tool.following:
 				var far := -Vector3(_toward_cam.x, 0, _toward_cam.z).normalized()
 				want = spot(sim.x - 44.0) + far * (1.05 + 0.25 * (tool.id % 3)) + Vector3(0, 0.02, 0)
+			if read_letter: want = _over_his_shoulder()
 			p.head.global_position = p.head.global_position.lerp(want, 1.0 - exp(-dt * 4.0))
 			if sim:
 				var d: Vector3 = chest - (p.head.global_position + Vector3(0, 1.9, 0))
@@ -773,7 +788,7 @@ func _draw_reach() -> void:
 		for i in kinds.size():
 			@warning_ignore("integer_division")
 			var at := Vector2((i % 4 - (across - 1) * 0.5) * 46.0, (i / 4 - (rows - 1) * 0.5) * 50.0)
-			Look.tool_icon(_over, kinds[i], at, 38, Color(Look.INK, 0.62) if reach == "branch" else Look.GOLD_DARK)
+			Look.tool_icon(_over, kinds[i], at, 38, Color(Look.INK, 0.62) if reach == "branch" else Color(Look.GOLD_DARK, 0.5))
 	_over.draw_set_transform(Vector2.ZERO)
 	# Lean on a trap, or hold one over a room, and it shows you where else it will get him.
 	var held := ghost != "" or layout.any(func(q): return q.room == hover.x and q.slot == hover.y)

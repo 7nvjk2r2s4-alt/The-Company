@@ -16,6 +16,7 @@ uniform float deep = 0.0;                            // holds the light back, fo
 uniform float spacing = 5.0;                        // pixels between lines, at 720 high
 uniform float solid = 0.0;                          // 1 = paint, 0 = engraving
 uniform float drawn = 0.0;                          // how far age has turned the paint into an engraving
+uniform float broad = 0.5;                          // how close together the paint's own lines are
 uniform vec3 hidden : source_color = vec3(0.0);     // what this surface shows under the blacklight
 uniform float flash = 0.0;                          // turns it to bare paper for a moment
 uniform float lift = 0.0;                           // brightens it, for things that are switched on
@@ -28,17 +29,20 @@ varying vec3 tint;
 varying float crease;                               // baked corners and folds: 1 = open, 0 = deep
 varying vec4 lines;                                 // two sets of lines and their softness, for light()
 varying float fill;
+varying float left;                                 // 1 = paint here, 0 = bare paper between the lines of it
 varying float milled;                               // coins: the dark line between one and the next
 
 void vertex() {
 	vec3 stretch = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	at = world_lines ? (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz : VERTEX * stretch;
 	facing = world_lines ? normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz) : NORMAL;
-	tint = vertex_paint ? COLOR.rgb : mix(paper, vec3(0.976, 0.953, 0.89), smoothstep(0.45, 1.0, drawn));
+	tint = vertex_paint ? COLOR.rgb : paper;
 	crease = vertex_paint ? 1.0 : COLOR.r;
 }
 
-float paint_left() { return solid * (1.0 - smoothstep(0.05, 0.75, drawn)); }
+// An engraver has no pink. As he ages the paint keeps its color and there is less of it: solid, then thick
+// lines, then thin ones, and only then does the black come in over the top.
+float paint_left() { return solid * (1.0 - smoothstep(0.62, 0.98, drawn)); }
 vec3 dark_of(vec3 c) { return mix(gild(ink), c * vec3(0.66, 0.56, 0.62), paint_left()); }
 
 void fragment() {
@@ -56,7 +60,10 @@ void fragment() {
 		float rim = UV.y < 0.5 ? smoothstep(0.30, 0.42, UV.y) : smoothstep(0.205, 0.235, length(UV - vec2(UV.x < 0.5 ? 0.25 : 0.75, 0.75)));
 		milled = 1.0 - 0.62 * mix(rim, 0.25, clamp(fwidth(UV.y) * 5.0 - 0.6, 0.0, 1.0));
 	}
-	vec3 mine = tint * milled;
+	float cover = 1.0 - smoothstep(0.26, 0.96, drawn);
+	float soft = max(lines.z * broad, 0.02);
+	left = drawn < 0.27 ? 1.0 : 1.0 - smoothstep(cover - soft, cover + soft, comb(lines.x * broad));
+	vec3 mine = mix(vec3(0.976, 0.953, 0.89), tint, left) * milled;
 	vec3 low = dark_of(mine);
 	vec3 day = mix(mix(low, mine, bare(fill, weight, lines) * (1.0 - paint_left())), mine, flash);
 	vec3 night = low * 0.03 + hidden * glowing(SCREEN_UV) * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
@@ -71,7 +78,7 @@ void fragment() {
 void light() {
 	float sun = clamp(dot(NORMAL, LIGHT) * 1.15, 0.0, 1.0) * ATTENUATION * crease;
 	sun = mix(sun, sun * sun * sun * 0.95, deep);           // only the brightest edge gets through
-	vec3 mine = tint * milled;
+	vec3 mine = mix(vec3(0.976, 0.953, 0.89), tint, left) * milled;
 	vec3 low = dark_of(mine);
 	vec3 unlit = mix(mix(low, mine, bare(fill, weight, lines) * (1.0 - paint_left())), mine, flash);
 	vec3 sunlit = mix(mix(low, mine, mix(bare(fill + sun, weight, lines), smoothstep(0.20, 0.26, sun), paint_left())), mine, flash);
