@@ -72,7 +72,7 @@ static func build(root: Node3D, kind: String, grade: int, p: Dictionary) -> void
 			p.mouth = _spot(root, Vector3(0, 1.3, 0.2))
 		"tax":
 			inks.append(TrapProps._stand(root, key, _scales.bind(grade), Vector3.ZERO, true).material_override)
-			p.words = Kit.words(root, "%d%%" % roundi(Defs.TAX_SHARE * Defs.strength(kind, grade) * 100.0), 0.215, Vector3(0, 1.61, 0.155), Look.INK, Look.number)
+			p.words = Kit.words(root, "%d%%" % roundi(Defs.TAX_SHARE * Defs.strength(kind, grade) * 100.0), 0.215, Vector3(0, 1.665, 0.155), Look.INK, Look.number)
 			var b := _part(root, "beam%d" % grade, _beam.bind(grade), BEAM)
 			p.beam = b[0]
 			inks.append(b[1])
@@ -140,7 +140,7 @@ static func build(root: Node3D, kind: String, grade: int, p: Dictionary) -> void
 			inks.append(g[1])
 			p.bulbs = _bulbs(root, Vector2(1.42, 0.62), Vector3(0, 1.62, -0.115), 15.0, 7.0, true)
 			p.words = Kit.words(root, "SALE", 0.35, Vector3(0, 1.62, -0.10), Look.INK, Look.number)
-			Kit.words(root, str(roundi(Defs.SALE_AMOUNT * Defs.strength(kind, grade))), 0.24, Vector3(0, 0.155, 0.545), Look.INK, Look.number)
+			p.price = Kit.words(root, str(roundi(Defs.SALE_AMOUNT * Defs.strength(kind, grade))), 0.24, Vector3(0, 0.155, 0.545), Look.INK, Look.number)
 			p.mouth = p.goods
 		"contract":
 			inks.append(TrapProps._stand(root, key, _lectern.bind(grade), Vector3.ZERO, true).material_override)

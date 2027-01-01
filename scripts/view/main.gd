@@ -539,7 +539,6 @@ func _on_event(e: Dictionary) -> void:
 			sound.play("punch", -4.0)
 		"stress":
 			view.show.stressed()
-			view.say("Financial stress", Look.INK, 24)
 			sound.play("stress", -2.0)
 			jolt(0.45)
 		"perk":

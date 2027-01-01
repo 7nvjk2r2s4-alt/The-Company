@@ -88,7 +88,8 @@ func advance(dt: float, sim_dt: float) -> void:
 ## How strong it is from where he is now. Until he gets near it, how strong it'll be in its own room.
 func _power(tool: Dictionary) -> float:
 	var own := Defs.strength(tool.kind, tool.grade)
-	return tool.power * tool.grip * (1.0 + v.sim.owing()) if tool.get("near", false) else own
+	if not tool.get("near", false): return own
+	return tool.power * tool.grip * (1.0 + v.sim.owing()) * (2.0 if v.sim.has("rock_bottom") > 0 and v.sim.coins <= 20 else 1.0)
 
 func prop(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) -> void:
 	p.since = p.get("since", 9.0) + (sim_dt if v.sim else dt)
@@ -122,7 +123,7 @@ func prop(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) -
 			p.pile.visible = p.heap > 0.01
 			p.pile.scale.y = maxf(0.001, p.heap)
 			p.pile.position.y = 0.03 + p.heap * 0.5
-			p.words.scale = Vector3.ONE * (1.0 + 0.30 * p.pulse)
+			_figure(p, mini(100, roundi(Defs.TAX_SHARE * _power(tool) * 100.0)), "%")
 		"revolve": _door(tool, p, on, dt, sim_dt)
 		"late":
 			p.sand_f = p.get("sand_f", fmod(0.25 + tool.id * 0.21, 1.0))
@@ -180,6 +181,7 @@ func prop(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) -
 			p.bulbs.set_shader_parameter("pace", 1.0 + 1.6 * maxf(p.call, 1.0 if on else 0.0))
 			p.bulbs.set_shader_parameter("on", 0.0 if tool.off > 0.0 else 1.0)
 			p.words.scale = Vector3.ONE * (1.0 + (0.10 + 0.08 * sin(v.time * 14.0)) * p.call + 0.12 * p.pulse)
+			p.price.text = str(roundi(Defs.SALE_AMOUNT * _power(tool)))
 			p.goods.position = Vector3(0, 0.86 + 0.03 * sin(t * 1.6), 0.10)
 			p.goods.rotation = Vector3(0, t * 0.9, 0.35)
 			# It's his now. There's always another one.
@@ -224,8 +226,8 @@ func _cone(sand: MeshInstance3D, full: float, end: float) -> void:
 	sand.scale = Vector3(k if end > 0.0 else lerpf(0.75, 1.0, k), h, k if end > 0.0 else lerpf(0.75, 1.0, k))
 	sand.position.y = 0.03 + h * 0.5 if end > 0.0 else -0.465 + h * 0.5
 
-func _figure(p: Dictionary, n: int) -> void:
-	var s := str(n)
+func _figure(p: Dictionary, n: int, unit := "") -> void:
+	var s := str(n) + unit
 	if p.words.text != s: p.words.text = s
 	p.words.scale = Vector3.ONE * (1.0 + 0.28 * p.pulse)
 
@@ -235,10 +237,10 @@ func draw(on: Node2D) -> void:
 	if v.sim == null: return
 	_draw_lure(on)
 	for s in _shots:
-		var k := clampf(s.t / 0.30, 0.0, 1.0)
+		var k := clampf(s.t / 0.24, 0.0, 1.0)
 		var at := v.on_screen((s.from as Vector3).lerp(v._courier.face_point(), k * k))
 		var size := int(lerpf(30.0, 78.0, k))
-		var a := 1.0 - smoothstep(0.34, 0.5, s.t)
+		var a := 1.0 - smoothstep(0.24, 0.30, s.t)
 		var w := Look.wide(Look.number, s.s, size)
 		on.draw_string_outline(Look.number, at + Vector2(-w * 0.5, size * 0.35), s.s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(Look.INK, a))
 		Look.text(on, Look.number, at + Vector2(0, size * 0.35), s.s, size, Color(Look.PAPER_LIGHT, a), 1)
@@ -291,19 +293,22 @@ func _draw_lure(on: Node2D) -> void:
 ## What it feels like when it all goes at once: a knot in his head that won't come undone.
 func _draw_stress(on: Node2D) -> void:
 	var a := clampf(minf(_stress * 6.0, (STRESSED - _stress) * 3.0), 0.0, 1.0)
-	var c := v.on_screen(v._courier.face_point()) + Vector2(0, -74)
+	var c := v.on_screen(v._courier.face_point()) + Vector2(-6, -70)
 	_rng.seed = int(_stress * 14.0)
 	var line := PackedVector2Array()
 	var n := int(64 * clampf(_stress * 3.0, 0.15, 1.0))
 	for i in n:
 		var w := i * 0.83
-		line.append(c + Vector2(cos(w * 1.31) * (34.0 + 9.0 * sin(w * 0.47)), sin(w * 1.07 + 0.6) * 21.0) + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3)))
+		line.append(c + Vector2(cos(w * 1.31) * (30.0 + 8.0 * sin(w * 0.47)), sin(w * 1.07 + 0.6) * 21.0) + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3)))
 	if line.size() > 1:
 		on.draw_polyline(line, Color(Look.PAPER_LIGHT, 0.85 * a), 6.5, true)
 		on.draw_polyline(line, Color(Look.INK, a), 2.6, true)
+	var said := c + Vector2(0, -36)
+	on.draw_string_outline(Look.head, said - Vector2(Look.wide(Look.head, "Financial stress", 24) * 0.5, 0), "Financial stress", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 9, Color(Look.PAPER_LIGHT, a))
+	Look.text(on, Look.head, said, "Financial stress", 24, Color(Look.INK, a), 1)
 	for s in [-1.0, 1.0]:      # and the two sparks it gives off
 		for i in 2:
-			var out := Vector2(s * (54.0 + 6.0 * sin(_stress * 30.0)), -12.0 + i * 22.0)
+			var out := Vector2(s * (48.0 + 6.0 * sin(_stress * 30.0)), -12.0 + i * 22.0)
 			var bolt := PackedVector2Array([c + out, c + out + Vector2(s * 9, -5), c + out + Vector2(s * 10, 3), c + out + Vector2(s * 20, -3)])
 			on.draw_polyline(bolt, Color(Look.PAPER_LIGHT, 0.85 * a), 6.0, true)
 			on.draw_polyline(bolt, Color(Look.INK, a), 2.6, true)
