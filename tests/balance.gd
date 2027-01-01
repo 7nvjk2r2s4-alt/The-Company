@@ -1,6 +1,8 @@
 extends SceneTree
 ## Plays whole runs with a simple bot and prints how each one went:
 ##   godot --headless --path . -s tests/balance.gd -- <runs> <seed> [care] [power-ups]
+## Which of the nine couriers it's playing is W (family wealth, 0 to 2) and A (ambition, 0 to 2) in the environment.
+## RICH=3 starts it with three times the money, for seeing what a much better player would do.
 ## care:  how many floors it compares before each attempt (1 is careless, 6 is thoughtful).
 ## power-ups: names with commas between. Put a number first and it gets them before that attempt.
 ## In the output each attempt is years(coins in the paywall/what it wants), with b if he went broke on the way
@@ -9,6 +11,8 @@ extends SceneTree
 var rng := RandomNumberGenerator.new()
 var care := 4
 var boss := Manager.new()
+var wealth := int(OS.get_environment("W"))
+var ambition := int(OS.get_environment("A"))
 var fast := OS.get_environment("FAST") != ""      # leaves out what the practice men think, which is most of the work
 
 var shown := [0, 0, 0, 0, 0]
@@ -37,16 +41,17 @@ func _init() -> void:
 	boss.saw = saw
 	var good := [0, 0, 0, 0]      # the traps it was offered, by rarity
 	var runs_with_best := 0
-	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "legendary": 0, "sure": 0, "odds": 0.0, "taken": 0, "had": 0, "secs": 0.0, "cards": 0, "wins": 0, "letters": 0, "watched": 0, "moved": 0}
+	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "legendary": 0, "sure": 0, "odds": 0.0, "taken": 0, "had": 0, "secs": 0.0, "cards": 0, "wins": 0, "letters": 0, "watched": 0, "moved": 0, "years": 0, "stress": 0, "minutes": {"held": 0.0, "out": 0.0}}
 	var ends := {"broke": 0, "short": 0, "old": 0, "through": 0}
 	var by := {}                 # floor -> [attempts, seconds, seconds at the gate, longest, over in his first two rooms, settled]
 	var minutes := []
 	for n in runs:
 		Records.held = 0
+		Records.retired = []
 		Records.runs = n
 		best_seen = 0
 		var spent := 0.0
-		var run := RunState.new(rng.randi())
+		var run := RunState.new(rng.randi(), wealth, ambition)
 		var had_best := false
 		if n > 0:
 			run.opening_draw()
@@ -55,7 +60,8 @@ func _init() -> void:
 		var from := 1
 		if given.size() > 0 and given[0].is_valid_int(): from = int(given.pop_front())
 		if from == 1: for id in given: run.take(id)
-		if n == 0: print("CARE %d, starts with %s" % [care, run.yours if run.yours.size() > 0 else "nothing"])
+		if OS.get_environment("RICH") != "": run.money = int(run.money * float(OS.get_environment("RICH")))
+		if n == 0: print("%s, %s. CARE %d, starts with %d and %s" % [Defs.WEALTH[wealth].name, Defs.AMBITION[ambition].name, care, run.money, run.yours if run.yours.size() > 0 else "nothing"])
 		var line := ""
 		while not run.won() and not run.lost():
 			if from > 1 and run.attempt == from and not run.pending_draw:
@@ -94,6 +100,7 @@ func _init() -> void:
 			line += " %d%s(%d/%d)%s" % [r.years, "b" if sim.end == "broke" else "", r.gate_now, sim.toll, "|" if sim.escaped else ""]
 			ends[sim.end] += 1
 			tally.taken += sim.earned(); tally.had += sim.start_coins
+			tally.years += r.years; tally.stress += sim.extra.get("stress", 0)
 			tally.secs += sim.t
 			tally.long += int(sim.t > 75.0)
 			tally.attempts += 1
@@ -115,10 +122,12 @@ func _init() -> void:
 		tally.floors += mini(run.floor_no + 1, 5)
 		tally.legendary += int(best_seen >= PowerUps.LEGENDARY)
 		minutes.append(spent / 60.0)
+		tally.minutes["out" if run.lost() else "held"] += spent / 60.0
 		print("RUN %s floor %d, age %d, %d attempts, money %d, pressed %d:%s" % ["held" if not run.lost() else "OUT ", mini(run.floor_no + 1, 5), run.age(), run.attempt - 1, run.money, run.presses, line])
 	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %.0f%% of his coins taken | broke %d%% short %d%% old %d%% through %d%% | %d runs saw a legendary | %d%% foregone, ghosts said %d%% | %d%% over 75 s | out at %s" % [
 		tally.held, tally.out, tally.attempts / float(runs), tally.secs / tally.attempts, tally.floors / float(runs), 100.0 * tally.taken / tally.had,
 		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.old / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])
+	print("STRESS %.0f%% of his years | %.1f minutes when he's kept down, %.1f when he gets out" % [100.0 * tally.stress / maxi(1, tally.years), tally.minutes.held / maxi(1, tally.held), tally.minutes.out / maxi(1, tally.out)])
 	print("ODDS %.1f cards a run, %d won | %.1f letters a run" % [tally.cards / float(runs), tally.wins, tally.letters / float(runs)])
 	print("SHOWN a run: %s" % ", ".join(range(5).map(func(r): return "%.2f %s" % [shown[r] / float(runs), PowerUps.RARITY[r].name])))
 	print("TRAPS offered a run: %s, %d of %d runs saw a legendary one" % [good.map(func(q): return "%.1f" % (q / float(runs))), runs_with_best, runs])

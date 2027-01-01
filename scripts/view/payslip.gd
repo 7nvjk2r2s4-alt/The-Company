@@ -49,17 +49,14 @@ func so_far() -> int:
 static func _written(run: RunState) -> Array:
 	var out := []
 	for line in run.payslip():
-		out.append({"text": line.text, "n": line.n, "small": _why(run) if line.id == "pay" else ""})
+		out.append({"text": line.text, "n": line.n, "small": _why(run, line) if line.id == "pay" else ""})
 	if run.wealth_now() < run.wealth: out.append({"text": Story.UI.slip_taxed, "n": null, "small": ""})
 	return out
 
 ## Where his pay came from: the raise, called out, or that he hasn't had one.
-static func _why(run: RunState) -> String:
+static func _why(run: RunState, pay: Dictionary) -> String:
 	if run.attempt == 1: return Story.UI.slip_first
-	var was: int = run.result.get("pay_was", -1)
-	if was < 0 and not run.yours.has("wage_freeze"): was = Defs.wage(run.raises - 1)      # picked up from where you left it
-	if was < 0: return Story.UI.slip_soon % run.frozen if run.frozen > 0 else ""
-	return Story.UI.slip_up % was if Defs.wage(run.raises) > was else Story.UI.slip_frozen
+	return Story.UI.slip_up % (pay.n - pay.up) if pay.up > 0 else Story.UI.slip_frozen
 
 func draw(ci: CanvasItem) -> void:
 	if _run == null or _t < FIRST * 0.3: return

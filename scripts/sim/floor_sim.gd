@@ -49,6 +49,7 @@ var paid_before := 0
 var asked_again := false         # Terms Have Changed works once per floor
 var slowed := false              # something has him going slowly, or not at all, so he can't Dash
 var slow := 1.0                  # his speed on a Wet Floor
+var spun_to := 0.0               # and where that is
 var spun := -1                   # the Revolving Door that's putting him back where he came in, by id
 var buying := 0.0                # how much longer he's stood at a Flash Sale
 var held := false                # a Time Clock won't let him through the door yet
@@ -143,7 +144,7 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"off": 0.0, "rem": 0.0, "taken": 0, "blocked": 0, "missed": 0,
 			"woke": -9, "following": false, "linger": 0.0, "drip": 0.0,
 			"power": 1.0, "near": false, "grip": 1.0, "next": 0, "final": false,
-			"grade": p.get("grade", 0), "strength": Defs.strength(p.kind, p.get("grade", 0)), "form": 0.0, "pages": 0.0, "lent": 0.0, "done": false, "turns": 0,
+			"grade": p.get("grade", 0), "strength": Defs.strength(p.kind, p.get("grade", 0)), "form": 0.0, "pages": 0.0, "lent": 0.0, "done": false, "turns": 0.0,
 		})
 	_enter()
 
@@ -168,12 +169,12 @@ func _enter() -> void:
 	# Bundle Deal: they work together wherever they can all get at him.
 	var together := tools.filter(func(q): return q.near).size()
 	for tool in live: tool.power = tool.strength * (1.0 + 0.2 * has("bundle") * maxi(0, together - int(tool.near)))
-	muted = signed_away or live.any(func(q): return q.kind == "contract" and q.near and q.off <= 0.0)
+	muted = signed_away or live.any(func(q): return q.kind == "contract" and q.near and q.grip >= 1.0 and q.off <= 0.0)
 	if muted and theirs.has("master_key") and room < Defs.ROOMS - 1: doors[room] = 0.0
 	held = false
 	for tool in live:
 		tool.done = false
-		tool.turns = 0
+		tool.turns = tool.strength * tool.grip if tool.near else 0.0
 	# Every desk in here has a form for him. So does the busiest one that can reach him from somewhere else.
 	var far := {}
 	for tool in live:
@@ -217,8 +218,15 @@ func stop_x() -> float:
 
 ## How long a Time Clock makes him stay in this room, in seconds.
 func shift() -> float:
-	var most := 0.0
-	for tool in live: if tool.kind == "clock" and tool.near and tool.off <= 0.0: most = maxf(most, Defs.SHIFT * tool.strength * tool.grip * pow(2.0, has("red_tape")))
+	var tool := _time_clock()
+	return 0.0 if tool.is_empty() else _shift_of(tool)
+
+func _shift_of(tool: Dictionary) -> float: return Defs.SHIFT * tool.strength * tool.grip * pow(2.0, has("red_tape"))
+
+## The Time Clock that keeps him longest, or an empty one.
+func _time_clock() -> Dictionary:
+	var most := {}
+	for tool in live: if tool.kind == "clock" and tool.near and tool.off <= 0.0 and (most.is_empty() or _shift_of(tool) > _shift_of(most)): most = tool
 	return most
 
 ## Years he'd lose to financial stress if his money ran out this second.
@@ -375,16 +383,18 @@ func _act(act: Dictionary) -> void:
 
 	if spun >= 0:
 		# Round he goes, and out where he came in.
-		var back := Defs.room_left(room) + 14.0
+		insure_t = maxf(0.0, insure_t - STEP)
 		vel = -Defs.SPUN_SPEED
-		x = maxf(back, x + vel * STEP)
-		if x <= back:
+		x = maxf(spun_to, x + vel * STEP)
+		if x <= spun_to:
 			spun = -1
 			vel = 0.0
-			for tool in live: tool.done = false      # so everything in here gets another go at him
+			# Everything he has to walk past again gets another go at him.
+			for tool in live: if Defs.SPRINGS.has(tool.kind) and _spring_x(tool) > x: tool.done = false
 		return
 	if buying > 0.0:
 		buying -= STEP
+		insure_t = maxf(0.0, insure_t - STEP)
 		return
 
 	if act.dash != 0 and can("dash") and not slowed:
@@ -431,7 +441,7 @@ func _act(act: Dictionary) -> void:
 		if room_time < shift() and (at_gate() or next_cell >= 0):
 			if not held:
 				held = true
-				_emit("held", {"tool": live.filter(func(q): return q.kind == "clock" and q.near)[0].id})
+				_emit("held", {"tool": _time_clock().id})
 			return
 		if held:
 			held = false
@@ -583,6 +593,7 @@ func _run_tools() -> void:
 		if tool.off > 0.0:
 			tool.off -= STEP
 			strike_seconds += STEP
+			if Defs.SPRINGS.has(tool.kind) and tool.near and x >= _spring_x(tool): tool.done = true      # he's got past it
 			continue
 		match tool.kind:
 			"subscription":
@@ -596,8 +607,10 @@ func _run_tools() -> void:
 			"bill":
 				_run_bill(tool)
 			"paperwork", "clock": pass      # see _sit_down() and shift()
-			_: if not tool.done and _active(tool) and spun < 0 and x - Defs.room_left(room) >= Defs.ROOM_W * Defs.SPRINGS[tool.kind]: _spring(tool)
+			_: if not tool.done and _active(tool) and spun < 0 and x >= _spring_x(tool): _spring(tool)
 		if _everything and tool.kind != "subscription" and _active(tool) and not over: _drain(tool, "drip")
+
+func _spring_x(tool: Dictionary) -> float: return Defs.room_left(room) + Defs.ROOM_W * Defs.SPRINGS[tool.kind]
 
 ## The ones that go off once, as he goes by. Each says so, and then takes what it takes.
 func _spring(tool: Dictionary) -> void:
@@ -611,13 +624,14 @@ func _spring(tool: Dictionary) -> void:
 		"algorithm": base = biggest
 		"sale":
 			base = Defs.SALE_AMOUNT
-			buying = Defs.SALE_STOP
+			buying = Defs.SALE_STOP * pow(2.0, has("red_tape"))
 		"contract":
 			base = Defs.CONTRACT_AMOUNT
 			signed_away = signed_away or tool.grade >= 3
 		"revolve":
-			if tool.turns >= maxi(1, roundi(tool.strength * tool.grip)) or dash_t > 0.0 and tool.turns > 0: return
-			tool.turns += 1
+			if tool.turns <= 0.0: return
+			spun_to = lerpf(x, Defs.room_left(room) + 14.0, minf(1.0, tool.turns))      # from next door it can only push him part of the way
+			tool.turns -= 1.0
 			spun = tool.id
 			dash_t = 0.0
 	if base < 1.0 and tool.kind != "revolve": return      # nothing to charge him for
@@ -678,7 +692,7 @@ func _run_bill(tool: Dictionary) -> void:
 		if tool.slams == 0 and tool.t <= 0.0: tool.t = 0.9
 		tool.t -= STEP
 		# Don't swing at someone who is about to be through the door.
-		var leaving := room < Defs.ROOMS - 1 and doors[room] > 0.72 and next_cell >= 0
+		var leaving := room < Defs.ROOMS - 1 and doors[room] > 0.72 and next_cell >= 0 and room_time >= shift()
 		if tool.t <= 0.0 and not leaving: _wind_up(tool, Defs.BILL_WINDUP)
 
 func _wind_up(tool: Dictionary, time: float) -> void:
@@ -689,7 +703,7 @@ func _wind_up(tool: Dictionary, time: float) -> void:
 	tool.final = luck.randf() < Defs.BILL_FINAL or tool.grade >= 3
 	if tool.final: tool.next *= Defs.BILL_FINAL_TIMES
 	var lead := x + vel * time
-	if dash_t > 0.0: lead = x + vel * dash_t + Defs.WALK_SPEED * (time - dash_t)      # where the dash will leave them
+	if dash_t > 0.0: lead = x + vel * dash_t + Defs.WALK_SPEED * gait * (time - dash_t)      # where the dash will leave them
 	tool.aim = clampf(lead, Defs.room_left(room) + 40.0, minf(stop_x(), Defs.room_right(room) - 14.0))
 	_emit("windup", {"tool": tool.id, "x": tool.aim, "n": tool.next, "final": tool.final})
 	if can("insurance"):
@@ -764,6 +778,7 @@ func _fee(amount: int) -> void:
 	var n := _spare(amount)
 	if n <= 0: return
 	coins -= n
+	biggest = maxi(biggest, n)
 	lost_here += n
 	lost_all += n
 	fee_taken += n
