@@ -126,7 +126,7 @@ func _billboard() -> void:
 ## One flat color that needs no light: a window with somebody in. Kit.merge joins these like anything else.
 static func glow(color: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/bulbs.gdshader")
+	m.shader = preload("res://shaders/marquee.gdshader")
 	for part in ["on", "off"]: m.set_shader_parameter(part, color)
 	return m
 
@@ -145,7 +145,7 @@ static func bulbs(parent: Node, places: Array[Transform3D], r: float) -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/bulbs.gdshader")
+	m.shader = preload("res://shaders/marquee.gdshader")
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(n)
