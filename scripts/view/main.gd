@@ -570,6 +570,12 @@ func _on_event(e: Dictionary) -> void:
 			card.finish()
 			sound.scratching = false
 			_say("scratch_win" if e.n > 0 else "scratch_no")
+		"stress":
+			panels.clock.stressed(e.n)
+			sound.play("press_3", -3.0, 0.75)
+			sound.hush(1.2)
+			jolt(0.7)
+			_freeze = 0.3
 		"year":
 			# He looks it, too.
 			view.age = run.age() + e.n

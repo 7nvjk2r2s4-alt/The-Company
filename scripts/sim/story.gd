@@ -335,7 +335,7 @@ const UI := {
 	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Simulation %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
 	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "slip": "Payslip", "slip_try": "Try %d", "slip_first": "His first", "slip_up": "Up 10%% from %d", "slip_frozen": "No raise this time", "slip_soon": "No raise for %d tries", "slip_taxed": "Inheritance Tax took the rest",
-	"slip_total": "He walks in with", "slip_prices": "Your traps have gone up 10% too.", "who": "%s, %s", "went": "He was paid %d", "went_more": "and came by %d more", "went_less": "and lost %d", "went_you": "You took", "went_it": "It took", "went_gate": "Paywall", "went_left": "Left over",
+	"slip_total": "He walks in with", "slip_prices": "Your traps have gone up 10% too.", "stress": "Financial stress", "stress_years": ["year", "years"], "stress_if": "if he goes broke now", "who": "%s, %s", "went": "He was paid %d", "went_more": "and came by %d more", "went_less": "and lost %d", "went_you": "You took", "went_it": "It took", "went_gate": "Paywall", "went_left": "Left over",
 	"gen_button": ["New", "numbers"], "gen_first": "Your traps come from these numbers. Press the button.", "gen_space": "Press it, or press Space.", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
 	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_walk": "walk", "key_door": "pick a door",
 	"its_money": "The Company's money", "its_total": "The Company's", "your_cards": "What you've got", "next_gift": "See what you've been given",
@@ -412,13 +412,15 @@ const COOLING := "The first two rooms can't take more than half of what he's got
 ## The one sentence while he walks, or "". The first time any of these happens, and never again.
 static func watch_news(run: RunState, sim: FloorSim) -> String:
 	if run.attempt == 1 and Records.runs == 0 and sim.t > 1.5 and sim.t < 9.0: return "When he's out of coins he goes home, and the clock stops."
+	var from := 9.5 if run.attempt == 1 and Records.runs == 0 else 1.5
+	if not Records.told.has("stress") and sim.t > from and sim.t < from + 8.0 and sim.stress() > 0 and not sim.over: return "If he goes broke early on, he loses years to financial stress as well."
 	if sim.scratching() and not Records.told.has("card"): return "Three the same and he carries on."
 	if sim.bell and not sim.at_gate() and not sim.over and not Records.told.has("bell"): return "They're locking up. If he isn't at the paywall in ten seconds, he goes home."
 	return ""
 
 ## After an attempt: what you've now seen, so it needn't be said again.
 static func seen(run: RunState, sim: FloorSim) -> void:
-	for thing in [["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
+	for thing in [["stress", sim.t > 12.0], ["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
 		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
 
 ## A notice on the wall, one for each floor, from somebody who works on the simulation. The set changes with
