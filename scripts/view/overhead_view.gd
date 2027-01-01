@@ -1002,6 +1002,7 @@ func land() -> void:
 	_climb = -1
 	_climb_t = 0.0
 	_landing = Node3D.new()
+	building.city.billboard.hide()           # it stands right behind the stairs
 	_landing.position = building.gate_at() + Vector3(0.6 + 9 * 0.45 + 0.22 + 1.8, 2.4, 0)
 	add_child(_landing)
 	var ink: Color = Look.NOTES[floor_no].ink

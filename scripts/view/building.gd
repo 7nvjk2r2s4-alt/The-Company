@@ -24,6 +24,7 @@ var _print: ShaderMaterial        # walls and furniture
 var _dark: ShaderMaterial         # skirting, frames, things that need to read a little stronger
 var _tiles := ShaderMaterial.new()
 var _dust := ShaderMaterial.new()
+var city: City                    # everything else there is to look at
 var _leaves: Array[MultiMeshInstance3D] = []      # every door in the building, frame and panels
 var _which := {}                  # door -> which one it is in there
 var _set := Node3D.new()          # everything that never moves; joined into a few meshes at the end
@@ -40,7 +41,7 @@ func _ready() -> void:
 	for m in [_print, _dark]: m.set_shader_parameter("dusk", Look.night(floor_no))
 	add_child(_set)
 	_ground()
-	var city := City.new()
+	city = City.new()
 	city.floor_no = floor_no
 	city.street = _street()
 	add_child(city)
@@ -143,13 +144,12 @@ func _back_wall(mid: Vector3, wide_x: bool) -> void:
 		for q: float in [-1.0, 1.0]:
 			Kit.box(_set, _flat(0.60, 0.84, 0.13, wide_x), at + along * q * 0.35, _glass)
 			for k in 6: Kit.box(_set, _flat(0.60, 0.075, 0.19, wide_x), at + along * q * 0.35 + Vector3(0, 0.37 - k * 0.145, 0), _dark)      # blinds
-	# A lamp between them: a half round of brass and the rays coming off it.
-	var lamp := mid + inward * 0.12 + Vector3(0, 1.42, 0)
-	for k in 7:
-		var lean := (k - 3.0) * 0.44
-		var fin := Kit.box(_set, _flat(0.045, 0.34, 0.06, wide_x), lamp + Vector3(0, cos(lean) * 0.42, 0) + along * sin(lean) * 0.42, _dark)
-		fin.rotation = Vector3(0, 0, -lean) if wide_x else Vector3(lean, 0, 0)
-	for k in 3: Kit.box(_set, _flat(0.42 - k * 0.12, 0.07, 0.14, wide_x), lamp + Vector3(0, 0.03 + k * 0.07, 0), _print)
+	# A lamp between them: five bars, the tallest in the middle.
+	var lamp := mid + inward * 0.13 + Vector3(0, 1.28, 0)
+	for k in 5:
+		var up := 0.86 - 0.24 * absf(k - 2.0)
+		Kit.box(_set, _flat(0.06, up, 0.08, wide_x), lamp + Vector3(0, up * 0.5, 0) + along * (k - 2.0) * 0.11, _dark)
+	Kit.box(_set, _flat(0.62, 0.07, 0.14, wide_x), lamp + Vector3(0, 0.02, 0), _print)
 	for s: float in [-1.0, 1.0]: _pylon(mid + along * s * SIZE * 0.5, 0.52, h + 0.16)
 
 ## The light from outside, in the dust: three sheets of it from every window, down to the stripes on the floor.
@@ -254,6 +254,7 @@ func _gate() -> void:
 	var at := gate_at()
 	var heavy := Kit.print_heavy()
 	var pale := Kit.print_heavy(Look.PAPER_LIGHT, Look.INK, Color.BLACK, 0.55)
+	var black := Kit.print_dark()
 	var front := Node3D.new()
 	add_child(front)
 	var part := (SIZE - GAP) * 0.5
@@ -262,18 +263,18 @@ func _gate() -> void:
 		Kit.box(_set, Vector3(0.2, 2.5, part), at + Vector3(0, 1.25, s * (GAP + part) * 0.5), _print)
 		var foot := at + Vector3(-0.25, 0, s * (GAP * 0.5 + 0.32))
 		for i in 2: Kit.box(front, Vector3(0.74 - i * 0.12, 0.14, 0.74 - i * 0.12), foot + Vector3(0, 0.07 + i * 0.14, 0), heavy)
-		Kit.box(front, Vector3(0.34, 1.9, 0.5), foot + Vector3(0.05, 1.2, 0), heavy)
+		Kit.box(front, Vector3(0.34, 1.9, 0.5), foot + Vector3(0.05, 1.2, 0), black)
 		for i in 3: Kit.box(front, Vector3(0.16, 1.9, 0.07), foot + Vector3(-0.17, 1.2, (i - 1) * 0.19), pale)
 		for i in 4:                 # fins, each one lower than the last
 			var up: float = [5.0, 4.4, 3.7, 2.9][i]
-			Kit.box(front, Vector3(0.62 - i * 0.1, up, 0.15), at + Vector3(-0.16 + i * 0.03, up * 0.5, s * (2.06 + i * 0.19)), heavy if i % 2 == 0 else pale)
-	Kit.box(front, Vector3(0.9, 0.5, 3.96), at + Vector3(-0.22, 2.38, 0), heavy)
+			Kit.box(front, Vector3(0.62 - i * 0.1, up, 0.15), at + Vector3(-0.16 + i * 0.03, up * 0.5, s * (2.06 + i * 0.19)), black if i % 2 == 0 else heavy)
+	Kit.box(front, Vector3(0.9, 0.5, 3.96), at + Vector3(-0.22, 2.38, 0), black)
 	Kit.box(front, Vector3(1.0, 0.07, 3.96), at + Vector3(-0.22, 2.09, 0), pale)
-	Kit.box(front, Vector3(0.3, 1.36, 3.96), at + Vector3(-0.1, 3.3, 0), Kit.print_heavy(Look.PAPER_DARK))
-	for i in 4: Kit.box(front, Vector3(0.6 - i * 0.1, 0.2, 3.96 - i * 0.84), at + Vector3(-0.14, 4.06 + i * 0.2, 0), heavy if i % 2 == 0 else pale)
+	Kit.box(front, Vector3(0.3, 1.36, 3.96), at + Vector3(-0.1, 3.3, 0), black)
+	for i in 4: Kit.box(front, Vector3(0.6 - i * 0.1, 0.2, 3.96 - i * 0.84), at + Vector3(-0.14, 4.06 + i * 0.2, 0), black if i % 2 == 0 else heavy)
 	for i in 9:                     # the sun coming up behind it
 		var lean := (i - 4) * 0.30
-		var ray := Kit.box(front, Vector3(0.10, 1.5 - 0.14 * absf(i - 4.0), 0.13), Vector3.ZERO, pale if i % 2 else heavy)
+		var ray := Kit.box(front, Vector3(0.10, 1.5 - 0.14 * absf(i - 4.0), 0.13), Vector3.ZERO, heavy if i % 2 else black)
 		ray.position = at + Vector3(0.1, 4.2 + cos(lean) * 0.95, sin(lean) * 1.15)
 		ray.rotation.x = lean
 	Kit.join(front)

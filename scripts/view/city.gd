@@ -12,6 +12,7 @@ const KINDS := {"wall": 0.0, "roof": 0.4, "floor": 0.6, "lamp": 1.0}
 
 var floor_no := 0
 var street := -0.9
+var billboard := Node3D.new()
 var _v := PackedVector3Array()
 var _uv := PackedVector2Array()
 var _uv2 := PackedVector2Array()
@@ -106,7 +107,7 @@ func _searchlight(i: int) -> void:
 ## What the whole town can read from its bed.
 func _billboard() -> void:
 	var at := SIGN + Vector3(0.9, maxf(street + 2.6, -1.5), 2.9)
-	var n := Node3D.new()
+	var n := billboard
 	n.position = at
 	n.rotation.y = -PI / 4
 	add_child(n)
