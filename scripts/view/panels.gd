@@ -207,7 +207,7 @@ func pad_hints() -> Array:
 	var out := [["A", ui.pad_pick if on_trap or Gen.HOME.has_point(game.pad.at) and not gen.key_rect().has_point(game.pad.at) else ui.pad_choose]]
 	if on_trap: out.append(["X", ui.pad_sell])
 	elif gen._can_run(): out.append(["Y", ui.pad_numbers])
-	out.append(["RB", ui.pad_run if not PLAY.has_point(game.pad.at) else ui.pad_back_to])
+	if not PLAY.has_point(game.pad.at): out.append(["RB", ui.pad_hop])
 	return out
 
 func pad_hints_at() -> Vector2: return Vector2(540, 693)

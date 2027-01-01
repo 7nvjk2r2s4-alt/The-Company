@@ -66,7 +66,9 @@ func _input(e: InputEvent) -> void:
 		if e.axis == JOY_AXIS_LEFT_X: _stick.x = e.axis_value
 		elif e.axis == JOY_AXIS_LEFT_Y: _stick.y = e.axis_value
 	elif e is InputEventMouseMotion:
-		if e.device != MADE_UP and e.relative.length() > 2.0: _sleep()      # a browser says it moved when it didn't
+		if e.device == MADE_UP: pass
+		elif e.relative.length() > 2.0: _sleep()
+		else: _tell = 2                            # a browser says it moved when it didn't. Put the pointer back
 	elif e is InputEventMouseButton and e.device != MADE_UP or e is InputEventKey and e.pressed: _sleep()
 
 ## True if the mouse or the keys were what you'd used last.

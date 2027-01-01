@@ -331,7 +331,7 @@ static func _after(sim: FloorSim) -> String:
 const UI := {
 	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
 	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "pause_away": "Pause when you switch away", "yes": "Yes", "no": "No",
-	"pad_choose": "Choose", "pad_on": "Go on", "pad_dial": "Louder or quieter", "pad_turn": "Turn the page", "pad_pick": "Pick it up", "pad_put": "Put it here", "pad_put_back": "Put it back", "pad_sell": "Sell it", "pad_numbers": "New numbers", "pad_run": "Next", "pad_back_to": "Back to the numbers", "pad_room": "Next room", "pad_speed": "Speed", "pad_pause": "Pause",
+	"pad_choose": "Choose", "pad_on": "Go on", "pad_dial": "Louder or quieter", "pad_turn": "Turn the page", "pad_pick": "Pick it up", "pad_put": "Put it here", "pad_put_back": "Put it back", "pad_sell": "Sell it", "pad_numbers": "New numbers", "pad_hop": "Next", "pad_room": "Next room", "pad_speed": "Speed", "pad_pause": "Pause",
 	 "proof": "Simulation %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
 	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
