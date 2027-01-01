@@ -71,7 +71,7 @@ func _spend(run: RunState) -> void:
 	order.sort_custom(func(a, b): return run.stock[a].n > run.stock[b].n)
 	for i in order:
 		if free.is_empty(): return
-		if run.stock[i].sold or run.price(Defs.kind_of(run.stock[i].n)) > run.money - keep: continue
+		if run.stock[i].sold or run.price(run.kind_of(run.stock[i].n)) > run.money - keep: continue
 		run.buy_stock(i, _pick(free))
 
 ## What a player might feel an attempt was worth, in years. A floor only has so many attempts in it, and money matters less the more of it there is.

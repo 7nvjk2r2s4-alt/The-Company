@@ -243,7 +243,7 @@ const SHORT := [
 
 ## Where the years came from, if your power-ups put any on the clock.
 static func sum(r: Dictionary) -> String:
-	var parts: Array = r.extra.keys().filter(func(id): return r.extra[id] > 0).map(func(id): return "%d for %s" % [r.extra[id], PowerUps.YOURS[id].name])
+	var parts: Array = r.extra.keys().filter(func(id): return r.extra[id] > 0).map(func(id): return "%d for %s" % [r.extra[id], "financial stress" if id == "stress" else PowerUps.YOURS[id].name])
 	if parts.is_empty(): return ""
 	var more: int = r.extra.values().reduce(func(a, b): return a + b, 0)
 	parts.push_front("%d on the clock" % (r.years - more))

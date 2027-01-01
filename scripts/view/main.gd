@@ -222,7 +222,7 @@ var practice := Practice.new()
 
 ## Takes one of today's numbers off the generator.
 func _pick(i: int) -> void:
-	view.ghost = Defs.kind_of(run.stock[i].n)
+	view.ghost = run.kind_of(run.stock[i].n)
 	carried_stock = i
 	said = ""
 	_press_at = _mouse
@@ -242,7 +242,7 @@ func selling_for() -> int: return run.layout[carried_from].paid if carried_from 
 func pointing_at() -> Array:
 	if carried_from >= 0: return [run.layout[carried_from].kind, run.layout[carried_from].grade]
 	var i: int = carried_stock if carried_stock >= 0 else panels.gen._hot
-	if i >= 0: return [Defs.kind_of(run.stock[i].n), Defs.grade_of(run.stock[i].n)]
+	if i >= 0: return [run.kind_of(run.stock[i].n), Defs.grade_of(run.stock[i].n)]
 	i = -1 if _over_panel(_mouse) or panels.gen.running else run.placed_at(view.hover)
 	return [run.layout[i].kind, run.layout[i].grade] if i >= 0 else []
 

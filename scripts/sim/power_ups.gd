@@ -3,7 +3,7 @@ extends RefCounted
 ## Every power-up for both sides. FloorSim reads how many copies each side holds.
 ## `max` is how many copies can stack, and `n` is what goes in the text for each of them. `needs` hides a power-up until they have another one,
 ## `needs_trap` hides one that would do nothing with the traps you have, and `without` hides one that another has made pointless. A merger is `of` two others, and can only
-## be dealt when you hold both. `with` is what a note merges into.
+## be dealt when you hold both. `on_him` marks the ones that change him and not your traps. `with` is what a note merges into.
 
 enum { COMMON, RARE, EPIC, LEGENDARY, MERGER }
 const RARITY := [
@@ -25,7 +25,9 @@ const YOURS := {
 	"cover": {"rarity": COMMON, "max": 2, "name": "Cover Charge", "text": "Every trap that can reach him takes %s as he walks into a room.", "n": ["1 coin", "2 coins"]},
 	"loyalty": {"rarity": COMMON, "max": 2, "name": "Loyalty Card", "text": "Every %s charge takes double.", "n": ["tenth", "fifth"]},
 	"survey": {"rarity": COMMON, "max": 2, "name": "Exit Survey", "text": "He fills in a survey on his way into the last room. It takes %d seconds.", "n": [6, 12]},
-	"discount": {"rarity": COMMON, "max": 2, "name": "Staff Discount", "text": "Each trap you own puts the price of the next one up by %d coins less.", "n": [3, 6]},
+	"discount": {"rarity": COMMON, "max": 2, "name": "Staff Discount", "text": "Every trap costs you %s less.", "n": ["10%", "20%"]},
+	"rent_rise": {"rarity": COMMON, "max": 3, "on_him": true, "name": "Rent Increase", "text": "His rent goes up, so he walks in with %d coins less, every try.", "n": [8, 16, 24]},
+	"doomscroll": {"rarity": COMMON, "max": 3, "on_him": true, "name": "Doomscrolling", "text": "He can't put his phone down. He walks %s slower.", "n": ["8%", "16%", "24%"]},
 
 	"bundle": {"rarity": RARE, "max": 3, "name": "Bundle Deal", "text": "A trap hits %s harder for every other trap that can reach him.", "n": ["a fifth", "two fifths", "three fifths"]},
 	"renew": {"rarity": RARE, "needs_trap": "subscription", "max": 2, "name": "Auto-Renew", "text": "Subscriptions keep draining him for %d seconds after he leaves.", "n": [6, 12]},
@@ -34,12 +36,17 @@ const YOURS := {
 	"sunk": {"rarity": RARE, "max": 3, "name": "Sunk Cost", "text": "If he pays the paywall and still doesn't get through, it costs him %s.", "n": ["another year", "another 2 years", "another 3 years"]},
 	"red_tape": {"rarity": RARE, "max": 3, "name": "Red Tape", "text": "Anything that slows him down slows him down %s as much. Paperwork takes %s as long.", "n": [["twice", "twice"], ["four times", "four times"], ["eight times", "eight times"]]},
 	"goodwill": {"rarity": RARE, "max": 2, "name": "Goodwill Gesture", "text": "Your traps leave him his last %d coins, so he walks all the way to the paywall.", "n": [8, 16]},
+	"inflation": {"rarity": RARE, "max": 2, "on_him": true, "name": "Inflation", "text": "It takes %s of his income, every try.", "n": ["30%", "half"]},
+	"wage_freeze": {"rarity": RARE, "max": 3, "on_him": true, "name": "Wage Freeze", "text": "He gets no raise for the next 3 tries."},
 
 	"lock": {"rarity": EPIC, "max": 3, "name": "Out of Order", "text": "Pick %s on every floor, and lock it for good.", "n": ["a door", "another door", "one more door"]},
 	"double_bill": {"rarity": EPIC, "needs_trap": "bill", "max": 1, "name": "Double Billing", "text": "Surprise Bills slam twice in a row."},
 	"rock_bottom": {"rarity": EPIC, "max": 1, "name": "Rock Bottom", "text": "Once he's down to 20 coins, every charge is doubled."},
 	"postage": {"rarity": EPIC, "max": 1, "name": "Commission", "text": "For every coin he pays the paywall, you get one too."},
 	"deferred": {"rarity": EPIC, "needs_trap": "loan", "max": 1, "name": "Sleepless Nights", "text": "Once he's in Debt he can't sleep, and ages twice as fast."},
+
+	"inheritance": {"rarity": EPIC, "max": 2, "on_him": true, "name": "Inheritance Tax", "text": "His family wealth drops a step, for good."},
+	"burnout": {"rarity": EPIC, "max": 2, "on_him": true, "name": "Burnout", "text": "His ambition drops a step, for good."},
 
 	"terms": {"rarity": LEGENDARY, "max": 1, "name": "Terms Have Changed", "text": "The first time a floor's paywall is full, it empties and asks for it all again."},
 	"everything": {"rarity": LEGENDARY, "max": 1, "name": "Everything's a Subscription", "text": "Every trap you own also drains him like a Subscription."},
@@ -50,7 +57,7 @@ const YOURS := {
 	"franchise": {"rarity": MERGER, "max": 1, "of": ["branch", "bundle"], "name": "Franchise", "text": "Your traps are just as strong in the rooms next door."},
 	"important": {"rarity": MERGER, "max": 1, "of": ["red_tape", "sunk"], "name": "Your Call Is Important", "text": "Once he's been here 30 seconds, he ages twice as fast."},
 	"consolidation": {"rarity": MERGER, "max": 1, "of": ["compound", "cross_sell"], "name": "Debt Consolidation", "text": "Whatever a Loan Offer adds to a charge, it adds twice to a Surprise Bill."},
-	"shrinkflation": {"rarity": MERGER, "max": 1, "of": ["toll", "service"], "name": "Inflation", "text": "Every time he doesn't get through, the paywall goes up by 15 coins."},
+	"shrinkflation": {"rarity": MERGER, "max": 1, "of": ["toll", "service"], "name": "Dynamic Pricing", "text": "Every time he doesn't get through, the paywall goes up by 15 coins."},
 }
 
 ## What the very first press never deals, because he may not have been as far as the paywall yet.

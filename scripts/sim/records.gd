@@ -10,6 +10,7 @@ static var printed := {}                     # power-ups you have taken -> how m
 static var given := {}                       # things people have given him -> how many times
 static var kept_with: Array = []             # power-ups you were holding when he got to 70
 static var past: Array = []                  # one line for every finished run, oldest first
+static var retired: Array = []               # which of the nine couriers you've retired, as Defs.courier() numbers
 static var told: Array = []                  # things that have been explained, so they never are again
 static var runs := 0
 static var held := 0                         # runs that ended at 70
@@ -30,6 +31,7 @@ static func read() -> void:
 	kept_with = file.get_value("you", "kept_with", [])
 	past = file.get_value("you", "past", [])
 	told = file.get_value("you", "told", [])
+	retired = file.get_value("you", "retired", [0] if file.get_value("you", "held", 0) > 0 else [])      # before there were nine, there was only the first
 	runs = file.get_value("you", "runs", 0)
 	held = file.get_value("you", "held", 0)
 	out = file.get_value("you", "out", 0)
@@ -52,10 +54,18 @@ static func write() -> void:
 	file.set_value("you", "kept_with", kept_with)
 	file.set_value("you", "past", past)
 	file.set_value("you", "told", told)
+	file.set_value("you", "retired", retired)
 	file.set_value("you", "runs", runs)
 	file.set_value("you", "held", held)
 	file.set_value("you", "out", out)
 	put(file, path)
+
+## Whether you can take this one on yet: the first, or any that's one step up from one you've retired.
+static func is_open(wealth: int, ambition: int) -> bool:
+	return wealth + ambition == 0 or wealth > 0 and retired.has(Defs.courier(wealth - 1, ambition)) or ambition > 0 and retired.has(Defs.courier(wealth, ambition - 1)) or retired.has(Defs.courier(wealth, ambition))
+
+## Retiring the strongest courier there is finishes the job, and unlocks the next one.
+static func job_done() -> bool: return retired.has(Defs.courier(2, 2))
 
 ## Written beside the old one and then swapped, so there's always one whole copy.
 static func put(file: ConfigFile, to: String) -> void:
@@ -81,5 +91,5 @@ static func scrap(at: String) -> void:
 static func _full(at: String) -> String: return ProjectSettings.globalize_path(at)
 
 static func clear() -> void:
-	letters = []; mine = []; told = []; seen = []; past = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0; most = 0
+	letters = []; mine = []; told = []; seen = []; past = []; retired = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0; most = 0
 	write()

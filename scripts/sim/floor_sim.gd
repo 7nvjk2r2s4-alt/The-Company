@@ -37,6 +37,7 @@ var card := {}                   # the scratch card he's uncovering: {panels, n,
 var may_card := true             # false if he had one last time
 var carded := false              # he has had one this time
 var age := Defs.START_AGE
+var gait := 1.0                  # how fast he walks for how ambitious he is
 var moments := true              # tests turn these off
 var moment := ""                 # the last small thing that happened to him (see Defs.MOMENTS)
 var coming := ""                 # the next one, or ""
@@ -48,6 +49,14 @@ var paid_before := 0
 var asked_again := false         # Terms Have Changed works once per floor
 var slowed := false              # something has him going slowly, or not at all, so he can't Dash
 var slow := 1.0                  # his speed on a Wet Floor
+var spun := -1                   # the Revolving Door that's putting him back where he came in, by id
+var buying := 0.0                # how much longer he's stood at a Flash Sale
+var held := false                # a Time Clock won't let him through the door yet
+var muted := false               # a Non-Compete: nothing he's been given works
+var biggest := 0                 # the most one charge has taken off him
+var lost_here := 0               # what he's lost in this room
+var lost_last := 0               # and in the one before it
+var lost_all := 0                # and everywhere
 var at_desk := -1                # the Paperwork he's sitting down to, by id
 var sat := 0.0                   # and how long he's been there
 var doors: Array[float] = []     # 0 = shut, 1 = open
@@ -86,6 +95,7 @@ var postage := 0                 # coins he paid a gate that you were paid as we
 var live: Array[Dictionary] = []  # the tools that can matter in this room, so the rest cost nothing
 var _held := {}                  # every power-up in play -> copies, both sides
 var _everything := false
+var signed_away := false          # the legendary one: nothing he's been given works from now on
 var _pay_t := 0.0
 var _fed := 0                    # coins he has put in this time
 var _goodwill := false
@@ -133,7 +143,7 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"off": 0.0, "rem": 0.0, "taken": 0, "blocked": 0, "missed": 0,
 			"woke": -9, "following": false, "linger": 0.0, "drip": 0.0,
 			"power": 1.0, "near": false, "grip": 1.0, "next": 0, "final": false,
-			"grade": p.get("grade", 0), "strength": Defs.strength(p.kind, p.get("grade", 0)), "form": 0.0, "pages": 0.0, "lent": 0.0,
+			"grade": p.get("grade", 0), "strength": Defs.strength(p.kind, p.get("grade", 0)), "form": 0.0, "pages": 0.0, "lent": 0.0, "done": false, "turns": 0,
 		})
 	_enter()
 
@@ -158,6 +168,12 @@ func _enter() -> void:
 	# Bundle Deal: they work together wherever they can all get at him.
 	var together := tools.filter(func(q): return q.near).size()
 	for tool in live: tool.power = tool.strength * (1.0 + 0.2 * has("bundle") * maxi(0, together - int(tool.near)))
+	muted = signed_away or live.any(func(q): return q.kind == "contract" and q.near and q.off <= 0.0)
+	if muted and theirs.has("master_key") and room < Defs.ROOMS - 1: doors[room] = 0.0
+	held = false
+	for tool in live:
+		tool.done = false
+		tool.turns = 0
 	# Every desk in here has a form for him. So does the busiest one that can reach him from somewhere else.
 	var far := {}
 	for tool in live:
@@ -174,11 +190,12 @@ static func moves_of(ups: Dictionary) -> Array[String]:
 	for m in Defs.MOVE_ORDER: if ups.has(m): out.append(m)
 	return out
 
-func has(id: String) -> int: return _held.get(id, 0)
+func has(id: String) -> int: return 0 if muted and theirs.has(id) else _held.get(id, 0)
 func sense() -> float: return 1.0 if has("smarts") > 0 else FloorPlan.SENSE
 
 func can(move: String) -> bool:
 	if move == "strike" and debt >= 1.0: return false      # he can't afford to
+	if spun >= 0 or buying > 0.0 or muted and move != "dash": return false
 	return moves.has(move) and cooldowns[move] <= 0.0 and dash_t <= 0.0 and hustle_t <= 0.0 and not over
 
 func looking() -> bool: return next_cell < 0 and room < Defs.ROOMS - 1 and x >= mid_x() - 0.6
@@ -195,8 +212,19 @@ func _form() -> Dictionary:
 func stop_x() -> float:
 	if not _form().is_empty(): return desk_x()
 	if room < Defs.ROOMS - 1 and next_cell < 0: return mid_x()
-	if room < Defs.ROOMS - 1 and doors[room] < 1.0: return Defs.room_right(room) - 18.0
+	if room < Defs.ROOMS - 1 and (doors[room] < 1.0 or room_time < shift()): return Defs.room_right(room) - 18.0
 	return gate_x()
+
+## How long a Time Clock makes him stay in this room, in seconds.
+func shift() -> float:
+	var most := 0.0
+	for tool in live: if tool.kind == "clock" and tool.near and tool.off <= 0.0: most = maxf(most, Defs.SHIFT * tool.strength * tool.grip * pow(2.0, has("red_tape")))
+	return most
+
+## Years he'd lose to financial stress if his money ran out this second.
+func stress() -> int:
+	for s in Defs.STRESS: if t < s[0]: return s[1]
+	return 0
 
 ## When they lock up, in seconds.
 func shuts_at() -> float: return Defs.CLOSING + (Defs.AGAIN if has("queue") > 0 else 0.0)
@@ -227,11 +255,12 @@ func _tick(more: float) -> void:
 	if is_equal_approx(clock, roundf(clock)): clock = roundf(clock)
 	for n in range(was + 1, int(clock) + 1): _emit("year", {"n": n})
 
-## Years a power-up adds when he has to go home.
+## Years that go on the clock when he has to go home: for financial stress, or one of your power-ups.
 func _put_on(id: String, more: float) -> void:
 	if more <= 0.0 or clock >= years_left: return
 	var was := years_now()
-	_emit("perk", {"id": id})
+	if id == "stress": _emit("stress", {"n": int(more)})
+	else: _emit("perk", {"id": id})
 	_tick(more)
 	extra[id] = years_now() - was
 
@@ -344,6 +373,20 @@ func _act(act: Dictionary) -> void:
 		return
 	if over: return
 
+	if spun >= 0:
+		# Round he goes, and out where he came in.
+		var back := Defs.room_left(room) + 14.0
+		vel = -Defs.SPUN_SPEED
+		x = maxf(back, x + vel * STEP)
+		if x <= back:
+			spun = -1
+			vel = 0.0
+			for tool in live: tool.done = false      # so everything in here gets another go at him
+		return
+	if buying > 0.0:
+		buying -= STEP
+		return
+
 	if act.dash != 0 and can("dash") and not slowed:
 		cooldowns.dash = Defs.DASH_COOLDOWN * pow(0.7, has("reflexes"))
 		dash_t = Defs.DASH_TIME
@@ -374,7 +417,7 @@ func _act(act: Dictionary) -> void:
 		_hustle()
 		return
 	elif act.dir != 0:
-		var speed := Defs.WALK_SPEED * _pace * (1.0 + 0.12 * has("shoes"))
+		var speed := Defs.WALK_SPEED * _pace * gait * (1.0 + 0.12 * has("shoes"))
 		if rule == "carpet": speed *= red_tape(Defs.CARPET)
 		if slowed: speed *= slow
 		if not at_gate(): speed *= maxf(Defs.DESPERATE_SPEED if coins <= Defs.DESPERATE_AT else 1.0, Defs.CLOSING_SPEED if bell else 1.0)
@@ -385,6 +428,14 @@ func _act(act: Dictionary) -> void:
 	x = clampf(x + vel * STEP, floor_x, limit)
 	if x >= limit - 0.5 and limit != desk_x() and dash_t <= 0.0 and act.dir > 0:
 		vel = 0.0
+		if room_time < shift() and (at_gate() or next_cell >= 0):
+			if not held:
+				held = true
+				_emit("held", {"tool": live.filter(func(q): return q.kind == "clock" and q.near)[0].id})
+			return
+		if held:
+			held = false
+			_emit("let_go")
 		if at_gate(): paying = true
 		elif next_cell < 0:
 			var options := plan.ways(cell)
@@ -461,6 +512,8 @@ func _move_room() -> void:
 		_back_of_the_queue()
 		return
 	if r > room:
+		lost_last = lost_here
+		lost_here = 0
 		room = r
 		room_time = 0.0
 		hours += 1
@@ -497,6 +550,8 @@ func _move_room() -> void:
 ## The door to the last room opens onto the first. Everything he hasn't met is still there, and so is everything he has.
 func _back_of_the_queue() -> void:
 	_queued = true
+	lost_last = lost_here
+	lost_here = 0
 	hours += 1
 	room = 0
 	room_time = 0.0
@@ -540,7 +595,34 @@ func _run_tools() -> void:
 				_run_collector(tool)
 			"bill":
 				_run_bill(tool)
+			"paperwork", "clock": pass      # see _sit_down() and shift()
+			_: if not tool.done and _active(tool) and spun < 0 and x - Defs.room_left(room) >= Defs.ROOM_W * Defs.SPRINGS[tool.kind]: _spring(tool)
 		if _everything and tool.kind != "subscription" and _active(tool) and not over: _drain(tool, "drip")
+
+## The ones that go off once, as he goes by. Each says so, and then takes what it takes.
+func _spring(tool: Dictionary) -> void:
+	tool.done = true
+	var base := 0.0
+	match tool.kind:
+		"camera": base = Defs.CAMERA_AMOUNT * minf(4.0, absf(vel) / Defs.WALK_SPEED)
+		"tax": base = coins * Defs.TAX_SHARE
+		"late": base = t / Defs.LATE_EVERY
+		"records": base = (lost_all if tool.grade >= 3 else lost_last) * Defs.RECORDS_SHARE
+		"algorithm": base = biggest
+		"sale":
+			base = Defs.SALE_AMOUNT
+			buying = Defs.SALE_STOP
+		"contract":
+			base = Defs.CONTRACT_AMOUNT
+			signed_away = signed_away or tool.grade >= 3
+		"revolve":
+			if tool.turns >= maxi(1, roundi(tool.strength * tool.grip)) or dash_t > 0.0 and tool.turns > 0: return
+			tool.turns += 1
+			spun = tool.id
+			dash_t = 0.0
+	if base < 1.0 and tool.kind != "revolve": return      # nothing to charge him for
+	_emit("sprung", {"tool": tool.id, "kind": tool.kind})
+	if tool.kind != "revolve": _charge(tool, base, false)
 
 func _drain(tool: Dictionary, clock: String) -> void:
 	tool[clock] += STEP
@@ -664,6 +746,9 @@ func _lose(tool: Dictionary, amount: int, lent := 0.0) -> void:
 	var n := _spare(amount)
 	if n <= 0: return
 	coins -= n
+	biggest = maxi(biggest, n)
+	lost_here += n
+	lost_all += n
 	tool.taken += n
 	tool.lent += n * lent
 	_emit("take", {"tool": tool.id, "kind": tool.kind, "n": n, "from_room": tool.room, "far": tool.room != cell and not tool.following})
@@ -679,6 +764,8 @@ func _fee(amount: int) -> void:
 	var n := _spare(amount)
 	if n <= 0: return
 	coins -= n
+	lost_here += n
+	lost_all += n
 	fee_taken += n
 	_emit("take", {"tool": -1, "kind": "fee", "n": n})
 	if coins <= 0: _broke()
@@ -735,7 +822,7 @@ func pay_wait() -> float:
 	return maxf(slow_down, lerpf(Defs.PAY_FIRST, minf(Defs.PAY_FAST, Defs.PAY_WITHIN / maxi(1, _fed + left)), minf(1.0, _fed / 20.0)))
 
 func _broke() -> void:
-	if _funds > 0:
+	if _funds > 0 and not muted:
 		_funds -= 1
 		_find(15, "fund")
 	elif _finds_card(): _start_card()
@@ -782,6 +869,7 @@ func _finish(how: String) -> void:
 	escaped = how == "through"
 	at_gate_when_over = at_gate() or paid > paid_before
 	end = "short" if how == "broke" and at_gate_when_over else how
+	if end == "broke" and not closed: _put_on("stress", stress())
 	if end == "short" and _fed > 0: _put_on("sunk", has("sunk"))
 	if end in ["short", "broke"] and has("rounding") > 0: _put_on("rounding", ceilf(clock) - clock + has("rounding") - 1)
 	vel = 0.0

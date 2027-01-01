@@ -147,7 +147,7 @@ func _hoping() -> int:
 	var i := _done / 3
 	return i if _done % 3 == 2 and i < stock().size() and stock()[i].n >= 990 else -1
 
-func can_take(i: int) -> bool: return not stock()[i].sold and game.run.money >= game.run.price(Defs.kind_of(stock()[i].n))
+func can_take(i: int) -> bool: return not stock()[i].sold and game.run.money >= game.run.price(game.run.kind_of(stock()[i].n))
 func _can_run() -> bool: return game.run.money >= game.run.rerun_cost()
 
 func _gui_input(e: InputEvent) -> void:
@@ -246,7 +246,7 @@ func _draw_tube(r: Rect2, figure: int, light: Color, bright: float) -> void:
 ## What the number turned out to be, on a ticket pushed out of a slot in the front.
 func _draw_ticket(i: int, y: float, k: float, sold: bool) -> void:
 	var n: int = stock()[i].n
-	var kind := Defs.kind_of(n)
+	var kind: String = game.run.kind_of(n)
 	var grade := Defs.grade_of(n)
 	var r := Rect2(LABEL.position + Vector2(0, y), LABEL.size)
 	draw_rect(Rect2(r.position.x - 5, r.position.y - 1, 5, r.size.y + 2), Color("050b0c"))

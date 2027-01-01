@@ -6,7 +6,11 @@ extends RefCounted
 var attempt := 1
 var years := 0                   # how much of his life you have taken so far
 var part := 0.0                  # and how far he is into the next one. The clock picks up where it left off
-var end_age := Defs.END_AGE     # keep him until this and you win; it rises with every win
+var end_age := Defs.END_AGE     # keep him down until this and he retires, and you win
+var wealth := 0                  # which of the nine he is: how well off his family is, from Defs.WEALTH...
+var ambition := 0                # ...and how ambitious he is, from Defs.AMBITION
+var raises := 0                  # how many 10% raises he's had
+var frozen := 0                  # tries he's still got to go without one
 var ruined := 0                  # notes the press spoiled
 var most := 0                    # the most years one attempt has cost him
 var closest := 0                 # the fewest coins he fell short by, 0 for never
@@ -21,7 +25,7 @@ var pity := 0                    # times in a row he went broke before he saw th
 var kept := 0                    # half of what he had left when he climbed. He starts this floor with it
 var in_gate := 0                 # coins sitting in this floor's gate
 var asked_again := false
-var money := Defs.START_MONEY
+var money := 0
 var layout: Array = []           # placed tools: {kind, room, slot, grade, paid, n}
 var stock: Array = []            # what the generator came up with today: {n, sold}
 var reruns := 0                  # times you've paid it to go again today
@@ -44,16 +48,42 @@ var pending_draw := false        # an attempt has ended and nobody has chosen a 
 var result := {}                 # how the last attempt went; see finish_attempt
 var rng := RandomNumberGenerator.new()
 
-func _init(run_seed := -1) -> void:
+func _init(run_seed := -1, how_rich := 0, how_keen := 0) -> void:
 	if run_seed < 0: rng.randomize()
 	else: rng.seed = run_seed
-	end_age = Defs.retire_at(Records.held)
+	wealth = how_rich
+	ambition = how_keen
+	money = Defs.BUDGET[wealth][ambition]
 	_open_floor()
 
 func age() -> int: return mini(Defs.START_AGE + years, end_age)
 func toll() -> int: return Defs.toll_for(floor_no, yours) + Defs.SHRINK * shrunk
-func price(kind: String) -> int: return Defs.price(kind, layout.size(), mini(floor_no, Defs.STAKES.size() - 1), yours.get("discount", 0))
-func coins() -> int: return Defs.coins_for(attempt) + 10 * theirs.get("raise", 0) + (kept if floor_attempts == 0 else 0)
+func price(kind: String) -> int: return Defs.price(kind, attempt, yours.get("discount", 0))
+func kind_of(n: int) -> String: return Defs.kind_of(n, dept)
+
+# --- Who he is, and what he's paid --------------------------------------------
+
+## His family's money and his ambition as they are now. Two of your power-ups wear them down.
+func wealth_now() -> int: return maxi(0, wealth - yours.get("inheritance", 0))
+func ambition_now() -> int: return maxi(0, ambition - yours.get("burnout", 0))
+func gait() -> float: return Defs.AMBITION[ambition_now()].speed * (1.0 - 0.08 * yours.get("doomscroll", 0))
+
+## Where every coin he walks in with comes from: {id, text, n}. They add up to coins().
+func payslip() -> Array:
+	var pay := Defs.wage(raises)
+	var w: Dictionary = Defs.WEALTH[wealth_now()]
+	var out := [{"id": "pay", "text": "His pay", "n": pay}]
+	if w.every > 1: out.append({"id": "wealth", "text": "From his trust fund", "n": pay * (w.every - 1)})
+	elif w.start > 1: out.append({"id": "wealth", "text": "From his parents", "n": Defs.WAGE * (w.start - 1)})
+	if theirs.has("raise"): out.append({"id": "raise", "text": PowerUps.THEIRS.raise.name, "n": 10 * theirs.raise})
+	var sum: int = out.reduce(func(so_far, line): return so_far + line.n, 0)
+	if yours.has("inflation"): out.append({"id": "inflation", "text": "Inflation", "n": -roundi(sum * [0.3, 0.5][yours.inflation - 1])})
+	if yours.has("rent_rise"): out.append({"id": "rent_rise", "text": "His rent going up", "n": -8 * yours.rent_rise})
+	if floor_attempts == 0 and kept > 0: out.append({"id": "kept", "text": "Left over from downstairs", "n": kept})
+	return out
+
+func coins() -> int: return maxi(10, payslip().reduce(func(so_far, line): return so_far + line.n, 0))
+
 func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
 func won() -> bool: return age() >= end_age and not lost()
 func lost() -> bool: return floor_no >= Defs.STAKES.size()
@@ -87,7 +117,7 @@ func buy(kind: String, slot: Vector2i, grade := 0, n := -1) -> bool:
 func buy_stock(i: int, slot: Vector2i) -> bool:
 	if stock[i].sold: return false
 	var n: int = stock[i].n
-	stock[i].sold = buy(Defs.kind_of(n), slot, Defs.grade_of(n), n)
+	stock[i].sold = buy(kind_of(n), slot, Defs.grade_of(n), n)
 	return stock[i].sold
 
 ## You get back what you paid for it, and if it was one of today's you can change your mind again.
@@ -144,7 +174,7 @@ func lock_door(door: Vector2i) -> bool:
 func ghosts() -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "part", "end_age", "floor_no", "dept", "floor_attempts", "kept", "shrunk", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "part", "end_age", "wealth", "ambition", "raises", "frozen", "floor_no", "dept", "floor_attempts", "kept", "shrunk", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
@@ -181,6 +211,7 @@ func practice(rng_seed: int) -> FloorSim:
 	sim.years_left = end_age - age()
 	sim.may_card = not last_card
 	sim.age = age()
+	sim.gait = gait()
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
 	sim.toll = toll()
 	sim.paid = in_gate
@@ -201,6 +232,8 @@ func finish_attempt(sim: FloorSim) -> void:
 	asked_again = sim.asked_again
 	last_card = sim.carded
 	attempt += 1
+	if frozen > 0: frozen -= 1
+	else: raises += 1
 	floor_attempts += 1
 	pity = pity + 1 if sim.end == "broke" else 0
 	most = maxi(most, result.years)
@@ -221,11 +254,13 @@ func finish_attempt(sim: FloorSim) -> void:
 		Records.runs += 1
 		if won():
 			Records.held += 1
+			result.first = not Records.retired.has(Defs.courier(wealth, ambition))      # one more marked off
+			if result.first: Records.retired.append(Defs.courier(wealth, ambition))
 			for id in yours: if not Records.kept_with.has(id): Records.kept_with.append(id)
 		else: Records.out += 1
 		result.record = most > Records.most and Records.most > 0
 		Records.most = maxi(Records.most, most)
-		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.STAKES.size()), "attempts": attempt - 1, "letters": delivered.size()})
+		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.STAKES.size()), "attempts": attempt - 1, "letters": delivered.size(), "wealth": wealth, "ambition": ambition})
 	Records.write()
 	save()
 
@@ -286,7 +321,7 @@ func deal() -> Array[String]:
 	dealt = true
 	var not_now := table      # nothing you turned down comes straight back
 	if Records.runs == 0 and attempt == 2 and not staged: not_now = PowerUps.NOT_FIRST
-	hand = PowerUps.deal(PowerUps.YOURS, yours, rng, not_now, PowerUps.COMMON, layout.map(func(t): return t.kind))
+	hand = PowerUps.deal(PowerUps.YOURS, yours, rng, not_now + _no_use(), PowerUps.COMMON, layout.map(func(t): return t.kind))
 	table = hand.duplicate()
 	var ready := PowerUps.mergers(yours)
 	if ready.size() > 0 and rng.randf() < Defs.MERGER_ODDS:      # it takes the place of your most ordinary note
@@ -297,6 +332,9 @@ func deal() -> Array[String]:
 	save()
 	return hand
 
+## What would do nothing to this one: he's got no family money left to tax, or no ambition left to burn out.
+func _no_use() -> Array: return (["inheritance"] if wealth_now() == 0 else []) + (["burnout"] if ambition_now() == 0 else [])
+
 ## Every run after your first starts at the press, so each one leans a different way from the off.
 ## Three notes, at least one better than common. Empty on your first run.
 func opening_draw() -> Array[String]:
@@ -304,7 +342,7 @@ func opening_draw() -> Array[String]:
 	if dealt: return hand
 	deal()
 	if hand.all(func(id): return PowerUps.YOURS[id].rarity == PowerUps.COMMON):
-		var better := PowerUps.at_rarity(PowerUps.YOURS, yours, PowerUps.RARE, hand).filter(func(x): return not PowerUps.YOURS[x].has("needs_trap"))
+		var better := PowerUps.at_rarity(PowerUps.YOURS, yours, PowerUps.RARE, hand + _no_use()).filter(func(x): return not PowerUps.YOURS[x].has("needs_trap"))
 		hand[rng.randi_range(0, 2)] = better[rng.randi_range(0, better.size() - 1)]
 	save()
 	return hand
@@ -329,7 +367,7 @@ func can_reprint(id: String) -> bool:
 func _above(id: String) -> Array:
 	var rarity: int = PowerUps.YOURS[id].rarity
 	if rarity >= PowerUps.LEGENDARY: return []
-	return PowerUps.at_rarity(PowerUps.YOURS, yours, rarity + 1, hand).filter(func(x): return not PowerUps.YOURS[x].has("needs_trap") or layout.any(func(t): return t.kind == PowerUps.YOURS[x].needs_trap))
+	return PowerUps.at_rarity(PowerUps.YOURS, yours, rarity + 1, hand + _no_use()).filter(func(x): return not PowerUps.YOURS[x].has("needs_trap") or layout.any(func(t): return t.kind == PowerUps.YOURS[x].needs_trap))
 
 ## Pay to put a note back under the press. It comes out better, or it's ruined.
 func reprint(id: String) -> Dictionary:
@@ -355,11 +393,12 @@ func take(id: String) -> void:
 	if PowerUps.YOURS.has(id):
 		if id == "discount":
 			for i in layout.size():      # what you've bought already gets it too
-				var off := mini(3 * i, layout[i].get("paid", 0))
+				var off := roundi(0.1 * layout[i].get("paid", 0))
 				layout[i].paid = layout[i].get("paid", 0) - off
 				money += off
 		yours[id] = yours.get(id, 0) + 1
 		if id == "lock": locks_left += 1
+		if id == "wage_freeze": frozen += 3
 		if not staged: Records.printed[id] = Records.printed.get(id, 0) + 1
 		leave_press()
 	elif PowerUps.THEIRS.has(id):
@@ -377,7 +416,7 @@ func leave_press() -> void:
 # --- Stopping and carrying on -------------------------------------------------
 
 const RETIRED := ["admin", "autopay"]
-const LATER := ["part", "stock", "reruns", "at_sign"]            # runs saved before these existed carry on without them
+const LATER := ["part", "stock", "reruns", "at_sign", "wealth", "ambition", "raises", "frozen"]            # runs saved before these existed carry on without them
 const KEPT := ["attempt", "years", "end_age", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 
@@ -409,6 +448,7 @@ static func saved() -> RunState:
 		if typeof(was) != typeof(like): return null
 		if field == "hand": run.hand.assign(was)
 		elif field not in ["locked", "dice"]: run.set(field, was)
+	if not file.has_section_key("run", "raises"): run.raises = run.attempt - 1      # from before his pay went up by 10% a try
 	for gone in RETIRED:      # a run saved with a note that no longer exists carries on without it
 		run.yours.erase(gone)
 		run.theirs.erase(gone)
@@ -422,10 +462,11 @@ static func saved() -> RunState:
 	run.plan.locked.assign(file.get_value("run", "locked"))
 	run.rng.state = file.get_value("run", "dice")
 	for i in run.layout.size():      # from before traps had a rarity and a receipt
-		run.layout[i].merge({"grade": 0, "n": -1, "paid": Defs.price(run.layout[i].kind, i, run.floor_no, run.yours.get("discount", 0))})
+		run.layout[i].merge({"grade": 0, "n": -1, "paid": Defs.price(run.layout[i].kind, 1)})
 	return run
 
 func _makes_sense() -> bool:
+	if wealth not in range(3) or ambition not in range(3) or raises < 0 or frozen < 0: return false
 	if part < 0.0 or part >= 1.0 or floor_no < 0 or floor_no >= Defs.STAKES.size() or dept < 0 or dept >= Defs.DEPTS.size() or won(): return false
 	if not yours.keys().all(func(id): return PowerUps.YOURS.has(id)) or not theirs.keys().all(func(id): return PowerUps.THEIRS.has(id)): return false
 	if not hand.all(func(id): return PowerUps.YOURS.has(id)) or not his_hand.get("cards", []).all(func(id): return PowerUps.THEIRS.has(id)): return false
