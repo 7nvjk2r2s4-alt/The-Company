@@ -156,10 +156,10 @@ func _process(delta: float) -> void:
 	_pressed = maxf(0.0, _pressed - dt * 5.0)
 	if game.front.visible: return
 	var m := get_local_mouse_position()
-	if waiting: _at = maxf(0.0, _at - dt * 3.2)
+	if waiting and game.panels.payslip.done(): _at = maxf(0.0, _at - dt * 3.2)      # he's paid first
 	_over = waiting and _at <= 0.0 and m.distance_to(button_rect().get_center()) < WIDE * BIG
 	_down = move_toward(_down, 1.0 if running and _t < 0.35 else (0.35 if _held else 0.0), dt * (12.0 if running else 6.0))
-	_dim = move_toward(_dim, 0.0 if running and _t >= _end or not (running or waiting) else (0.42 if waiting else 0.72), dt * (1.1 if running and _t < _end else 2.2))
+	_dim = move_toward(_dim, 0.0 if running and _t >= _end or not (running or waiting) else (0.42 * (1.0 - _at) if waiting else 0.72), dt * (1.1 if running and _t < _end else 2.2))
 	_burst += dt
 	if running: _run(dt)
 	_hot = -1
@@ -215,7 +215,8 @@ func _gui_input(e: InputEvent) -> void:
 		skip()
 		return
 	if waiting:
-		if e.position.distance_to(button_rect().get_center()) < WIDE * BIG: start()
+		if _at > 0.0: game.panels.payslip.finish()
+		elif e.position.distance_to(button_rect().get_center()) < WIDE * BIG: start()
 		return
 	if game.view.ghost != "": return
 	if key_rect().has_point(e.position):
@@ -381,7 +382,10 @@ func _draw_ticket(i: int, y: float, k: float, sold: bool) -> void:
 	var size := 15
 	while Look.wide(Look.head, name, size) > r.size.x - 44.0 and size > 11: size -= 1
 	Look.text(self, Look.head, Vector2(r.position.x + 38, r.position.y + 17), name, size, ink)
-	Look.text(self, Look.hand, Vector2(r.position.x + 38, r.position.y + 34), PowerUps.RARITY[grade].name + ["", ", x2", ", x3", ""][grade], 14, ink)
+	var rarity: String = PowerUps.RARITY[grade].name + ["", ", x2", ", x3", ""][grade]
+	size = 14
+	while Look.wide(Look.hand, rarity, size) > r.size.x - 74.0 - Look.wide(Look.number, str(price), 16) and size > 10: size -= 1
+	Look.text(self, Look.hand, Vector2(r.position.x + 38, r.position.y + 34), rarity, size, ink)
 	Look.text(self, Look.number, Vector2(r.end.x - 9, r.position.y + 35), str(price), 16, ink, 2)
 	Look.coin(self, Vector2(r.end.x - 19 - Look.wide(Look.number, str(price), 16), r.position.y + 30), 6)
 

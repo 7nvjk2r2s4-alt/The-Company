@@ -12,6 +12,9 @@ extends RefCounted
 const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
+## Which of the nine he is, in two words or so.
+static func who(run: RunState) -> String: return UI.who % [Defs.WEALTH[run.wealth_now()].name, Defs.AMBITION[run.ambition_now()].name]
+
 # --- His post ---------------------------------------------------------------
 ## `age` is how old he was when it was written. They turn up years apart and in no particular order, so each
 ## one has to make sense by itself: who is writing, and what has happened. Each is about one of the ways
@@ -247,7 +250,7 @@ static func sum(r: Dictionary) -> String:
 	if parts.is_empty(): return ""
 	var more: int = r.extra.values().reduce(func(a, b): return a + b, 0)
 	parts.push_front("%d on the clock" % (r.years - more))
-	return " %s and %s." % [", ".join(parts.slice(0, -1)), parts[-1]]
+	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
 
 static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var r: Dictionary = run.result
@@ -258,10 +261,9 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			head = "He's broke"
 			line = "His money ran out in room %d of %d, after %d seconds." % [sim.room + 1, Defs.ROOMS, r.seconds]
 			if sim.closed: line = "They closed with him still in room %d." % (sim.room + 1)
-			line += sum(r)
 		"short":
 			head = "%d short" % r.short_by
-			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3] + sum(r)
+			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3]
 			if sim.asked_again and sim.paid_before > sim.paid: line = "The paywall emptied and asked for it all again. " + line
 		"old":
 			head = "He's %d" % run.age()
@@ -270,7 +272,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			head = "He moved up"
 			line = "He paid the paywall, so now he's %s." % Defs.STAKES[mini(run.floor_no + 1, Defs.STAKES.size() - 1)].rung.to_lower()
 			if run.kept >= 5 and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on moving, and took %d with him." % run.kept
-	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	return {"headline": head, "line": line, "sum": sum(r), "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.DEPTS[sim.dept].name
@@ -332,7 +334,9 @@ const UI := {
 	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
 	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Simulation %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
-	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "gen_button": ["New", "numbers"], "gen_first": "Your traps come from these numbers. Press the button.", "gen_space": "Press it, or press Space.", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
+	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "slip": "Payslip", "slip_try": "Try %d", "slip_first": "His first", "slip_up": "Up 10%% from %d", "slip_frozen": "No raise this time", "slip_soon": "No raise for %d tries", "slip_taxed": "Inheritance Tax took the rest",
+	"slip_total": "He walks in with", "slip_prices": "Your traps have gone up 10% too.", "who": "%s, %s", "went": "He was paid %d", "went_more": "and came by %d more", "went_less": "and lost %d", "went_you": "You took", "went_it": "It took", "went_gate": "Paywall", "went_left": "Left over",
+	"gen_button": ["New", "numbers"], "gen_first": "Your traps come from these numbers. Press the button.", "gen_space": "Press it, or press Space.", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
 	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_walk": "walk", "key_door": "pick a door",
 	"its_money": "The Company's money", "its_total": "The Company's", "your_cards": "What you've got", "next_gift": "See what you've been given",
 	"your_things": "Take one", "your_things_more": "People gave you these today. You can keep one.",

@@ -432,7 +432,7 @@ func attempts() -> void:
 	check(not run.result.climbed and run.floor_no == 0 and run.in_gate == run.toll() - 4, "and a nearly full gate stays exactly as full as he left it")
 	run = RunState.new(3); run.take("sunk"); run.take("rounding")
 	sim = begin(run, 9); sim.coins = 40; sim.run_to_end(); run.finish_attempt(sim)
-	check(sim.end == "short" and run.part == 0.0 and run.result.line.contains("%d on the clock, 1 for Sunk Cost and 1 for Rounding Up." % (run.result.years - 2)), "the report says where the extra years came from (%s)" % run.result.line)
+	check(sim.end == "short" and run.part == 0.0 and run.result.sum.contains("%d on the clock, 1 for Sunk Cost and 1 for Rounding Up" % (run.result.years - 2)), "the report says where the extra years came from (%s)" % run.result.sum)
 
 	# Why he takes what he takes, in the order he decides it.
 	var bills := [at("bill", 0, 0), at("bill", 1, 0)]

@@ -202,6 +202,7 @@ func _to_build() -> void:
 	sound.tension = 0.0
 	sound.scene("build")
 	panels.men.start()
+	panels.payslip.start(run)
 	_changed()
 
 ## Something on the floor moved, so the odds did too.
