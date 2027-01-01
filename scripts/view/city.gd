@@ -98,7 +98,7 @@ func _searchlight(i: int) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/shaft.gdshader")
 	m.set_shader_parameter("color", Look.pale(floor_no))
-	m.set_shader_parameter("strength", 0.16)
+	m.set_shader_parameter("strength", 0.2)
 	m.set_shader_parameter("sweep", float(i))
 	var n := Kit.add(self, quad, [Vector3(46, 13, -14), Vector3(8, 12, -46)][i], m)
 	n.custom_aabb = AABB(Vector3(-80, -40, -80), Vector3(160, 80, 160))

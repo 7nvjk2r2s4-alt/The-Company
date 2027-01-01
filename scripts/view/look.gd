@@ -222,9 +222,12 @@ static func outline(ci: CanvasItem, shape: PackedVector2Array, color := INK, wid
 ## A slip of note paper: pale sheet, printed frame, and an engraved shadow where it lies on the page.
 static func slip(ci: CanvasItem, r: Rect2, color := INK, paper := PAPER_LIGHT, lift := 5.0) -> void:
 	if lift > 0.0: hatch(ci, shape_of(Rect2(r.position + Vector2(lift, lift), r.size)), 0.5, Color(INK, 0.75), 3.0, -0.5)
-	ci.draw_rect(r, paper)
-	ci.draw_rect(r, color, false, 2.0)
-	ci.draw_rect(r.grow(-4.0), Color(color, 0.55), false, 1.0)
+	# The corners are cut square, the way a sign's are.
+	var cut := clampf(r.size.y * 0.11, 3.0, 7.0)
+	ci.draw_rect(r.grow_individual(-cut, 0, -cut, 0), paper)
+	ci.draw_rect(r.grow_individual(0, -cut, 0, -cut), paper)
+	outline(ci, Deco.stepped(r, cut, 1), color, 2.0)
+	outline(ci, Deco.stepped(r.grow(-4.0), cut, 1), Color(color, 0.55), 1.0)
 
 ## The wave pattern on real money: two or three threads weaving round a ring.
 static func rosette(ci: CanvasItem, c: Vector2, r0: float, r1: float, petals: int, color: Color, turn := 0.0, threads := 3, width := 1.0) -> void:

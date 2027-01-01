@@ -134,8 +134,7 @@ func _draw() -> void:
 ## The edge of the note: a thin border, and the floor's own weave along the bottom.
 func _draw_frame() -> void:
 	var ink := Look.pale(game.view.floor_no)
-	draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.7), false, 2.0)
-	draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.35), false, 1.0)
+	Deco.frame(self, Rect2(7, 7, 1266, 706), Color(ink, 0.7), 7.0, 0.8)
 
 ## Which note this floor is, whose it is, and how well off you are if you live on it. You're reading him by the time he's walking, so it goes then.
 func _draw_floor_name() -> void:
@@ -144,7 +143,7 @@ func _draw_floor_name() -> void:
 	var big := _worth_size()
 	_halo(Look.title, at, worth, big, Look.pale(game.view.floor_no))
 	var x := Look.wide(Look.title, worth, big) + 14
-	_halo(Look.number, at + Vector2(x, -13), Defs.DEPTS[game.view.dept].name, 24, Look.PAPER_LIGHT)
+	_halo(Look.sign, at + Vector2(x, -12), Defs.DEPTS[game.view.dept].name, 28, Look.PAPER_LIGHT)
 	_halo(Look.hand, at + Vector2(x + 1, 8), Defs.STAKES[game.view.floor_no].rung, 17, Look.PAPER)
 
 func _worth_size() -> int: return 46 if game.view.floor_no < 4 else 34

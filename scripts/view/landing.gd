@@ -64,8 +64,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var ink := Look.pale(game.view.floor_no)
-	draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8), false, 2.0)
-	draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4), false, 1.0)
+	Deco.frame(self, Rect2(7, 7, 1266, 706), Color(ink, 0.8), 7.0, 0.8)
 
 ## Each arm hangs from its bolt on the post. They drop into place, and the one you don't pick lets go.
 func _place(_dt: float) -> void:
@@ -103,5 +102,5 @@ class Arm extends Ticket:
 		var info: Dictionary = Defs.DEPTS[dept]
 		var x := POINT + 12.0 if left else 62.0
 		var wide := w - POINT - 74.0
-		Look.text(self, Look.number, Vector2(x, 42), info.name, 29, Look.INK)
+		Look.text(self, Look.sign, Vector2(x, 42), info.name, 33, Look.INK)
 		Look.block(self, Look.body, Vector2(x, 67), info.rule_text, wide, 16, Look.INK)

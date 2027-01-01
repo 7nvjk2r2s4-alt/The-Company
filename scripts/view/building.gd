@@ -23,6 +23,7 @@ var _glass: StandardMaterial3D      # the windows, which are the only neon up he
 var _print: ShaderMaterial        # walls and furniture
 var _dark: ShaderMaterial         # skirting, frames, things that need to read a little stronger
 var _tiles := ShaderMaterial.new()
+var _dust := ShaderMaterial.new()
 var _leaves: Array[MultiMeshInstance3D] = []      # every door in the building, frame and panels
 var _which := {}                  # door -> which one it is in there
 var _set := Node3D.new()          # everything that never moves; joined into a few meshes at the end
@@ -45,6 +46,7 @@ func _ready() -> void:
 	add_child(city)
 	_storeys()
 	_rooms()
+	_dusty()
 	_furnish()
 	_gate()
 	_hang_doors()
@@ -150,6 +152,33 @@ func _back_wall(mid: Vector3, wide_x: bool) -> void:
 	for k in 3: Kit.box(_set, _flat(0.42 - k * 0.12, 0.07, 0.14, wide_x), lamp + Vector3(0, 0.03 + k * 0.07, 0), _print)
 	for s: float in [-1.0, 1.0]: _pylon(mid + along * s * SIZE * 0.5, 0.52, h + 0.16)
 
+## The light from outside, in the dust: three sheets of it from every window, down to the stripes on the floor.
+func _dusty() -> void:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in 5:
+		var wide_x := i < 3
+		for s: float in [-1.45, 1.45]:
+			for k in 3:
+				var high := 2.0 - k * 0.34
+				var out := 3.0 - k * 1.0
+				for q in [[-0.66, 0.0], [0.66, 0.0], [0.66, 1.0], [-0.66, 0.0], [0.66, 1.0], [-0.66, 1.0]]:
+					var in_from: float = 0.16 + (out - 0.16) * q[1]
+					var along: float = s + q[0] - in_from * 0.62
+					var y: float = high * (1.0 - q[1]) + 0.02
+					v.append(Vector3((i - 1) * SIZE + along, y, -EDGE + in_from) if wide_x else Vector3(EDGE - in_from, y, (i - 4) * SIZE - along))
+					uv.append(Vector2(q[0] / 1.32 + 0.5, q[1]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_dust.shader = preload("res://shaders/shaft.gdshader")
+	_dust.set_shader_parameter("color", Look.neon(floor_no))
+	_dust.set_shader_parameter("strength", 0.17)
+	Kit.add(self, mesh, Vector3.ZERO, _dust).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 ## Three thin lines along a wall. They're on everything here that wants to look as if it's going somewhere.
 func _bands(mid: Vector3, wide: float, thick: float, y: float, wide_x: bool) -> void:
 	for i in 3: Kit.box(_set, _flat(wide, 0.045, thick + 0.07, wide_x), mid + Vector3(0, y + i * 0.095, 0), _dark)
@@ -202,7 +231,7 @@ func light(rooms: Array[float]) -> void:
 	var most := rooms.find(rooms.max())
 	var at := center(most)
 	var spot := clampf((rooms[most] - 0.5) * 2.0, 0.0, 1.0)
-	for m in [_print, _dark]: m.set_shader_parameter("room", Vector4(at.x, at.z, spot, 1.0 - rooms.min() * 1.2))
+	for m in [_print, _dark, _dust]: m.set_shader_parameter("room", Vector4(at.x, at.z, spot, 1.0 - rooms.min() * 1.2))
 
 ## Boards over every door that is locked for good.
 func board_up() -> void:
