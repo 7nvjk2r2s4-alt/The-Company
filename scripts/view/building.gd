@@ -212,8 +212,9 @@ func _hang_doors() -> void:
 	var one := Node3D.new()
 	Kit.box(one, Vector3(GAP, DOOR_H, 0.09), Vector3(GAP * 0.5, DOOR_H * 0.5, 0), _dark)
 	Kit.box(one, Vector3(GAP * 0.8, DOOR_H - 0.16, 0.12), Vector3(GAP * 0.5, DOOR_H * 0.5, 0), _print)
+	var porthole := City.glow(Look.neon(floor_no).lerp(Look.night(floor_no), 0.68))
 	for q in 2:                    # a porthole, and the three lines
-		Kit.cyl(one, [0.27, 0.19][q], [0.15, 0.17][q], Vector3(GAP * 0.5, DOOR_H * 0.68, 0), [_dark, _glass][q]).rotation.x = PI / 2
+		Kit.cyl(one, [0.27, 0.19][q], [0.15, 0.17][q], Vector3(GAP * 0.5, DOOR_H * 0.68, 0), [_dark, porthole][q]).rotation.x = PI / 2
 	for i in 3: Kit.box(one, Vector3(GAP * (0.8 - i * 0.16), 0.06, 0.15), Vector3(GAP * (0.9 - (0.8 - i * 0.16) * 0.5), 0.44 - i * 0.13, 0), _dark)
 	for z in [0.1, -0.1]: Kit.box(one, Vector3(0.07, 0.3, 0.07), Vector3(GAP * 0.9, 0.66, z), _dark)
 	Kit.merge(one)
