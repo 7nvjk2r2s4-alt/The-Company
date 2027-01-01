@@ -82,6 +82,7 @@ Ages, the clock, floors, paywalls and prices are in `scripts/sim/defs.gd`. Every
 ```
 godot --headless --path . --fixed-fps 60 -s tests/run_tests.gd
 godot --headless --path . -s tests/balance.gd -- 4 1
+W=2 A=2 godot --headless --path . -s tests/balance.gd -- 4 1      # the same for a Dreamer with a Trust Fund
 ```
 
 The checks come in four parts that can run at the same time: add `-- rules`, `-- loot`, `-- powers` or `-- controls`.
