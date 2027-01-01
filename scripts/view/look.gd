@@ -226,8 +226,19 @@ static func slip(ci: CanvasItem, r: Rect2, color := INK, paper := PAPER_LIGHT, l
 	var cut := clampf(r.size.y * 0.11, 3.0, 7.0)
 	ci.draw_rect(r.grow_individual(-cut, 0, -cut, 0), paper)
 	ci.draw_rect(r.grow_individual(0, -cut, 0, -cut), paper)
-	outline(ci, Deco.stepped(r, cut, 1), color, 2.0)
-	outline(ci, Deco.stepped(r.grow(-4.0), cut, 1), Color(color, 0.55), 1.0)
+	cut_line(ci, r, cut, color, 2.0)
+	cut_line(ci, r.grow(-3.5), cut, Color(color, 0.55), 1.0)
+
+## A line round a sheet with its corners cut square. All plain rectangles, which the graphics card takes in one go.
+static func cut_line(ci: CanvasItem, r: Rect2, cut: float, color: Color, w: float) -> void:
+	var a := r.position
+	var b := r.end - Vector2(w, w)
+	for y: float in [a.y, b.y]: ci.draw_rect(Rect2(a.x + cut, y, r.size.x - cut * 2.0, w), color)
+	for x: float in [a.x, b.x]: ci.draw_rect(Rect2(x, a.y + cut, w, r.size.y - cut * 2.0), color)
+	for x: float in [a.x, b.x - cut]:
+		for y: float in [a.y + cut, b.y - cut]: ci.draw_rect(Rect2(x + (w if x == a.x else 0.0), y, cut, w), color)
+	for x: float in [a.x + cut, b.x - cut]:
+		for y: float in [a.y + w, b.y - cut]: ci.draw_rect(Rect2(x, y, w, cut - (w if y < b.y - cut else 0.0)), color)
 
 ## The wave pattern on real money: two or three threads weaving round a ring.
 static func rosette(ci: CanvasItem, c: Vector2, r0: float, r1: float, petals: int, color: Color, turn := 0.0, threads := 3, width := 1.0) -> void:

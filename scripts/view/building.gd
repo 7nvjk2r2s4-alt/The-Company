@@ -19,7 +19,7 @@ var pieces: Array[Transform3D] = []      # where the furniture stands, for whate
 var beat := 0.0                   # 1 when a coin has just gone in
 var slots: Array[Vector3] = []    # where each coin sits in the gate
 
-var _glass: StandardMaterial3D      # the windows, which are the only neon up here
+var _glass: ShaderMaterial      # the windows, which are the only neon up here
 var _print: ShaderMaterial        # walls and furniture
 var _dark: ShaderMaterial         # skirting, frames, things that need to read a little stronger
 var _tiles := ShaderMaterial.new()
@@ -37,7 +37,7 @@ func _ready() -> void:
 	var ink: Color = Look.NOTES[floor_no].ink
 	_print = Kit.print_pale(ink.darkened(0.3), 0.72, Look.dim(floor_no))
 	_dark = Kit.print_pale(ink.darkened(0.35), 0.9, Look.dim(floor_no, Look.PAPER_DARK))
-	_glass = Kit.flat(Look.neon(floor_no).lerp(Look.dark(floor_no), 0.25))
+	_glass = City.glow(Look.neon(floor_no).lerp(Look.dark(floor_no), 0.25))
 	for m in [_print, _dark]: m.set_shader_parameter("dusk", Look.night(floor_no))
 	add_child(_set)
 	_ground()
@@ -82,7 +82,7 @@ func _storeys() -> void:
 		var color: Color = Look.NOTES[maxi(0, floor_no - 1 - i)].ink
 		var wall := Kit.print_pale(color.darkened(0.3), 0.7, Look.dim(maxi(0, floor_no - 1 - i)).darkened(0.35))
 		var trim := Kit.print_pale(color.darkened(0.35), 0.9, Look.dim(maxi(0, floor_no - 1 - i), Look.PAPER_DARK).darkened(0.35))
-		var lit := Kit.flat(Look.neon(maxi(0, floor_no - 1 - i)).lerp(Look.dark(floor_no), 0.35))
+		var lit := City.glow(Look.neon(maxi(0, floor_no - 1 - i)).lerp(Look.dark(floor_no), 0.35))
 		var wide := EDGE * 2.0 + (0.7 if ground else 0.0)
 		Kit.box(_set, Vector3(wide, h, wide), Vector3(0, top - h * 0.5, 0), wall)
 		Kit.box(_set, Vector3(wide + 0.35, 0.16, wide + 0.35), Vector3(0, top - 0.08, 0), trim)
@@ -177,7 +177,9 @@ func _dusty() -> void:
 	_dust.shader = preload("res://shaders/shaft.gdshader")
 	_dust.set_shader_parameter("color", Look.neon(floor_no))
 	_dust.set_shader_parameter("strength", 0.17)
-	Kit.add(self, mesh, Vector3.ZERO, _dust).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var n := Kit.add(self, mesh, Vector3.ZERO, _dust)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Pace.haze(n)
 
 ## Three thin lines along a wall. They're on everything here that wants to look as if it's going somewhere.
 func _bands(mid: Vector3, wide: float, thick: float, y: float, wide_x: bool) -> void:

@@ -201,6 +201,8 @@ func _finish_post() -> void:
 	_items.append(done)
 
 func _process(delta: float) -> void:
+	# Nobody can see the building behind a whole page, so it isn't drawn.
+	get_viewport().disable_3d = visible and _drop <= 0.0 and _mode != "book"
 	if not visible: return
 	_t += delta
 	_drop = move_toward(_drop, _want, delta * 2.6)

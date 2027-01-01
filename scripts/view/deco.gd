@@ -125,7 +125,9 @@ static func searchlights(ci: CanvasItem, from: Array, long: float, t: float, col
 ## Bulbs along a line, lit one after another.
 static func bulbs(ci: CanvasItem, a: Vector2, b: Vector2, count: int, t: float, r := 2.4, on := Color("fff4d6"), off := Color(1, 1, 1, 0.16)) -> void:
 	var lit := posmod(int(t * 2.6), 3)
-	for i in count: ci.draw_circle(a.lerp(b, i / maxf(1.0, count - 1.0)), r, on if posmod(i, 3) == lit else off, true, -1.0, true)
+	for third in 3:
+		_draw(ci, ["bulbs", b - a, count, r, third], func(s: Look.Sheet):
+			for i in range(third, count, 3): s.dot((b - a) * i / maxf(1.0, count - 1.0), r, Color.WHITE), a, on if third == lit else off)
 
 ## Fins on both sides of something round: a clock, a dial.
 static func fins(ci: CanvasItem, r: float, ink: Color, light: Color) -> void:

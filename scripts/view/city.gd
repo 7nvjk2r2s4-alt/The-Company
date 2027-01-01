@@ -102,6 +102,7 @@ func _searchlight(i: int) -> void:
 	m.set_shader_parameter("strength", 0.2)
 	m.set_shader_parameter("sweep", float(i))
 	var n := Kit.add(self, quad, [Vector3(46, 13, -14), Vector3(8, 12, -46)][i], m)
+	Pace.haze(n)
 	n.custom_aabb = AABB(Vector3(-80, -40, -80), Vector3(160, 80, 160))
 
 ## What the whole town can read from its bed.
@@ -111,15 +112,23 @@ func _billboard() -> void:
 	n.position = at
 	n.rotation.y = -PI / 4
 	add_child(n)
-	var back := Kit.flat(Look.dark(floor_no).darkened(0.3))
+	var back := glow(Look.dark(floor_no).darkened(0.3))
 	Kit.box(n, Vector3(7.4, 2.5, 0.2), Vector3(0, 1.8, 0), back)
 	for i in 5: Kit.box(n, Vector3(0.12, 0.6, 0.12), Vector3(-3.0 + i * 1.5, 0.3, 0), back)
+	Kit.merge(n)
 	Kit.words(n, "THE", 0.5, Vector3(0, 2.56, 0.14), Look.pale(floor_no))
 	Kit.words(n, "COMPANY", 1.2, Vector3(0, 1.6, 0.14), Look.neon(floor_no), Look.sign)
 	var round_it: Array[Transform3D] = []
 	for i in 21: for y: float in [0.6, 3.0]: round_it.append(Transform3D(Basis.IDENTITY, Vector3((i - 10) * 0.36, y, 0.14)))
 	for i in 6: for s: float in [-1.0, 1.0]: round_it.append(Transform3D(Basis.IDENTITY, Vector3(s * 3.6, 0.94 + i * 0.344, 0.14)))
 	bulbs(n, round_it, 0.10)
+
+## One flat color that needs no light: a window with somebody in. Kit.merge joins these like anything else.
+static func glow(color: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/bulbs.gdshader")
+	for part in ["on", "off"]: m.set_shader_parameter(part, color)
+	return m
 
 ## Bulbs that chase each other round a sign, in one draw.
 static func bulbs(parent: Node, places: Array[Transform3D], r: float) -> void:
