@@ -61,6 +61,7 @@ func _init() -> void:
 	run.attempt = int(a[2]) if a.size() > 2 else 1
 	run.years = (int(a[5]) - Defs.START_AGE) if a.size() > 5 else (run.attempt - 1) * 4
 	run.raises = run.attempt - 1
+	run.raised = run.raises > 0
 	run.money += 300 + (run.attempt - 1) * 200
 	if a.size() > 4 and a[4] != "-": for id in a[4].split(","): run.take(id)
 	if a.size() > 3 and int(a[3]) > 1:
@@ -71,9 +72,12 @@ func _init() -> void:
 	game.panels.portrait.jump(run.age())
 	game._to_build()
 	game.panels.gen.wait()
-	await frames(40)
+	await frames(50)
+	await shot("01_payslip")
+	while game.panels.gen._at > 0.0: await frames(5)
+	await frames(30)
 	await shot("01_button")
-	game.panels.gen.start()
+	game.panels.gen.push()
 	await frames(150)
 	await shot("01_numbers")
 	while game.panels.gen.running: await click(Vector2(640, 366))

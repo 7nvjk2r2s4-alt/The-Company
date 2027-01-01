@@ -815,7 +815,7 @@ func couriers() -> void:
 		for e in sim.events: if e.type == "stress": told.append(e.n)
 		run.finish_attempt(sim)
 		check(sim.end == "broke" and sim.extra.get("stress", 0) == s[1] and run.result.years == s[1] and absf(run.part - 0.25) < 0.001 and told == ([s[1]] if s[1] > 0 else []), "broke after %d seconds is %d years of stress (%s)" % [s[0] - 1.0, s[1], sim.extra])
-		check(run.result.line.contains("financial stress") == (s[1] > 0) and not run.result.line.contains("%"), "and the report says so (%s)" % run.result.line)
+		check(run.result.sum.contains("financial stress") == (s[1] > 0) and not (run.result.sum + run.result.line).contains("%"), "and the report says so (%s %s)" % [run.result.sum, run.result.line])
 	var poor := play([], 30, 3)
 	check(poor.end == "short" and poor.extra.is_empty(), "running out at the paywall isn't stress. He spent it himself")
 	var late := FloorSim.new(); late.moments = false

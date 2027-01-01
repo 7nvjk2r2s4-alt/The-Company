@@ -165,7 +165,7 @@ func _draw_column() -> void:
 	Look.coin(self, Vector2(mid - wide * 0.5 - 4, 288), 17 + 4 * _hit, cos(_roll * 5.0) if low else 1.0)
 	Look.text(self, Look.number, Vector2(mid + 18, 307), words, size, Look.INK, 1)
 	var more: int = maxi(0, game.view.gate_total - game.view.gate_paid)
-	if more > 0: Look.text(self, Look.hand, Vector2(mid, 327), Story.UI.gate_wants % more, 17 if more < 100 else 16, Look.INK, 1)
+	if more > 0: Look.text(self, Look.hand, Vector2(mid, 327), Story.UI.gate_wants % more, 16 if more < 100 else 15, Look.INK, 1)
 
 func _men_open() -> float: return 0.0 if game.playing_him() else smoothstep(0.0, 1.0, men.open)
 

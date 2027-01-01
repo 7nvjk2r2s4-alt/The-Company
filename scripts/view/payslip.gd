@@ -103,4 +103,7 @@ func draw(ci: CanvasItem) -> void:
 	Look.text(ci, Look.head, Vector2(x, y), Story.UI.slip_total, 15, Look.INK)
 	Look.text(ci, Look.number, Vector2(right, y + 1), sum, 21, Look.INK, 2)
 	Look.coin(ci, Vector2(right - Look.wide(Look.number, sum, 21) - 12, y - 6), 7)
-	if _prices: Look.text(ci, Look.hand, Vector2(x, y + 21), Story.UI.slip_prices, 14, Look.INK)
+	if not _prices: return
+	var fit := 14
+	while Look.wide(Look.hand, Story.UI.slip_prices, fit) > right - x: fit -= 1
+	Look.text(ci, Look.hand, Vector2(x, y + 21), Story.UI.slip_prices, fit, Look.INK)
