@@ -48,9 +48,10 @@ func rules() -> void:
 
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
 	var plan := FloorPlan.new()
+	var all := Defs.TOOLS.keys()
 	for i in 90:
 		var lay := []
-		for r in 9: for s in plan.slots[r]: if rng.randf() < 0.5: lay.append(at(Defs.TOOL_ORDER[rng.randi_range(0, 4)], r, s))
+		for r in 9: for s in plan.slots[r]: if rng.randf() < 0.5: lay.append(at(all[rng.randi_range(0, all.size() - 1)], r, s).merged({"grade": Defs.grade_of(rng.randi_range(0, 999))}))
 		var yours := {}; var theirs := {}
 		for k in i % 9:
 			var a := PowerUps.deal(PowerUps.YOURS, yours, rng)[0]; yours[a] = yours.get(a, 0) + 1
@@ -106,13 +107,19 @@ func rules() -> void:
 
 ## Rare traps, and what the generator says about them.
 func loot() -> void:
-	# The number says it all: how rare it is, and which trap.
-	var seen := [0, 0, 0, 0]
-	var kinds := {}
-	for n in 1000:
-		seen[Defs.grade_of(n)] += 1
-		kinds[Defs.kind_of(n)] = kinds.get(Defs.kind_of(n), 0) + 1
-	check(seen == [750, 190, 50, 10] and kinds.size() == 5 and kinds.values().all(func(k): return k == 200), "three in four are common, one in a hundred is legendary, and every trap is as likely (%s)" % [seen])
+	# The number says it all: how rare it is, and which trap. A number that ends in 0 is the floor's own.
+	for dept in Defs.DEPTS.size():
+		var seen := [0, 0, 0, 0]
+		var kinds := {}
+		var best := {}
+		for n in 1000:
+			var kind := Defs.kind_of(n, dept)
+			seen[Defs.grade_of(n)] += 1
+			kinds[kind] = kinds.get(kind, 0) + 1
+			if Defs.grade_of(n) == 3: best[kind] = true
+			check(kind == (Defs.SPECIALS[dept] if n % 10 == 0 else Defs.TOOL_ORDER[n % 10 - 1]), "the last figure of %d says which trap it is" % n)
+		check(seen == [750, 190, 50, 10] and kinds.size() == 10 and best.size() == 10 and kinds.values().all(func(k): return k == 100), "three in four are common, one in a hundred is legendary, and every trap is as likely (%s)" % [seen])
+		check(Defs.SPECIALS.all(func(kind): return kinds.has(kind) == (kind == Defs.SPECIALS[dept])) and Defs.TOOLS[Defs.SPECIALS[dept]].floor == Defs.DEPTS[dept].name, "%s has one trap of its own, and nobody else's" % Defs.DEPTS[dept].name)
 	var run := RunState.new(4)
 	check(run.restock() and run.stock.map(func(s): return s.n) == Defs.FIRST_HAND and not run.restock(), "the first day anyone plays has the same four numbers, and it only runs once a day")
 	run.money = 500
@@ -257,11 +264,12 @@ func power_ups() -> void:
 		check(card.carded and (card.found > 0) == (card.paid > 0 or card.earned() > 8), "a Book of Scratch Cards always has one left")
 		lucky += int(card.found > 0)
 	check(absf(lucky / 60.0 - Defs.CARD_WIN) < 0.18, "about one in three wins (%d of 60)" % lucky)
-	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "deferred", "important", "shrinkflation", "discount", "terms", "loophole", "smarts", "toll", "service", "lock", "raise"]
+	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "deferred", "important", "shrinkflation", "discount", "terms", "loophole", "smarts", "toll", "service", "lock", "raise",
+		"rent_rise", "doomscroll", "inflation", "wage_freeze", "inheritance", "burnout"]      # these are in on_him()
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys():
 		var said := range(PowerUps.info(id).max).map(func(i): return PowerUps.words(id, i))
-		check(said.all(func(x): return said.count(x) == 1 and not x.contains("%")), "every copy of %s says what they come to (%s)" % [id, said])
+		check(said.all(func(x): return (said.count(x) == 1 or not PowerUps.info(id).has("n")) and not x.contains("%d") and not x.contains("%s")), "every copy of %s says what they come to (%s)" % [id, said])
 
 	# Rarity: a legendary has to stay rare, and hands never repeat or break a rule.
 	var rng := RandomNumberGenerator.new(); rng.seed = 11
@@ -312,7 +320,7 @@ func whole_run() -> void:
 		if run.layout.size() > 0 and rng.randf() < 0.2: run.move(rng.randi_range(0, run.layout.size() - 1), Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
 		elif rng.randf() < 0.3: run.buy_stock(rng.randi_range(0, 3), Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
 		elif run.layout.size() > 0 and rng.randf() < 0.45: run.sell(rng.randi_range(0, run.layout.size() - 1))
-		else: run.buy(Defs.TOOL_ORDER[rng.randi_range(0, 4)], Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
+		else: run.buy(Defs.TOOL_ORDER[rng.randi_range(0, 8)], Vector2i(rng.randi_range(0, 8), rng.randi_range(0, 1)))
 		check(run.money >= 0, "you can't spend what you don't have")
 	while run.layout.size() > 0: run.sell(0)
 	check(run.money == purse, "selling everything returns every coin")
@@ -321,7 +329,7 @@ func whole_run() -> void:
 	check(run.in_gate == 20 and run.age() == Defs.START_AGE + int(sim.t / Defs.YEAR) and run.floor_no == 0, "coins stay in the gate, and a failed attempt ages him")
 	check(run.result.end == "short" and run.result.headline == "55 short", "and the report says how close he came")
 	run.take("service"); run.take("raise")
-	check(run.coins() == Defs.coins_for(2) + 10, "Birthday Money adds coins")
+	check(run.coins() == Defs.wage(1) + 10, "Birthday Money adds coins")
 	sim = begin(run, 1)
 	check(sim.paid == 20, "the next attempt starts with those coins in the gate")
 	sim.coins = 10; sim.run_to_end(); purse = run.money; run.finish_attempt(sim)
@@ -329,7 +337,7 @@ func whole_run() -> void:
 	run.buy("bill", Vector2i(0, 0)); purse = run.money
 	sim = begin(run, 1); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.size() == 1 and run.placed_at(Vector2i(0, 0)) == 0 and run.money == purse + sim.earned(), "a full gate sends him up, and your traps go with him")
-	check(run.kept == sim.coins / 2 and run.coins() == Defs.coins_for(run.attempt) + 10 + run.kept, "he keeps what he had left, for his first go upstairs")
+	check(run.kept == sim.coins / 2 and run.coins() == Defs.wage(run.attempt - 1) + 10 + run.kept, "he keeps what he had left, for his first go upstairs")
 	check(not run.result.letter.is_empty() and Records.letters.size() == 1, "and his letter's waiting for him on the other side")
 	run.sell(0)
 	sim = begin(run, 1); sim.coins = 900; sim.run_to_end(); run.finish_attempt(sim)
@@ -355,7 +363,7 @@ func attempts() -> void:
 		sim.events.clear()
 	check(sim.end == "short" and sim.short_by() == run.toll() - 60, "60 coins isn't enough for the first paywall")
 	check(years == range(1, sim.years_now() + 1) and years.size() >= 2 and range(years.size()).all(func(i): return absf(when[i] - (i + 1) * Defs.YEAR) < 0.02), "the clock strikes once a year, on time (%s at %s)" % [years, when])
-	check(run.money == Defs.START_MONEY, "letting him in costs nothing")
+	check(run.money == Defs.BUDGET[0][0], "letting him in costs nothing")
 	run.finish_attempt(sim)
 	check(not run.result.climbed and run.result.years == years.size() and run.age() == 22 + years.size() and absf(run.part - (sim.t / Defs.YEAR - years.size())) < 0.001, "those years are gone, and the part of one he was in the middle of is kept")
 	var before_part := run.part
@@ -445,10 +453,10 @@ func attempts() -> void:
 	while run.layout.size() > 0: run.sell(0)
 	check(run.money == 5000, "Staff Discount never costs you anything on what you've already bought (%d)" % run.money)
 	run.buy("bill", Vector2i(3, 0))
-	check(run.price("bill") == Defs.TOOLS.bill.price + Defs.STAKES[0].step - 6, "and the price goes up more slowly")
+	check(run.price("bill") == roundi(Defs.TOOLS.bill.price * 0.8) and PowerUps.words("discount", 1).contains("20%"), "and with two of them everything's 20% off, like it says")
 	for i in 40:
 		run.deal(); var turned_down := run.hand.slice(1); run.take(run.hand[0])
-		if run.yours.size() < 8: check(run.deal().all(func(id): return not turned_down.has(id)), "a note you turned down doesn't come straight back")
+		if run.yours.size() < 8: check(run.deal().all(func(id): return not turned_down.has(id) or PowerUps.YOURS[id].rarity == PowerUps.MERGER), "a note you turned down doesn't come straight back (%s, then %s)" % [turned_down, run.hand])
 
 	# Mergers.
 	for m in PowerUps.YOURS: if PowerUps.YOURS[m].has("of"):
@@ -466,7 +474,7 @@ func attempts() -> void:
 	sim = begin(run, 9); sim.coins = 60
 	fleece(sim)
 	run.finish_attempt(sim)
-	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Inflation makes the paywall bigger when he doesn't get through")
+	check(run.toll() == Defs.STAKES[0].toll + Defs.SHRINK, "Dynamic Pricing makes the paywall bigger when he doesn't get through")
 	var waited := play([at("paperwork", 1, 0), at("paperwork", 3, 0), at("subscription", 4, 0)], 30, 5, {"red_tape": 2, "important": 1})
 	check(waited.t > 40.0 and absf(waited.clock - (waited.t + waited.t - Defs.WAITING) / Defs.YEAR) < 0.01, "Your Call Is Important runs the clock twice as fast after half a minute")
 
@@ -534,7 +542,7 @@ func attempts() -> void:
 		check(cards.size() == 3 and cards.any(func(id): return PowerUps.YOURS[id].rarity > PowerUps.COMMON), "every later run opens with something better than common")
 	Records.runs = 0
 	Records.held = 2
-	check(RunState.new(1).end_age == Defs.END_AGE + 2 * Defs.LATER_EACH_WIN, "the retirement age goes up every time you win")
+	check(RunState.new(1).end_age == Defs.END_AGE, "he retires at 70 however many you've retired")
 	Records.held = 0
 	run = RunState.new(1); run.money = 10; run.deal()
 	check(not run.can_reprint(run.hand[0]), "you can't press a note you can't pay for")
@@ -566,7 +574,7 @@ func attempts() -> void:
 	back = RunState.saved()
 	check(back != null and back.walking.get("seed") == 77, "if the file's damaged you get the one before it")
 	run.save(); run.save()
-	for change in [["in_gate", null], ["part", 1.5], ["yours", {"horse": 1}], ["layout", [{"kind": "horse", "room": 0, "slot": 0}]], ["stock", [{"n": 1400, "sold": false}]], ["dept", 9], ["money", "lots"]]:
+	for change in [["in_gate", null], ["wealth", 3], ["ambition", -1], ["raises", -2], ["part", 1.5], ["yours", {"horse": 1}], ["layout", [{"kind": "horse", "room": 0, "slot": 0}]], ["stock", [{"n": 1400, "sold": false}]], ["dept", 9], ["money", "lots"]]:
 		run.save()
 		var old := ConfigFile.new()
 		old.load(RunState._saved_path()); old.set_value("run", change[0], change[1]); old.save(RunState._saved_path())
@@ -698,6 +706,316 @@ func any_run() -> void:
 		check(Story.ending(run, run.practice(1)).lines.size() == 3 if run.won() else true, "and it has an ending")
 	check(ends.size() == 4, "random play sees all four ways an attempt can end (%s)" % ends)
 	Records.clear()
+
+## His pay, the nine of him, and what it does to him to lose it all at once.
+func couriers() -> void:
+	Records.clear()
+	# One rule: 70 to start with, and a 10% raise every try. A trap's price goes up by the same 10%.
+	var run := RunState.new(3)
+	for i in 8:
+		check(run.coins() == roundi(70 * pow(1.1, i)) and run.raises == i, "he gets a 10%% raise every try (%d on try %d)" % [run.coins(), i + 1])
+		check(run.payslip()[0].up == (run.coins() - roundi(70 * pow(1.1, i - 1)) if i > 0 else 0), "and his payslip says how much of it is new")
+		var alone := Defs.TOOLS.keys().map(func(k): return run.price(k))
+		check(range(alone.size()).all(func(k): return alone[k] == roundi(Defs.TOOLS.values()[k].price * pow(1.1, i))), "and a trap costs 10% more every try")
+		run.money = 99999
+		for r in [1, 3, 4, 5]: run.buy("bill", Vector2i(r, 0))
+		check(Defs.TOOLS.keys().map(func(k): return run.price(k)) == alone and run.layout.all(func(t): return t.paid == run.price("bill")), "and the same however many you've got")
+		while not run.layout.is_empty(): run.sell(0)
+		var sim := begin(run, i); sim.coins = 1; sim.run_to_end(); run.floor_no = 0; run.in_gate = 0; run.finish_attempt(sim); run.pending_draw = false; run.years = 0
+	# Every line on the payslip, whatever he's got and whatever you've done to him, adds up to what he walks in with.
+	var seen := {}
+	for id in 9:
+		for infl in 3: for rise in 4: for down in 3: for given in [0, 1, 6]: for kept in [0, 17]:
+			run = RunState.new(1, id / 3, id % 3)
+			run.attempt = 1 + down * 5; run.raises = down * 5; run.kept = kept
+			for up in [["inflation", infl], ["rent_rise", rise], ["inheritance", down]]: if up[1] > 0: run.yours[up[0]] = up[1]
+			if given > 0: run.theirs.raise = given
+			var slip := run.payslip()
+			var sum := 0
+			for line in slip: sum += line.n; seen[line.id] = true
+			if sum != run.coins() or sum < 10 or slip.any(func(line): return line.text == "" or line.n == 0): check(false, "his payslip adds up (%s)" % [slip])
+			var sim := run.practice(1)
+			if sim.start_coins != sum: check(false, "and that's what he walks in with")
+	check(seen.size() == 6, "every line turns up on it somewhere (%s)" % [seen.keys()])
+	# The nine of him. Wealth and ambition do what Jonathan's table says.
+	for w in 3: for a in 3:
+		run = RunState.new(1, w, a)
+		var last := RunState.new(1, w, a); last.attempt = 9; last.raises = 8
+		var late := Defs.wage(8)
+		check(run.coins() == [70, 140, 140][w] and last.coins() == [late, late + 70, late * 2][w], "%s: double to start with, and for a Trust Fund double every try (%d, then %d)" % [Defs.WEALTH[w].name, run.coins(), last.coins()])
+		check(run.gait() == [1.0, 1.5, 2.0][a] and run.practice(1).gait == run.gait(), "%s walks at %d%%" % [Defs.AMBITION[a].name, roundi(run.gait() * 100)])
+		check(run.money == Defs.BUDGET[w][a] and (w == 0 or run.money > Defs.BUDGET[w - 1][a]) and (a == 0 or run.money > Defs.BUDGET[w][a - 1]), "and the stronger he is, the more you're given to spend on him")
+		check(run.end_age == 70, "all nine of him retire at 70")
+	var quick := func(gait: float) -> float:
+		var sim := FloorSim.new(); sim.moments = false; sim.gait = gait
+		sim.setup([], 400, 2, FloorPlan.new(FORCED))
+		while sim.x < 200.0: sim.step()
+		var from := [sim.x, sim.t]
+		sim.step()
+		return (sim.x - from[0]) / FloorSim.STEP
+	check(absf(quick.call(1.5) / quick.call(1.0) - 1.5) < 0.01 and absf(quick.call(2.0) / quick.call(1.0) - 2.0) < 0.01, "50% faster is 50% faster, and 100% is twice as fast")
+	# They open one step at a time, and retiring the strongest finishes the job.
+	check(range(9).filter(func(c): return Records.is_open(c / 3, c % 3)) == [0], "you start with the poorest and laziest")
+	var order := [[0, [0, 1, 3]], [1, [0, 1, 2, 3, 4]], [3, [0, 1, 2, 3, 4, 6]], [4, [0, 1, 2, 3, 4, 5, 6, 7]], [5, [0, 1, 2, 3, 4, 5, 6, 7, 8]], [8, [0, 1, 2, 3, 4, 5, 6, 7, 8]]]
+	for step in order:
+		run = RunState.new(2, step[0] / 3, step[0] % 3); run.years = 47; run.part = 0.5
+		check(not Records.retired.has(step[0]) and not Records.job_done(), "not done yet")
+		var sim := begin(run, 4); sim.coins = 900; sim.toll = 9000; sim.run_to_end(); run.finish_attempt(sim)
+		check(run.won() and run.result.first and Records.retired.has(step[0]) and range(9).filter(func(c): return Records.is_open(c / 3, c % 3)) == step[1], "retiring number %d marks him off, and opens the next ones up" % step[0])
+		check(Records.past[-1].wealth == step[0] / 3 and Records.past[-1].ambition == step[0] % 3, "and it's in the records which one he was")
+	check(Records.job_done(), "retiring a Dreamer with a Trust Fund finishes the job")
+	run = RunState.new(2, 1, 1); run.years = 47; run.part = 0.5
+	var again := begin(run, 4); again.coins = 900; again.toll = 9000; again.run_to_end(); run.finish_attempt(again)
+	check(run.won() and not run.result.first and Records.retired.size() == 6, "nobody's marked off twice")
+	run = RunState.new(2, 2, 0); run.floor_no = 4; run.in_gate = run.toll() - 1
+	var out := begin(run, 2); out.coins = 900; out.run_to_end(); run.finish_attempt(out)
+	check(run.lost() and not Records.retired.has(6), "and one who gets out isn't marked off at all")
+	run = RunState.new(2, 2, 2); run.staged = true; run.years = 47; run.part = 0.5
+	Records.retired = []
+	again = begin(run, 4); again.coins = 900; again.toll = 9000; again.run_to_end(); run.finish_attempt(again)
+	check(run.won() and Records.retired.is_empty(), "nor is anybody while you're him")
+	# It's all still there tomorrow.
+	Records.path = "user://test_couriers.cfg"
+	Records.retired = [0, 3]; Records.write(); Records.retired = []; Records.read()
+	check(Records.retired == [0, 3], "who you've retired is written down")
+	run = RunState.new(8, 2, 1); run.take("wage_freeze"); run.take("inheritance")
+	again = begin(run, 2); again.coins = 30; again.run_to_end(); run.finish_attempt(again)
+	again = begin(run, 2); again.coins = 30; again.run_to_end(); run.finish_attempt(again)
+	var back := RunState.saved()
+	check(back != null and back.wealth == 2 and back.ambition == 1 and back.raises == run.raises and back.frozen == run.frozen and back.raised == run.raised and back.coins() == run.coins() and back.payslip() == run.payslip() and back.gait() == run.gait(), "and so is which one he is, and what he's paid")
+	# Runs and records from v1.0, when there was only one of him.
+	for field in ["wealth", "ambition", "raises", "raised", "frozen"]:
+		var old := ConfigFile.new()
+		old.load(RunState._saved_path()); old.set_value("run", field, null); old.save(RunState._saved_path())
+	var file := ConfigFile.new()
+	file.load(RunState._saved_path()); file.set_value("run", "attempt", 6); file.set_value("run", "in_gate", 74); file.set_value("run", "end_age", 72)
+	file.set_value("run", "yours", {"toll": 1}); file.set_value("run", "layout", [{"kind": "bill", "room": 1, "slot": 0, "grade": 1, "paid": 62, "n": 801}]); file.set_value("run", "stock", [{"n": 410, "sold": false}, {"n": 801, "sold": true}]); file.save(RunState._saved_path())
+	back = RunState.saved()
+	check(back != null and back.wealth == 0 and back.ambition == 0 and back.raises == 5 and back.coins() == Defs.wage(5) and back.layout[0].paid == 62 and back.in_gate == 74 and back.end_age == 72, "a run from v1.0 carries on as the first of the nine, with the raises he'd have had")
+	file.set_value("run", "in_gate", 120); file.save(RunState._saved_path())
+	back = RunState.saved()
+	check(back != null and back.in_gate == back.toll() - 1, "and he hasn't already paid for a paywall that's cheaper now")
+	back.start_attempt(5).run_to_end()
+	for held in [0, 2]:
+		file = ConfigFile.new(); file.set_value("you", "held", held); file.set_value("you", "runs", 3); file.save(Records.path)
+		Records.scrap(Records.path + ".old"); Records.clear_memory(); Records.read()
+		check(Records.retired == ([0] if held > 0 else []) and Records.held == held, "if you'd won in v1.0, the first of them is marked off")
+	RunState.drop_saved(); Records.scrap(Records.path)
+	Records.path = ""; Records.clear()
+
+	# Losing everything quickly costs him years as well.
+	for s in range(Defs.STRESS.size()): check(s == 0 or Defs.STRESS[s][0] > Defs.STRESS[s - 1][0] and Defs.STRESS[s][1] < Defs.STRESS[s - 1][1], "the quicker it goes, the more it costs him")
+	for s in Defs.STRESS + [[Defs.STRESS[-1][0] + 20.0, 0]]:
+		run = RunState.new(3)
+		var sim := begin(run, 9); sim.coins = 60; sim.t = s[0] - 1.0; sim.clock = 0.25
+		check(sim.stress() == s[1], "he'd lose %d years if it all went now" % s[1])
+		var told := []
+		sim.hours = 2; sim.may_card = false
+		while not sim.over: sim._fee(1)
+		for e in sim.events: if e.type == "stress": told.append(e.n)
+		run.finish_attempt(sim)
+		check(sim.end == "broke" and sim.extra.get("stress", 0) == s[1] and run.result.years == s[1] and absf(run.part - 0.25) < 0.001 and told == ([s[1]] if s[1] > 0 else []), "broke after %d seconds is %d years of stress (%s)" % [s[0] - 1.0, s[1], sim.extra])
+		check(run.result.line.contains("financial stress") == (s[1] > 0) and not run.result.line.contains("%"), "and the report says so (%s)" % run.result.line)
+	var poor := play([], 30, 3)
+	check(poor.end == "short" and poor.extra.is_empty(), "running out at the paywall isn't stress. He spent it himself")
+	var late := FloorSim.new(); late.moments = false
+	late.setup([], 30, 3, FloorPlan.new()); late.t = late.shuts_at() - 0.01; late.step()
+	check(late.end == "broke" and late.closed and late.extra.is_empty(), "nor is being sent home at closing time")
+	late = FloorSim.new(); late.setup([], 60, 3, FloorPlan.new()); late.years_left = 1; late.clock = 0.5; late.hours = 2; late.may_card = false
+	while not late.over: late._fee(1)
+	check(late.years_now() == 1 and late.extra.stress == 1, "and it can't take him past 70")
+	var sock := play([at("bill", 1, 0), at("bill", 1, 1), at("bill", 4, 0), at("bill", 4, 1)], 20, 3, {}, {"fund": 1}, FORCED)
+	check(sock.extra.size() <= 1, "he only goes broke once")
+	Records.clear()
+
+## What the new traps say they do, to the coin and to the second.
+func new_traps() -> void:
+	var room_of := func(kind: String, grade: int, coins := 1000, gait := 1.0, before: Array = [], yours := {}, theirs := {}) -> FloorSim:
+		var sim := FloorSim.new(); sim.moments = false; sim.gait = gait; sim.age = 42
+		sim.setup(before + [at(kind, 4, 0).merged({"grade": grade})], coins, 3, FloorPlan.new(FORCED), yours, theirs)
+		while sim.room < 2 and not sim.over: sim.step(); sim.events.clear()
+		return sim
+	## Plays on to the next room, and gives back [coins it took, seconds in the room, how many times it went off].
+	var through := func(sim: FloorSim) -> Array:
+		var tool: Dictionary = sim.tools[-1]
+		var from: int = tool.taken
+		var t0 := sim.t; var times := 0
+		while sim.room < 3 and not sim.over:
+			sim.step()
+			for e in sim.events: if e.type == "sprung" and e.tool == tool.id: times += 1
+			sim.events.clear()
+		return [tool.taken - from, sim.t - t0, times]
+	var said := func(kind: String, grade: int, what: String) -> bool: return Defs.tool_does(kind, grade).contains(what)
+	for kind in Defs.TOOLS: for grade in 4:
+		check(Defs.tool_does(kind, grade) != "" and not Defs.tool_does(kind, grade).contains("%d") and Defs.BEST_STRENGTH.has(kind) and FloorPlan.LOOKS.has(kind) and Defs.TOOLS[kind].tip != "", "%s has its words" % kind)
+	# Speed Camera: the fine is for how fast he's going.
+	var times_of := [1, 2, 3, 5]
+	for grade in 4:
+		var speed := lerpf(Defs.PACE_YOUNG, Defs.PACE_OLD, 20.0 / 48.0)
+		for gait in [1.0, 2.0]:
+			var got: Array = through.call(room_of.call("camera", grade, 1000, gait))
+			check(absi(got[0] - int(Defs.CAMERA_AMOUNT * speed * gait * times_of[grade])) <= 1 and got[2] == 1, "a camera fines him %d at %d%% speed (%s)" % [got[0], gait * 100, grade])
+	check(said.call("camera", 0, "%d coins" % Defs.CAMERA_AMOUNT) and said.call("camera", 3, "five times"), "and that's what it says")
+	# Income Tax: a share of what he's holding when he walks in.
+	for grade in 4:
+		var share: float = Defs.TAX_SHARE * Defs.strength("tax", grade)
+		for coins in [1000, 237]:
+			var sim: FloorSim = room_of.call("tax", grade, coins)
+			check(absi(through.call(sim)[0] - int(coins * share)) <= 1 and said.call("tax", grade, "%d%%" % roundi(share * 100)), "the tax is %d%% of what he's got" % roundi(share * 100))
+	# Revolving Door: back to the way in, as many times as it says.
+	var plain: float = through.call(room_of.call("loan", 0))[1]
+	var turns := [1, 2, 3, 5]
+	for grade in 4:
+		var got: Array = through.call(room_of.call("revolve", grade))
+		check(got[2] == turns[grade] and got[1] > plain + turns[grade] * 3.0, "a Revolving Door puts him back %d times (%d, %.1f s against %.1f)" % [turns[grade], got[2], got[1], plain])
+	var spins := FloorSim.new(); spins.moments = false
+	spins.setup([at("tax", 4, 0), at("camera", 4, 1), at("revolve", 4, 2)], 1000, 3, FloorPlan.new(FORCED))
+	var went := {}
+	while not spins.over:
+		spins.step()
+		for e in spins.events: if e.type == "sprung": went[e.kind] = went.get(e.kind, 0) + 1
+		spins.events.clear()
+	check(went == {"tax": 2, "camera": 2, "revolve": 1} and spins.end != "", "and everything else in the room gets another go (%s)" % [went])
+	for r in [0, 8]:
+		var ends := play([at("revolve", r, 0)], 60, 4, {}, {}, FORCED)
+		check(ends.over and ends.at_gate_when_over and ends.path[-1] == 8 and ends.t > play([], 60, 4, {}, {}, FORCED).t + 2.0, "in the first room and the last one too")
+	# Late Fee: by the clock.
+	for grade in 4:
+		var sim: FloorSim = room_of.call("late", grade)
+		sim.t = 40.0
+		var got: int = through.call(sim)[0]
+		var rate: float = Defs.strength("late", grade) / Defs.LATE_EVERY
+		check(got >= int(40.0 * rate) and got <= int(45.0 * rate), "a Late Fee is %.2f coins a second since he came in (%d)" % [rate, got])
+	check(said.call("late", 0, "a coin for every %d seconds" % Defs.LATE_EVERY) and Defs.strength("late", 3) == 2 * Defs.LATE_EVERY and said.call("late", 3, "two coins for every second"), "and that's what it says")
+	# Time Clock: nobody leaves early, however quick he is and whoever has a key.
+	for grade in 4:
+		var shift: float = Defs.SHIFT * Defs.strength("clock", grade)
+		check(said.call("clock", grade, "%d" % shift), "it says %d seconds" % shift)
+		for gait in [1.0, 2.0]:
+			for theirs in [{}, {"master_key": 1}]:
+				var sim: FloorSim = room_of.call("clock", grade, 1000, gait, [], {}, theirs)
+				var got: float = through.call(sim)[1]
+				check(got >= shift and got < shift + 6.0, "and he's in there for %d seconds (%.1f)" % [shift, got])
+	var shifts := FloorSim.new(); shifts.moments = false; shifts.gait = 2.0
+	shifts.setup([at("clock", 8, 0).merged({"grade": 1})], 60, 3, FloorPlan.new(FORCED))
+	var holds := 0; var lets := 0
+	while not shifts.over:
+		shifts.step()
+		if shifts.paying: check(shifts.room_time >= Defs.SHIFT * 2, "he can't pay his way out before the shift's over")
+		for e in shifts.events: holds += int(e.type == "held"); lets += int(e.type == "let_go")
+		shifts.events.clear()
+	check(holds == 1 and lets == 1 and shifts.paid == 60, "at the paywall he waits for the bell, and then he pays")
+	check(through.call(room_of.call("clock", 0, 1000, 2.0, [], {"red_tape": 1}))[1] >= Defs.SHIFT * 2, "Red Tape makes the shift twice as long")
+	# A Strike shuts the clock off, and a one-off trap he's past has missed him.
+	var struck := FloorSim.new(); struck.moments = false
+	struck.setup([at("tax", 4, 0), at("clock", 4, 1)], 1000, 3, FloorPlan.new(FORCED))
+	while struck.room < 2: struck.step()
+	for tool in struck.tools: tool.off = Defs.STRIKE_TIME
+	check(struck.shift() == 0.0, "nobody's watching the clock while it's on strike")
+	while struck.room < 3: struck.step()
+	check(struck.tools[0].taken == 0, "and a tax he walked past while it was off doesn't catch him up")
+	# Old Records: what the last room cost him, again.
+	for grade in 4:
+		var sim: FloorSim = room_of.call("records", grade, 1000, 1.0, [at("subscription", 0, 0), at("subscription", 1, 0), at("bill", 1, 1)])
+		var last := sim.lost_last; var everything := 1000 - sim.coins
+		var got: int = through.call(sim)[0]
+		check(last > 8 and everything > last and absi(got - int([0.5, 1.0, 1.5, 0.0][grade] * last + (0.5 * everything if grade == 3 else 0.0))) <= 1, "Old Records charges him %d for the %d he lost in the last room, or the %d since he came in" % [got, last, everything])
+	check(play([at("records", 0, 0)], 400, 3, {}, {}, FORCED).earned() == 0, "and there's nothing on file when he's only just walked in")
+	# The Algorithm: the biggest charge so far, again.
+	for grade in 4:
+		var sim: FloorSim = room_of.call("algorithm", grade, 2000, 1.0, [at("bill", 1, 0), at("bill", 0, 0)])
+		var most := sim.biggest
+		check(most >= 4 and through.call(sim)[0] == most * [1, 2, 3, 4][grade], "The Algorithm finds the %d, and charges it %d times" % [most, [1, 2, 3, 4][grade]])
+	# Flash Sale: he goes for it, and he buys something.
+	for grade in 4:
+		var n: int = Defs.SALE_AMOUNT * [1, 2, 3, 4][grade]
+		check(through.call(room_of.call("sale", grade))[0] == n and said.call("sale", grade, "%d" % n), "he spends %d at the sale" % n)
+	var plan := FloorPlan.new()
+	var offers := [at("sale", 1, 0), at("bill", 1, 1), at("bill", 1, 2)]
+	check(plan.exit_odds(offers, 0) == [Defs.GIFT_PULL, 1.0 - Defs.GIFT_PULL] and plan.exit_odds([at("sale", 3, 0)], 0) == [1.0 - Defs.GIFT_PULL, Defs.GIFT_PULL] and plan.exit_odds([at("sale", 1, 0), at("sale", 3, 0)], 0) == [0.5, 0.5], "he nearly always picks the door to the sale, whatever's round it")
+	check(FloorPlan.new([], "blind").exit_odds(offers, 0) == [0.5, 0.5], "unless he can't see it")
+	var lured := 0
+	for i in 60: lured += int(play(offers, 400, i).path[1] == 1)
+	check(lured >= 46, "and he does (%d of 60)" % lured)
+	check(plan.room_odds(offers)[1] == Defs.GIFT_PULL, "and the map says so")
+	# Non-Compete: nothing anybody gave him works in there.
+	for grade in 4:
+		var n: int = Defs.CONTRACT_AMOUNT * [1, 2, 3, 3][grade]
+		check(through.call(room_of.call("contract", grade))[0] == n and said.call("contract", grade, "%d" % n), "signing it costs him %d" % n)
+		var gifts := {"shoes": 4, "crowbar": 2, "insurance": 1, "strike": 1, "hustle": 1, "limit": 2, "cash_back": 2, "master_key": 1, "smarts": 1, "loophole": 1, "fund": 1}
+		var sim: FloorSim = room_of.call("contract", grade, 1000, 1.0, [], {}, gifts)
+		check(sim.muted and gifts.keys().all(func(id): return sim.has(id) == 0) and not sim.can("strike") and not sim.can("hustle") and not sim.can("insurance") and sim.can("dash") and sim.doors[2] == 0.0 and sim.sense() == FloorPlan.SENSE, "nothing he's been given works in the room")
+		through.call(sim)
+		check(sim.muted == (grade == 3) and sim.has("shoes") == (0 if grade == 3 else 4) and (sim.doors[3] == 0.0) == (grade == 3), "and it all works again in the next one, unless it's Golden Handcuffs")
+		sim.run_to_end()
+	var skint := play([at("contract", 4, 0), at("bill", 4, 1), at("bill", 4, 2), at("bill", 1, 0), at("bill", 1, 1)], 40, 5, {}, {"fund": 1}, FORCED)
+	check(skint.over, "and he can go broke in there")
+	# From the room next door they work at the strength the card says.
+	var near := play([at("revolve", 3, 0), at("clock", 5, 0), at("contract", 3, 1), at("tax", 5, 1)], 1000, 3, {"global": 1}, {"shoes": 1}, FORCED)
+	check(near.over and near.tools[3].taken > 0 and not near.muted, "they all reach the whole building with Going Global")
+	var half := FloorSim.new(); half.moments = false
+	half.setup([at("clock", 3, 0)], 400, 3, FloorPlan.new(FORCED), {"branch": 2})
+	check(absf(half.shift() - Defs.SHIFT * 0.5) < 0.001, "half a shift from half a strength")
+	# Asked halfway through what happens next, the twins agree.
+	var sim2: FloorSim = room_of.call("contract", 3, 300, 1.0, [at("revolve", 4, 1), at("clock", 7, 0), at("sale", 7, 1)], {}, {"shoes": 2})
+	for i in 260: sim2.step()
+	var a := sim2.fork(3); var b := sim2.fork(3)
+	a.run_to_end(); b.run_to_end()
+	check(a.t == b.t and a.coins == b.coins and a.muted and a.signed_away, "and the same dice still give the same answer")
+
+## The power-ups that change him instead of your traps.
+func on_him() -> void:
+	var ids := PowerUps.YOURS.keys().filter(func(id): return PowerUps.YOURS[id].get("on_him", false))
+	check(ids.size() == 6, "there are six that weaken him (%s)" % [ids])
+	var run := RunState.new(1, 2, 2); run.raises = 4
+	var was := run.coins()
+	run.take("inflation")
+	check(run.coins() == was - roundi(was * 0.3) and PowerUps.words("inflation", 0).contains("30%"), "Inflation takes 30% of his income")
+	run.raises = 7
+	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.3), "every try")
+	run.take("inflation")
+	check(absi(run.coins() - Defs.wage(7)) <= 1 and PowerUps.words("inflation", 1).contains("half"), "and a second one makes it half")
+	run = RunState.new(1); run.raises = 4; was = run.coins()
+	for i in 3:
+		run.take("rent_rise")
+		check(run.coins() == was - 8 * (i + 1) and PowerUps.words("rent_rise", i).contains("%d coins" % (8 * (i + 1))), "Rent Increase takes %d coins" % (8 * (i + 1)))
+	run = RunState.new(1, 0, 1)
+	for i in 3:
+		run.take("doomscroll")
+		check(absf(run.gait() / 1.5 - (1.0 - 0.08 * (i + 1))) < 0.001 and PowerUps.words("doomscroll", i).contains("%d%%" % (8 * (i + 1))), "Doomscrolling slows him by %d%%" % (8 * (i + 1)))
+	# Wage Freeze: three raises he'd have had.
+	var pay := func(r: RunState) -> Array:
+		var got := [r.payslip()[0].n]
+		for i in 6:
+			var sim := begin(r, i); sim.coins = 1; sim.run_to_end(); r.in_gate = 0; r.years = 0; r.finish_attempt(sim)
+			got.append(r.payslip()[0].n)
+		return got
+	run = RunState.new(1)
+	var first := begin(run, 1); first.coins = 1; first.run_to_end(); run.finish_attempt(first)
+	check(run.payslip()[0].n == 77 and run.payslip()[0].up == 7, "he was about to have a raise")
+	run.take("wage_freeze")
+	check(run.payslip()[0].n == 70 and run.payslip()[0].up == 0 and pay.call(run) == [70, 70, 70, 77, 85, 93, 102], "Wage Freeze means he misses three")
+	run = RunState.new(1); run.take("wage_freeze")
+	check(pay.call(run) == [70, 70, 70, 70, 77, 85, 93], "from the start too")
+	run = RunState.new(1); run.take("wage_freeze"); run.take("wage_freeze")
+	check(pay.call(run) == [70, 70, 70, 70, 70, 70, 70] and run.raises == 0 and run.frozen == 0, "and two of them is six")
+	# Burnout and Inheritance Tax take him down a step, and nobody's dealt one that would do nothing.
+	run = RunState.new(1, 2, 2); run.raises = 3
+	run.take("burnout"); check(run.gait() == 1.5 and run.ambition == 2, "Burnout: a Dreamer's only Driven")
+	run.take("burnout"); check(run.gait() == 1.0, "and then he's Lazy")
+	run.take("inheritance"); check(run.coins() == Defs.wage(3) + 70 and run.payslip()[1].text == "From his parents", "Inheritance Tax: a Trust Fund is only Upper Middle Class")
+	run.take("inheritance"); check(run.coins() == Defs.wage(3) and run.payslip().size() == 1, "and then it's Poverty")
+	for who in [[0, 0], [0, 1], [1, 0], [2, 2]]:
+		var dealt := {}
+		for i in 500:
+			run = RunState.new(i, who[0], who[1]); run.attempt = 5
+			for id in run.deal(): dealt[id] = true
+			if i % 5 == 0: run.money = 900; run.reprint(run.hand[0]); for id in run.hand: dealt[id] = true
+		check(dealt.has("inheritance") == (who[0] > 0) and dealt.has("burnout") == (who[1] > 0), "%s and %s is only dealt what would work on him" % [Defs.WEALTH[who[0]].name, Defs.AMBITION[who[1]].name])
+		check(["inflation", "rent_rise", "doomscroll", "wage_freeze"].all(func(id): return dealt.has(id)), "and the rest turn up for everybody")
+	run = RunState.new(1, 1, 1); run.take("burnout"); run.take("inheritance")
+	check(run._no_use() == ["inheritance", "burnout"], "and once it's used up it isn't dealt again")
+	check(PowerUps.YOURS.values().all(func(d): return PowerUps.YOURS.values().filter(func(o): return o.name == d.name).size() == 1), "no two of them have the same name")
 
 func click(p: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> void:
 	p = root.get_final_transform() * p      # game position to window position
@@ -1016,9 +1334,9 @@ func _init() -> void:
 	Records.path = ""
 	await process_frame
 	var only := OS.get_cmdline_user_args()      # `-- rules` or `-- controls` runs one part
-	if only.is_empty() or only.has("rules"): rules(); forks(); whole_run(); attempts(); any_run()
-	if only.is_empty() or only.has("loot"): loot()
-	if only.is_empty() or only.has("powers"): power_ups()
+	if only.is_empty() or only.has("rules"): rules(); forks(); whole_run(); attempts(); couriers(); any_run()
+	if only.is_empty() or only.has("loot"): loot(); new_traps()
+	if only.is_empty() or only.has("powers"): power_ups(); on_him()
 	if only.is_empty() or only.has("controls"): await controls()
 	print("%d checks, %d failed" % [ran, failed])
 	quit(1 if failed else 0)

@@ -91,5 +91,8 @@ static func scrap(at: String) -> void:
 static func _full(at: String) -> String: return ProjectSettings.globalize_path(at)
 
 static func clear() -> void:
-	letters = []; mine = []; told = []; seen = []; past = []; retired = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0; most = 0
+	clear_memory()
 	write()
+
+static func clear_memory() -> void:
+	letters = []; mine = []; told = []; seen = []; past = []; retired = []; printed = {}; given = {}; kept_with = []; runs = 0; held = 0; out = 0; best_short = 0; most = 0

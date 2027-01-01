@@ -10,7 +10,8 @@ var end_age := Defs.END_AGE     # keep him down until this and he retires, and y
 var wealth := 0                  # which of the nine he is: how well off his family is, from Defs.WEALTH...
 var ambition := 0                # ...and how ambitious he is, from Defs.AMBITION
 var raises := 0                  # how many 10% raises he's had
-var frozen := 0                  # tries he's still got to go without one
+var raised := false              # this try's pay came with one
+var frozen := 0                  # how many more he's going to miss
 var ruined := 0                  # notes the press spoiled
 var most := 0                    # the most years one attempt has cost him
 var closest := 0                 # the fewest coins he fell short by, 0 for never
@@ -68,11 +69,12 @@ func wealth_now() -> int: return maxi(0, wealth - yours.get("inheritance", 0))
 func ambition_now() -> int: return maxi(0, ambition - yours.get("burnout", 0))
 func gait() -> float: return Defs.AMBITION[ambition_now()].speed * (1.0 - 0.08 * yours.get("doomscroll", 0))
 
-## Where every coin he walks in with comes from: {id, text, n}. They add up to coins().
+## Where every coin he walks in with comes from: {id, text, n}. They add up to coins(). On his pay, `up` is how
+## much of it is this try's raise, or 0 if he didn't get one.
 func payslip() -> Array:
 	var pay := Defs.wage(raises)
 	var w: Dictionary = Defs.WEALTH[wealth_now()]
-	var out := [{"id": "pay", "text": "His pay", "n": pay}]
+	var out := [{"id": "pay", "text": "His pay", "n": pay, "up": pay - Defs.wage(raises - 1) if raised else 0}]
 	if w.every > 1: out.append({"id": "wealth", "text": "From his trust fund", "n": pay * (w.every - 1)})
 	elif w.start > 1: out.append({"id": "wealth", "text": "From his parents", "n": Defs.WAGE * (w.start - 1)})
 	if theirs.has("raise"): out.append({"id": "raise", "text": PowerUps.THEIRS.raise.name, "n": 10 * theirs.raise})
@@ -82,7 +84,7 @@ func payslip() -> Array:
 	if floor_attempts == 0 and kept > 0: out.append({"id": "kept", "text": "Left over from downstairs", "n": kept})
 	return out
 
-func coins() -> int: return maxi(10, payslip().reduce(func(so_far, line): return so_far + line.n, 0))
+func coins() -> int: return payslip().reduce(func(so_far, line): return so_far + line.n, 0)
 
 func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
 func won() -> bool: return age() >= end_age and not lost()
@@ -174,7 +176,7 @@ func lock_door(door: Vector2i) -> bool:
 func ghosts() -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "part", "end_age", "wealth", "ambition", "raises", "frozen", "floor_no", "dept", "floor_attempts", "kept", "shrunk", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "part", "end_age", "wealth", "ambition", "raises", "raised", "frozen", "floor_no", "dept", "floor_attempts", "kept", "shrunk", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
@@ -232,8 +234,9 @@ func finish_attempt(sim: FloorSim) -> void:
 	asked_again = sim.asked_again
 	last_card = sim.carded
 	attempt += 1
-	if frozen > 0: frozen -= 1
-	else: raises += 1
+	raised = frozen == 0
+	if raised: raises += 1
+	else: frozen -= 1
 	floor_attempts += 1
 	pity = pity + 1 if sim.end == "broke" else 0
 	most = maxi(most, result.years)
@@ -393,12 +396,15 @@ func take(id: String) -> void:
 	if PowerUps.YOURS.has(id):
 		if id == "discount":
 			for i in layout.size():      # what you've bought already gets it too
-				var off := roundi(0.1 * layout[i].get("paid", 0))
+				var off := roundi(layout[i].get("paid", 0) * 0.1 / (1.0 - 0.1 * yours.get("discount", 0)))
 				layout[i].paid = layout[i].get("paid", 0) - off
 				money += off
 		yours[id] = yours.get(id, 0) + 1
 		if id == "lock": locks_left += 1
-		if id == "wage_freeze": frozen += 3
+		if id == "wage_freeze":      # the one he was about to have is the first to go
+			frozen += 2 if raised else 3
+			raises -= int(raised)
+			raised = false
 		if not staged: Records.printed[id] = Records.printed.get(id, 0) + 1
 		leave_press()
 	elif PowerUps.THEIRS.has(id):
@@ -416,7 +422,7 @@ func leave_press() -> void:
 # --- Stopping and carrying on -------------------------------------------------
 
 const RETIRED := ["admin", "autopay"]
-const LATER := ["part", "stock", "reruns", "at_sign", "wealth", "ambition", "raises", "frozen"]            # runs saved before these existed carry on without them
+const LATER := ["part", "stock", "reruns", "at_sign", "wealth", "ambition", "raises", "raised", "frozen"]            # runs saved before these existed carry on without them
 const KEPT := ["attempt", "years", "end_age", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 
@@ -448,7 +454,10 @@ static func saved() -> RunState:
 		if typeof(was) != typeof(like): return null
 		if field == "hand": run.hand.assign(was)
 		elif field not in ["locked", "dice"]: run.set(field, was)
-	if not file.has_section_key("run", "raises"): run.raises = run.attempt - 1      # from before his pay went up by 10% a try
+	if not file.has_section_key("run", "raises"):      # from before his pay went up by 10% a try, when the paywalls were dearer
+		run.raises = run.attempt - 1
+		run.raised = run.raises > 0
+		run.in_gate = mini(run.in_gate, run.toll() - 1)
 	for gone in RETIRED:      # a run saved with a note that no longer exists carries on without it
 		run.yours.erase(gone)
 		run.theirs.erase(gone)
