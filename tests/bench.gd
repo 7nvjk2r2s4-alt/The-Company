@@ -41,7 +41,6 @@ func _play() -> void:
 	await get_tree().create_timer(0.5).timeout
 	_busy_floor()
 	await _measure("Build screen", 6.0)
-	_game.bets.bait.can = true
 	_game.press_play()
 	_game.sim.coins = 900             # so he lasts
 	await _measure("Watching, floor 4", 12.0)
