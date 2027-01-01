@@ -21,6 +21,10 @@ var _done := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+	add_to_group("pad")
+
+func pad_spots() -> Array[Rect2]: return []
+func pad_hints() -> Array: return [["A", Story.UI.pad_on]] + ([["B", Story.UI.back]] if alone else [])
 
 func open(l: Dictionary, age: int) -> void:
 	_letter = l
@@ -32,8 +36,8 @@ func open(l: Dictionary, age: int) -> void:
 	game.sound.play("letter_open")
 
 func _process(delta: float) -> void:
-	if not visible or game.front.visible: return
-	_t += delta
+	if not visible or game.front.visible or game.away: return
+	_t += minf(delta, 0.05)
 	var n := _shown()
 	if n > _said:
 		if n / 3 > _said / 3: game.sound.play("pen", -10.0)

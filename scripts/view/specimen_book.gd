@@ -76,6 +76,14 @@ func turn(way: int) -> void:
 	game.sound.play("page")
 	_show()
 
+## What a controller can lean on: everything kept on these two pages, and the corners.
+func pad_spots() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _from >= 0: return out
+	for i in 2: for s in _leaves[_spread * 2 + i].get_children(): if s is Specimen and s.got: out.append(Pad.place(s))
+	for f in _corners: if f.visible: out.append(Pad.place(f))
+	return out
+
 func _show() -> void:
 	for leaf in _leaves:
 		@warning_ignore("integer_division")

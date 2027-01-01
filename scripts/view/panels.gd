@@ -40,10 +40,14 @@ var _notice_heard := false
 var _news := ""
 var _news_in := 0.0
 var _roll := 0.0                  # how much of the receipt has printed
+var _chips: Array[Rect2] = []     # the small notes up there you can lean on, for a controller
+var _last_taken := 0              # the number you last took, and the room you last put something in
+var _last_slot := Vector2i(0, 0)
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group("pad")
 	portrait.position = Vector2(26, 12)
 	add_child(portrait)
 	_men_strip.position = COLUMN.position + Vector2(0, PURSE)
@@ -81,12 +85,145 @@ func _ready() -> void:
 func start_report() -> void:
 	_roll = 0.0
 
+# --- With a controller -----------------------------------------------------------
+
+func _carrying() -> bool: return game.view.ghost != ""
+func _busy() -> bool: return gen.running or gen.waiting
+
+func pad_page() -> String: return "%d %s" % [game.phase, "busy" if _busy() else ("carrying" if _carrying() else "")]
+
+func pad_spots() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var run: RunState = game.run
+	match game.phase:
+		game.Phase.BUILD:
+			if _busy(): return out
+			if _carrying():
+				for s in _room_for(): out.append(_slot_spot(s))
+				if game.carried_from >= 0: out.append(gen.key_rect())
+				return out
+			if not run.staged:
+				for i in run.stock.size(): if gen.can_take(i): out.append(gen.ticket_rect(i))
+				if gen._can_run(): out.append(gen.key_rect())
+				for t in run.layout: out.append(_slot_spot(Vector2i(t.room, t.slot)))
+				if run.locks_left > 0: for d in game.view.building.doors: if run.plan.can_lock(d): out.append(_spot(game.view.door_point(d)))
+			for b in [walk_btn, play_btn]: if b.visible: out.append(Pad.place(b))
+			out.append_array(_chips)
+		game.Phase.WATCH:
+			for b in speed_btns: if b.visible: out.append(Pad.place(b))
+			out.append_array(_chips)
+		game.Phase.REPORT: if next_btn.visible and _roll > 0.5: out.append(Pad.place(next_btn))
+	return out
+
+func _spot(p: Vector2) -> Rect2: return Rect2(p - Vector2(25, 25), Vector2(50, 50))
+func _slot_spot(s: Vector2i) -> Rect2: return _spot(game.view.slot_point(s.x, s.y))
+
+## Where what you're carrying could go. Something off the floor can also swap with what's there.
+func _room_for() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for r in 9: for s in game.run.plan.slots[r]: if game.carried_from >= 0 or game.run.placed_at(Vector2i(r, s)) < 0: out.append(Vector2i(r, s))
+	return out
+
+func pad_first() -> Vector2:
+	var run: RunState = game.run
+	if game.phase == game.Phase.WATCH and not _chips.is_empty() and not speed_btns[0].visible: return _chips[0].get_center()
+	if game.phase == game.Phase.WATCH: return Pad.place(speed_btns[0]).get_center()
+	if game.phase != game.Phase.BUILD or run.staged: return Pad.place(play_btn).get_center()
+	if game.carried_from >= 0: return game.pad.at
+	if _carrying():
+		_last_taken = game.carried_stock
+		return game.view.slot_point(_last_slot.x, _last_slot.y)
+	if run.locks_left > 0: return pad_spots()[-1 - _chips.size() - int(walk_btn.visible) - 1].get_center()
+	for k in run.stock.size():
+		var i: int = (_last_taken + k) % run.stock.size()
+		if gen.can_take(i): return gen.ticket_rect(i).get_center()
+	return Pad.place(play_btn).get_center()
+
+func pad_button(b: int) -> bool:
+	var run: RunState = game.run
+	if game.phase == game.Phase.WATCH and b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var all := [0, 1, 2, 4]
+		var now: int = 0 if game.paused else all.find(game.speed)
+		var to: int = all[clampi(now + (1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1), 0, 3)]
+		if to != 0 or not game.paused: speed_chosen.emit(to)
+		return true
+	if game.phase == game.Phase.BUILD and gen.waiting and b == JOY_BUTTON_Y:
+		game.pad.click()
+		return true
+	if game.phase != game.Phase.BUILD or run.staged or _busy(): return false
+	match b:
+		JOY_BUTTON_A:
+			if _carrying(): _last_slot = game.view.slot_at(game.pad.at) if game.view.slot_at(game.pad.at).x >= 0 else _last_slot
+			return false
+		JOY_BUTTON_B:
+			if not _carrying(): return false
+			game._let_go()
+			game.sound.play("note_slide", -8.0)
+		JOY_BUTTON_X:
+			var i: int = game.carried_from if _carrying() else run.placed_at(game.view.slot_at(game.pad.at))
+			if i < 0: return false
+			game._let_go()
+			game._sell(i)
+		JOY_BUTTON_Y:
+			if _carrying() or not gen._can_run(): return false
+			game.pad.click(gen.key_rect().get_center())
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER: _hop(1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1)
+		_: return false
+	return true
+
+## The shoulders go further than a push does: a room at a time with something in your hand, and otherwise
+## between today's numbers, what's on the floor, and the button that lets him in.
+func _hop(way: int) -> void:
+	var at: Vector2 = game.pad.at
+	if _carrying():
+		var rooms := {}
+		for s in _room_for(): if not rooms.has(s.x): rooms[s.x] = s
+		var here: int = game.view.slot_at(at).x
+		for k in range(1, 10):
+			var r := posmod(maxi(here, 0) + way * k, 9)
+			if rooms.has(r):
+				game.pad.go_to(_slot_spot(rooms[r]).get_center())
+				return
+		return
+	var stops := []
+	for i in game.run.stock.size(): if stops.is_empty() and gen.can_take(i): stops.append(gen.ticket_rect(i).get_center())
+	if stops.is_empty() and gen._can_run(): stops.append(gen.key_rect().get_center())
+	if not game.run.layout.is_empty(): stops.append(_slot_spot(Vector2i(game.run.layout[0].room, game.run.layout[0].slot)).get_center())
+	stops.append(Pad.place(play_btn).get_center())
+	var now := stops.size() - 1
+	if Gen.HOME.has_point(at): now = 0
+	elif game.view.slot_at(at).x >= 0 and not PLAY.has_point(at): now = stops.size() - 2
+	game.pad.go_to(stops[posmod(now + way, stops.size())])
+
+func pad_hints() -> Array:
+	var ui := Story.UI
+	match game.phase:
+		game.Phase.REPORT: return [["A", ui.pad_on]]
+		game.Phase.WATCH: return [["A", ui.pad_choose], ["LB", ""], ["RB", ui.pad_speed], ["Start", ui.pad_pause]]
+	if gen.running: return [["A", ui.pad_on]]
+	if _busy() or game.run.staged: return [["A", ui.pad_choose]]
+	if _carrying(): return [["A", ui.pad_put], ["B", ui.pad_put_back]] + ([["X", ui.pad_sell]] if game.carried_from >= 0 else []) + [["RB", ui.pad_room]]
+	var on_trap: bool = game.run.placed_at(game.view.slot_at(game.pad.at)) >= 0 and not Gen.HOME.has_point(game.pad.at) and not PLAY.has_point(game.pad.at)
+	var out := [["A", ui.pad_pick if on_trap or Gen.HOME.has_point(game.pad.at) and not gen.key_rect().has_point(game.pad.at) else ui.pad_choose]]
+	if on_trap: out.append(["X", ui.pad_sell])
+	elif gen._can_run(): out.append(["Y", ui.pad_numbers])
+	out.append(["RB", ui.pad_run if not PLAY.has_point(game.pad.at) else ui.pad_back_to])
+	return out
+
+func pad_hints_at() -> Vector2: return Vector2(540, 693)
+
+## What a sentence says when there's no mouse to do it with.
+func _said(words: String) -> String:
+	if game.pad.active: for s in Story.WITH_A_PAD: words = words.replace(s, Story.WITH_A_PAD[s])
+	return words
+
 func knock(n: int) -> void: _hit = minf(1.0, _hit + 0.25 + n * 0.08)
 
 func _process(delta: float) -> void:
 	var run: RunState = game.run
 	var build: bool = game.phase == game.Phase.BUILD
 	var watch: bool = game.phase == game.Phase.WATCH
+	delta = minf(delta, 0.05)
 	visible = game.phase in [game.Phase.BUILD, game.Phase.WATCH, game.Phase.REPORT]
 	if not visible: return
 	gen.visible = build and not run.staged
@@ -97,7 +234,7 @@ func _process(delta: float) -> void:
 	if build: men.settle(delta, true)
 	if watch:
 		if not game.playing_him(): men.advance(delta, run, game.sim, game.sound)
-		if not game.paused or game.sim.over: clock.advance(delta, game.sim, game.sound)
+		if not game.front.visible and not game.at_fork() and (not game.paused or game.sim.over): clock.advance(delta, game.sim, game.sound)
 	next_btn.visible = game.phase == game.Phase.REPORT
 	next_btn.big = game.next_word()
 	for i in 4:
@@ -121,6 +258,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	_tip = ""
+	_chips.clear()
 	_draw_frame()
 	if game.phase != game.Phase.WATCH: _draw_floor_name()
 	if game.phase != game.Phase.REPORT: _draw_column()
@@ -209,7 +347,7 @@ func _draw_build() -> void:
 	# One sentence at the top of the page: the trap you're pointing at, or whatever you need to know next.
 	if about.size() > 0: _say_at_top(Defs.tool_does(about[0], about[1]), Defs.TOOLS[about[0]].tip)
 	elif not gen.running:
-		var hint: String = game.said if game.said != "" else Story.hint(run)
+		var hint: String = _said(game.said if game.said != "" else Story.hint(run))
 		if run.attempt == 1 and run.layout.is_empty(): _say_on_the_floor(hint)
 		else: _say_at_top(hint if hint != "" else run.here().rule_text)
 	_draw_notice(run)
@@ -282,8 +420,12 @@ func _draw_watch() -> void:
 
 ## What to press when you're him. Only the moves he's got.
 func _draw_keys() -> void:
-	var keys := [["→", Story.UI.key_walk], ["↑ ↓", Story.UI.key_door], ["Space", Defs.MOVES.dash.name]]
-	for m in [["Q", "hustle"], ["E", "strike"]]: if game.sim.moves.has(m[1]): keys.append([m[0], Defs.MOVES[m[1]].name])
+	var with: bool = game.pad.active
+	var keys := [["up down" if with else "↑ ↓", Story.UI.key_door], ["left" if with else "←", Story.UI.key_back], ["A" if with else "Space", Defs.MOVES.dash.name]]
+	for m in [["X" if with else "Q", "hustle"], ["Y" if with else "E", "strike"]]: if game.sim.moves.has(m[1]): keys.append([m[0], Defs.MOVES[m[1]].name])
+	if with:
+		Pad.hints(self, keys, Vector2(1256, 680), 2)
+		return
 	var wide := 24.0
 	for k in keys: wide += Look.wide(Look.head, k[0], 16) + Look.wide(Look.hand, k[1], 18) + 48.0
 	var x := 1256.0 - wide
@@ -358,6 +500,7 @@ func _draw_moves(at: Vector2, detail: bool) -> void:
 	if detail and ids.size() > 0: Look.text(self, Look.hand, Vector2(at.x, at.y - ((ids.size() - 1) / 5 + 1) * (CHIP + 7.0) - 3.0), Story.UI.your_cards if run.staged else Story.UI.his_cards, 17, Look.PAPER, 2)
 
 func _hover(id: String, r: Rect2) -> void:
+	_chips.append(r)
 	if not r.has_point(get_local_mouse_position()): return
 	_tip = id
 	_tip_at = Vector2(clampf(r.position.x - 120, 24, 1280 - 306), r.end.y + 10 if r.position.y < 400 else r.position.y - 128)
