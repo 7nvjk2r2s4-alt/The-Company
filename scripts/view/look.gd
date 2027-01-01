@@ -24,6 +24,9 @@ const NIGHT := Color("0b0a12")          # the room under a blacklight
 ## Outside his building it's always dark. Inside, the paper is as grubby as the floor is poor: dim at the
 ## bottom, and nearly clean by the top. The room he's in is always lit.
 static func dark(floor_no: int) -> Color: return Color("0c1413").lerp(NOTES[floor_no].ink.darkened(0.55), 0.38)
+## Its neon: the one bright color on the floor that isn't him or money. Signs, a few windows, the light behind the blinds.
+static func neon(floor_no: int) -> Color: return NOTES[floor_no].hidden.lerp(NOTES[floor_no].ink.lightened(0.3), 0.25)
+static func night(floor_no: int) -> Color: return dark(floor_no).darkened(0.35)      # the ink in a room with nobody in it
 static func pale(floor_no: int) -> Color: return PAPER.lerp(NOTES[floor_no].ink.lightened(0.25), 0.22)      # ink for the dark
 static func dim(floor_no: int, paper := PAPER) -> Color:
 	var clean := floor_no / 4.0
@@ -40,6 +43,8 @@ const NOTES := [
 ]
 
 static var title: Font = preload("res://fonts/DiplomataSC-Regular.ttf")
+## Names over doors: an old picture-house sign. Only for headings, 22 and up.
+static var sign: Font = preload("res://fonts/Limelight-Regular.ttf")
 static var head: Font = _cut("res://fonts/Besley.ttf", 700)
 static var body: Font = _cut("res://fonts/Besley.ttf", 480)
 static var number: Font = _cut("res://fonts/Besley.ttf", 850)

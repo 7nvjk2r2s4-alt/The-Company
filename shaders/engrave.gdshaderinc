@@ -6,7 +6,18 @@ bool in_the_way(vec3 eye, vec3 p, float margin) {
 	vec3 aim = him.xyz + vec3(0.0, him.w * 1.35, 0.0) - eye;
 	float far = length(aim);
 	float along = dot(p - eye, aim / far);
+	if ((p.z < -8.75 && him.z > -8.8) || (p.x > 8.75 && him.x < 8.8)) return false;   // the two outside walls are always behind him
 	return p.y > him.y + 0.05 && along < far - him.w * margin && length(p - eye - aim / far * along) * far / along < him.w * 1.9;
+}
+
+// Two searchlights that go over the city all night, a long way from his building. Where each is, and how much of it falls here.
+vec2 beam_at(float k, float now) {
+	float w = now * 0.13 + k * 2.6;
+	return vec2(21.0 + 15.0 * sin(w * 1.27 + k), -21.0 + 17.0 * cos(w));
+}
+float searchlight(vec2 p, float now) {
+	float near = min(distance(p, beam_at(0.0, now)), distance(p, beam_at(1.0, now)));
+	return 1.0 - smoothstep(4.0, 4.6, near);
 }
 
 // 0 in the middle of a line, 1 half way to the next one.

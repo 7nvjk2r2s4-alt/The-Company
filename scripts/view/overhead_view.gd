@@ -740,7 +740,7 @@ func _advance_rooms(dt: float) -> void:
 	for i in _lit.size():
 		var want := 0.0
 		if sim: want = 1.0 if sim.cell == i and sim.x > Defs.START_X else 0.0
-		else: want = 0.6 if ghost != "" and hover.x == i else 0.3
+		else: want = 0.85 if ghost != "" and hover.x == i else 0.5
 		_lit[i] = lerpf(_lit[i], want, minf(1.0, dt * 7.0))
 	building.light(_lit)
 	if sim == null: return

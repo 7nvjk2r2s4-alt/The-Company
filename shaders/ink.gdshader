@@ -21,6 +21,8 @@ uniform vec3 hidden : source_color = vec3(0.0);     // what this surface shows u
 uniform float flash = 0.0;                          // turns it to bare paper for a moment
 uniform float lift = 0.0;                           // brightens it, for things that are switched on
 uniform bool world_lines = false;                   // for parts that must line up with their neighbours
+uniform vec4 room = vec4(0.0);                       // for the building: the middle of the room that's lit (x, z), and how lit it is. w is how dark the rest gets
+uniform vec3 dusk : source_color = vec3(0.05, 0.08, 0.075);
 uniform bool vertex_paint = false;                  // the vertex color is the paint (coins)
 uniform bool yields = false;                         // it's cut away where it stands in front of him, as the walls are
 uniform bool sewn = false;                          // many pieces in one mesh, each with its own ink (Kit.sew)
@@ -34,8 +36,10 @@ varying vec3 tint;
 varying vec4 own;                                   // this piece: weight, deep, lift, and how much it flashes
 varying float aged;
 varying float crease;                               // baked corners and folds: 1 = open, 0 = deep
+varying vec3 pen;                                   // the ink here. Away from the light it's the night's
 varying vec4 lines;                                 // two sets of lines and their softness, for light()
 varying float fill;
+varying float gloom;
 varying float left;                                 // 1 = paint here, 0 = bare paper between the lines of it
 varying float milled;                               // coins: the dark line between one and the next
 
@@ -64,7 +68,8 @@ void vertex() {
 // An engraver has no pink. As he ages the paint keeps its color and there is less of it: solid, then thick
 // lines, then thin ones, and only then does the black come in over the top.
 float paint_left() { return solid * (1.0 - smoothstep(0.62, 0.98, aged)); }
-vec3 dark_of(vec3 c) { return mix(gild(ink), c * vec3(0.66, 0.56, 0.62), paint_left()); }
+float heavy() { return own.x * (1.0 + 0.55 * gloom); }
+vec3 dark_of(vec3 c) { return mix(gild(pen), c * vec3(0.66, 0.56, 0.62), paint_left()); }
 
 void fragment() {
 	vec3 n = abs(normalize(facing));
@@ -77,6 +82,14 @@ void fragment() {
 	lines = vec4(a * freq, b * freq * 0.85, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.1, 0.02));
 	if ((world_lines || yields) && !IN_SHADOW_PASS && in_the_way(INV_VIEW_MATRIX[3].xyz, place, 0.2)) discard;
 	fill = (0.16 + 0.10 * n.y) * crease * (1.0 - own.y) + own.z;
+	pen = ink;
+	gloom = 0.0;
+	if (world_lines) {
+		vec2 off = abs(place.xz - room.xy);
+		gloom = room.w * (1.0 - room.z * (1.0 - smoothstep(3.24, 3.30, max(off.x, off.y))));
+		gloom = max(gloom, 0.9 * step(place.y, -0.42));       // the front of the building, down to the street
+		pen = mix(ink, dusk, gloom);
+	}
 	milled = 1.0;
 	if (vertex_paint) {
 		float rim = UV.y < 0.5 ? smoothstep(0.30, 0.42, UV.y) : smoothstep(0.205, 0.235, length(UV - vec2(UV.x < 0.5 ? 0.25 : 0.75, 0.75)));
@@ -86,12 +99,12 @@ void fragment() {
 	float soft = max(lines.z * broad, 0.02);
 	left = aged < 0.27 ? 1.0 : 1.0 - smoothstep(cover - soft, cover + soft, comb(lines.x * broad));
 	left *= 1.0 - smoothstep(0.96, 0.99, aged);            // the very last of it goes
-	vec3 mine = mix(vec3(0.976, 0.953, 0.89), tint, left) * milled;
+	vec3 mine = mix(vec3(0.976, 0.953, 0.89), tint, left) * milled * (1.0 - 0.46 * gloom);
 	vec3 low = dark_of(mine);
-	vec3 day = mix(mix(low, mine, bare(fill, own.x, lines) * (1.0 - paint_left())), mine, own.w);
+	vec3 day = mix(mix(low, mine, bare(fill, heavy(), lines) * (1.0 - paint_left())), mine, own.w);
 	vec3 night = low * 0.03 + hidden * glowing(SCREEN_UV) * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
 	// The person and the coins are never printed in gold. They just light up.
-	vec3 leaf = mix(GOLD_LEAF * (1.0 - bare(fill + 0.22 + 0.25 * n.y, own.x, lines)), day, solid);
+	vec3 leaf = mix(GOLD_LEAF * (1.0 - bare(fill + 0.22 + 0.25 * n.y, heavy(), lines)), day, solid);
 	night = mix(night, leaf, gilt);
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
@@ -101,9 +114,10 @@ void fragment() {
 void light() {
 	float sun = clamp(dot(NORMAL, LIGHT) * 1.15, 0.0, 1.0) * ATTENUATION * crease;
 	sun = mix(sun, sun * sun * sun * 0.95, own.y);           // only the brightest edge gets through
-	vec3 mine = mix(vec3(0.976, 0.953, 0.89), tint, left) * milled;
+	sun *= 1.0 - 0.45 * gloom;
+	vec3 mine = mix(vec3(0.976, 0.953, 0.89), tint, left) * milled * (1.0 - 0.46 * gloom);
 	vec3 low = dark_of(mine);
-	vec3 unlit = mix(mix(low, mine, bare(fill, own.x, lines) * (1.0 - paint_left())), mine, own.w);
-	vec3 sunlit = mix(mix(low, mine, mix(bare(fill + sun, own.x, lines), smoothstep(0.20, 0.26, sun), paint_left())), mine, own.w);
+	vec3 unlit = mix(mix(low, mine, bare(fill, heavy(), lines) * (1.0 - paint_left())), mine, own.w);
+	vec3 sunlit = mix(mix(low, mine, mix(bare(fill + sun, heavy(), lines), smoothstep(0.20, 0.26, sun), paint_left())), mine, own.w);
 	DIFFUSE_LIGHT += sun_adds(unlit, sunlit) * (1.0 - blacklight) * LIGHT_COLOR / PI;
 }

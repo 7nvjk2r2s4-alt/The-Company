@@ -15,10 +15,24 @@ varying vec4 lines;
 varying float base_tone;
 varying vec3 sheet;            // the paper in this room
 varying float stroke;          // drawn lines: joints, borders
+varying vec3 cut;              // the ink here: a room with nobody in it is nearly all ink
+varying float here;            // how lit this room is
+varying float moon;            // light through the blinds of an outside wall
+uniform vec3 dusk : source_color = vec3(0.05, 0.08, 0.075);
 
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 float hair(float d, float w, float f) { return 1.0 - smoothstep(w, w + f, d); }
+
+// What comes in through the windows of the two outside walls and lies across a dark floor in stripes: how
+// far in from the wall, how far along it, and how the light leans.
+float blinds(float in_from, float along, float f) {
+	float slid = along + in_from * 0.62;
+	float pane = abs(abs(mod(slid + 3.0, 6.0) - 3.0) - 1.45);
+	float deep = smoothstep(0.55, 0.55 + f, in_from) * (1.0 - smoothstep(3.1, 3.1 + f, in_from));
+	float slat = smoothstep(0.34, 0.34 + f * 5.0, comb(in_from * 2.6));
+	return deep * slat * (1.0 - smoothstep(0.60, 0.60 + f, pane)) * smoothstep(0.03, 0.03 + f, pane);
+}
 
 void fragment() {
 	vec2 p = at.xz;
@@ -78,14 +92,20 @@ void fragment() {
 	float wall = 3.0 - max(abs(room.x), abs(room.y));
 	tone -= 0.16 * (1.0 - smoothstep(0.0, 0.9, wall));
 	ivec2 place = clamp(ivec2(floor(p / 6.0 + 1.5)), ivec2(0), ivec2(2));
-	tone = mix(tone - 0.10, tone + 0.10, lit[place.y * 3 + place.x]);
+	here = lit[place.y * 3 + place.x];
+	// Hard light from above, in the one room he's in. Everywhere else it's nearly all ink.
+	tone = mix(tone - 0.40, tone + 0.10, smoothstep(0.0, 0.8, here));
+	moon = max(blinds(p.y + 9.0, p.x, f), blinds(9.0 - p.x, -p.y, f)) * (1.0 - smoothstep(0.3, 0.9, here));
+	tone += 0.55 * moon;
+	cut = mix(dusk, ink, smoothstep(0.1, 1.0, here));
 	float freq = line_rate(7.0, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
 	lines = vec4(a * freq, b * freq, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.3, 0.02));
 	base_tone = tone;
-	sheet = mix(dim, paper, lit[place.y * 3 + place.x]);
+	sheet = mix(mix(ink, dim, 0.75) * mix(0.48, 1.0, smoothstep(0.0, 0.5, here)), paper, smoothstep(0.3, 1.0, here));
+	sheet = mix(sheet, mix(dim, hidden, 0.45) * 1.15, moon);
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
-	vec3 day = mix(gild(ink), sheet, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
+	vec3 day = mix(gild(cut), sheet, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
 	vec3 night = ink * 0.02 + hidden * glowing(SCREEN_UV) * (stroke * 0.5 + 0.35 * (1.0 - bare(tone, 0.8, lines)));
 	night = mix(night, GOLD_LEAF * (0.75 * stroke + 0.6 * (1.0 - bare(tone, 0.8, lines))), gilt);
 	EMISSION = mix(day, night, blacklight);
@@ -93,7 +113,7 @@ void fragment() {
 
 void light() {
 	float sun = ATTENUATION * clamp(dot(NORMAL, LIGHT) * 1.3, 0.0, 1.0);
-	vec3 unlit = mix(gild(ink), sheet, bare(base_tone * 0.36, 0.72, lines) * (1.0 - stroke));
-	vec3 sunlit = mix(gild(ink), sheet, bare(mix(base_tone * 0.36, base_tone, sun), 0.72, lines) * (1.0 - stroke));
+	vec3 unlit = mix(gild(cut), sheet, bare(base_tone * 0.36, 0.72, lines) * (1.0 - stroke));
+	vec3 sunlit = mix(gild(cut), sheet, bare(mix(base_tone * 0.36, base_tone, sun), 0.72, lines) * (1.0 - stroke));
 	DIFFUSE_LIGHT += sun_adds(unlit, sunlit) * (1.0 - blacklight) * LIGHT_COLOR / PI;
 }

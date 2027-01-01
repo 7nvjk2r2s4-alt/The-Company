@@ -34,8 +34,13 @@ func _ready() -> void:
 	var ink: Color = Look.NOTES[floor_no].ink
 	_print = Kit.print_pale(ink.darkened(0.3), 0.72, Look.dim(floor_no))
 	_dark = Kit.print_pale(ink.darkened(0.35), 0.9, Look.dim(floor_no, Look.PAPER_DARK))
+	for m in [_print, _dark]: m.set_shader_parameter("dusk", Look.night(floor_no))
 	add_child(_set)
 	_ground()
+	var city := City.new()
+	city.floor_no = floor_no
+	city.street = _street()
+	add_child(city)
 	_storeys()
 	_rooms()
 	_furnish()
@@ -56,7 +61,7 @@ func _ground() -> void:
 	m.shader = preload("res://shaders/note_paper.gdshader")
 	m.set_shader_parameter("paper", Look.dark(floor_no))
 	m.set_shader_parameter("ink", Look.pale(floor_no))
-	m.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
+	m.set_shader_parameter("hidden", Look.neon(floor_no))
 	m.set_shader_parameter("petals", 18.0 + floor_no * 6.0)
 	m.set_shader_parameter("tall", 2.5 - _street())
 	Kit.add(self, sheet, Vector3(0, _street(), 0), m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -97,6 +102,7 @@ func _rooms() -> void:
 	_tiles.set_shader_parameter("dim", Look.dim(floor_no))
 	_tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
 	_tiles.set_shader_parameter("pattern", dept)
+	_tiles.set_shader_parameter("dusk", Look.night(floor_no))
 	Kit.box(self, Vector3(EDGE * 2.0, 0.3, EDGE * 2.0), Vector3(0, -0.15, 0), _tiles)
 	for cell in plan.exits.size():
 		var c := center(cell)
@@ -162,6 +168,10 @@ func light(rooms: Array[float]) -> void:
 	by_place.resize(9)
 	for cell in rooms.size(): by_place[plan.grid[cell].y * 3 + plan.grid[cell].x] = rooms[cell]
 	_tiles.set_shader_parameter("lit", by_place)
+	var most := rooms.find(rooms.max())
+	var at := center(most)
+	var spot := clampf((rooms[most] - 0.5) * 2.0, 0.0, 1.0)
+	for m in [_print, _dark]: m.set_shader_parameter("room", Vector4(at.x, at.z, spot, 1.0 - rooms.min() * 1.2))
 
 ## Boards over every door that is locked for good.
 func board_up() -> void:
