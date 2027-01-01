@@ -1076,8 +1076,14 @@ func with_a_controller(g: Node) -> void:
 	await until(func(): return g.sim.x > 90.0)
 	await tap(JOY_BUTTON_B)
 	check(g.sim.cooldowns.dash > 0.0, "he dashes")
-	stick(-1, 0)
 	await until(func(): return g.sim.dash_t <= 0.0)
+	await tap(JOY_BUTTON_X)
+	check(g.sim.cooldowns.hustle > 0.0, "he hustles")
+	await until(func(): return g.sim.hustle_t <= 0.0)
+	button(JOY_BUTTON_Y, true)
+	check(g._you._asked.has("strike"), "and he strikes")
+	button(JOY_BUTTON_Y, false)
+	stick(-1, 0)
 	var x: float = g.sim.x
 	for i in 12: await process_frame
 	check(g.sim.x < x, "pushing left holds him back")
