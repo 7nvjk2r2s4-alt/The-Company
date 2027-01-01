@@ -86,13 +86,13 @@ func to_title() -> void:
 	front.show_title()
 	sound.scene("title")
 
-func new_run() -> void:
-	run = RunState.new()
+func new_run(wealth := 0, ambition := 0) -> void:
+	run = RunState.new(-1, wealth, ambition)
 	_begin()
 
 ## A whole run from his side, against the same machine that plays the balance check. Nothing in it is written down.
-func play_as_him() -> void:
-	run = RunState.new()
+func play_as_him(wealth := 0, ambition := 0) -> void:
+	run = RunState.new(-1, wealth, ambition)
 	run.staged = true
 	run.end_age = Defs.END_AGE
 	foe = Foe.new(randi(), 2)
@@ -735,4 +735,5 @@ func _end() -> void:
 	phase = Phase.ENDING
 	var free := run.lost()
 	front.show_ending(Story.ending(run, sim), free, run.age())
-	sound.ending(free)
+	if free or run.staged: sound.ending(free)
+	else: sound.scene("off")                   # the music waits till the page comes up
