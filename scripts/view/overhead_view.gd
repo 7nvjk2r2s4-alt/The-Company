@@ -100,6 +100,7 @@ var yours := {}                   # your power-ups, for the ones you can see wor
 var reach: String:                # "branch" or "global", if your traps work outside their own rooms
 	get: return "global" if yours.has("global") else ("branch" if yours.has("branch") or yours.has("franchise") else "")
 var _tongs := LongArm.new()
+var show := TrapShow.new(self)    # the newer traps, and what they do to him
 var _showed_off := false          # every arm in the building has reached for him once, on his way in
 var carried := 0                  # what he still had after lunch
 var _pick := {}                   # the door they just chose: {to, odds, t}
@@ -322,6 +323,7 @@ func reset(new_sim: FloorSim) -> void:
 	if sim: gate_total = sim.toll; gate_paid = sim.paid
 	show_gate()
 	_tongs.fold()
+	show.reset()
 	_tongs.golden = reach == "global"
 	_showed_off = false
 	dusk = false; closing = false
@@ -357,11 +359,11 @@ func take(e: Dictionary) -> void:
 	_room_taken[sim.cell] = _room_taken.get(sim.cell, 0) + e.n
 	var top := _courier.top()
 	var push := 1.0 if kind != "bill" else 2.3
-	var into: bool = kind in ["subscription", "collector"] and not e.get("far", false)
+	var into: bool = (kind in ["subscription", "collector"] or _props.get(e.tool, {}).has("mouth")) and not e.get("far", false)
 	for i in e.n:
 		if into:      # a television and a telephone don't knock coins out of him: he puts them in
 			var up := Vector3(_rng.randf_range(-0.7, 0.7), _rng.randf_range(3.0, 4.2), _rng.randf_range(-0.7, 0.7))
-			_coins.append({"p": top, "v": up, "t": -0.07 * i, "spin": _rng.randf() * 6.0, "axis": Vector3(1, 0, 0.3).normalized(), "mode": 4 if kind == "subscription" else 5, "tool": e.tool, "from": top})
+			_coins.append({"p": top, "v": up, "t": -0.07 * i, "spin": _rng.randf() * 6.0, "axis": Vector3(1, 0, 0.3).normalized(), "mode": 5 if kind == "collector" else 4, "tool": e.tool, "from": top})
 			continue
 		var v := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * 1.3 * push
 		v.y = _rng.randf_range(2.0, 4.0) * (1.0 if kind != "bill" else 1.35)
@@ -473,6 +475,7 @@ func advance(dt: float, sim_dt: float) -> void:
 	_cords.start()
 	for tool in _tools_now(): _advance_prop(tool, dt, sim_dt)
 	_cords.finish()
+	show.advance(dt, sim_dt)
 	_clear_the_step()
 	watchers.advance(sim_dt if sim else dt, _courier.position, sim != null and not sim.over)
 	_advance_rooms(dt)
@@ -518,6 +521,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			face = Vector3.RIGHT
 		elif sim.end == "old": face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
 		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t) if _landing == null else 0.0
+		elif show.looks_at() != Vector3.ZERO: face = show.looks_at()
 		elif sim.at_gate(): face = Vector3(1, 0, 0.75)           # half turned, so you can see what it does to him
 		elif sim.moment == "nap" and sim.still_t > 0.0: face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
 	if _landing:
@@ -553,6 +557,11 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 				face = Vector3(_toward_cam.x, 0, _toward_cam.z)
 				seat_now = 1.0
 	_courier.desk = move_toward(_courier.desk, seat_now, sim_dt * 5.0)
+	var turned := show.turned(sim_dt)      # in the Revolving Door, and back out of it
+	if not turned.is_empty():
+		at = turned.at
+		face = turned.face
+		_courier.stroll = turned.stroll
 	if read_letter:
 		at = building.gate_at() + Vector3(-1.75, 0.12, 0.35)
 		face = Vector3(-0.75, 0, 1)
@@ -562,7 +571,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	_courier.glance = lerpf(_courier.glance, glance, 1.0 - exp(-dt * 9.0))
 	# He cuts a corner and slows into a stop, like anybody. A dash or a cut to somewhere else is sudden.
 	var went := at - _courier.position
-	if sim == null or _landing or read_letter or sim.escaped or went.length() > 1.2 or sim.dash_t > 0.0: _courier.position = at
+	if sim == null or _landing or read_letter or sim.escaped or (went.length() > 1.2 and turned.is_empty()) or sim.dash_t > 0.0: _courier.position = at
 	else: _courier.position += went * (1.0 - exp(-sim_dt * 9.0))
 	at = _courier.position
 	_courier.scale = Vector3.ONE * lerpf(1.25, 1.75, smoothstep(22.0, 42.0, _dist))     # from far away he's a playing piece
@@ -702,6 +711,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 				p.words.text = "+%d%%" % more
 				p.words.pixel_size = [0.56, 0.56, 0.56, 0.56, 0.47, 0.38][mini(5, p.words.text.length())] / 96.0
 			p.words.scale = Vector3.ONE * (1.0 + 0.22 * p.pulse)
+		_: show.prop(tool, p, on, dt, sim_dt)
 
 ## It rings, and then it's for him. The handset goes with him as far as the cord will stretch, and what he
 ## pays goes back down it.
@@ -770,9 +780,10 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 			if c.t > 1.15:
 				_to_vault.append({"p": on_screen(c.p), "t": _rng.randf_range(-0.15, 0.0)})
 				_coins.remove_at(i)
-		elif c.mode == 4:      # up in the air, and into the set
+		elif c.mode == 4:      # up in the air, and into the set, or the scales, or whatever it is
 			var p: Dictionary = _props.get(c.tool, {})
-			var goal: Vector3 = p.screen.global_position if p.has("screen") else c.from
+			var mouth: Node3D = p.get("screen", p.get("mouth"))
+			var goal: Vector3 = mouth.global_position if mouth else c.from
 			var k := clampf(c.t / 0.42, 0.0, 1.0)
 			c.p = c.from.lerp(goal, k * k * (3.0 - 2.0 * k)) + Vector3(0, 1.3 * sin(PI * k), 0)
 			if k >= 1.0:
@@ -878,6 +889,7 @@ func _draw_over() -> void:
 		if sim.owing() >= 0.05 and not sim.over: _tag(on_screen(_ball.position) + Vector2(0, 34), "+%d%%" % roundi(sim.owing() * 100.0), 18, Look.INK)
 		if yours.has("time") and not sim.over and sim.x > Defs.START_X and _shot == Shot.WATCH: _draw_watch_hand()
 		if _shot == Shot.REPORT: _draw_route()
+	show.draw(_over)
 	_draw_speech()
 	_draw_tally()
 	var tally := _tally_box()

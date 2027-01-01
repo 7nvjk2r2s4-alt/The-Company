@@ -348,8 +348,10 @@ func _draw_moves(at: Vector2, detail: bool) -> void:
 		var r := Rect2(at - Vector2((i % 5 + 1) * (CHIP + 7.0) - 7.0, (i / 5) * (CHIP + 7.0) + CHIP), Vector2(CHIP, CHIP))
 		var f: float = used.get(id, 0.0)
 		var ready_now: bool = game.sim == null or not Defs.MOVES.has(id) or game.sim.cooldowns[id] <= 0.0
-		GiftCard.scrap(self, r.grow(6.0 * f), id, 0.0 if ready_now else 0.55)
+		var locked: bool = game.sim != null and game.sim.muted and run.theirs.has(id)      # he's signed a Non-Compete
+		GiftCard.scrap(self, r.grow(6.0 * f), id, 0.0 if ready_now and not locked else 0.55)
 		Vignettes.his(self, id, r.get_center(), 26.0)
+		if locked: Look.padlock(self, r.get_center(), 30.0, Look.INK)
 		if run.theirs.get(id, 0) > 1:
 			draw_circle(r.end - Vector2(3, 3), 9.0, Look.COURIER, true, -1.0, true)
 			Look.text(self, Look.head, r.end - Vector2(3, -2), str(run.theirs[id]), 14, Look.PAPER_LIGHT, 1)
@@ -388,7 +390,7 @@ func _rows() -> Array:
 	if lent >= 0.5: sum["loan"] = sum.get("loan", 0.0) + lent      # it never takes a coin itself. It makes everything else take more
 	var out := []
 	var over := 0.0                # rounding, carried on to the next line so they always add up
-	for kind in Defs.TOOL_ORDER: if sum.has(kind):
+	for kind in Defs.TOOL_ORDER + Defs.SPECIALS: if sum.has(kind):
 		var n := roundi(sum[kind] + over)
 		over += sum[kind] - n
 		if n > 0: out.append([kind, Defs.TOOLS[kind].name, n])

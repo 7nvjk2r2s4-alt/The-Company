@@ -120,6 +120,51 @@ const SAYS := {
 		["I did read it. I still don't get it.", "It was nought when I signed."],
 		["I'm still paying off the first one.", "No, thank you. Oh. Too late."],
 	],
+	"camera": [
+		["Was that a flash?", "I was only walking."],
+		["I always forget that one's there.", "I wasn't even smiling."],
+		["I didn't know I could still go that fast.", "I'll have a copy of that."],
+	],
+	"tax": [
+		["I've only just got here.", "Is that before or after I pay?"],
+		["They've had theirs, then.", "It goes up when I do."],
+		["That's my bit done.", "I paid for this floor. Twice."],
+	],
+	"revolve": [
+		["Hang on. I was just here.", "Is it push or pull?"],
+		["It does this every time.", "I got out on the wrong side."],
+		["I used to like these.", "I'll go round again, then."],
+	],
+	"late": [
+		["I'm only a minute late!", "Late for what?"],
+		["I'd be on time if I wasn't always in here.", "It was the traffic."],
+		["I've been early all my life.", "Is it that time already?"],
+	],
+	"clock": [
+		["It says I can't go yet.", "I've finished, though."],
+		["I'm only waiting for the bell.", "I know every tick of that thing."],
+		["No rush. Not for me.", "I've watched that clock for forty years."],
+	],
+	"records": [
+		["I've already paid that one.", "I thought that was sorted."],
+		["They never lose that bit of paper.", "That's last month's."],
+		["They've kept everything.", "I remember that one. So do they."],
+	],
+	"algorithm": [
+		["How does it know that?", "That's the same as the last one."],
+		["It's worked out what I'll pay.", "It always picks the big one."],
+		["It knows me better than my doctor.", "It never forgets, that thing."],
+	],
+	"sale": [
+		["Ooh, there's a sale on!", "I wasn't going to buy anything."],
+		["I've got one of these already.", "It was a bargain, though."],
+		["June might like it.", "What does it do?"],
+	],
+	"contract": [
+		["Do I need to read it?", "Where do I sign?"],
+		["So I can't use any of it?", "It's only standard, they said."],
+		["I signed one of these once.", "I taught them most of what I know."],
+	],
 	"gift": [
 		["Is this free?", "Ooh."],
 		["There's always one on this floor.", "I'll take one for June."],
