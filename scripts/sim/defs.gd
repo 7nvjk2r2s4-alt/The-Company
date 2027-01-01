@@ -27,8 +27,9 @@ const AMBITION := [
 	{"name": "Driven", "does": "Walks 50% faster.", "speed": 1.5},
 	{"name": "Dreamer", "does": "Walks 100% faster.", "speed": 2.0},
 ]
-## What the Company gives you to spend on each of them before the first try: [wealth][ambition].
-const BUDGET := [[250, 330, 410], [330, 420, 520], [420, 530, 650]]
+## What the Company gives you to spend on each of them before the first try: [wealth][ambition]. You get more for a
+## richer one. You don't for a quicker one, because he brings no more money in for anybody to take.
+const BUDGET := [[250, 250, 250], [310, 310, 310], [360, 360, 360]]
 
 # --- Financial stress ------------------------------------------------------
 ## Taking everything he has takes years off him as well, and the quicker you do it the more it takes: [seconds since he came in, years].

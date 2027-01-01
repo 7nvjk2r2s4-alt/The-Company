@@ -7,6 +7,7 @@ var rng := RandomNumberGenerator.new()
 var care := 4                     # how many floors it compares before each attempt: 1 is careless, 6 is thoughtful
 var saw := func(_id: String) -> void: pass      # told about every note it's dealt
 
+const AGAINST_YOU := 1             # how careful it is when you're him: the middle one of the nine should be yours about two times in three
 const GATE_WORTH := 14.0          # what a whole paywall's worth of attempts feels worth, in years
 
 func _init(dice := 1, how_careful := 4) -> void:

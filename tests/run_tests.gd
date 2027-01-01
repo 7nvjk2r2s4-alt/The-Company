@@ -744,7 +744,7 @@ func couriers() -> void:
 		var late := Defs.wage(8)
 		check(run.coins() == [70, 140, 140][w] and last.coins() == [late, late + 70, late * 2][w], "%s: double to start with, and for a Trust Fund double every try (%d, then %d)" % [Defs.WEALTH[w].name, run.coins(), last.coins()])
 		check(run.gait() == [1.0, 1.5, 2.0][a] and run.practice(1).gait == run.gait(), "%s walks at %d%%" % [Defs.AMBITION[a].name, roundi(run.gait() * 100)])
-		check(run.money == Defs.BUDGET[w][a] and (w == 0 or run.money > Defs.BUDGET[w - 1][a]) and (a == 0 or run.money > Defs.BUDGET[w][a - 1]), "and the stronger he is, the more you're given to spend on him")
+		check(run.money == Defs.BUDGET[w][a] and (w == 0 or run.money > Defs.BUDGET[w - 1][a]) and (a == 0 or run.money == Defs.BUDGET[w][a - 1]), "and the richer he is, the more you're given to spend on him")
 		check(run.end_age == 70, "all nine of him retire at 70")
 	var quick := func(gait: float) -> float:
 		var sim := FloorSim.new(); sim.moments = false; sim.gait = gait
