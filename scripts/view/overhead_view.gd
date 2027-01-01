@@ -717,7 +717,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 ## pays goes back down it.
 func _advance_phone(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) -> void:
 	p.rang = p.get("rang", 0.0) + sim_dt if tool.following else 0.0
-	var answered: bool = tool.following and p.rang > 0.55 and not read_letter
+	var answered: bool = tool.following and p.rang > 0.55 and not read_letter and _landing == null
 	p.out = move_toward(p.get("out", 0.0), 1.0 if answered else 0.0, sim_dt * (3.4 if answered else 1.6) if sim else 1.0)
 	var ringing: bool = tool.following and p.out < 0.05
 	if ringing: p.out = 0.0

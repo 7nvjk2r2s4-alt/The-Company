@@ -385,7 +385,7 @@ const UI := {
 	"slip_total": "He walks in with", "slip_prices": "Your traps went up 10% too.", "stress": "Financial stress", "stress_years": ["year", "years"], "stress_if": "if he goes broke now", "who": "%s, %s", "went": "He was paid %d", "went_more": "and came by %d more", "went_less": "and lost %d", "went_you": "You took", "went_it": "It took", "went_gate": "Paywall", "went_left": "Left over",
 	"board": "The couriers", "board_him": "Which one are you?", "board_count": "%d of 9 retired", "board_all": "All nine are open when you're him", "board_wealth": "Family wealth", "board_ambition": "Ambition",
 	"board_paid": "First pay", "board_walks": "Walks", "board_normal": "normally", "board_faster": "%d%% faster", "board_yours": "You start with", "board_its": "It starts with", "board_stamp": "RETIRED",
-	"board_next": "Retire the Dreamer with the Trust Fund to unlock the next profession.", "board_done": "You've unlocked the next profession. It's coming in a later version, so for now there are only couriers.",
+	"board_next": "Retire the Dreamer with the Trust Fund to unlock the next profession.", "board_done": "You've unlocked the next profession. It's coming in a later version.",
 	"board_play": "The richer he is, the more the Company gets to spend on him.", "board_mark": "Mark him off", "oppressed": "Oppressed", "retired": "Retired",
 	"gen_button": ["New", "numbers"], "gen_first": "Your traps come from these numbers. Press the button.", "gen_space": "Press it, or press Space.", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
 	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_back": "hold back", "key_door": "pick a door",

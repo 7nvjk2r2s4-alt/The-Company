@@ -131,9 +131,9 @@ func _input(e: InputEvent) -> void:
 
 func _draw() -> void:
 	var ink := Look.pale(0)
-	draw_rect(Rect2(22, 22, 1236, 676), ink, false, 3.0)
-	draw_rect(Rect2(29, 29, 1222, 662), Color(ink, 0.4), false, 1.0)
-	Look.text(self, Look.title, Vector2(60, 74), Story.UI.board_him if him else Story.UI.board, 32, Look.PAPER_LIGHT)
+	Deco.burst(self, Vector2(640, 760), 120.0, 900.0, 48, Color(ink, 0.05), PI, TAU)
+	Deco.frame(self, Rect2(20, 20, 1240, 680), ink)
+	Look.text(self, Look.sign, Vector2(78, 78), Story.UI.board_him if him else Story.UI.board, 42, Look.PAPER_LIGHT)
 	var n := Records.retired.size() - (1 if _fresh >= 0 and _t < STAMPS_AT else 0)
 	Look.text(self, Look.hand, Vector2(1208, 72), Story.UI.board_all if him else Story.UI.board_count % n, 20, Look.PAPER_LIGHT, 2)
 	# the two scales, each with an arrow along it

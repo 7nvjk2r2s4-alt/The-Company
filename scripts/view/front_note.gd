@@ -367,8 +367,9 @@ func _draw_title(ink: Color) -> void:
 	Look.text(self, Look.sign, Vector2(884, 212), Story.UI.title, 74, Look.PAPER_LIGHT, 1)
 	for y: float in [236.0, 250.0]: Deco.bulbs(self, Vector2(668, y), Vector2(1100, y), 37, _t + y, 2.2, Look.neon(_floor()).lightened(0.35), Color(ink, 0.22))
 	if _mode == "title":
-		Look.text(self, Look.hand, Vector2(1148, 232), Defs.VERSION, 15, Color(Look.PAPER_LIGHT, 0.75), 2)
-		Look.text(self, Look.hand, Vector2(664, 296), Story.UI.proof % (Records.runs + 1), 20, Look.PAPER_LIGHT)
+		var proof: String = Story.UI.proof % (Records.runs + 1)
+		Look.text(self, Look.hand, Vector2(664, 296), proof, 20, Look.PAPER_LIGHT)
+		Look.text(self, Look.head, Vector2(678 + Look.wide(Look.hand, proof, 20), 296), Defs.VERSION, 15, Color(Look.PAPER_LIGHT, 0.75))
 		if Records.best_short > 0: Look.text(self, Look.hand, Vector2(1104, 296), Story.UI.best_short % Records.best_short, 20, Look.PAPER_LIGHT, 2)
 
 ## He made it, so nothing here is money: no frame, no pattern, no price in the corners. It's the result slip, and
