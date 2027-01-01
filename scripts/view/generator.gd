@@ -88,6 +88,13 @@ func wait() -> void:
 	_held = false
 	stock()[0]["new"] = true
 
+## The button, or the key for it. While it's still on its way over, this only hurries his payslip along, so it
+## never starts before you've seen it.
+func push() -> void:
+	if running: skip()
+	elif waiting and _at > 0.0: game.panels.payslip.finish()
+	elif waiting: start()
+
 ## You pressed it.
 func start() -> void:
 	for s in stock(): s.erase("new")
@@ -215,8 +222,7 @@ func _gui_input(e: InputEvent) -> void:
 		skip()
 		return
 	if waiting:
-		if _at > 0.0: game.panels.payslip.finish()
-		elif e.position.distance_to(button_rect().get_center()) < WIDE * BIG: start()
+		if _at > 0.0 or e.position.distance_to(button_rect().get_center()) < WIDE * BIG: push()
 		return
 	if game.view.ghost != "": return
 	if key_rect().has_point(e.position):

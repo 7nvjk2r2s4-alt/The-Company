@@ -107,7 +107,7 @@ func draw(ci: CanvasItem, sim: FloorSim, age: int, last: int) -> void:
 	_draw_stress(ci, sim)
 
 ## What he'd lose to financial stress if his money ran out now, on a slip beside the clock. The strip along the bottom is how long
-## that lasts: it's in three pieces, and every piece that runs out is a year less. If it happens, the slip goes red and lands on the clock.
+## that lasts: it's in three pieces, and every piece that runs out makes it less. If it happens, the slip goes red and lands on the clock.
 func _draw_stress(ci: CanvasItem, sim: FloorSim) -> void:
 	var landed := _hit < 9.0
 	if not landed and (_left <= 0.0 or sim.over): return

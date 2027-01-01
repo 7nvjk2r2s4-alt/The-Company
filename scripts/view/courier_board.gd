@@ -36,7 +36,7 @@ func _init() -> void:
 		c.pivot_offset = CARD * 0.5
 		c.position = GRID.position + Vector2(w, a) * (CARD + Vector2(GAP, GAP))
 		c.pressed.connect(func(): _pick(c))
-		c.mouse_entered.connect(func(): _at = _cards.find(c))
+		c.mouse_entered.connect(func(): if c.open: _at = _cards.find(c))
 		add_child(c)
 		_cards.append(c)
 	_back = Ticket.new(Story.UI.back, Rect2(1088, 640, 120, 40))

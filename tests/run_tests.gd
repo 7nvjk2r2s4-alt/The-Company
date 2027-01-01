@@ -1294,9 +1294,128 @@ func controls() -> void:
 	await press(g.press.his_rect(g.press._his[2]).get_center())
 	await until(func(): return g.phase == g.Phase.BUILD)
 	check(g.run.theirs == {kept: 1} and g.run.yours.size() >= 1 and g.said.contains("The Company printed itself"), "you keep the one you click, and the Company tells you what it took")
+	await new_screens(g)
 	g.practice.stop()
 	g.queue_free()
 	for i in 3: await process_frame
+
+## The v1.1 screens: the generator's button, his payslip, the nine couriers, financial stress and the two words at the end.
+func new_screens(g: Node) -> void:
+	var gen: Control = g.panels.gen
+	var slip: RefCounted = g.panels.payslip
+	var tap := func(code: int) -> void: hold(code, true); await process_frame; hold(code, false); await process_frame
+	Records.clear_memory()
+	check(Defs.VERSION.begins_with("v"), "the title page has a version to show")
+
+	# The very first run goes straight to the first courier, and prints him a payslip before the generator comes out.
+	g.to_title()
+	await until(func(): return g.front._items.size() > 1)
+	for i in 2:      # an unfinished run makes it ask first
+		if g.front._items[0].big == Story.UI.carry_on: await press(middle(g.front._items[1]))
+		elif g.front.visible and g.front._mode == "title": await press(middle(g.front._items[0]))
+	await until(func(): return not g.front.visible)
+	check(g.phase == g.Phase.BUILD and g.run.wealth == 0 and g.run.ambition == 0, "the first run ever skips the board and starts with the first courier")
+	check(not slip.done() and gen.waiting and gen._at > 0.0, "his payslip prints before the generator comes out")
+	await tap.call(KEY_SPACE)
+	check(slip.done() and gen.waiting and not gen.running, "pressing early only hurries the payslip")
+	check(slip._lines[0].small == Story.UI.slip_first and slip.so_far() == g.run.coins(), "it says it's his first, and what it comes to is what he walks in with")
+	await until(func(): return gen._at <= 0.0)
+	for i in 400: await process_frame
+	check(gen.waiting and not gen.running, "the generator never starts by itself")
+	check(gen.pad_spots() == [gen.button_rect()] and gen.button_rect().has_point(Vector2(640, 366)), "its button is the one thing to point at")
+	await tap.call(KEY_ENTER)
+	check(gen.running and not g.run.stock.any(func(s): return s.has("new")), "a key presses it")
+	check(gen._end < 9.0, "and it doesn't go on and on")
+	await tap.call(KEY_SPACE)
+	check(gen.running and gen._rush > 1.0 and gen._t < gen._end, "another press hurries it")
+	await tap.call(KEY_SPACE)
+	await until(func(): return not gen.running)
+	check(gen.pad_spots().is_empty() and g.run.stock.size() == Defs.HAND, "and the one after that finishes it")
+	var before: Array = g.run.stock.map(func(s): return s.n)
+	await press(gen.key_rect().get_center())
+	check(gen.waiting and not gen.running and g.run.money < Defs.BUDGET[0][0], "new numbers wait for the button as well")
+	gen.rest()
+	check(g.run.stock.map(func(s): return s.n) != before, "and they're new")
+
+	# His pay next time, with everything that changes it.
+	g.run.money = 9000
+	g.run.stock[0] = {"n": 102, "sold": false}
+	await press(gen.ticket_rect(0).get_center()); await press(g.view.slot_point(0, 0))
+	g.press_play()
+	var counts: Array = Defs.STRESS.map(func(s): return s[1])
+	check(g.sim.stress() == counts[0] and g.panels.clock._would == counts[0], "the clock says what going broke now would cost him")
+	g.sim.may_card = false
+	g.sim.coins = 1; g.sim.hours = Defs.COOLING_DOORS; g.sim._fee(1)
+	for e in g.sim.events.duplicate(): g._on_event(e)
+	await until(func(): return g.panels.clock._stress > 0 or g.phase == g.Phase.REPORT)
+	check(g.panels.clock._stress == counts[0], "it lands on the clock when it happens")
+	await until_report(g)
+	check(g.run.result.extra.get("stress", 0) == counts[0] and Story.report(g.run, g.sim).sum.contains("financial stress"), "and the report says what it was for")
+	var last: FloorSim = g.sim
+	var r: Dictionary = g.run.result
+	check(r.paid == Defs.wage(0) and r.took > 0 and r.put_in >= 0, "the report knows where his money went")
+	for raised in [true, false]:
+		g.run.raised = raised
+		var why: String = slip._written(g.run)[0].small
+		check(why == (Story.UI.slip_up % Defs.wage(0) if raised else Story.UI.slip_frozen), "his payslip calls out the raise, or says he didn't get one")
+	g.run.raised = true
+	g.run.yours["inflation"] = 1
+	g.run.theirs["raise"] = 2
+	var lines: Array = slip._written(g.run)
+	check(lines.reduce(func(sum, l): return sum + (l.n if l.n != null else 0), 0) == g.run.coins(), "every line on it adds up to what he walks in with")
+	check(lines.any(func(l): return l.n != null and l.n < 0), "and what your power-ups take off is a line of its own")
+	g.phase = g.Phase.DRAFT
+	g._to_build()
+	check(not slip.done() and slip._prices, "the second one says your prices went up too")
+	slip.finish()
+	await until(func(): return slip.done())
+	g._to_build()
+	check(slip.done(), "coming back to the same try doesn't print it again")
+
+	# The board.
+	Records.runs = 1
+	g.to_title()
+	await until(func(): return g.front._items.size() > 1)
+	g.front._who(false)
+	var board: Control = g.front._board
+	await process_frame
+	check(board.pad_spots().size() == 2, "to begin with there's one courier to pick, and the way back")
+	await press(middle(board._cards[4]))
+	check(g.front.visible and not board._gone, "a locked one can't be picked")
+	await tap.call(KEY_RIGHT)
+	check(board._at == 0, "and the arrows don't stop on one")
+	await tap.call(KEY_ESCAPE)
+	check(g.front._mode == "title", "Escape goes back to the title page")
+	Records.retired = [0]
+	g.front._who(false, 0)
+	check(not board._cards[0].stamped and not board._cards[1].open and board.pad_spots().is_empty(), "one who's just retired hasn't been stamped yet")
+	await until(func(): return board.settled())
+	check(board._cards[0].stamped and board._cards[1].open and board._cards[3].open and not board._cards[4].open, "he's stamped, and the ones beside and below him open")
+	check(board.pad_spots().size() == 4, "and can be pointed at")
+	board._at = 0
+	await tap.call(KEY_RIGHT)
+	check(board._at == 1, "the arrows move along them")
+	await tap.call(KEY_ENTER)
+	await until(func(): return not g.front.visible)
+	check(g.run.wealth == 1 and g.run.ambition == 0 and g.run.money == Defs.BUDGET[0][1], "picking one starts a run with him, on his budget")
+	check(g.run.coins() > Defs.WAGE and slip._lines.size() > 1 and Story.who(g.run) == "%s, %s" % [Defs.WEALTH[1].name, Defs.AMBITION[0].name], "his family's money is on his payslip, and who he is is under his name")
+	g.to_title()
+	await until(func(): return g.front._items.size() > 1)
+	Records.retired = range(9)
+	g.front._who(false, 8)
+	check(Records.job_done(), "retiring the strongest finishes the job")
+	await until(func(): return board.settled())
+	check(board._cards.all(func(c): return c.stamped), "and then they're all stamped")
+
+	# Oppressed, and then Retired.
+	g.run.staged = false
+	g.front.show_ending(Story.ending(g.run, last), false, Defs.END_AGE)
+	check(is_equal_approx(g.front._t, -g.front.OPPRESSED - g.front.RETIRED) and g.front.OPPRESSED < 1.0 and g.front._items.is_empty(), "a win opens on one word, for less than a second")
+	await until(func(): return g.front._t >= -g.front.RETIRED)
+	check(g.front._t < 0.0 and not g.front._face.visible, "then the other, and nothing else")
+	await until(func(): return g.front._t >= 0.0)
+	await process_frame
+	check(g.front._face.visible, "and then the page")
 
 ## However fast this machine is, wait for the game's own clock.
 func until(done: Callable) -> void:

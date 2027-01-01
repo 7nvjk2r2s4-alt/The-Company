@@ -179,12 +179,12 @@ func _to_build() -> void:
 	sim = null
 	_trial = false
 	_let_go()
+	panels.gen.rest()
 	if run.staged:
 		foe.set_up(run)
 		said = Story.as_him(run, _printed)
 		_printed = ""
 	elif run.restock() or run.stock[0].has("new"): panels.gen.wait()      # or you left before you'd pressed the button
-	else: panels.gen.rest()
 	view.layout = run.layout
 	view.start_coins = run.coins()
 	view.yours = run.yours
@@ -324,9 +324,7 @@ func _key(code: int) -> void:
 			_let_go()
 			front.show_pause()
 	if front.visible: return
-	if phase == Phase.BUILD and code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-		if panels.gen.running: panels.gen.skip()
-		elif panels.gen.waiting: panels.gen.start()
+	if phase == Phase.BUILD and code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: panels.gen.push()
 	if phase == Phase.WATCH and playing_him():
 		if YOUR_KEYS.has(code): _you.ask(YOUR_KEYS[code])
 		return
