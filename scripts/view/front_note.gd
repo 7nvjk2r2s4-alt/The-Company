@@ -94,7 +94,7 @@ func _go(mode: String) -> void:
 			_line(ui.post, func(): _go("post")).note = ui.post_count % [Records.letters.size(), Story.LETTERS.size()]
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
-			_line(ui.quit, func(): get_tree().quit())
+			if not OS.has_feature("web"): _line(ui.quit, func(): get_tree().quit())      # a web page is closed by closing it
 			for i in _items.size(): _items[i].position.y = 322 + i * (46 if _items.size() > 6 else 53)
 		"pause":
 			_line(ui.resume, close)
@@ -347,5 +347,6 @@ func _load_settings() -> void:
 	if Records.path == "" or file.load("user://settings.cfg") != OK: return
 	game.sound.volume_music = file.get_value("sound", "music", 1.0)
 	game.sound.volume_effects = file.get_value("sound", "effects", 1.0)
-	if file.get_value("screen", "full", false) and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor():
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if OS.has_feature("web"): return                   # a browser only goes full screen on a click
+	if file.has_section_key("screen", "full") and file.get_value("screen", "full") != _is_full() and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor():
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if file.get_value("screen", "full") else DisplayServer.WINDOW_MODE_WINDOWED)

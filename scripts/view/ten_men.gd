@@ -22,6 +22,7 @@ var _shown := 0
 var _gap := 0.0
 var _walked := 0.0                # how far along the line he really is
 var _lock := Mutex.new()
+var _slowly: Ghosts.Slowly        # only on a web page, which has no spare thread
 
 func start() -> void:
 	_men.clear()
@@ -36,6 +37,7 @@ func leave() -> void: for m in _men: m.end = ""
 
 func stop() -> void:
 	_batch += 1
+	_slowly = null
 	_shown = 99
 
 ## Something happened to him, so ask again.
@@ -43,12 +45,15 @@ func stir() -> void: _due = minf(_due, 0.12)
 
 func advance(dt: float, run: RunState, sim: FloorSim, sound: Sound) -> void:
 	_due -= dt
-	if _due <= 0.0 and not sim.over:
+	if _slowly and not _slowly.done():
+		for out in _slowly.go(): _found.append([_batch, out])
+	elif _due <= 0.0 and not sim.over:
 		_due = INF
 		_batch += 1
 		_shown = 0
 		_lock.lock(); _found.clear(); _lock.unlock()
-		WorkerThreadPool.add_task(_play.bind(run.ghosts_from(sim), _batch), false, "ten men")
+		if Ghosts.alone(): _slowly = Ghosts.Slowly.new(run.ghosts_from(sim))
+		else: WorkerThreadPool.add_task(_play.bind(run.ghosts_from(sim), _batch), false, "ten men")
 	_gap -= dt
 	_lock.lock()
 	var ready: Dictionary = _found[_shown][1] if _shown < _found.size() and _found[_shown][0] == _batch else {}

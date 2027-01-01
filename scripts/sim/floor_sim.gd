@@ -788,6 +788,12 @@ func _finish(how: String) -> void:
 	_emit("over", {"escaped": escaped})
 
 func run_to_end() -> void:
-	while not over and t < 300.0:
+	while not run_some(1000): pass
+
+## The same, `steps` at a time. True once it's finished.
+func run_some(steps: int) -> bool:
+	while steps > 0 and not over and t < 300.0:
 		step()
 		events.clear()
+		steps -= 1
+	return over or t >= 300.0

@@ -14,15 +14,18 @@ var _found: Array = []
 var _lock := Mutex.new()
 var _shown := 0
 var _gap := 0.0
+var _slowly: Ghosts.Slowly        # only on a web page, which has no spare thread
 
 func start(run: RunState) -> void:
 	_run = run
 	_batch += 1
 	_wait = WAIT
+	_slowly = null
 
 func stop() -> void:
 	_batch += 1
 	_wait = -1.0
+	_slowly = null
 
 func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 	if _wait >= 0.0:
@@ -32,9 +35,11 @@ func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 			_shown = 0
 			_lock.lock(); _found.clear(); _lock.unlock()
 			var g := _run.ghosts()
-			var batch := _batch
-			WorkerThreadPool.add_task(_play.bind(g, batch), false, "practice runs")
+			if Ghosts.alone(): _slowly = Ghosts.Slowly.new(g)
+			else: WorkerThreadPool.add_task(_play.bind(g, _batch), false, "practice runs")
 		return
+	if _slowly and not _slowly.done():
+		for out in _slowly.go(): _found.append([_batch, _found.size(), out])
 	_gap -= dt
 	_lock.lock()
 	var ready: bool = _found.size() > _shown and _found[_shown][0] == _batch

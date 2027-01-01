@@ -384,6 +384,10 @@ func attempts() -> void:
 
 	var g := run.ghosts()
 	var before := range(Ghosts.COUNT).map(func(i): return str(g.play(i)))
+	var slow := Ghosts.Slowly.new(g)
+	var slowly := []
+	while not slow.done(): slowly.append_array(slow.go(1000).map(func(out): return str(out)))
+	check(slowly == before, "played a little at a time, as a web page has to, they end the same way")
 	run.buy("bill", Vector2i(0, 0))
 	check(range(Ghosts.COUNT).map(func(i): return str(g.play(i))) == before, "ghosts don't notice changes made after them")
 	run.sell(0)
