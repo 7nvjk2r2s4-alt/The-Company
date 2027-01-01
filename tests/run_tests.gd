@@ -959,6 +959,7 @@ func controls() -> void:
 	await press(middle(g.front._items[1]))
 	await until(func(): return not g.front.visible)
 	check(g.run.staged and g.phase == g.Phase.BUILD and g.run.layout.size() > 0 and not g.panels.gen.visible and not g.panels.walk_btn.visible, "Play as him: the Company's already set the floor up")
+	g.run.yours.clear()                            # one of its notes leaves him his last few coins
 	await press(middle(g.panels.play_btn))
 	check(g.phase == g.Phase.WATCH and g.sim.brain is PlayerBrain, "and it's you who goes in")
 	g.sim.coins = 1; g.sim.hours = 2; g.sim.may_card = false; g.sim._fee(1)

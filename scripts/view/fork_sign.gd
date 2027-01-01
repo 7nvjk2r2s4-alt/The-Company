@@ -63,9 +63,12 @@ func _draw_arrow(i: int) -> void:
 	draw_rect(r.grow(5.0), Color(Look.INK, 0.85))
 	draw_rect(r, Look.GOLD if on else Look.PAPER_LIGHT)
 	draw_rect(r.grow(-5.0), Look.INK, false, 2.0)
-	var tip := -1.0 if up else 1.0
-	var k := s * 0.27
-	draw_colored_polygon(PackedVector2Array([at + Vector2(0, tip * k), at + Vector2(-k, 0), at + Vector2(-k * 0.38, 0), at + Vector2(-k * 0.38, -tip * k), at + Vector2(k * 0.38, -tip * k), at + Vector2(k * 0.38, 0), at + Vector2(k, 0)]), Look.INK)
+	arrow(self, at, s * 0.27, Vector2.UP if up else Vector2.DOWN, Look.INK)
+
+## Drawn, because the font hasn't got one and a browser has nowhere else to look for it.
+static func arrow(ci: CanvasItem, at: Vector2, k: float, way: Vector2, color: Color) -> void:
+	var side := Vector2(-way.y, way.x)
+	ci.draw_colored_polygon(PackedVector2Array([at + way * k, at - side * k, at - side * k * 0.38, at - side * k * 0.38 - way * k, at + side * k * 0.38 - way * k, at + side * k * 0.38, at + side * k]), color)
 
 ## Below him, where there's never a door. His clock has stopped too.
 func _draw_slip() -> void:

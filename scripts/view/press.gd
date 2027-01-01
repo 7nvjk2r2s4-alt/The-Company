@@ -307,7 +307,7 @@ func note_rect(i: int) -> Rect2: return _rect(_notes[i])
 func pad_page() -> String: return "his" if his_turn() else ("yours" if ready_to_choose() else "printing")
 func pad_spots() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	if his_turn() and _is_him and _open_hand: for h in _his: out.append(his_rect(h))
+	if his_turn() and _is_him and _open_hand: for h in _his: out.append(his_rect(h).grow_individual(0, 24, 0, 0))      # and the tag on top
 	if ready_to_choose(): for n in _notes: if n.spoiled <= 0.0: out.append(_rect(n))
 	out.append_array(Pad.buttons(self))
 	return out

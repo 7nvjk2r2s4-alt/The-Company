@@ -202,7 +202,7 @@ func pad_hints() -> Array:
 		game.Phase.WATCH: return [["A", ui.pad_choose], ["LB", ""], ["RB", ui.pad_speed], ["Start", ui.pad_pause]]
 	if gen.running: return [["A", ui.pad_on]]
 	if _busy() or game.run.staged: return [["A", ui.pad_choose]]
-	if _carrying(): return [["A", ui.pad_put], ["B", ui.pad_put_back]] + ([["X", ui.pad_sell]] if game.carried_from >= 0 else []) + [["RB", ui.pad_room]]
+	if _carrying(): return [["A", ui.pad_put], ["B", ui.pad_put_back]] + [["X", ui.pad_sell] if game.carried_from >= 0 else ["RB", ui.pad_room]]
 	var on_trap: bool = game.run.placed_at(game.view.slot_at(game.pad.at)) >= 0 and not Gen.HOME.has_point(game.pad.at) and not PLAY.has_point(game.pad.at)
 	var out := [["A", ui.pad_pick if on_trap or Gen.HOME.has_point(game.pad.at) and not gen.key_rect().has_point(game.pad.at) else ui.pad_choose]]
 	if on_trap: out.append(["X", ui.pad_sell])
@@ -421,20 +421,26 @@ func _draw_watch() -> void:
 ## What to press when you're him. Only the moves he's got.
 func _draw_keys() -> void:
 	var with: bool = game.pad.active
-	var keys := [["up down" if with else "↑ ↓", Story.UI.key_door], ["left" if with else "←", Story.UI.key_back], ["A" if with else "Space", Defs.MOVES.dash.name]]
+	var keys := [["up down", Story.UI.key_door], ["left", Story.UI.key_back], ["A" if with else "Space", Defs.MOVES.dash.name]]
 	for m in [["X" if with else "Q", "hustle"], ["Y" if with else "E", "strike"]]: if game.sim.moves.has(m[1]): keys.append([m[0], Defs.MOVES[m[1]].name])
 	if with:
 		Pad.hints(self, keys, Vector2(1256, 680), 2)
 		return
+	var cap := func(name: String) -> float: return 24.0 * Pad.ARMS[name].size() + 4.0 * (Pad.ARMS[name].size() - 1) if Pad.ARMS.has(name) else Look.wide(Look.head, name, 16) + 14.0
 	var wide := 24.0
-	for k in keys: wide += Look.wide(Look.head, k[0], 16) + Look.wide(Look.hand, k[1], 18) + 48.0
+	for k in keys: wide += cap.call(k[0]) + Look.wide(Look.hand, k[1], 18) + 34.0
 	var x := 1256.0 - wide
 	Look.slip(self, Rect2(x, 658, wide, 42), Look.INK, Look.PAPER_LIGHT, 4.0)
 	x += 18.0
 	for k in keys:
-		var w := Look.wide(Look.head, k[0], 16) + 14.0
-		draw_rect(Rect2(x, 667, w, 24), Look.INK)
-		Look.text(self, Look.head, Vector2(x + w * 0.5, 685), k[0], 16, Look.PAPER_LIGHT, 1)
+		var w: float = cap.call(k[0])
+		if Pad.ARMS.has(k[0]):
+			for i in Pad.ARMS[k[0]].size():
+				draw_rect(Rect2(x + i * 28.0, 667, 24, 24), Look.INK)
+				ForkSign.arrow(self, Vector2(x + i * 28.0 + 12.0, 679), 7.5, Pad.ARMS[k[0]][i], Look.PAPER_LIGHT)
+		else:
+			draw_rect(Rect2(x, 667, w, 24), Look.INK)
+			Look.text(self, Look.head, Vector2(x + w * 0.5, 685), k[0], 16, Look.PAPER_LIGHT, 1)
 		Look.text(self, Look.hand, Vector2(x + w + 8, 685), k[1], 18, Look.INK)
 		x += w + Look.wide(Look.hand, k[1], 18) + 34.0
 
