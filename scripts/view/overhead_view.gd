@@ -1044,14 +1044,13 @@ func _draw_lockable() -> void:
 		_over.draw_circle(p, 24.0 if hot else 19.0 + sin(time * 4.0) * 2.0, Look.PAPER_LIGHT, true, -1.0, true)
 		Look.padlock(_over, p, 26.0 if hot else 20.0, Look.INK)
 
-## At a fork, show the odds over each door, then which way it went.
+## At a fork, show the odds over each door, then which way it went. When it's you who chooses, ForkSign has the doors.
 func _draw_fork() -> void:
 	if sim.looking():
 		var odds := plan.exit_odds(sim.tools, sim.cell, sim.sense())
 		for i in odds.size():
 			var top := _door_top(sim.cell, plan.ways(sim.cell)[i])
-			if sim.brain is You: _tag(top, "↑" if top.y < _door_top(sim.cell, plan.ways(sim.cell)[1 - i]).y else "↓", 30, Look.INK, Look.GOLD)
-			else: _tag(top, "%d%%" % roundi(odds[i] * 100), 26, Look.INK if odds[i] >= 0.5 else Look.FADED)
+			if not sim.brain is You: _tag(top, "%d%%" % roundi(odds[i] * 100), 26, Look.INK if odds[i] >= 0.5 else Look.FADED)
 		_tag(on_screen(_courier.top() + Vector3(0, 0.3, 0)), "?", 30, Look.INK)
 	elif _pick and _pick.t < 1.0 and not sim.brain is You:
 		var i: int = plan.ways(_pick.from).find(_pick.to)

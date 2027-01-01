@@ -23,6 +23,7 @@ var _free := false
 var _spoken := 0
 var _signed := false
 var _fresh: Ticket                # the line that starts a new run
+var pause_away := true            # stop when the player goes to another tab or window
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -31,6 +32,7 @@ func _ready() -> void:
 	_book.game = game
 	_book.visible = false
 	add_child(_book)
+	add_to_group("pad")
 	_load_settings()
 
 func show_title() -> void:
@@ -70,6 +72,38 @@ func show_ending(e: Dictionary, free: bool, age: int) -> void:
 
 func close() -> void: _want = 1.0
 
+## The pause page, or something opened from it.
+func pausing() -> bool: return (_back if _mode in INNER else _mode) == "pause"
+
+# --- With a controller ---------------------------------------------------------
+
+func _still() -> bool: return _want < 1.0 and _drop <= 0.02
+func pad_page() -> String: return _mode if _still() else ""
+func pad_spots() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if not _still(): return out
+	for i in _items: if not (i is BaseButton and i.disabled): out.append(Pad.place(i))
+	if _mode == "book": out.append_array(_book.pad_spots())
+	return out
+func pad_move(way: Vector2, at: Vector2) -> bool:
+	for d in _items:
+		if d is Dial and way.x != 0.0 and Pad.place(d).has_point(at):
+			d.turn_to(d.value + way.x * 0.1)
+			return true
+	return false
+func pad_button(b: int) -> bool:
+	if _mode != "book" or not b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]: return false
+	_book.turn(-1 if b == JOY_BUTTON_LEFT_SHOULDER else 1)
+	return true
+func pad_hints() -> Array:
+	if not _still() or _mode == "ending" and _items.is_empty(): return []
+	var out := [["A", Story.UI.pad_choose]]
+	if _mode == "settings": out.append(["left right", Story.UI.pad_dial])
+	if _mode == "book": out = [["LB", ""], ["RB", Story.UI.pad_turn]]
+	if _mode in INNER or _mode == "pause": out.append(["B", Story.UI.back])
+	return out
+func pad_hints_at() -> Vector2: return Vector2(190, 692) if _mode == "book" else Vector2(640, 688)
+
 func back() -> void:
 	if _mode in INNER: _go(_back)
 	elif _mode == "pause": close()
@@ -106,6 +140,10 @@ func _go(mode: String) -> void:
 			_dial(ui.effects, game.sound.volume_effects, func(v): game.sound.volume_effects = v; _save_settings())
 			var full := _line(ui.fullscreen, _toggle_full)
 			full.on = _is_full()
+			var leave := _line(ui.pause_away, func(): pause_away = not pause_away; _save_settings())
+			leave.pressed.connect(func(): leave.note = ui.yes if pause_away else ui.no)
+			leave.note = ui.yes if pause_away else ui.no
+			leave.size_big = 25
 			_line(ui.back, func(): _go(_back))
 		"post":
 			_lay_out_post()
@@ -201,7 +239,8 @@ func _finish_post() -> void:
 	_items.append(done)
 
 func _process(delta: float) -> void:
-	if not visible: return
+	if not visible or _mode == "ending" and game.away: return
+	delta = minf(delta, 0.05)
 	_t += delta
 	_drop = move_toward(_drop, _want, delta * 2.6)
 	if _want >= 1.0 and _drop >= 1.0:
@@ -353,6 +392,7 @@ func _save_settings() -> void:
 	file.set_value("sound", "music", game.sound.volume_music)
 	file.set_value("sound", "effects", game.sound.volume_effects)
 	file.set_value("screen", "full", _is_full())
+	file.set_value("play", "pause_away", pause_away)
 	file.save("user://settings.cfg")
 
 func _load_settings() -> void:
@@ -360,6 +400,7 @@ func _load_settings() -> void:
 	if Records.path == "" or file.load("user://settings.cfg") != OK: return
 	game.sound.volume_music = file.get_value("sound", "music", 1.0)
 	game.sound.volume_effects = file.get_value("sound", "effects", 1.0)
+	pause_away = file.get_value("play", "pause_away", true)
 	if OS.has_feature("web"): return                   # a browser only goes full screen on a click
 	if file.has_section_key("screen", "full") and file.get_value("screen", "full") != _is_full() and DisplayServer.get_name() != "headless" and not Engine.is_embedded_in_editor():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if file.get_value("screen", "full") else DisplayServer.WINDOW_MODE_WINDOWED)

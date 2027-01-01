@@ -1119,18 +1119,17 @@ func controls() -> void:
 	await press(middle(g.panels.walk_btn))
 	check(g.phase == g.Phase.WATCH and g.sim.brain is PlayerBrain and not g.panels.speed_btns[1].visible, "you can walk it yourself")
 	for i in 60: await process_frame
-	check(g.sim.x == 24.0, "he doesn't move till you do")
-	hold(KEY_RIGHT, true)
-	await until(func(): return g.sim.looking() and g.sim.look_t > FloorPlan.LOOK_TIME + 0.5)
-	check(g.sim.next_cell == -1, "and he waits at a fork for you to say")
-	hold(KEY_DOWN, true)
+	check(g.sim.x > 24.0, "he sets off by himself")
+	await until(func(): return g.at_fork())
+	var stood := [g.sim.t, g.sim.clock, g.sim.coins]
+	for i in 90: await process_frame
+	check(g.sim.next_cell == -1 and g.fork.visible and stood == [g.sim.t, g.sim.clock, g.sim.coins], "and at a fork everything stops for you to say")
+	key(KEY_DOWN)
 	await until(func(): return g.sim.next_cell >= 0)
 	check(g.view.door_point(Vector2i(0, g.sim.next_cell)).y > g.view.door_point(Vector2i(0, 1 if g.sim.next_cell == 3 else 3)).y, "down is the lower door")
-	hold(KEY_DOWN, false)
 	hold(KEY_SPACE, true); await process_frame; await process_frame; hold(KEY_SPACE, false)
 	check(g.sim.cooldowns.dash > 0.0 and not g.paused, "Space is a Dash")
 	g.sim.coins = 1; g.sim.hours = 2; g.sim.may_card = false; g.sim._fee(1)
-	hold(KEY_RIGHT, false)
 	await until(func(): return g.phase == g.Phase.BUILD)
 	check(as_it_was == [g.run.money, g.run.attempt, g.run.years, g.run.part, g.run.in_gate, g.run.layout, g.run.stock] and g.said.contains("None of that counted") and not g.panels.gen.running, "and then everything's where you left it")
 
@@ -1278,6 +1277,7 @@ func controls() -> void:
 	await press(middle(g.front._items[1]))
 	await until(func(): return not g.front.visible)
 	check(g.run.staged and g.phase == g.Phase.BUILD and g.run.layout.size() > 0 and not g.panels.gen.visible and not g.panels.walk_btn.visible, "Play as him: the Company's already set the floor up")
+	g.run.yours.clear()                            # one of its notes leaves him his last few coins
 	await press(middle(g.panels.play_btn))
 	check(g.phase == g.Phase.WATCH and g.sim.brain is PlayerBrain, "and it's you who goes in")
 	g.sim.coins = 1; g.sim.hours = 2; g.sim.may_card = false; g.sim._fee(1)
@@ -1289,9 +1289,194 @@ func controls() -> void:
 	await press(g.press.his_rect(g.press._his[2]).get_center())
 	await until(func(): return g.phase == g.Phase.BUILD)
 	check(g.run.theirs == {kept: 1} and g.run.yours.size() >= 1 and g.said.contains("The Company printed itself"), "you keep the one you click, and the Company tells you what it took")
+	await with_a_controller(g)
+	await looking_away(g)
 	g.practice.stop()
 	g.queue_free()
 	for i in 3: await process_frame
+
+## The whole game with a controller: the menus, the shop, an attempt, and being him.
+func with_a_controller(g: Node) -> void:
+	var on := func(c: Control) -> bool: return g.pad.on and g.pad.at.distance_to(Pad.place(c).get_center()) < 2.0
+	g.to_title()
+	for i in 5: await process_frame
+	Records.runs = 2
+	await tap(JOY_BUTTON_A)
+	check(g.pad.active and on.call(g.front._items[0]) and g.phase == g.Phase.TITLE, "the first button you press on a controller only shows you where you are")
+	await push(0, 1); await push(0, 1); await push(0, 1); await push(0, 1)
+	check(on.call(g.front._items[4]) and g.front._items[4].is_hovered(), "the stick moves the ring, and what it's on lights up")
+	await tap(JOY_BUTTON_A)
+	check(g.front._mode == "settings" and on.call(g.front._items[0]), "the bottom button presses it")
+	await tap(JOY_BUTTON_DPAD_LEFT); await tap(JOY_BUTTON_DPAD_LEFT)
+	check(is_equal_approx(g.sound.volume_music, 0.8), "left and right turn the music down and up")
+	await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_DPAD_RIGHT)
+	await tap(JOY_BUTTON_B)
+	check(g.front._mode == "title" and g.sound.volume_music == 1.0, "and the right one goes back")
+	await tap(JOY_BUTTON_A)
+	await until(func(): return not g.front.visible)
+	check(g.phase == g.Phase.DRAFT, "a run starts from the controller")
+	for i in 300:
+		if g.press.ready_to_choose(): break
+		await tap(JOY_BUTTON_A)
+	check(g.press.ready_to_choose() and g.pad.at.distance_to(g.press.note_rect(1).get_center()) < 2.0, "a button hurries the press, and the ring waits on the middle note")
+	await push(-1, 0)
+	check(g.pad.at.distance_to(g.press.note_rect(0).get_center()) < 2.0, "the stick goes along them")
+	await tap(JOY_BUTTON_A)
+	await until(func(): return g.phase == g.Phase.BUILD)
+	for i in 300:
+		if not g.panels.gen.running and not g.panels.gen.waiting: break
+		await tap(JOY_BUTTON_A)
+	g.run.yours.clear()
+	g.run.stock = Defs.FIRST_HAND.map(func(n): return {"n": n, "sold": false})
+	g.run.money = 500
+	await process_frame; await process_frame
+	g.pad.go_to(g.panels.gen.ticket_rect(0).get_center())
+	await tap(JOY_BUTTON_A)
+	check(g.carried_stock == 0 and g.view.hover.x >= 0, "a number is picked up, and goes straight to a free place")
+	await tap(JOY_BUTTON_B)
+	check(g.carried_stock == -1 and g.run.layout.is_empty() and g.run.money == 500 and g.pad.at == g.panels.gen.ticket_rect(0).get_center(), "the back button puts it back")
+	var seen := {}
+	await tap(JOY_BUTTON_A)
+	for i in 9:
+		seen[g.view.hover.x] = true
+		await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(seen.size() == 9, "a shoulder button goes through all nine rooms")
+	await push(1, 0)
+	var spot: Vector2i = g.view.hover
+	await tap(JOY_BUTTON_A)
+	check(g.run.layout.size() == 1 and Vector2i(g.run.layout[0].room, g.run.layout[0].slot) == spot and g.view.ghost == "", "and the bottom button puts it where the ring is")
+	check(g.panels.gen.ticket_rect(1).has_point(g.pad.at), "then you're back at the numbers for the next one")
+	g.pad.go_to(g.view.slot_point(spot.x, spot.y)); await process_frame; await process_frame
+	await tap(JOY_BUTTON_A)
+	check(g.carried_from == 0, "it can be picked up off the floor again")
+	await tap(JOY_BUTTON_X)
+	check(g.run.layout.is_empty() and g.run.money == 500 and g.view.ghost == "", "and sold from your hand")
+	g.run.locks_left = 1
+	await process_frame; await process_frame
+	g.pad.go_to(g.view.door_point(Vector2i(0, 1))); await process_frame; await process_frame
+	await tap(JOY_BUTTON_A)
+	check(g.run.plan.locked.has(Vector2i(0, 1)) and g.run.locks_left == 0, "a door can be locked")
+	g.run.plan.locked.clear()
+	var came: Array = g.run.stock.map(func(s): return s.n)
+	await tap(JOY_BUTTON_Y)
+	check(g.run.stock.map(func(s): return s.n) != came, "one button asks for new numbers")
+	for i in 300:
+		if not g.panels.gen.running: break
+		await tap(JOY_BUTTON_A)
+	g.pad.go_to(middle(g.panels.play_btn)); await process_frame; await process_frame
+	await tap(JOY_BUTTON_A)
+	check(g.phase == g.Phase.WATCH, "the ring can press Run simulation")
+	for i in 20: await process_frame
+	await tap(JOY_BUTTON_RIGHT_SHOULDER); await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(g.speed == 4, "the shoulders change the speed")
+	await tap(JOY_BUTTON_START)
+	var t: float = g.sim.t
+	for i in 60: await process_frame
+	check(g.front.visible and g.front._mode == "pause" and g.sim.t == t and on.call(g.front._items[0]), "Start stops everything")
+	await tap(JOY_BUTTON_START)
+	await until(func(): return not g.front.visible)
+	for i in 10: await process_frame
+	check(g.sim.t > t or g.sim.over, "and starts it again")
+	# Pulled out halfway, it waits for you.
+	Input.joy_connection_changed.emit(0, false)
+	check(g.front.visible and not g.pad.active, "if the controller goes, the game stops")
+	g.to_title()
+
+	# Being him.
+	g.play_as_him()
+	await until(func(): return not g.front.visible)
+	g.run.theirs = {"hustle": 1, "strike": 1}
+	for i in 40: await process_frame
+	await tap(JOY_BUTTON_A)
+	check(on.call(g.panels.play_btn) and g.phase == g.Phase.BUILD, "as him there's one thing to press")
+	await tap(JOY_BUTTON_A)
+	check(g.walking() and not g.pad.on, "and then there's no ring: the buttons are his")
+	await until(func(): return g.sim.x > 90.0)
+	await tap(JOY_BUTTON_B)
+	check(g.sim.cooldowns.dash > 0.0, "he dashes")
+	await until(func(): return g.sim.dash_t <= 0.0)
+	await tap(JOY_BUTTON_X)
+	check(g.sim.cooldowns.hustle > 0.0, "he hustles")
+	await until(func(): return g.sim.hustle_t <= 0.0)
+	button(JOY_BUTTON_Y, true)
+	check(g._you._asked.has("strike"), "and he strikes")
+	button(JOY_BUTTON_Y, false)
+	stick(-1, 0)
+	var x: float = g.sim.x
+	for i in 12: await process_frame
+	check(g.sim.x < x, "pushing left holds him back")
+	stick(0, 0)
+	await until(func(): return g.at_fork())
+	t = g.sim.t
+	await tap(JOY_BUTTON_A)
+	for i in 60: await process_frame
+	check(g.at_fork() and g.sim.t == t, "at a fork everything waits, whatever else you press")
+	await push(0, -1)
+	await until(func(): return g.sim.next_cell >= 0)
+	check(g.sim.next_cell == g.sim.plan.ways(0).reduce(func(a, b): return a if g.view.door_point(Vector2i(0, a)).y < g.view.door_point(Vector2i(0, b)).y else b), "up is the higher door")
+	check(g.sim.t - t < 0.1, "and he's off at once")
+	await until(func(): return g.at_fork())
+	var cell: int = g.sim.cell
+	var lower: int = g.fork.doors()[1]
+	await press(g.view.door_point(Vector2i(cell, lower)))
+	await until(func(): return g.sim.next_cell >= 0 or g.sim.cell != cell)
+	check(g.sim.next_cell == lower and not g.pad.active, "a door can be clicked too, and then the controller's hints go")
+	await until(func(): return g.at_fork() or g.sim.next_cell < 0 and g.sim.x > g.sim.mid_x() - 60.0)
+	key(KEY_W)
+	await until(func(): return g.sim.next_cell >= 0)
+	check(g.sim.t > 0.0 and g._leaning == 0, "a door picked just before he gets there counts")
+
+## Another tab, another window. It stops, goes quiet, and stays stopped till you say.
+func looking_away(g: Node) -> void:
+	var t: float = g.sim.t
+	g.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	for i in 90: await process_frame
+	check(g.front.visible and g.front._mode == "pause" and g.sim.t == t and AudioServer.is_bus_mute(0), "look away and it stops, without a sound")
+	g.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	for i in 90: await process_frame
+	check(g.front.visible and g.sim.t == t and not AudioServer.is_bus_mute(0), "come back and it's still waiting for you")
+	key(KEY_ESCAPE)
+	await until(func(): return not g.front.visible)
+	g.front.pause_away = false
+	g.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	for i in 5: await process_frame
+	check(not g.front.visible and not AudioServer.is_bus_mute(0), "unless you've asked it not to")
+	g.front.pause_away = true
+	g.to_title()
+	g.sound.toggle_mute()
+	g.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	for i in 5: await process_frame
+	check(g.front._mode == "title" and not g.front.pausing(), "on the title page there's nothing to stop")
+	g.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	check(AudioServer.is_bus_mute(0), "and if you'd turned the sound off it's still off")
+	g.sound.toggle_mute()
+	g.letter.open(Story.LETTERS[0], 30)
+	g.front.visible = false
+	t = g.letter._t
+	g.letter._process(30.0)
+	check(g.letter._t - t < 0.06, "half a minute away isn't half a minute of his letter")
+	g.letter.visible = false
+
+func button(b: int, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b; e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func tap(b: int) -> void:
+	button(b, true); await process_frame; await process_frame
+	button(b, false); await process_frame; await process_frame
+
+func stick(x: float, y: float) -> void:
+	for a in [[JOY_AXIS_LEFT_X, x], [JOY_AXIS_LEFT_Y, y]]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = a[0]; e.axis_value = a[1]
+		Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func push(x: float, y: float) -> void:
+	stick(x, y); await process_frame; await process_frame
+	stick(0, 0); await process_frame; await process_frame
 
 ## However fast this machine is, wait for the game's own clock.
 func until(done: Callable) -> void:

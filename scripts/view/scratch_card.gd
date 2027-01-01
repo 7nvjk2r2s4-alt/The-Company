@@ -44,7 +44,8 @@ func finish() -> void: _over = true
 func _process(delta: float) -> void:
 	if not visible: return
 	if game.sim == null or game.phase != game.Phase.WATCH and not _over: visible = false
-	if game.paused: return
+	if game.paused or game.front.visible: return
+	delta = minf(delta, 0.05)
 	_up = minf(1.0, _up + delta * 2.4)
 	for i in 3: _hit[i] += delta
 	for c in _crumbs:

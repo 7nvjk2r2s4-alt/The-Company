@@ -18,6 +18,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	add_to_group("pad")
 	for i in 2:
 		var b := Arm.new()
 		b.left = i == 0
@@ -40,6 +41,8 @@ func open(depts: Array) -> void:
 
 func ready_to_choose() -> bool: return visible and _pick < 0 and _t > 1.0
 
+func pad_spots() -> Array[Rect2]: return Pad.buttons(self) if ready_to_choose() else ([] as Array[Rect2])
+
 func choose(i: int) -> void:
 	if not ready_to_choose(): return
 	_pick = i
@@ -52,7 +55,7 @@ func choose(i: int) -> void:
 func _process(delta: float) -> void:
 	if not visible: return
 	var dt := minf(delta, 0.05)
-	if game.front.visible: return
+	if game.front.visible or game.away: return
 	_t += dt
 	if _gone >= 0.0:
 		_gone += dt

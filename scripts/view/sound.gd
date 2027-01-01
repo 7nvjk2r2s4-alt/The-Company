@@ -69,6 +69,7 @@ var scratching := false           # everything holds its breath
 var floor_no := 0                 # a year goes faster upstairs, and so does the waltz
 var dept := -1                    # whose room you can hear: 0 to 4, or -1 for the floor's usual one
 var muted := false
+var away := false: set = _set_away               # nobody's listening
 var volume_music := 1.0: set = _set_music
 var volume_effects := 1.0: set = _set_effects
 
@@ -300,7 +301,11 @@ func retire() -> void:
 
 func toggle_mute() -> void:
 	muted = not muted
-	AudioServer.set_bus_mute(0, muted)
+	AudioServer.set_bus_mute(0, muted or away)
+
+func _set_away(v: bool) -> void:
+	away = v
+	AudioServer.set_bus_mute(0, muted or away)
 
 # --- Inside -----------------------------------------------------------------
 

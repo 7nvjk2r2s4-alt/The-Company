@@ -13,12 +13,15 @@ func _init(label: String, start: float) -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed or e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		var v := clampf(ceilf((e.position.x - size.x + 214.0) / 21.0) / 10.0, 0.0, 1.0)
-		if v != value:
-			value = v
-			turned.emit(v)
-			queue_redraw()
+	if e is InputEventMouseButton and e.pressed and e.device != Pad.MADE_UP or e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		turn_to(ceilf((e.position.x - size.x + 214.0) / 21.0) / 10.0)
+
+func turn_to(v: float) -> void:
+	v = clampf(snappedf(v, 0.1), 0.0, 1.0)
+	if is_equal_approx(v, value): return
+	value = v
+	turned.emit(v)
+	queue_redraw()
 
 func _draw() -> void:
 	Look.text(self, Look.head, Vector2(0, size.y * 0.5 + 10), word, 30, Look.PAPER_LIGHT)

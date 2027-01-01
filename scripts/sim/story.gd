@@ -375,10 +375,13 @@ static func _after(sim: FloorSim) -> String:
 # --- Labels -----------------------------------------------------------------
 const UI := {
 	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
-	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Simulation %d",
+	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "pause_away": "Pause when you switch away", "yes": "Yes", "no": "No",
+	"pad_choose": "Choose", "pad_on": "Go on", "pad_dial": "Louder or quieter", "pad_turn": "Turn the page", "pad_pick": "Pick it up", "pad_put": "Put it here", "pad_put_back": "Put it back", "pad_sell": "Sell it", "pad_numbers": "New numbers", "pad_hop": "Next", "pad_room": "Next room", "pad_speed": "Speed", "pad_pause": "Pause",
+	 "proof": "Simulation %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
 	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
-	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_walk": "walk", "key_door": "pick a door",
+	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_back": "hold back", "key_door": "pick a door",
+	"stopped": "Time has stopped", "stopped_keys": "Which door? Press up or down, or click one.", "stopped_pad": "Which door? Up or down.",
 	"its_money": "The Company's money", "its_total": "The Company's", "your_cards": "What you've got", "next_gift": "See what you've been given",
 	"your_things": "Take one", "your_things_more": "People gave you these today. You can keep one.",
 	"his_cards": "What he's got",
@@ -447,6 +450,9 @@ static func hint(run: RunState) -> String:
 	if not news.is_empty(): return news[1]
 	if run.floor_attempts == 0: return run.here().rule_text
 	return ""
+
+## The same thing, for somebody holding a controller.
+const WITH_A_PAD := {"Drag one of today's traps into a room.": "Pick up one of today's traps and put it in a room.", "Click a door": "Pick a door"}
 
 const COOLING := "The first two rooms can't take more than half of what he's got. It's the law."
 

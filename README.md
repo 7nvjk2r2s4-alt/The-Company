@@ -50,13 +50,28 @@ Ten little men under his coins stand where he could still end up: in one of the 
 
 **Play as him** on the title page is a whole run from the other side, against a computer that plays the Company. **Walk it yourself** on the build screen lets you try your own floor, and doesn't count.
 
-| Key | What it does |
+He walks on by himself. At a fork everything stops until you've picked a door.
+
+| Key | Controller | What it does |
+| --- | --- | --- |
+| Up or down arrow, W or S, or click a door | Stick or cross, up or down | Pick a door |
+| Left arrow or A, held | Stick or cross, left, held | Hold him back |
+| Space or Shift | A or B | Dash |
+| Q, E | X, Y | Side Hustle, Strike, once he's got them |
+
+## Play with a controller
+
+Any ordinary one works, here and in a browser. The names are an Xbox one's; on screen they match yours.
+
+| Button | What it does |
 | --- | --- |
-| Right arrow or D | Walk on, open doors, feed the paywall |
-| Left arrow or A | Go back |
-| Up or down arrow, W or S | Pick a door at a fork |
-| Space or Shift | Dash |
-| Q, E | Side Hustle, Strike, once he's got them |
+| Stick or cross | Move the ring, or turn a setting up and down |
+| A | Press what it's round: pick up, put down, lock. With nothing to press, hurry things along |
+| B | Back, or put back what you're carrying |
+| X | Sell the trap in your hand or under the ring |
+| Y | New numbers |
+| LB, RB | Between the numbers, the floor and **Run simulation**; the next room with something in your hand; the speed while you watch; the pages of the album |
+| Menu | Pause, and carry on |
 
 The run is saved as you go. Close the window whenever you like, and the title page offers to carry on from the same place.
 

@@ -18,6 +18,8 @@ var card := ScratchCard.new()
 var front := FrontNote.new()      # the title, the pause menu and the endings, all on one big note
 var sound := Sound.new()
 var pace := Pace.new()
+var pad := Pad.new()
+var fork := ForkSign.new()        # what's on the screen while you choose a door for him
 
 var _rng := RandomNumberGenerator.new()
 var _acc := 0.0
@@ -57,6 +59,8 @@ func _ready() -> void:
 	ui.add_child(panels)
 	card.game = self
 	ui.add_child(card)
+	fork.game = self
+	ui.add_child(fork)
 	press.game = self
 	ui.add_child(press)
 	letter.game = self
@@ -66,6 +70,9 @@ func _ready() -> void:
 	landing.sent.connect(_sent)
 	front.game = self
 	ui.add_child(front)
+	pad.game = self
+	add_child(pad)
+	if OS.has_feature("web"): _listen_to_the_page()
 	panels.gen.picked.connect(_pick)
 	panels.gen.again.connect(_run_again)
 	panels.let_in.connect(func(): press_play())
@@ -280,7 +287,12 @@ func _sell(i: int) -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouse: _mouse = e.position
-	if e is InputEventKey and e.pressed and not e.echo: _key(e.keycode)
+	if e is InputEventKey and e.pressed and not e.echo: _key(e.keycode, e.physical_keycode if e.physical_keycode != 0 else e.keycode)
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not front.visible and at_fork():
+		var to := fork.door_at(e.position)
+		if to >= 0:
+			pick_door(-1 if to == 0 else 1)
+			get_viewport().set_input_as_handled()
 	if phase != Phase.BUILD or front.visible or run.staged or panels.gen.running or panels.gen.waiting: return
 	if e is InputEventMouse:
 		view.hover = view.slot_at(e.position)
@@ -318,18 +330,18 @@ func _input(e: InputEvent) -> void:
 func _over_panel(p: Vector2) -> bool:
 	return Panels.Gen.HOME.has_point(p) or Panels.COLUMN.has_point(p) or Panels.PLAY.has_point(p) or panels.walk_btn.visible and panels.walk_btn.get_rect().has_point(p)
 
-func _key(code: int) -> void:
+## `where` is the key in the same place on an American keyboard, for the ones that go by where they are.
+func _key(code: int, where := code) -> void:
 	if code == KEY_M: sound.toggle_mute()
 	elif code == KEY_ESCAPE:
 		if letter.visible and letter.alone: letter.shut()
 		elif front.visible: front.back()
-		else:
-			_let_go()
-			front.show_pause()
+		else: _pause_page()
 	if front.visible: return
 	if phase == Phase.BUILD and panels.gen.running and code in [KEY_SPACE, KEY_ENTER]: panels.gen.skip()
 	if phase == Phase.WATCH and playing_him():
-		if YOUR_KEYS.has(code): _you.ask(YOUR_KEYS[code])
+		if WAYS.has(where): pick_door(WAYS[where])
+		elif YOUR_KEYS.has(code): ask_him(YOUR_KEYS[code])
 		return
 	match code:
 		KEY_SPACE:
@@ -345,7 +357,12 @@ func _key(code: int) -> void:
 const Foe := preload("res://scripts/sim/manager.gd")
 const You := preload("res://scripts/view/player_brain.gd")
 const YOUR_KEYS := {KEY_SPACE: "dash", KEY_SHIFT: "dash", KEY_Q: "hustle", KEY_E: "strike"}
+const WAYS := {KEY_UP: -1, KEY_W: -1, KEY_DOWN: 1, KEY_S: 1}
+const EARLY := 0.5                # a door picked this many seconds before he gets there still counts
 var _you: You
+var _leaning := 0                 # the way you've said already: -1 the higher door, 1 the lower one
+var _lean_t := 0.0
+var _stood := 0.0                 # how long he's been standing at this fork, on your own watch
 var _printed := ""                # what the Company has just printed itself
 
 ## Has a go at your own floor, as him. It's the same walk with the same rules, and none of it counts.
@@ -354,15 +371,95 @@ func walk_it() -> void:
 	_trial = true
 	press_play()
 
-## What you're holding down. Any of the three ways on will walk him to the next door, and at a fork the up or down one picks it.
-func _hands() -> void:
-	var held := func(keys: Array) -> bool: return keys.any(func(k): return Input.is_physical_key_pressed(k))
-	var up: bool = held.call([KEY_UP, KEY_W])
-	var down: bool = held.call([KEY_DOWN, KEY_S])
-	_you.up_down = int(down) - int(up)
-	_you.dir = -1 if held.call([KEY_LEFT, KEY_A]) else int(up or down or held.call([KEY_RIGHT, KEY_D]))
+## He walks on by himself. The one thing you can hold down is the key that keeps him back.
+func _hands(dt: float) -> void:
+	_you.dir = -1 if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A) or pad.back_held() else 1
+	_lean_t -= dt
+	if _lean_t <= 0.0: _leaning = 0
+	elif at_fork(): pick_door(_leaning)
+
+## You're him, and he's on his way.
+func walking() -> bool: return phase == Phase.WATCH and playing_him() and not front.visible
+
+## He has come to two doors, and nothing in the building moves until you've said which.
+func at_fork() -> bool: return phase == Phase.WATCH and playing_him() and sim.look_t > 0.0 and sim.next_cell < 0 and _you.picked < 0 and not sim.over and not sim.scratching()
+
+## -1 is the door that's higher on the screen and 1 is the lower one.
+func pick_door(way: int) -> void:
+	if at_fork():
+		_you.picked = fork.doors()[0 if way < 0 else 1]
+		_leaning = 0
+	else:
+		_leaning = way
+		_lean_t = EARLY
+
+func ask_him(move: String) -> void: if not at_fork(): _you.ask(move)
+
+# --- With a controller ------------------------------------------------------
+
+## The button in the middle: it stops everything, and it starts it again from wherever you'd got to in there.
+func pad_start() -> void:
+	if letter.visible and letter.alone: letter.shut()
+	elif front.visible and front.pausing(): front.close()
+	elif front.visible or phase == Phase.TITLE: pad.click()
+	else: _pause_page()
+
+## The one that means no.
+func pad_back() -> void:
+	if letter.visible and letter.alone: letter.shut()
+	elif front.visible: front.back()
+
+func _pause_page() -> void:
+	_let_go()
+	front.show_pause()
+
+## The controller has gone, and he's halfway across a room.
+func unplugged() -> void: if _running(): _pause_page()
+
+# --- While you're away ------------------------------------------------------
+
+var away := false                 # you're looking at another tab or another window
+var _page_calls: Array = []       # what the browser calls. They have to be kept somewhere
+
+## Whether anything would go on without you.
+func _running() -> bool:
+	if front.visible: return false
+	match phase:
+		Phase.WATCH: return not paused
+		Phase.BUILD: return panels.gen.running
+		Phase.DRAFT: return press.busy()
+	return false
+
+## It's quiet till you're back. If he was on his way, the pause page is up, and it stays up until you say.
+func step_away() -> void:
+	if away or not front.pause_away: return
+	away = true
+	sound.away = true
+	if _running(): _pause_page()
+
+func come_back() -> void:
+	away = false
+	sound.away = false
+
+func _notification(what: int) -> void:
+	if not is_node_ready(): return
+	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_OUT]: step_away()
+	elif what in [NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_IN]: come_back()
+
+## A browser stops drawing a page nobody can see, so it has to say so itself before it does.
+func _listen_to_the_page() -> void:
+	var page := JavaScriptBridge.get_interface("document")
+	var heard := func(_e: Array) -> void:
+		if page.hidden or not page.hasFocus(): step_away()
+		else: come_back()
+	var call_me: JavaScriptObject = JavaScriptBridge.create_callback(heard)
+	_page_calls.append(call_me)
+	page.addEventListener("visibilitychange", call_me)
+	for what in ["blur", "focus"]: JavaScriptBridge.get_interface("window").addEventListener(what, call_me)
 
 # --- Watching ---------------------------------------------------------------
+
+const SETTLES := 0.35             # seconds before he's standing still at a fork
 
 func press_play(with_seed := _rng.randi()) -> void:
 	if phase != Phase.BUILD or panels.gen.running: return
@@ -375,8 +472,8 @@ func press_play(with_seed := _rng.randi()) -> void:
 	sim = run.practice(with_seed) if _trial else run.start_attempt(with_seed)
 	if playing_him():
 		_you = You.new()
-		_you.screen_y = func(from: int, to: int) -> float: return view.door_point(Vector2i(from, to)).y
 		sim.brain = _you
+		_leaning = 0
 		speed = 1
 	view.reset(sim)
 	view.hang(not run.letter().is_empty() and not playing_him())
@@ -419,8 +516,11 @@ func _process(delta: float) -> void:
 	var sim_dt := 0.0
 	var d := danger()
 	var held_up := paused or front.visible and phase != Phase.TITLE
-	if phase == Phase.WATCH and not held_up:
-		if playing_him(): _hands()
+	if walking() and not paused: _hands(dt)
+	var stopped := not held_up and at_fork()
+	_stood = _stood + dt if stopped else 0.0
+	if stopped: sim_dt = dt if _stood < SETTLES else 0.0        # he finishes his step, and then everything's still
+	elif phase == Phase.WATCH and not held_up:
 		_slow = lerpf(_slow, lerpf(1.0, 0.45, d), minf(1.0, dt * 6.0))
 		_freeze -= dt
 		if _freeze <= 0.0: sim_dt = dt * speed * _slow
@@ -446,10 +546,10 @@ func _process(delta: float) -> void:
 			if _after > {"through": 2.8, "old": 4.6}.get(sim.end, 2.0):
 				if _trial: _tried()
 				else: _report()
-	elif phase != Phase.BUILD: sim_dt = dt
+	elif phase != Phase.BUILD and phase != Phase.WATCH: sim_dt = dt
 	if phase == Phase.BUILD:
 		practice.advance(dt, view, sound, panels.men)
-	view.advance(0.0 if held_up and phase == Phase.WATCH else dt, sim_dt)
+	view.advance(0.0 if held_up and phase == Phase.WATCH or _stood >= SETTLES else dt, sim_dt)
 	_camera(dt, d)
 
 ## The band gains a player with every room, and the whistle dries up with his money.

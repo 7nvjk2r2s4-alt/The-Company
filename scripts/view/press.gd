@@ -49,6 +49,7 @@ var _open := [1.0, 1.0, 1.0]          # how far each plate is folded up
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
+	add_to_group("pad")
 	for i in 3:
 		var b := Lever.new("", Rect2(640 + (i - 1) * APART - 186, 536, 372, 104))
 		b.pressed.connect(func(): again(i))
@@ -282,7 +283,10 @@ func _wait(seconds: float) -> void:
 		await get_tree().process_frame
 		t += _tick()
 
-func _tick() -> float: return 0.0 if game.front.visible else get_process_delta_time()
+func _tick() -> float: return 0.0 if game.front.visible else minf(get_process_delta_time(), 0.05)
+
+## Whether it's in the middle of something, and not waiting for you.
+func busy() -> bool: return visible and not ready_to_choose() and not (his_turn() and (_open_hand or _on.visible))
 
 # --- Choosing --------------------------------------------------------------------
 
@@ -299,6 +303,19 @@ func go_on() -> void:
 		_aside = 0.01
 		game.sound.play("note_slide", -4.0)
 func note_rect(i: int) -> Rect2: return _rect(_notes[i])
+
+func pad_page() -> String: return "his" if his_turn() else ("yours" if ready_to_choose() else "printing")
+func pad_spots() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if his_turn() and _is_him and _open_hand: for h in _his: out.append(his_rect(h).grow_individual(0, 24, 0, 0))      # and the tag on top
+	if ready_to_choose(): for n in _notes: if n.spoiled <= 0.0: out.append(_rect(n))
+	out.append_array(Pad.buttons(self))
+	return out
+func pad_first() -> Vector2: return pad_spots()[1 if pad_spots().size() > 2 else 0].get_center()
+func pad_hints() -> Array:
+	if _is_him and not _open_hand or _choice != "": return []
+	return [["A", Story.UI.pad_choose if not pad_spots().is_empty() else Story.UI.pad_on]]
+func pad_hints_at() -> Vector2: return Vector2(1150, 693)
 
 func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
