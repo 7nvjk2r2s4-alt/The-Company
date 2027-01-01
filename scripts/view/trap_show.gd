@@ -207,7 +207,7 @@ func _door(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) 
 	if on and v.sim.next_cell >= 0 or on and v.sim.room == Defs.ROOMS - 1:
 		for other in v.sim.live:      # one at a time
 			if other.kind != "revolve" or other.off > 0.0 or not v.sim.reaches(other): continue
-			if (other.done or other.turns >= maxi(1, roundi(other.strength * other.grip))) and _round.get("id", -1) != other.id: continue
+			if (other.done or other.turns <= 0.0) and _round.get("id", -1) != other.id: continue
 			if other.id == tool.id: want = v.center(v.sim.cell) + v._way_out(v.sim.room) * (OverheadView.SIZE * (Defs.SPRINGS.revolve - 0.5) + 0.25)
 			break
 	var root: Node3D = p.root
