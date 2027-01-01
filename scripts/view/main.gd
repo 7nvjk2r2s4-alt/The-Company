@@ -96,13 +96,13 @@ func to_title() -> void:
 	front.show_title()
 	sound.scene("title")
 
-func new_run() -> void:
-	run = RunState.new()
+func new_run(wealth := 0, ambition := 0) -> void:
+	run = RunState.new(-1, wealth, ambition)
 	_begin()
 
 ## A whole run from his side, against the same machine that plays the balance check. Nothing in it is written down.
-func play_as_him() -> void:
-	run = RunState.new()
+func play_as_him(wealth := 0, ambition := 0) -> void:
+	run = RunState.new(-1, wealth, ambition)
 	run.staged = true
 	run.end_age = Defs.END_AGE
 	foe = Foe.new(randi(), Foe.AGAINST_YOU)
@@ -190,12 +190,12 @@ func _to_build() -> void:
 	sim = null
 	_trial = false
 	_let_go()
+	panels.gen.rest()
 	if run.staged:
 		foe.set_up(run)
 		said = Story.as_him(run, _printed)
 		_printed = ""
-	elif run.restock(): panels.gen.waiting = true
-	else: panels.gen.rest()
+	elif run.restock() or run.stock[0].has("new"): panels.gen.wait()      # or you left before you'd pressed the button
 	view.layout = run.layout
 	view.start_coins = run.coins()
 	view.yours = run.yours
@@ -213,6 +213,7 @@ func _to_build() -> void:
 	sound.tension = 0.0
 	sound.scene("build")
 	panels.men.start()
+	panels.payslip.start(run)
 	_changed()
 
 ## Something on the floor moved, so the odds did too.
@@ -239,11 +240,11 @@ func _pick(i: int) -> void:
 	_press_at = _mouse
 	sound.play("note_slide", -6.0)
 
-## Pays for four new ones.
+## Pays for four new ones. They still don't come up till you press the button.
 func _run_again() -> void:
 	if not run.rerun(): return
 	sound.play("till", -4.0)
-	panels.gen.start()
+	panels.gen.wait()
 	run.save()
 
 ## What you'd get for the trap in your hand, or -1 if it isn't yours to sell yet.
@@ -254,7 +255,7 @@ func pointing_at() -> Array:
 	if carried_from >= 0: return [run.layout[carried_from].kind, run.layout[carried_from].grade]
 	var i: int = carried_stock if carried_stock >= 0 else panels.gen._hot
 	if i >= 0: return [run.kind_of(run.stock[i].n), Defs.grade_of(run.stock[i].n)]
-	i = -1 if _over_panel(_mouse) or panels.gen.running else run.placed_at(view.hover)
+	i = -1 if _over_panel(_mouse) or panels.gen.running or panels.gen.waiting else run.placed_at(view.hover)
 	return [run.layout[i].kind, run.layout[i].grade] if i >= 0 else []
 
 ## Puts down whatever you're carrying. On the generator that sells it, if it's yours. Anywhere it can't go, it goes back.
@@ -338,7 +339,7 @@ func _key(code: int, where := code) -> void:
 		elif front.visible: front.back()
 		else: _pause_page()
 	if front.visible: return
-	if phase == Phase.BUILD and panels.gen.running and code in [KEY_SPACE, KEY_ENTER]: panels.gen.skip()
+	if phase == Phase.BUILD and code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]: panels.gen.push()
 	if phase == Phase.WATCH and playing_him():
 		if WAYS.has(where): pick_door(WAYS[where])
 		elif YOUR_KEYS.has(code): ask_him(YOUR_KEYS[code])
@@ -367,7 +368,7 @@ var _printed := ""                # what the Company has just printed itself
 
 ## Has a go at your own floor, as him. It's the same walk with the same rules, and none of it counts.
 func walk_it() -> void:
-	if phase != Phase.BUILD or panels.gen.running: return
+	if phase != Phase.BUILD or panels.gen.running or panels.gen.waiting: return
 	_trial = true
 	press_play()
 
@@ -462,7 +463,7 @@ func _listen_to_the_page() -> void:
 const SETTLES := 0.35             # seconds before he's standing still at a fork
 
 func press_play(with_seed := _rng.randi()) -> void:
-	if phase != Phase.BUILD or panels.gen.running: return
+	if phase != Phase.BUILD or panels.gen.running or panels.gen.waiting: return
 	practice.stop()
 	view.clear_marks()
 	_let_go()
@@ -637,10 +638,6 @@ func _on_event(e: Dictionary) -> void:
 		"let_go":
 			view.show.let_go()
 			sound.play("punch", -4.0)
-		"stress":
-			view.show.stressed()
-			sound.play("stress", -2.0)
-			jolt(0.45)
 		"perk":
 			var info := PowerUps.info(e.id)
 			panels.used[e.id] = 1.0
@@ -685,6 +682,14 @@ func _on_event(e: Dictionary) -> void:
 			card.finish()
 			sound.scratching = false
 			_say("scratch_win" if e.n > 0 else "scratch_no")
+		"stress":
+			panels.clock.stressed(e.n)
+			view.show.stressed()
+			sound.play("stress", -2.0)
+			sound.play("press_3", -6.0, 0.75)
+			sound.hush(1.2)
+			jolt(0.7)
+			_freeze = 0.3
 		"year":
 			# He looks it, too.
 			view.age = run.age() + e.n
@@ -844,4 +849,5 @@ func _end() -> void:
 	phase = Phase.ENDING
 	var free := run.lost()
 	front.show_ending(Story.ending(run, sim), free, run.age())
-	sound.ending(free)
+	if free or run.staged: sound.ending(free)
+	else: sound.scene("off")                   # the music waits till the page comes up

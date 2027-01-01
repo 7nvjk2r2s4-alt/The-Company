@@ -12,6 +12,9 @@ extends RefCounted
 const NAME := "Lyle"
 const NO_NAME := "The Courier"
 
+## Which of the nine he is, in two words or so.
+static func who(run: RunState) -> String: return UI.who % [Defs.WEALTH[run.wealth_now()].name, Defs.AMBITION[run.ambition_now()].name]
+
 # --- His post ---------------------------------------------------------------
 ## `age` is how old he was when it was written. They turn up years apart and in no particular order, so each
 ## one has to make sense by itself: who is writing, and what has happened. Each is about one of the ways
@@ -292,7 +295,7 @@ static func sum(r: Dictionary) -> String:
 	if parts.is_empty(): return ""
 	var more: int = r.extra.values().reduce(func(a, b): return a + b, 0)
 	parts.push_front("%d on the clock" % (r.years - more))
-	return " %s and %s." % [", ".join(parts.slice(0, -1)), parts[-1]]
+	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
 
 static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	var r: Dictionary = run.result
@@ -303,10 +306,9 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			head = "He's broke"
 			line = "His money ran out in room %d of %d, after %d seconds." % [sim.room + 1, Defs.ROOMS, r.seconds]
 			if sim.closed: line = "They closed with him still in room %d." % (sim.room + 1)
-			line += sum(r)
 		"short":
 			head = "%d short" % r.short_by
-			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3] + sum(r)
+			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3]
 			if sim.asked_again and sim.paid_before > sim.paid: line = "The paywall emptied and asked for it all again. " + line
 		"old":
 			head = "He's %d" % run.age()
@@ -315,7 +317,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			head = "He moved up"
 			line = "He paid the paywall, so now he's %s." % Defs.STAKES[mini(run.floor_no + 1, Defs.STAKES.size() - 1)].rung.to_lower()
 			if run.kept >= 5 and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on moving, and took %d with him." % run.kept
-	return {"headline": head, "line": line, "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	return {"headline": head, "line": line, "sum": sum(r), "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.DEPTS[sim.dept].name
@@ -379,7 +381,13 @@ const UI := {
 	"pad_choose": "Choose", "pad_on": "Go on", "pad_dial": "Louder or quieter", "pad_turn": "Turn the page", "pad_pick": "Pick it up", "pad_put": "Put it here", "pad_put_back": "Put it back", "pad_sell": "Sell it", "pad_numbers": "New numbers", "pad_hop": "Next", "pad_room": "Next room", "pad_speed": "Speed", "pad_pause": "Pause",
 	 "proof": "Simulation %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
-	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
+	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "on_him": "On him", "slip": "Payslip", "slip_try": "Try %d", "slip_first": "His first", "slip_up": "Up 10%% from %d", "slip_frozen": "No raise this time", "slip_taxed": "Inheritance Tax took the rest",
+	"slip_total": "He walks in with", "slip_prices": "Your traps went up 10% too.", "stress": "Financial stress", "stress_years": ["year", "years"], "stress_if": "if he goes broke now", "who": "%s, %s", "went": "He was paid %d", "went_more": "and came by %d more", "went_less": "and lost %d", "went_you": "You took", "went_it": "It took", "went_gate": "Paywall", "went_left": "Left over",
+	"board": "The couriers", "board_him": "Which one are you?", "board_count": "%d of 9 retired", "board_all": "All nine are open when you're him", "board_wealth": "Family wealth", "board_ambition": "Ambition",
+	"board_paid": "First pay", "board_walks": "Walks", "board_normal": "normally", "board_faster": "%d%% faster", "board_yours": "You start with", "board_its": "It starts with", "board_stamp": "RETIRED",
+	"board_next": "Retire the Dreamer with the Trust Fund to unlock the next profession.", "board_done": "You've unlocked the next profession. It's coming in a later version, so for now there are only couriers.",
+	"board_play": "The richer he is, the more the Company gets to spend on him.", "board_mark": "Mark him off", "oppressed": "Oppressed", "retired": "Retired",
+	"gen_button": ["New", "numbers"], "gen_first": "Your traps come from these numbers. Press the button.", "gen_space": "Press it, or press Space.", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
 	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_back": "hold back", "key_door": "pick a door",
 	"stopped": "Time has stopped", "stopped_keys": "Which door? Press up or down, or click one.", "stopped_pad": "Which door? Up or down.",
 	"its_money": "The Company's money", "its_total": "The Company's", "your_cards": "What you've got", "next_gift": "See what you've been given",
@@ -459,13 +467,15 @@ const COOLING := "The first two rooms can't take more than half of what he's got
 ## The one sentence while he walks, or "". The first time any of these happens, and never again.
 static func watch_news(run: RunState, sim: FloorSim) -> String:
 	if run.attempt == 1 and Records.runs == 0 and sim.t > 1.5 and sim.t < 9.0: return "When he's out of coins he goes home, and the clock stops."
+	var from := 9.5 if run.attempt == 1 and Records.runs == 0 else 1.5
+	if not Records.told.has("stress") and sim.t > from and sim.t < from + 8.0 and sim.stress() > 0 and not sim.over: return "If he goes broke early on, he loses years to financial stress as well."
 	if sim.scratching() and not Records.told.has("card"): return "Three the same and he carries on."
 	if sim.bell and not sim.at_gate() and not sim.over and not Records.told.has("bell"): return "They're locking up. If he isn't at the paywall in ten seconds, he goes home."
 	return ""
 
 ## After an attempt: what you've now seen, so it needn't be said again.
 static func seen(run: RunState, sim: FloorSim) -> void:
-	for thing in [["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
+	for thing in [["stress", sim.t > 12.0], ["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
 		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
 
 ## A notice on the wall, one for each floor, from somebody who works on the simulation. The set changes with
@@ -503,7 +513,7 @@ const NOTICES := [
 	 ["The Board", "If he ever does get up here, I'd like to shake his hand. Please don't minute that."]],
 ]
 static func notice(run: RunState) -> Dictionary:
-	if run.floor_no == 0 and Records.held > 0 and Records.runs % 2 == 1: return {"from": "Policy", "text": "The retirement age is now %d. Congratulations to everyone affected." % run.end_age}
+	if run.floor_no == 0 and Records.held > 0 and Records.runs % 2 == 1: return {"from": "Policy", "text": "Another courier has retired. Congratulations to everybody who worked on his prices."}
 	# Told in order, and then the last three go round again.
 	var last := NOTICES.size() - 3
 	var n: Array = NOTICES[Records.runs if Records.runs < NOTICES.size() else last + (Records.runs - last) % 3][run.dept]

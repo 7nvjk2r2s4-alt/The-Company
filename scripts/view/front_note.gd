@@ -7,6 +7,9 @@ const FACE_AT := Vector2(352, 372)
 const RACK := Rect2(154, 176, 972, 370)          # where his post is kept
 const SLIP := Rect2(190, 40, 900, 430)          # the delivery slip, when he gets out
 const INNER := ["settings", "post", "book"]      # pages with a way back
+const OPPRESSED := 0.7          # when he retires, one word for this long...
+const RETIRED := 1.5             # ...and then the one that goes on the report
+const Board := preload("res://scripts/view/courier_board.gd")
 const LAST_AT := Vector2(640, 238)            # where he sits on the last page
 
 var game: Node
@@ -15,6 +18,7 @@ var _back := ""                   # where Settings and Post go back to
 var _items: Array[Control] = []
 var _face := Portrait.new()
 var _book := SpecimenBook.new()
+var _board := Board.new()         # the nine couriers
 var _t := 0.0
 var _drop := 0.0                  # 1 = off the top of the screen
 var _want := 0.0
@@ -33,6 +37,11 @@ func _ready() -> void:
 	_book.visible = false
 	add_child(_book)
 	add_to_group("pad")
+	_board.game = game
+	_board.visible = false
+	_board.chosen.connect(func(w, a): (game.play_as_him if _board.him else game.new_run).call(w, a))
+	_board.closed.connect(func(): game.sound.play("click"); back())
+	add_child(_board)
 	_load_settings()
 
 func show_title() -> void:
@@ -69,6 +78,10 @@ func show_ending(e: Dictionary, free: bool, age: int) -> void:
 	_drop = 1.0
 	_go("ending")
 	visible = true
+	if free or game.run.staged: return
+	_drop = 0.0                                  # no sliding in: it's just there
+	_t = -OPPRESSED - RETIRED
+	game.sound.play("final_slam", -3.0)
 
 func close() -> void: _want = 1.0
 
@@ -100,31 +113,36 @@ func pad_hints() -> Array:
 	var out := [["A", Story.UI.pad_choose]]
 	if _mode == "settings": out.append(["left right", Story.UI.pad_dial])
 	if _mode == "book": out = [["LB", ""], ["RB", Story.UI.pad_turn]]
-	if _mode in INNER or _mode == "pause": out.append(["B", Story.UI.back])
+	if _mode in INNER or _mode in ["pause", "couriers"]: out.append(["B", Story.UI.back])
 	return out
 func pad_hints_at() -> Vector2: return Vector2(190, 692) if _mode == "book" else Vector2(640, 688)
 
 func back() -> void:
 	if _mode in INNER: _go(_back)
+	elif _mode == "couriers":
+		if _back == "title": _go("title")
+		else: game.to_title()
 	elif _mode == "pause": close()
 	elif _mode == "ending" and not _items.is_empty(): game.to_title()
 
 func _go(mode: String) -> void:
-	if mode in INNER and not _mode in INNER: _back = _mode
+	if (mode in INNER or mode == "couriers") and not _mode in INNER: _back = _mode
 	_mode = mode
 	_want = 0.0
 	_t = 0.0
 	for i in _items: i.queue_free()
 	_items.clear()
-	_face.visible = not mode in ["post", "book"]
+	_face.visible = not mode in ["post", "book", "couriers"]
 	_book.visible = mode == "book"
+	_board.visible = mode == "couriers"
 	var ui := Story.UI
 	match mode:
 		"title":
 			if RunState.has_saved(): _line(ui.carry_on, func(): game.carry_on())
 			_fresh = _line(ui.new_run, _start_over.bind(RunState.has_saved()))
 			_fresh.mouse_exited.connect(func(): _fresh.big = ui.new_run)
-			_line(ui.as_him, func(): game.play_as_him())
+			if not Records.retired.is_empty(): _fresh.note = ui.board_count % Records.retired.size()
+			_line(ui.as_him, func(): _who(true))
 			_line(ui.post, func(): _go("post")).note = ui.post_count % [Records.letters.size(), Story.LETTERS.size()]
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
@@ -171,8 +189,15 @@ func _line(word: String, act: Callable) -> Ticket:
 
 ## With another run in the drawer, the first press only asks.
 func _start_over(other: bool) -> void:
-	if not other or _fresh.big != Story.UI.new_run: game.new_run()
-	else: _fresh.big = Story.UI.sure
+	if other and _fresh.big == Story.UI.new_run: _fresh.big = Story.UI.sure
+	elif Records.runs == 0 and Records.retired.is_empty(): game.new_run()      # there's only one of them to choose the first time
+	else: _who(false)
+
+## The nine of them, to choose from. After a win the one who's just retired gets stamped first.
+func _who(as_him: bool, just_retired := -1) -> void:
+	_go("couriers")
+	_board.open(as_him, just_retired)
+	game.sound.play("page")
 
 func _dial(word: String, value: float, act: Callable) -> void:
 	var d := Dial.new(word, value)
@@ -241,7 +266,10 @@ func _finish_post() -> void:
 func _process(delta: float) -> void:
 	if not visible or _mode == "ending" and game.away: return
 	delta = minf(delta, 0.05)
+	var was := _t
 	_t += delta
+	if was < -RETIRED and _t >= -RETIRED: game.sound.play("press_2", -1.0)
+	if was < 0.0 and _t >= 0.0: game.sound.ending(_free)
 	_drop = move_toward(_drop, _want, delta * 2.6)
 	if _want >= 1.0 and _drop >= 1.0:
 		visible = false
@@ -251,6 +279,7 @@ func _process(delta: float) -> void:
 	_face.scale = Vector2.ONE * (1.55 if _mode != "ending" else (2.5 if _free else 1.35))
 	_face.position = (FACE_AT if _mode != "ending" else (Vector2(376, SLIP.end.y - Portrait.FACE.y * 1.25) if _free else LAST_AT)) - _face.size * 0.5 * _face.scale
 	if _mode == "ending":
+		_face.visible = _t >= 0.0
 		var due := clampi(int((_t - 1.4) / 2.2), 0, _ending.lines.size())
 		if due > _spoken:
 			_spoken = due
@@ -259,12 +288,15 @@ func _process(delta: float) -> void:
 			_signed = true
 			game.sound.play("pen")
 		if _spoken == _ending.lines.size() and _items.is_empty() and _t > 1.4 + 2.2 * _ending.lines.size() + 1.0:
+			var run: RunState = game.run
+			var first: bool = run.result.get("first", false)
+			var again := _who.bind(run.staged, Defs.courier(run.wealth, run.ambition) if first else -1)
 			for i in 2:
-				var b := Ticket.new([Story.UI.new_run, Story.UI.title_page][i], Rect2(430 + i * 220, 638, 200, 44))
+				var b := Ticket.new([Story.UI.board_mark if first else Story.UI.new_run, Story.UI.title_page][i], Rect2(430 + i * 220, 638, 200, 44))
 				b.flat_style = true
 				b.pale = not _free
 				b.size_big = 26
-				b.pressed.connect([game.play_as_him if game.run.staged else game.new_run, game.to_title][i])
+				b.pressed.connect([again, game.to_title][i])
 				add_child(b)
 				_items.append(b)
 	queue_redraw()
@@ -275,10 +307,14 @@ func _draw() -> void:
 	# Nobody can see the building behind a whole page, so it isn't drawn.
 	get_viewport().disable_3d = _drop <= 0.0 and _mode != "book"
 	if _mode == "book": return
+	if _mode == "ending" and _t < 0.0:
+		_draw_word()
+		return
 	# Every page is as dark as the world is, but for one: the day he makes it.
 	var bright := _mode == "ending" and _free
 	draw_rect(Rect2(0, 0, 1280, 720), Look.PAPER if bright else Look.dark(_floor()))
 	var ink := Look.pale(_floor())
+	if _mode == "couriers": return
 	if _mode == "ending" and _free: _draw_free()
 	else: _draw_note(ink)
 	if _mode == "ending": _draw_ending()
@@ -287,7 +323,18 @@ func _draw() -> void:
 		_draw_rack()
 	else: _draw_title(ink)
 
-func _floor() -> int: return 0 if _mode == "title" else game.view.floor_no
+## What happened to him, in one word, and then the word that's used for it.
+func _draw_word() -> void:
+	var first := _t < -RETIRED
+	var words: String = Story.UI.oppressed if first else Story.UI.retired
+	draw_rect(Rect2(0, 0, 1280, 720), Look.OXBLOOD if first else Look.dark(_floor()))
+	if not first:
+		for ring in [[250.0, 318.0, 36], [326.0, 372.0, 52]]: Look.rosette(self, Vector2(640, 360), ring[0], ring[1], ring[2], Color(Look.pale(_floor()), 0.28), 0.0, 3, 1.2)
+	Look.sharp = 2.0 * get_viewport().get_final_transform().get_scale().x
+	Look.text(self, Look.number, Vector2(640, 416), words, 176, Look.PAPER_LIGHT if first else Look.GOLD_LIGHT, 1)
+	Look.sharp = 0.0
+
+func _floor() -> int: return 0 if _mode in ["title", "couriers"] else game.view.floor_no
 
 func _draw_note(ink: Color) -> void:
 	var pale := Color(ink, 0.45)
@@ -320,6 +367,7 @@ func _draw_title(ink: Color) -> void:
 	Look.text(self, Look.sign, Vector2(884, 212), Story.UI.title, 74, Look.PAPER_LIGHT, 1)
 	for y: float in [236.0, 250.0]: Deco.bulbs(self, Vector2(668, y), Vector2(1100, y), 37, _t + y, 2.2, Look.neon(_floor()).lightened(0.35), Color(ink, 0.22))
 	if _mode == "title":
+		Look.text(self, Look.hand, Vector2(1148, 232), Defs.VERSION, 15, Color(Look.PAPER_LIGHT, 0.75), 2)
 		Look.text(self, Look.hand, Vector2(664, 296), Story.UI.proof % (Records.runs + 1), 20, Look.PAPER_LIGHT)
 		if Records.best_short > 0: Look.text(self, Look.hand, Vector2(1104, 296), Story.UI.best_short % Records.best_short, 20, Look.PAPER_LIGHT, 2)
 

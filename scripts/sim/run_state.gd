@@ -234,6 +234,7 @@ func finish_attempt(sim: FloorSim) -> void:
 	asked_again = sim.asked_again
 	last_card = sim.carded
 	attempt += 1
+	result.merge({"paid": sim.start_coins, "took": sim.earned() - sim.postage, "put_in": sim._fed, "left": sim.coins})      # where his money went
 	raised = frozen == 0
 	if raised: raises += 1
 	else: frozen -= 1
