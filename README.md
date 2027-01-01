@@ -60,6 +60,12 @@ Ten little men under his coins stand where he could still end up: in one of the 
 
 The run is saved as you go. Close the window whenever you like, and the title page offers to carry on from the same place.
 
+## Play it in a browser
+
+https://7nvjk2r2s4-alt.github.io/The-Company/ always has the newest version, with nothing to install.
+
+`tools/release/` holds the steps behind it: `setup.sh` gets Godot and the export templates on a fresh Linux machine, `test.sh` runs every check, `web.sh` builds the page (`web.sh publish` puts it online), `web_look.js` plays the start of an attempt in Chromium, and `notes.py` picks the bold notes out of the feedback doc.
+
 ## Change it
 
 Ages, the clock, floors, paywalls and prices are in `scripts/sim/defs.gd`. Every power-up, its words and the odds are in `scripts/sim/power_ups.gd`. Everything anybody says or writes is in `scripts/sim/story.gd`.
