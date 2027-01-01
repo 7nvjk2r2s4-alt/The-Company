@@ -55,7 +55,9 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	Look.hatch(ci, oval, 0.16, Color(Look.INK, 0.45), 3.4 * hair, 0.0)
 	Vignettes.big(ci, n.id, pic, 80.0, Look.INK, shrunk)
 	Look.outline(ci, oval, Look.INK, maxf(2.5, 1.3 * hair))
-	Look.outline(ci, Look.round_shape(pic, Vector2(55, 64), 44), Look.INK, hair)
+	# The ones that change him and not your traps have his red round the picture, and say so.
+	if info.get("on_him", false): Look.outline(ci, Look.round_shape(pic, Vector2(56.5, 65.5), 44), Look.COURIER, maxf(3.5, 1.6 * hair))
+	Look.outline(ci, Look.round_shape(pic, Vector2(55, 64) if not info.get("on_him", false) else Vector2(59, 68), 44), Look.INK, hair)
 	var number: Color = TWO_INKS[1] if both else (tint if strikes >= 2 and not gold else Look.INK)
 	Look.text(ci, Look.title, Vector2(r.end.x - 24, r.position.y + (47 if strikes >= 3 else 58)), worth, 31 if strikes >= 3 else 40, number, 2)
 	# The other corner sits on cleared ground, so the figures never fight the pattern.
@@ -64,6 +66,10 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 	var left := pic.x + (102.0 if both else 88.0)
 	var width := r.end.x - 24.0 - left
 	var kind: String = PowerUps.RARITY[info.rarity].name
+	if info.get("on_him", false):
+		var tab := Rect2(left, r.position.y + 25.0, Look.wide(Look.head, Story.UI.on_him, 15) + 18.0, 21.0)
+		ci.draw_rect(tab, Look.COURIER)
+		Look.text(ci, Look.head, Vector2(tab.get_center().x, tab.end.y - 5.5), Story.UI.on_him, 15, Look.PAPER_LIGHT, 1)
 	if both: _signed(ci, left, r.end.y - 26.0, width, n.get("signed", 1.0))
 	else: Look.text(ci, Look.hand, Vector2(r.end.x - 24, r.end.y - 25), kind if owned == 0 else "%s. You have %d." % [kind, owned], 16, Look.INK, 2)
 	var words := PowerUps.words(n.id, owned)

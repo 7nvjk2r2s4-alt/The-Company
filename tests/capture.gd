@@ -59,6 +59,7 @@ func _init() -> void:
 	var run: RunState = game.run
 	run.rng.seed = int(a[1]) if a.size() > 1 else 3
 	run.attempt = int(a[2]) if a.size() > 2 else 1
+	run.raises = run.attempt - 1
 	run.years = (int(a[5]) - Defs.START_AGE) if a.size() > 5 else (run.attempt - 1) * 4
 	run.money += (run.attempt - 1) * 90
 	if a.size() > 4 and a[4] != "-": for id in a[4].split(","): run.take(id)
@@ -86,7 +87,7 @@ func _init() -> void:
 	var placed := 0
 	for p in [["loan", 0, 0], ["bill", 4, 0], ["paperwork", 4, 1], ["collector", 1, 0], ["subscription", 8, 0], ["bill", 5, 0], ["paperwork", 7, 1], ["subscription", 7, 0], ["collector", 3, 2], ["bill", 7, 2], ["loan", 3, 0], ["subscription", 5, 2], ["bill", 8, 1]]:
 		if run.price(p[0]) > run.money: break
-		run.stock[placed % 4] = {"n": Defs.TOOL_ORDER.find(p[0]) + 100 + 5 * placed + [0, 650, 0, 0, 840, 0][placed % 6], "sold": false}      # one of each as we need it, some of them rare
+		run.stock[placed % 4] = {"n": Defs.TOOL_ORDER.find(p[0]) + 1 + 10 * (placed + 1) + [0, 700, 0, 0, 800, 0][placed % 6], "sold": false}      # one of each as we need it, some of them rare
 		await drag(game.panels.gen.ticket_rect(placed % 4).get_center(), game.view.slot_point(p[1], p[2]))
 		placed += 1
 		if run.placed_at(Vector2i(p[1], p[2])) < 0: print("not placed: ", p)

@@ -334,6 +334,7 @@ func _draw_policies(right: Vector2) -> void:
 		draw_rect(r, Look.GOLD if gold else Look.PAPER_LIGHT)
 		draw_rect(r, Look.INK, false, 1.5)
 		if info.rarity > 0: draw_rect(r.grow(-3.0), Color(Look.GOLD_DARK if gold else Look.NOTES[game.view.floor_no].ink, 0.8), false, 1.5)
+		if info.get("on_him", false): draw_rect(r.grow(-3.0), Look.COURIER, false, 2.0)
 		if info.rarity == PowerUps.EPIC: draw_rect(Rect2(r.end.x - 11, r.position.y, 4, r.size.y), Color("aab4ba"))
 		Vignettes.small(self, ids[i], r.get_center(), 27.0)
 		if ups[ids[i]] > 1:

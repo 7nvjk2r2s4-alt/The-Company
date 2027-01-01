@@ -174,7 +174,9 @@ class Leaf extends Control:
 			var out_from_spine := -10.0 if number % 2 == 0 else 10.0
 			@warning_ignore("integer_division")
 			var at := Vector2(size.x * 0.5 + out_from_spine, 60.0 + (i / across) * step + shape.y * 0.5)
-			if across > 1: at.x += (i % across - (across - 1) * 0.5) * (shape.x + (28.0 if across == 2 else 17.0))
+			@warning_ignore("integer_division")
+			var in_row := mini(across, _ids.size() - i / across * across)      # a short last row goes in the middle
+			if across > 1: at.x += (i % across - (in_row - 1) * 0.5) * (shape.x + (28.0 if across == 2 else 17.0))
 			else: at.y += (step - shape.y) * 0.5 - 8.0
 			if not yours(): at.y -= 6.0
 			s.position = at - shape * 0.5

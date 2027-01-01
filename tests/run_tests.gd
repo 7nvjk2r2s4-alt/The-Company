@@ -714,7 +714,7 @@ func press(p: Vector2) -> void:
 
 func middle(c: Control) -> Vector2: return c.get_global_rect().get_center()
 
-## Waits for the generator, clicking through it.
+## Waits for the generator, and presses its button, and then hurries it.
 func numbers(g: Node) -> void:
 	for i in 5: await process_frame
 	while g.panels.gen.running or g.panels.gen.waiting: await press(Vector2(640, 366))
@@ -731,7 +731,7 @@ func controls() -> void:
 	check(g.phase == g.Phase.BUILD and not g.front.visible, "New run starts a run")
 	check(g.panels.play_btn.visible and g.panels.play_btn.line == "48 years to go", "there's one button to let him in, and it says how long you've got to keep him")
 	g._rng.seed = 4
-	check(g.panels.gen.running and g.run.stock.size() == Defs.HAND, "the numbers come up by themselves")
+	check(g.panels.gen.waiting and g.run.stock.size() == Defs.HAND, "the generator waits for you to press it")
 	await press(middle(g.panels.play_btn))
 	check(g.phase == g.Phase.BUILD, "and nothing else can be pressed till they have")
 	await numbers(g)
@@ -772,7 +772,7 @@ func controls() -> void:
 	check(g.run.layout.is_empty() and g.run.money == purse, "right-click sells a trap")
 	var came: Array = g.run.stock.map(func(s): return s.n)
 	await press(g.panels.gen.key_rect().get_center())
-	check(g.panels.gen.running and g.run.money == purse - Defs.RERUN_COST and g.run.stock.map(func(s): return s.n) != came, "the key runs it again, for money")
+	check(g.panels.gen.waiting and g.run.money == purse - Defs.RERUN_COST and g.run.stock.map(func(s): return s.n) != came, "the key gets new numbers, for money, and it waits for the button again")
 	await numbers(g)
 	g.run.stock = Defs.FIRST_HAND.map(func(n): return {"n": n, "sold": false})
 	g.run.money = 5
@@ -947,6 +947,9 @@ func controls() -> void:
 		check(g.phase == g.Phase.ENDING and g.front._free == (ending == "out"), "the run ends when he turns 70 or leaves the last floor (%s, %s at %d, phase %d)" % [ending, g.sim.end, g.run.age(), g.phase])
 		await until(func(): return g.front._items.size() > 0)
 		await press(middle(g.front._items[0]))
+		await until(func(): return g.front._board.settled())
+		check(g.front._mode == "couriers" and g.front._board._cards[0].stamped == (ending == "old" or Records.retired.has(0)), "then it's back to the nine couriers, and he's stamped off if he retired")
+		await press(middle(g.front._board._cards[0]))
 		for i in 50: await process_frame
 		check(g.phase == g.Phase.DRAFT and g.run.attempt == 1 and g.run.yours.is_empty(), "the next run starts clean, at the press")
 		await until_ready(g)
@@ -958,6 +961,8 @@ func controls() -> void:
 	await until(func(): return g.front._items.size() > 1)
 	Records.told = []
 	await press(middle(g.front._items[1]))
+	check(g.front._mode == "couriers" and g.front._board._cards.all(func(c): return c.open), "Play as him: you can be any of the nine")
+	await press(middle(g.front._board._cards[0]))
 	await until(func(): return not g.front.visible)
 	check(g.run.staged and g.phase == g.Phase.BUILD and g.run.layout.size() > 0 and not g.panels.gen.visible and not g.panels.walk_btn.visible, "Play as him: the Company's already set the floor up")
 	await press(middle(g.panels.play_btn))
