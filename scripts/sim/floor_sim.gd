@@ -96,6 +96,7 @@ var postage := 0                 # coins he paid a gate that you were paid as we
 var live: Array[Dictionary] = []  # the tools that can matter in this room, so the rest cost nothing
 var _held := {}                  # every power-up in play -> copies, both sides
 var _everything := false
+var _clocked := false            # there's a Time Clock that can matter in this room
 var signed_away := false          # the legendary one: nothing he's been given works from now on
 var _pay_t := 0.0
 var _fed := 0                    # coins he has put in this time
@@ -172,6 +173,7 @@ func _enter() -> void:
 	muted = signed_away or live.any(func(q): return q.kind == "contract" and q.near and q.grip >= 1.0 and q.off <= 0.0)
 	if muted and theirs.has("master_key") and room < Defs.ROOMS - 1: doors[room] = 0.0
 	held = false
+	_clocked = live.any(func(q): return q.kind == "clock" and q.near)
 	for tool in live:
 		tool.done = false
 		tool.turns = tool.strength * tool.grip if tool.near else 0.0
@@ -218,6 +220,7 @@ func stop_x() -> float:
 
 ## How long a Time Clock makes him stay in this room, in seconds.
 func shift() -> float:
+	if not _clocked: return 0.0
 	var tool := _time_clock()
 	return 0.0 if tool.is_empty() else _shift_of(tool)
 
