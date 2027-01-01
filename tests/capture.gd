@@ -69,8 +69,11 @@ func _init() -> void:
 	run.in_gate = 14 if run.attempt > 1 else 0
 	game.panels.portrait.jump(run.age())
 	game._to_build()
-	game.panels.gen.waiting = true
-	await frames(110)
+	game.panels.gen.wait()
+	await frames(40)
+	await shot("01_button")
+	game.panels.gen.start()
+	await frames(150)
 	await shot("01_numbers")
 	while game.panels.gen.running: await click(Vector2(640, 366))
 	run.reruns = 0

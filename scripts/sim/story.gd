@@ -332,7 +332,7 @@ const UI := {
 	"title": "The Company", "new_run": "New run", "sure": "Sure? That ends the other one.", "carry_on": "Carry on with this one", "post": "His post", "post_count": "%d of %d", "settings": "Settings", "quit": "Quit",
 	"resume": "Carry on", "to_title": "Leave this run", "title_page": "Title page", "music": "Music", "effects": "Sounds", "fullscreen": "Full screen", "proof": "Simulation %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
-	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
+	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "gen_button": ["New", "numbers"], "gen_first": "Your traps come from these numbers. Press the button.", "gen_space": "Press it, or press Space.", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
 	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_walk": "walk", "key_door": "pick a door",
 	"its_money": "The Company's money", "its_total": "The Company's", "your_cards": "What you've got", "next_gift": "See what you've been given",
 	"your_things": "Take one", "your_things_more": "People gave you these today. You can keep one.",

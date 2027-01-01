@@ -183,7 +183,7 @@ func _to_build() -> void:
 		foe.set_up(run)
 		said = Story.as_him(run, _printed)
 		_printed = ""
-	elif run.restock(): panels.gen.waiting = true
+	elif run.restock() or run.stock[0].has("new"): panels.gen.wait()      # or you left before you'd pressed the button
 	else: panels.gen.rest()
 	view.layout = run.layout
 	view.start_coins = run.coins()
@@ -228,11 +228,11 @@ func _pick(i: int) -> void:
 	_press_at = _mouse
 	sound.play("note_slide", -6.0)
 
-## Pays for four new ones.
+## Pays for four new ones. They still don't come up till you press the button.
 func _run_again() -> void:
 	if not run.rerun(): return
 	sound.play("till", -4.0)
-	panels.gen.start()
+	panels.gen.wait()
 	run.save()
 
 ## What you'd get for the trap in your hand, or -1 if it isn't yours to sell yet.
@@ -243,7 +243,7 @@ func pointing_at() -> Array:
 	if carried_from >= 0: return [run.layout[carried_from].kind, run.layout[carried_from].grade]
 	var i: int = carried_stock if carried_stock >= 0 else panels.gen._hot
 	if i >= 0: return [run.kind_of(run.stock[i].n), Defs.grade_of(run.stock[i].n)]
-	i = -1 if _over_panel(_mouse) or panels.gen.running else run.placed_at(view.hover)
+	i = -1 if _over_panel(_mouse) or panels.gen.running or panels.gen.waiting else run.placed_at(view.hover)
 	return [run.layout[i].kind, run.layout[i].grade] if i >= 0 else []
 
 ## Puts down whatever you're carrying. On the generator that sells it, if it's yours. Anywhere it can't go, it goes back.
@@ -323,7 +323,9 @@ func _key(code: int) -> void:
 			_let_go()
 			front.show_pause()
 	if front.visible: return
-	if phase == Phase.BUILD and panels.gen.running and code in [KEY_SPACE, KEY_ENTER]: panels.gen.skip()
+	if phase == Phase.BUILD and code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if panels.gen.running: panels.gen.skip()
+		elif panels.gen.waiting: panels.gen.start()
 	if phase == Phase.WATCH and playing_him():
 		if YOUR_KEYS.has(code): _you.ask(YOUR_KEYS[code])
 		return
@@ -346,7 +348,7 @@ var _printed := ""                # what the Company has just printed itself
 
 ## Has a go at your own floor, as him. It's the same walk with the same rules, and none of it counts.
 func walk_it() -> void:
-	if phase != Phase.BUILD or panels.gen.running: return
+	if phase != Phase.BUILD or panels.gen.running or panels.gen.waiting: return
 	_trial = true
 	press_play()
 
@@ -361,7 +363,7 @@ func _hands() -> void:
 # --- Watching ---------------------------------------------------------------
 
 func press_play(with_seed := _rng.randi()) -> void:
-	if phase != Phase.BUILD or panels.gen.running: return
+	if phase != Phase.BUILD or panels.gen.running or panels.gen.waiting: return
 	practice.stop()
 	view.clear_marks()
 	_let_go()
