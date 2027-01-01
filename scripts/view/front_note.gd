@@ -230,7 +230,11 @@ func _process(delta: float) -> void:
 				_items.append(b)
 	queue_redraw()
 
+func _init() -> void: hidden.connect(func(): if is_inside_tree(): get_viewport().disable_3d = false)
+
 func _draw() -> void:
+	# Nobody can see the building behind a whole page, so it isn't drawn.
+	get_viewport().disable_3d = _drop <= 0.0 and _mode != "book"
 	if _mode == "book": return
 	# Every page is as dark as the world is, but for one: the day he makes it.
 	var bright := _mode == "ending" and _free
@@ -240,7 +244,7 @@ func _draw() -> void:
 	else: _draw_note(ink)
 	if _mode == "ending": _draw_ending()
 	elif _mode == "post":
-		Look.text(self, Look.title, Vector2(640, 128), Story.UI.post, 42, Look.PAPER_LIGHT, 1)
+		Look.text(self, Look.sign, Vector2(640, 128), Story.UI.post, 54, Look.PAPER_LIGHT, 1)
 		_draw_rack()
 	else: _draw_title(ink)
 
@@ -248,25 +252,34 @@ func _floor() -> int: return 0 if _mode == "title" else game.view.floor_no
 
 func _draw_note(ink: Color) -> void:
 	var pale := Color(ink, 0.45)
-	for i in 3: draw_rect(Rect2(22 + i * 5, 22 + i * 5, 1236 - i * 10, 676 - i * 10), Color(ink, [1.0, 0.4, 0.7][i]), false, [3.0, 1.0, 1.5][i])
-	for e in [[Vector2(120, 52), Vector2(1160, 52)], [Vector2(120, 668), Vector2(1160, 668)]]: if _mode != "ending" or e[0].y < 100.0: Look.weave(self, e[0], e[1], 22.0, pale, _t * 0.4)
+	var at := FACE_AT if _mode != "ending" else LAST_AT
+	var k := 1.0 if _mode != "ending" else 0.76
+	var full := Rect2(36, 36, 1208, 648)
+	if _mode != "post":
+		Deco.stars(self, Rect2(60, 50, 1160, 400), 90, Color(ink, 0.55))
+		Deco.searchlights(self, [Vector2(250, 700), Vector2(1010, 720), Vector2(1190, 690)], 900.0, _t, Color(ink, 0.13))
+		Deco.burst(self, at, 176.0 * k, 560.0 if _mode != "ending" else 420.0, 40, Color(ink, 0.05))
+		if _mode != "ending": Deco.airship(self, Vector2(1330.0 - fmod(_t * 7.0 + 250.0, 1500.0), 96.0), 0.9, _floor())
+		Deco.skyline(self, Rect2(full.position.x, full.end.y - 250.0, full.size.x, 250.0), _floor(), Vector2(620, 1130) if _mode != "ending" else Vector2(290, 990), 0.24 if _mode != "ending" else 0.0)
+		Deco.margin(self, full, Look.dark(_floor()))
+	else: for e in [[Vector2(120, 52), Vector2(1160, 52)], [Vector2(120, 668), Vector2(1160, 668)]]: Look.weave(self, e[0], e[1], 22.0, pale, _t * 0.4)
 	for e in [[Vector2(52, 120), Vector2(52, 600)], [Vector2(1228, 120), Vector2(1228, 600)]]: Look.weave(self, e[0], e[1], 22.0, pale, _t * 0.4)
+	Deco.frame(self, Rect2(20, 20, 1240, 680), ink)
 	for c in [Vector2(84, 84), Vector2(1196, 84), Vector2(84, 636), Vector2(1196, 636)]:
+		draw_circle(c, 44.0, Look.dark(_floor()), true, -1.0, true)
 		Look.rosette(self, c, 24.0, 44.0, 14, Color(ink, 0.8), _t * 0.05)
-		var worth: String = Look.NOTES[0 if _mode == "title" else game.view.floor_no].worth
+		var worth: String = Look.NOTES[_floor()].worth
 		var big: int = [40, 32, 25][worth.length() - 1]
 		draw_circle(c, 27.0, Look.dark(_floor()), true, -1.0, true)
 		draw_string_outline(Look.title, c + Vector2(-Look.wide(Look.title, worth, big) * 0.5, big * 0.37), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 9, Look.dark(_floor()))
 		Look.text(self, Look.title, c + Vector2(0, big * 0.37), worth, big, Look.PAPER_LIGHT, 1)
 	if _mode == "post": return
-	var at := FACE_AT if _mode != "ending" else LAST_AT
-	var k := 1.0 if _mode != "ending" else 0.76
+	draw_circle(at, 200.0 * k, Look.dark(_floor()), true, -1.0, true)
 	Look.rosette(self, at, 170.0 * k, 222.0 * k, 28, Color(ink, 0.55), _t * 0.03, 3, 1.3)
-	if _mode != "ending": Look.rosette(self, at, 196.0, 262.0, 20, pale, -_t * 0.02, 3, 1.0)
 
 func _draw_title(ink: Color) -> void:
-	Look.text(self, Look.title, Vector2(884, 206), Story.UI.title, 41, Look.PAPER_LIGHT, 1)
-	Look.weave(self, Vector2(664, 244), Vector2(1104, 244), 16.0, ink, _t * 0.5)
+	Look.text(self, Look.sign, Vector2(884, 212), Story.UI.title, 74, Look.PAPER_LIGHT, 1)
+	for y: float in [236.0, 250.0]: Deco.bulbs(self, Vector2(668, y), Vector2(1100, y), 37, _t + y, 2.2, Look.neon(_floor()).lightened(0.35), Color(ink, 0.22))
 	if _mode == "title":
 		Look.text(self, Look.hand, Vector2(664, 296), Story.UI.proof % (Records.runs + 1), 20, Look.PAPER_LIGHT)
 		if Records.best_short > 0: Look.text(self, Look.hand, Vector2(1104, 296), Story.UI.best_short % Records.best_short, 20, Look.PAPER_LIGHT, 2)
@@ -311,7 +324,7 @@ func _signs_at() -> float: return 1.4 + 2.2 * _ending.lines.size() + 0.2
 
 func _draw_ending() -> void:
 	var ink := Look.INK if _free else Look.PAPER_LIGHT
-	if not _free: Look.text(self, Look.title, Vector2(640, 466), _ending.title, 50, ink, 1)
+	if not _free: Look.text(self, Look.sign, Vector2(640, 468), _ending.title, 62, ink, 1)
 	for i in _spoken:
 		var fresh := clampf((_t - 1.4 - (i + 1) * 2.2) * 2.0, 0.0, 1.0)
 		Look.text(self, Look.body, Vector2(640, 508 + i * 28), _ending.lines[i], 20, Color(ink, fresh), 1)

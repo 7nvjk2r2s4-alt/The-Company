@@ -19,9 +19,12 @@ var pieces: Array[Transform3D] = []      # where the furniture stands, for whate
 var beat := 0.0                   # 1 when a coin has just gone in
 var slots: Array[Vector3] = []    # where each coin sits in the gate
 
+var _glass: ShaderMaterial      # the windows, which are the only neon up here
 var _print: ShaderMaterial        # walls and furniture
 var _dark: ShaderMaterial         # skirting, frames, things that need to read a little stronger
 var _tiles := ShaderMaterial.new()
+var _dust := ShaderMaterial.new()
+var city: City                    # everything else there is to look at
 var _leaves: Array[MultiMeshInstance3D] = []      # every door in the building, frame and panels
 var _which := {}                  # door -> which one it is in there
 var _set := Node3D.new()          # everything that never moves; joined into a few meshes at the end
@@ -34,10 +37,17 @@ func _ready() -> void:
 	var ink: Color = Look.NOTES[floor_no].ink
 	_print = Kit.print_pale(ink.darkened(0.3), 0.72, Look.dim(floor_no))
 	_dark = Kit.print_pale(ink.darkened(0.35), 0.9, Look.dim(floor_no, Look.PAPER_DARK))
+	_glass = City.glow(Look.neon(floor_no).lerp(Look.dark(floor_no), 0.25))
+	for m in [_print, _dark]: m.set_shader_parameter("dusk", Look.night(floor_no))
 	add_child(_set)
 	_ground()
+	city = City.new()
+	city.floor_no = floor_no
+	city.street = _street()
+	add_child(city)
 	_storeys()
 	_rooms()
+	_dusty()
 	_furnish()
 	_gate()
 	_hang_doors()
@@ -56,7 +66,7 @@ func _ground() -> void:
 	m.shader = preload("res://shaders/note_paper.gdshader")
 	m.set_shader_parameter("paper", Look.dark(floor_no))
 	m.set_shader_parameter("ink", Look.pale(floor_no))
-	m.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
+	m.set_shader_parameter("hidden", Look.neon(floor_no))
 	m.set_shader_parameter("petals", 18.0 + floor_no * 6.0)
 	m.set_shader_parameter("tall", 2.5 - _street())
 	Kit.add(self, sheet, Vector3(0, _street(), 0), m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -72,6 +82,7 @@ func _storeys() -> void:
 		var color: Color = Look.NOTES[maxi(0, floor_no - 1 - i)].ink
 		var wall := Kit.print_pale(color.darkened(0.3), 0.7, Look.dim(maxi(0, floor_no - 1 - i)).darkened(0.35))
 		var trim := Kit.print_pale(color.darkened(0.35), 0.9, Look.dim(maxi(0, floor_no - 1 - i), Look.PAPER_DARK).darkened(0.35))
+		var lit := City.glow(Look.neon(maxi(0, floor_no - 1 - i)).lerp(Look.dark(floor_no), 0.35))
 		var wide := EDGE * 2.0 + (0.7 if ground else 0.0)
 		Kit.box(_set, Vector3(wide, h, wide), Vector3(0, top - h * 0.5, 0), wall)
 		Kit.box(_set, Vector3(wide + 0.35, 0.16, wide + 0.35), Vector3(0, top - 0.08, 0), trim)
@@ -82,10 +93,11 @@ func _storeys() -> void:
 				var at := Vector3(o, top - 1.45, EDGE + 0.02) if side == 0 else Vector3(-EDGE - 0.02, top - 1.45, o)
 				var wide_x := side == 0
 				Kit.box(_set, _flat(1.0, 1.5, 0.10, wide_x), at, trim)
-				Kit.box(_set, _flat(0.82, 0.62, 0.14, wide_x), at + Vector3(0, 0.36, 0), wall)
-				Kit.box(_set, _flat(0.82, 0.62, 0.14, wide_x), at - Vector3(0, 0.36, 0), wall)
+				# Somebody's working late.
+				var late := (q * 5 + i * 3 + side * 4) % 7 < 2
+				for v: float in [0.36, -0.36]: Kit.box(_set, _flat(0.82, 0.62, 0.14, wide_x), at + Vector3(0, v, 0), lit if late else wall)
 				Kit.box(_set, _flat(1.25, 0.10, 0.34, wide_x), at - Vector3(0, 0.80, 0), trim)
-				Kit.box(_set, _flat(0.26, STOREY - 0.2, 0.18, wide_x), at + (Vector3(1.0, 0.05, 0) if wide_x else Vector3(0, 0.05, 1.0)), wall)
+				for k in 2: Kit.box(_set, _flat(0.34 - k * 0.16, STOREY - 0.2, 0.18 + k * 0.14, wide_x), at + (Vector3(1.0, 0.05, 0) if wide_x else Vector3(0, 0.05, 1.0)), trim if k else wall)
 
 func _flat(w: float, h: float, d: float, wide_x: bool) -> Vector3: return Vector3(w, h, d) if wide_x else Vector3(d, h, w)
 
@@ -97,6 +109,7 @@ func _rooms() -> void:
 	_tiles.set_shader_parameter("dim", Look.dim(floor_no))
 	_tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
 	_tiles.set_shader_parameter("pattern", dept)
+	_tiles.set_shader_parameter("dusk", Look.night(floor_no))
 	Kit.box(self, Vector3(EDGE * 2.0, 0.3, EDGE * 2.0), Vector3(0, -0.15, 0), _tiles)
 	for cell in plan.exits.size():
 		var c := center(cell)
@@ -119,35 +132,91 @@ func _rooms() -> void:
 func _back_wall(mid: Vector3, wide_x: bool) -> void:
 	var h := 2.5
 	var inward := Vector3(0, 0, 1) if wide_x else Vector3(-1, 0, 0)
+	var along := Vector3(1, 0, 0) if wide_x else Vector3(0, 0, 1)
 	Kit.box(_set, _flat(SIZE + 0.2, h, 0.2, wide_x), mid + Vector3(0, h * 0.5, 0), _print)
-	Kit.box(_set, _flat(SIZE + 0.3, 0.14, 0.36, wide_x), mid + Vector3(0, h, 0), _dark)
-	Kit.box(_set, _flat(SIZE, 0.26, 0.28, wide_x), mid + Vector3(0, 0.13, 0), _dark)
-	Kit.box(_set, _flat(SIZE, 0.07, 0.26, wide_x), mid + Vector3(0, 0.95, 0), _dark)
-	for s in [-1.0, 1.0]:
-		var at := mid + inward * 0.09 + Vector3(0, 1.68, 0) + (Vector3(s * 1.45, 0, 0) if wide_x else Vector3(0, 0, s * 1.45))
+	for i in 3: Kit.box(_set, _flat(SIZE + 0.1, 0.11, 0.44 - i * 0.12, wide_x), mid + Vector3(0, h - 0.04 + i * 0.11, 0), _dark if i != 1 else _print)
+	Kit.box(_set, _flat(SIZE, 0.26, 0.30, wide_x), mid + Vector3(0, 0.13, 0), _dark)
+	_bands(mid, SIZE, 0.2, 0.74, wide_x)
+	for s: float in [-1.0, 1.0]:
+		var at := mid + inward * 0.09 + Vector3(0, 1.66, 0) + along * s * 1.45
 		Kit.box(_set, _flat(1.5, 1.05, 0.10, wide_x), at, _dark)
-		for q in [-1.0, 1.0]:
-			Kit.box(_set, _flat(0.62, 0.86, 0.14, wide_x), at + (Vector3(q * 0.35, 0, 0) if wide_x else Vector3(0, 0, q * 0.35)), _print)
+		Kit.box(_set, _flat(1.0, 0.16, 0.12, wide_x), at + Vector3(0, 0.56, 0), _dark)
+		for q: float in [-1.0, 1.0]:
+			Kit.box(_set, _flat(0.60, 0.84, 0.13, wide_x), at + along * q * 0.35, _glass)
+			for k in 6: Kit.box(_set, _flat(0.60, 0.075, 0.19, wide_x), at + along * q * 0.35 + Vector3(0, 0.37 - k * 0.145, 0), _dark)      # blinds
+	# A lamp between them: five bars, the tallest in the middle.
+	var lamp := mid + inward * 0.13 + Vector3(0, 1.28, 0)
+	for k in 5:
+		var up := 0.86 - 0.24 * absf(k - 2.0)
+		Kit.box(_set, _flat(0.06, up, 0.08, wide_x), lamp + Vector3(0, up * 0.5, 0) + along * (k - 2.0) * 0.11, _dark)
+	Kit.box(_set, _flat(0.62, 0.07, 0.14, wide_x), lamp + Vector3(0, 0.02, 0), _print)
+	for s: float in [-1.0, 1.0]: _pylon(mid + along * s * SIZE * 0.5, 0.52, h + 0.16)
+
+## The light from outside, in the dust: three sheets of it from every window, down to the stripes on the floor.
+func _dusty() -> void:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in 5:
+		var wide_x := i < 3
+		for s: float in [-1.45, 1.45]:
+			for k in 3:
+				var high := 2.0 - k * 0.34
+				var out := 3.0 - k * 1.0
+				for q in [[-0.66, 0.0], [0.66, 0.0], [0.66, 1.0], [-0.66, 0.0], [0.66, 1.0], [-0.66, 1.0]]:
+					var in_from: float = 0.16 + (out - 0.16) * q[1]
+					var along: float = s + q[0] - in_from * 0.62
+					var y: float = high * (1.0 - q[1]) + 0.02
+					v.append(Vector3((i - 1) * SIZE + along, y, -EDGE + in_from) if wide_x else Vector3(EDGE - in_from, y, (i - 4) * SIZE - along))
+					uv.append(Vector2(q[0] / 1.32 + 0.5, q[1]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_dust.shader = preload("res://shaders/shaft.gdshader")
+	_dust.set_shader_parameter("color", Look.neon(floor_no))
+	_dust.set_shader_parameter("strength", 0.17)
+	var n := Kit.add(self, mesh, Vector3.ZERO, _dust)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Pace.haze(n)
+
+## Three thin lines along a wall. They're on everything here that wants to look as if it's going somewhere.
+func _bands(mid: Vector3, wide: float, thick: float, y: float, wide_x: bool) -> void:
+	for i in 3: Kit.box(_set, _flat(wide, 0.045, thick + 0.07, wide_x), mid + Vector3(0, y + i * 0.095, 0), _dark)
+
+## A pier that goes up in steps.
+func _pylon(at: Vector3, w: float, h: float) -> void:
+	Kit.box(_set, Vector3(w + 0.14, 0.3, w + 0.14), at + Vector3(0, 0.15, 0), _dark)
+	Kit.box(_set, Vector3(w, h, w), at + Vector3(0, h * 0.5, 0), _print)
+	Kit.box(_set, Vector3(w * 0.66, h + 0.24, w * 0.66), at + Vector3(0, (h + 0.24) * 0.5, 0), _dark)
+	Kit.box(_set, Vector3(w * 0.32, h + 0.5, w * 0.32), at + Vector3(0, (h + 0.5) * 0.5, 0), _print)
 
 func _low_wall(mid: Vector3, wide_x: bool) -> void:
 	Kit.box(_set, _flat(SIZE + 0.2, 0.35, 0.2, wide_x), mid + Vector3(0, 0.17, 0), _print)
-	Kit.box(_set, _flat(SIZE + 0.3, 0.08, 0.32, wide_x), mid + Vector3(0, 0.36, 0), _dark)
+	for i in 2: Kit.box(_set, _flat(SIZE + 0.3, 0.07, 0.36 - i * 0.16, wide_x), mid + Vector3(0, 0.36 + i * 0.07, 0), _dark)
+	for s: float in [-1.0, 1.0]: _pylon(mid + (Vector3(1, 0, 0) if wide_x else Vector3(0, 0, 1)) * s * SIZE * 0.5, 0.42, 0.42)
 
 func _wall_with_door(mid: Vector3, along: Vector3, h: float) -> void:
 	var side := Vector3(absf(along.z), 0, absf(along.x))
+	var wide_x := side.x > 0.5
 	var part := (SIZE - GAP) * 0.5
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var c: Vector3 = mid + side * s * (GAP + part) * 0.5
-		var size := side * part + Vector3(absf(along.x), 0, absf(along.z)) * 0.16
-		Kit.box(_set, size + Vector3(0, h, 0), c + Vector3(0, h * 0.5, 0), _print)
-		Kit.box(_set, size + Vector3(0.08, 0.08, 0.08), c + Vector3(0, h, 0), _dark)
-		Kit.box(_set, Vector3(0.22, DOOR_H + 0.12, 0.22), mid + side * s * (GAP * 0.5 + 0.1) + Vector3(0, DOOR_H * 0.5 + 0.06, 0), _dark)
+		Kit.box(_set, _flat(part, h, 0.16, wide_x), c + Vector3(0, h * 0.5, 0), _print)
+		for i in 2: Kit.box(_set, _flat(part, 0.07, 0.28 - i * 0.14, wide_x), c + Vector3(0, h + i * 0.07, 0), _dark)
+		if h > 0.5: _bands(c, part, 0.16, h * 0.42, wide_x)
+		_pylon(mid + side * s * (GAP * 0.5 + 0.13), 0.26, DOOR_H + 0.02)
 
 func _hang_doors() -> void:
 	var one := Node3D.new()
 	Kit.box(one, Vector3(GAP, DOOR_H, 0.09), Vector3(GAP * 0.5, DOOR_H * 0.5, 0), _dark)
-	for y in [0.36, 0.95]: Kit.box(one, Vector3(GAP * 0.72, 0.42, 0.13), Vector3(GAP * 0.5, y, 0), _print)
-	for z in [0.09, -0.09]: Kit.ball(one, 0.07, Vector3(GAP * 0.88, 0.66, z), _dark)
+	Kit.box(one, Vector3(GAP * 0.8, DOOR_H - 0.16, 0.12), Vector3(GAP * 0.5, DOOR_H * 0.5, 0), _print)
+	var porthole := City.glow(Look.neon(floor_no).lerp(Look.night(floor_no), 0.68))
+	for q in 2:                    # a porthole, and the three lines
+		Kit.cyl(one, [0.27, 0.19][q], [0.15, 0.17][q], Vector3(GAP * 0.5, DOOR_H * 0.68, 0), [_dark, porthole][q]).rotation.x = PI / 2
+	for i in 3: Kit.box(one, Vector3(GAP * (0.8 - i * 0.16), 0.06, 0.15), Vector3(GAP * (0.9 - (0.8 - i * 0.16) * 0.5), 0.44 - i * 0.13, 0), _dark)
+	for z in [0.1, -0.1]: Kit.box(one, Vector3(0.07, 0.3, 0.07), Vector3(GAP * 0.9, 0.66, z), _dark)
 	Kit.merge(one)
 	for d in doors: _which[d] = _which.size()
 	for n in one.get_children(): if n is MeshInstance3D and not n.is_queued_for_deletion(): _leaves.append(Kit.crowd(self, n.mesh, doors.values(), n.material_override))
@@ -162,6 +231,10 @@ func light(rooms: Array[float]) -> void:
 	by_place.resize(9)
 	for cell in rooms.size(): by_place[plan.grid[cell].y * 3 + plan.grid[cell].x] = rooms[cell]
 	_tiles.set_shader_parameter("lit", by_place)
+	var most := rooms.find(rooms.max())
+	var at := center(most)
+	var spot := clampf((rooms[most] - 0.5) * 2.0, 0.0, 1.0)
+	for m in [_print, _dark, _dust]: m.set_shader_parameter("room", Vector4(at.x, at.z, spot, 1.0 - rooms.min() * 1.2))
 
 ## Boards over every door that is locked for good.
 func board_up() -> void:
@@ -173,7 +246,7 @@ func board_up() -> void:
 		add_child(n)
 		_boards[d] = n
 		var plank := Kit.print_heavy()
-		for s in [-1.0, 1.0]: Kit.box(n, Vector3(GAP * 1.3, 0.2, 0.34), Vector3.ZERO, plank).rotation.z = s * 0.55
+		for s: float in [-1.0, 1.0]: Kit.box(n, Vector3(GAP * 1.3, 0.2, 0.34), Vector3.ZERO, plank).rotation.z = s * 0.55
 		Kit.join(n)
 
 # --- The gate ------------------------------------------------------------------
@@ -183,26 +256,40 @@ func gate_at() -> Vector3: return Vector3(EDGE, 0, SIZE)
 func _gate() -> void:
 	var at := gate_at()
 	var heavy := Kit.print_heavy()
+	var pale := Kit.print_heavy(Look.PAPER_LIGHT, Look.INK, Color.BLACK, 0.55)
+	var black := Kit.print_dark()
 	var front := Node3D.new()
 	add_child(front)
 	var part := (SIZE - GAP) * 0.5
-	for s in [-1.0, 1.0]:
+	# A picture house with one picture on. Everything about it goes up, except the bars.
+	for s: float in [-1.0, 1.0]:
 		Kit.box(_set, Vector3(0.2, 2.5, part), at + Vector3(0, 1.25, s * (GAP + part) * 0.5), _print)
 		var foot := at + Vector3(-0.25, 0, s * (GAP * 0.5 + 0.32))
-		Kit.box(front, Vector3(0.7, 0.22, 0.7), foot + Vector3(0, 0.11, 0), heavy)
-		Kit.cyl(front, 0.24, 1.75, foot + Vector3(0, 1.09, 0), heavy, 0.2)
-		Kit.box(front, Vector3(0.6, 0.16, 0.6), foot + Vector3(0, 2.03, 0), heavy)
-	Kit.box(front, Vector3(0.7, 0.54, 3.9), at + Vector3(-0.2, 2.38, 0), heavy)
-	Kit.box(front, Vector3(0.3, 1.3, 3.7), at + Vector3(-0.1, 3.3, 0), Kit.print_heavy(Look.PAPER_DARK))
-	Kit.box(front, Vector3(0.7, 0.14, 4.0), at + Vector3(-0.2, 4.02, 0), heavy)
-	var gable := PrismMesh.new()
-	gable.size = Vector3(4.0, 0.8, 0.6)
-	var g := Kit.add(front, gable, at + Vector3(-0.2, 4.48, 0), heavy, Kit.BOX)
-	g.rotation.y = PI / 2
+		for i in 2: Kit.box(front, Vector3(0.74 - i * 0.12, 0.14, 0.74 - i * 0.12), foot + Vector3(0, 0.07 + i * 0.14, 0), heavy)
+		Kit.box(front, Vector3(0.34, 1.9, 0.5), foot + Vector3(0.05, 1.2, 0), black)
+		for i in 3: Kit.box(front, Vector3(0.16, 1.9, 0.07), foot + Vector3(-0.17, 1.2, (i - 1) * 0.19), pale)
+		for i in 4:                 # fins, each one lower than the last
+			var up: float = [5.0, 4.4, 3.7, 2.9][i]
+			Kit.box(front, Vector3(0.62 - i * 0.1, up, 0.15), at + Vector3(-0.16 + i * 0.03, up * 0.5, s * (2.06 + i * 0.19)), black if i % 2 == 0 else heavy)
+	Kit.box(front, Vector3(0.9, 0.5, 3.96), at + Vector3(-0.22, 2.38, 0), black)
+	Kit.box(front, Vector3(1.0, 0.07, 3.96), at + Vector3(-0.22, 2.09, 0), pale)
+	Kit.box(front, Vector3(0.3, 1.36, 3.96), at + Vector3(-0.1, 3.3, 0), black)
+	for i in 4: Kit.box(front, Vector3(0.6 - i * 0.1, 0.2, 3.96 - i * 0.84), at + Vector3(-0.14, 4.06 + i * 0.2, 0), black if i % 2 == 0 else heavy)
+	for i in 9:                     # the sun coming up behind it
+		var lean := (i - 4) * 0.30
+		var ray := Kit.box(front, Vector3(0.10, 1.5 - 0.14 * absf(i - 4.0), 0.13), Vector3.ZERO, heavy if i % 2 else black)
+		ray.position = at + Vector3(0.1, 4.2 + cos(lean) * 0.95, sin(lean) * 1.15)
+		ray.rotation.x = lean
 	Kit.join(front)
-	Kit.box(front, Vector3(0.04, 0.46, 2.9), at + Vector3(-0.56, 2.38, 0), Kit.flat(Look.PAPER_LIGHT))
-	var sign := Kit.words(self, "PAYWALL", 0.50, at + Vector3(-0.60, 2.38, 0), Look.INK, Look.number)
+	Kit.box(front, Vector3(0.04, 0.44, 3.2), at + Vector3(-0.68, 2.38, 0), Kit.flat(Look.PAPER_LIGHT))
+	var sign := Kit.words(self, "PAYWALL", 0.52, at + Vector3(-0.72, 2.37, 0), Look.INK, Look.number)
 	sign.rotation.y = -PI / 2
+	var round_it: Array[Transform3D] = []
+	for i in 15:
+		for y: float in [2.79, 3.90]: round_it.append(Transform3D(Basis.IDENTITY, at + Vector3(-0.28, y, (i - 7) * 0.262)))
+	for i in 3:
+		for s: float in [-1.0, 1.0]: round_it.append(Transform3D(Basis.IDENTITY, at + Vector3(-0.28, 3.07 + i * 0.28, s * 1.834)))
+	City.bulbs(self, round_it, 0.055)
 	var row := Node3D.new()
 	add_child(row)
 	for i in 6: Kit.cyl(row, 0.05, 2.0, at + Vector3(0, 0, -0.6 + i * 0.24), heavy)
@@ -272,7 +359,7 @@ func _furnish() -> void:
 				pieces.append(n2.transform)
 
 func _plant(n: Node3D) -> void:
-	Kit.cyl(n, 0.26, 0.5, Vector3(0, 0.25, 0), _dark, 0.36)
+	for i in 3: Kit.cyl(n, 0.24 + i * 0.07, 0.17, Vector3(0, 0.085 + i * 0.17, 0), _dark if i % 2 == 0 else _print)
 	for i in 9:
 		var a := i * TAU / 9.0
 		var lean := 0.35 + 0.35 * (i % 3) / 2.0
@@ -281,6 +368,7 @@ func _plant(n: Node3D) -> void:
 
 func _shelf(n: Node3D, h: float) -> void:
 	Kit.box(n, Vector3(1.9, h, 0.42), Vector3(0, h * 0.5, 0), _dark)
+	for i in 2: Kit.box(n, Vector3(1.4 - i * 0.6, 0.12, 0.36), Vector3(0, h + 0.06 + i * 0.12, 0), _print if i else _dark)
 	for row in 4:
 		for q in 6:
 			var tall := 0.30 + 0.08 * ((q * 7 + row * 3) % 3) / 2.0
@@ -289,8 +377,10 @@ func _shelf(n: Node3D, h: float) -> void:
 func _piece(n: Node3D, kind: String) -> void:
 	match kind:
 		"desk":
-			Kit.box(n, Vector3(1.8, 0.1, 0.9), Vector3(0, 0.76, 0), _print)
-			for s in [-1.0, 1.0]: Kit.box(n, Vector3(0.44, 0.7, 0.78), Vector3(0.62 * s, 0.36, 0), _dark)
+			Kit.box(n, Vector3(1.1, 0.1, 0.9), Vector3(0, 0.76, 0), _print)
+			for s: float in [-1.0, 1.0]:      # round at both ends, like a liner
+				Kit.cyl(n, 0.45, 0.1, Vector3(0.55 * s, 0.76, 0), _print)
+				for i in 4: Kit.cyl(n, 0.40 - 0.03 * (i % 2), 0.175, Vector3(0.55 * s, 0.09 + i * 0.175, 0), _dark if i % 2 == 0 else _print)
 			Kit.box(n, Vector3(0.6, 0.34, 0.46), Vector3(-0.1, 0.98, -0.1), _dark)
 			Kit.box(n, Vector3(0.44, 0.05, 0.3), Vector3(-0.1, 1.17, -0.18), _print)
 			Kit.box(n, Vector3(0.36, 0.16, 0.44), Vector3(0.62, 0.89, 0.05), _print)
@@ -299,14 +389,20 @@ func _piece(n: Node3D, kind: String) -> void:
 			for i in 2:
 				var x := -0.5 + i * 1.0
 				Kit.box(n, Vector3(0.9, 2.0, 0.8), Vector3(x, 1.0, 0), _dark)
+				for k in 2: Kit.box(n, Vector3(0.62 - k * 0.3, 0.12, 0.66 - k * 0.2), Vector3(x, 2.06 + k * 0.12, 0), _print if k == 0 else _dark)
 				for q in 5: Kit.box(n, Vector3(0.7, 0.12, 0.05), Vector3(x, 0.3 + q * 0.2, 0.41), _print)
 		"stand":
-			Kit.cyl(n, 0.8, 0.3, Vector3(0, 0.15, 0), _dark)
+			Kit.cyl(n, 0.9, 0.12, Vector3(0, 0.06, 0), _print)
+			Kit.cyl(n, 0.76, 0.2, Vector3(0, 0.2, 0), _dark)
 			Kit.cyl(n, 0.6, 0.14, Vector3(0, 0.37, 0), _print)
 			Kit.box(n, Vector3(0.62, 0.62, 0.62), Vector3(0, 0.76, 0), _print).rotation.y = 0.5
 			Kit.box(n, Vector3(0.66, 0.5, 0.16), Vector3(0, 0.76, 0), _dark).rotation.y = 0.5
 			Kit.box(n, Vector3(0.16, 0.5, 0.66), Vector3(0, 0.76, 0), _dark).rotation.y = 0.5
 		"bust":
-			Kit.box(n, Vector3(0.8, 1.0, 0.8), Vector3(0, 0.5, 0), _print)
+			Kit.box(n, Vector3(0.94, 0.16, 0.94), Vector3(0, 0.08, 0), _dark)
+			Kit.box(n, Vector3(0.7, 1.0, 0.7), Vector3(0, 0.5, 0), _print)
+			for k in 3:
+				Kit.box(n, Vector3(0.10, 0.84, 0.78), Vector3((k - 1) * 0.22, 0.5, 0), _dark)
+				Kit.box(n, Vector3(0.78, 0.84, 0.10), Vector3(0, 0.5, (k - 1) * 0.22), _dark)
 			Kit.box(n, Vector3(0.96, 0.12, 0.96), Vector3(0, 1.04, 0), _dark)
 			Kit.pill(n, 0.3, 0.74, Vector3(0, 1.22, 0), _dark).rotation.z = PI / 2

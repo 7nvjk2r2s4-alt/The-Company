@@ -44,7 +44,7 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 		for i in 7: Look.weave(ci, Vector2(-34, r.position.y + 46 + i * 21), Vector2(r.end.x - 26, r.position.y + 46 + i * 21), 22.0, Color(tint, 0.20), i * 1.3 + t * 0.2)
 		for x in [r.position.x + 13, r.end.x - 13]: Look.weave(ci, Vector2(x, r.position.y + 24), Vector2(x, r.end.y - 24), 10.0, tint)
 	ci.draw_rect(r, Look.INK, false, maxf(2.0, 1.4 * hair), shrunk < 1.0)
-	ci.draw_rect(r.grow(-5.0), Color(Look.INK, 0.6), false, hair, shrunk < 1.0)
+	Look.cut_line(ci, r.grow(-5.0), 8.0, Color(Look.INK, 0.6), hair)
 	if not n.done and not spoiled:
 		# It isn't finished, and that is the good news: the picture is still missing.
 		Look.outline(ci, Look.round_shape(pic, Vector2(50, 58)), Look.INK, 1.5)

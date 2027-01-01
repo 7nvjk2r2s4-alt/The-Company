@@ -44,6 +44,7 @@ func draw(ci: CanvasItem, sim: FloorSim, age: int, last: int) -> void:
 	var at := AT + Vector2(0, -190.0 * pow(1.0 - _in, 3.0))
 	ci.draw_set_transform(at, 0.02 * bang, Vector2.ONE * (1.0 + 0.09 * absf(bang)))
 	Look.hatch(ci, Look.round_shape(Vector2(6, 8), Vector2.ONE * (R + 9.0), 48), 0.5, Color(Look.INK, 0.7), 3.0, -0.5)
+	Deco.fins(ci, R + 7.0, Look.OXBLOOD if fast else Look.INK, Look.PAPER_LIGHT)
 	ci.draw_circle(Vector2.ZERO, R + 9.0, Look.OXBLOOD if fast else Look.INK, true, -1.0, true)
 	ci.draw_circle(Vector2.ZERO, R + 5.0, Look.PAPER_LIGHT, true, -1.0, true)
 	ci.draw_circle(Vector2.ZERO, R + 3.0, Look.INK, true, -1.0, true)

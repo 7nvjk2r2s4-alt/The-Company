@@ -750,7 +750,7 @@ func _advance_rooms(dt: float) -> void:
 	for i in _lit.size():
 		var want := 0.0
 		if sim: want = 1.0 if sim.cell == i and sim.x > Defs.START_X else 0.0
-		else: want = 0.6 if ghost != "" and hover.x == i else 0.3
+		else: want = 0.85 if ghost != "" and hover.x == i else 0.5
 		_lit[i] = lerpf(_lit[i], want, minf(1.0, dt * 7.0))
 	building.light(_lit)
 	if sim == null: return
@@ -1014,6 +1014,7 @@ func land() -> void:
 	_climb = -1
 	_climb_t = 0.0
 	_landing = Node3D.new()
+	building.city.billboard.hide()           # it stands right behind the stairs
 	_landing.position = building.gate_at() + Vector3(0.6 + 9 * 0.45 + 0.22 + 1.8, 2.4, 0)
 	add_child(_landing)
 	var ink: Color = Look.NOTES[floor_no].ink

@@ -461,8 +461,8 @@ func _draw() -> void:
 	if lit:
 		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.dark(game.view.floor_no), 0.9 * _sheet))
 		var ink := Look.pale(game.view.floor_no)
-		draw_rect(Rect2(7, 7, 1266, 706), Color(ink, 0.8 * _sheet), false, 2.0)
-		draw_rect(Rect2(12, 12, 1256, 696), Color(ink, 0.4 * _sheet), false, 1.0)
+		Deco.burst(self, Vector2(640, 168), 60.0, 620.0, 21, Color(ink, 0.05 * _sheet), PI, TAU)
+		Deco.frame(self, Rect2(7, 7, 1266, 706), Color(ink, 0.8 * _sheet), 7.0, 0.8)
 		if _sheet >= 1.0: _draw_his(shake)
 		if _his.is_empty(): _draw_floor(ink)
 	var said := Story.UI.pick if ready_to_choose() else ""
@@ -489,7 +489,7 @@ func _draw_floor(ink: Color) -> void:
 	var worth: String = Look.NOTES[game.view.floor_no].worth
 	Look.rosette(self, Vector2(640, 74), 30.0, 52.0, 14, Color(ink, 0.7 * _sheet), _t * 0.05)
 	Look.text(self, Look.title, Vector2(640, 92), worth, 48, Color(Look.PAPER_LIGHT, _sheet), 1)
-	Look.text(self, Look.number, Vector2(640, 162), f.name, 32, Color(Look.PAPER_LIGHT, _sheet), 1)
+	Look.text(self, Look.sign, Vector2(640, 163), f.name, 38, Color(Look.PAPER_LIGHT, _sheet), 1)
 	Look.text(self, Look.hand, Vector2(640, 192), "He isn't here yet.", 20, Color(Look.PAPER_LIGHT, _sheet), 1)
 
 ## On his turn they're big and in the middle. On yours they're small, at the top, with the one he took still ringed.
@@ -516,13 +516,13 @@ func _draw_his(shake: Vector2) -> void:
 	Look.sharp = 0.0
 	draw_set_transform(shake)
 	if _is_him:
-		Look.text(self, Look.number, Vector2(640, 120), Story.UI.your_things, 38, Look.PAPER_LIGHT, 1)
+		Look.text(self, Look.sign, Vector2(640, 120), Story.UI.your_things, 46, Look.PAPER_LIGHT, 1)
 		Look.text(self, Look.hand, Vector2(640, 156), Story.UI.your_things_more, 22, Look.PAPER_LIGHT, 1)
 		return
 	var name: String = PowerUps.info(_their_pick).name
 	var there := 1.0 - minf(1.0, _aside * 3.0)
 	if there > 0.0:
-		Look.text(self, Look.number, Vector2(640, 120), Story.UI.his_turn % game.run.subject(), 38, Color(Look.PAPER_LIGHT, there), 1)
+		Look.text(self, Look.sign, Vector2(640, 120), Story.UI.his_turn % game.run.subject(), 46, Color(Look.PAPER_LIGHT, there), 1)
 		Look.text(self, Look.hand, Vector2(640, 156), Story.UI.his_turn_more, 22, Color(Look.PAPER_LIGHT, there), 1)
 		if _took >= 0.5:
 			Look.text(self, Look.number, Vector2(640, 532), Story.UI.he_took % name, 30, Color(Look.PAPER_LIGHT, there), 1)

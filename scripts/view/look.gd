@@ -24,6 +24,9 @@ const NIGHT := Color("0b0a12")          # the room under a blacklight
 ## Outside his building it's always dark. Inside, the paper is as grubby as the floor is poor: dim at the
 ## bottom, and nearly clean by the top. The room he's in is always lit.
 static func dark(floor_no: int) -> Color: return Color("0c1413").lerp(NOTES[floor_no].ink.darkened(0.55), 0.38)
+## Its neon: the one bright color on the floor that isn't him or money. Signs, a few windows, the light behind the blinds.
+static func neon(floor_no: int) -> Color: return NOTES[floor_no].hidden.lerp(NOTES[floor_no].ink.lightened(0.3), 0.25)
+static func night(floor_no: int) -> Color: return dark(floor_no).darkened(0.35)      # the ink in a room with nobody in it
 static func pale(floor_no: int) -> Color: return PAPER.lerp(NOTES[floor_no].ink.lightened(0.25), 0.22)      # ink for the dark
 static func dim(floor_no: int, paper := PAPER) -> Color:
 	var clean := floor_no / 4.0
@@ -40,6 +43,8 @@ const NOTES := [
 ]
 
 static var title: Font = preload("res://fonts/DiplomataSC-Regular.ttf")
+## Names over doors: an old picture-house sign. Only for headings, 22 and up.
+static var sign: Font = preload("res://fonts/Limelight-Regular.ttf")
 static var head: Font = _cut("res://fonts/Besley.ttf", 700)
 static var body: Font = _cut("res://fonts/Besley.ttf", 480)
 static var number: Font = _cut("res://fonts/Besley.ttf", 850)
@@ -217,9 +222,23 @@ static func outline(ci: CanvasItem, shape: PackedVector2Array, color := INK, wid
 ## A slip of note paper: pale sheet, printed frame, and an engraved shadow where it lies on the page.
 static func slip(ci: CanvasItem, r: Rect2, color := INK, paper := PAPER_LIGHT, lift := 5.0) -> void:
 	if lift > 0.0: hatch(ci, shape_of(Rect2(r.position + Vector2(lift, lift), r.size)), 0.5, Color(INK, 0.75), 3.0, -0.5)
-	ci.draw_rect(r, paper)
-	ci.draw_rect(r, color, false, 2.0)
-	ci.draw_rect(r.grow(-4.0), Color(color, 0.55), false, 1.0)
+	# The corners are cut square, the way a sign's are.
+	var cut := clampf(r.size.y * 0.11, 3.0, 7.0)
+	ci.draw_rect(r.grow_individual(-cut, 0, -cut, 0), paper)
+	ci.draw_rect(r.grow_individual(0, -cut, 0, -cut), paper)
+	cut_line(ci, r, cut, color, 2.0)
+	cut_line(ci, r.grow(-3.5), cut, Color(color, 0.55), 1.0)
+
+## A line round a sheet with its corners cut square. All plain rectangles, which the graphics card takes in one go.
+static func cut_line(ci: CanvasItem, r: Rect2, cut: float, color: Color, w: float) -> void:
+	var a := r.position
+	var b := r.end - Vector2(w, w)
+	for y: float in [a.y, b.y]: ci.draw_rect(Rect2(a.x + cut, y, r.size.x - cut * 2.0, w), color)
+	for x: float in [a.x, b.x]: ci.draw_rect(Rect2(x, a.y + cut, w, r.size.y - cut * 2.0), color)
+	for x: float in [a.x, b.x - cut]:
+		for y: float in [a.y + cut, b.y - cut]: ci.draw_rect(Rect2(x + (w if x == a.x else 0.0), y, cut, w), color)
+	for x: float in [a.x + cut, b.x - cut]:
+		for y: float in [a.y + w, b.y - cut]: ci.draw_rect(Rect2(x, y, w, cut - (w if y < b.y - cut else 0.0)), color)
 
 ## The wave pattern on real money: two or three threads weaving round a ring.
 static func rosette(ci: CanvasItem, c: Vector2, r0: float, r1: float, petals: int, color: Color, turn := 0.0, threads := 3, width := 1.0) -> void:
