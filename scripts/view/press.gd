@@ -461,6 +461,7 @@ func _draw() -> void:
 	if lit:
 		draw_rect(Rect2(-20, -20, 1320, 760), Color(Look.dark(game.view.floor_no), 0.9 * _sheet))
 		var ink := Look.pale(game.view.floor_no)
+		Deco.burst(self, Vector2(640, 168), 60.0, 620.0, 21, Color(ink, 0.05 * _sheet), PI, TAU)
 		Deco.frame(self, Rect2(7, 7, 1266, 706), Color(ink, 0.8 * _sheet), 7.0, 0.8)
 		if _sheet >= 1.0: _draw_his(shake)
 		if _his.is_empty(): _draw_floor(ink)

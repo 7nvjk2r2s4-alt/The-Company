@@ -84,7 +84,11 @@ func shut() -> void:
 	closed.emit()
 
 func _draw() -> void:
-	if alone: draw_rect(Rect2(0, 0, 1280, 720), Look.dark(0))
+	if alone:
+		draw_rect(Rect2(0, 0, 1280, 720), Look.dark(0))
+		Deco.stars(self, Rect2(60, 50, 1160, 400), 90, Color(Look.pale(0), 0.55))
+		Deco.skyline(self, Rect2(36, 434, 1208, 250), 0, Vector2(40, 700), 0.2)
+		Deco.frame(self, Rect2(20, 20, 1240, 680), Look.pale(0))
 	var slide := 1.0 - pow(1.0 - clampf((_t + 0.7) * 2.2 if not _done else 1.0, 0.0, 1.0), 3.0)
 	var hand: Font = HANDS.get(_letter.get("from", ""), HANDS[""])
 	var own: bool = _letter.get("from", "") == "Dot"
