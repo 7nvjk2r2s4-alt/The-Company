@@ -9,7 +9,7 @@ const s=http.createServer((q,r)=>{const f=path.join(dir,q.url==='/'?'index.html'
  await p.goto('http://127.0.0.1:'+s.address().port+'/');
  const K=Number(process.env.K||0.75),w=m=>p.waitForTimeout(m),click=async(x,y,m)=>{await p.mouse.move(x*K,y*K);await p.mouse.click(x*K,y*K);await w(m)};
  const drag=async(x,y,X,Y)=>{await p.mouse.move(x*K,y*K);await w(300);await p.mouse.down();await w(300);await p.mouse.move((x+X)/2*K,(y+Y)/2*K);await w(300);await p.mouse.move(X*K,Y*K);await w(500);await p.mouse.up();await w(700)};
- await w(9000);await shot('1');await click(734,347,6000);await click(726,352,9000);await shot('2');      // New run, then the generator's button
+ await w(9000);await shot('1');await click(734,347,12000);await click(726,352,2500);await shot('2');await w(11000);      // New run, then the generator's button
  await drag(200,445,640,400);await drag(200,495,520,470);await w(5000);await shot('3');
  await click(1128,660,6000);await shot('4');await w(8000);await shot('5');
  console.log([...new Set(log)].slice(0,40).join('\n'));await b.close();s.close();process.exit(0)});
