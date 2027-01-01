@@ -7,14 +7,19 @@ extends Node
 const LATE := 1.0 / 44.0          # a frame longer than this is one you can feel
 const PATIENCE := 3.0             # seconds of them in a row before anything changes
 const STEPS := 5
+const WEB_START := 2              # a browser is slower at everything, so it begins here
+const WEB_LINES := 1080.0         # and never draws the building finer than this, however sharp the screen
 
 var step := 0
 var _slow := 0.0
 var _usual := 1.0 / 60.0
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		ease_to(WEB_START)
+		get_viewport().size_changed.connect(func(): ease_to(step))
 	var file := ConfigFile.new()
-	if Records.path != "" and file.load("user://settings.cfg") == OK: ease_to(maxi(0, int(file.get_value("screen", "ease", 0)) - 1))
+	if Records.path != "" and file.load("user://settings.cfg") == OK: ease_to(maxi(step, int(file.get_value("screen", "ease", 0)) - 1))
 
 func _process(delta: float) -> void:
 	# A window nobody's looking at gets less time from the system, and a hitch is only a hitch.
@@ -34,7 +39,8 @@ func ease_to(n: int) -> void:
 	var port := get_viewport()
 	port.msaa_3d = Viewport.MSAA_4X if n < 1 else (Viewport.MSAA_2X if n < 3 else Viewport.MSAA_DISABLED)
 	RenderingServer.directional_shadow_atlas_set_size(4096 if n < 2 else 2048, true)
-	port.scaling_3d_scale = [1.0, 1.0, 1.0, 1.0, 0.8, 0.66][n]
+	var fine := minf(1.0, WEB_LINES / get_window().size.y) if OS.has_feature("web") else 1.0
+	port.scaling_3d_scale = fine * [1.0, 1.0, 1.0, 1.0, 0.8, 0.66][n]
 
 func _keep() -> void:
 	if Records.path == "": return
