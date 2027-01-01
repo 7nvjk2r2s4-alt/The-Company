@@ -789,3 +789,119 @@ def signed(i):
     lay(x, 0, band(noise(n), 2400, 8000) * (.3 + .7 * np.abs(np.sin(2 * np.pi * 13 * np.arange(n) / SR))) * np.hanning(n), .5)
     lay(x, .3, thud(170, 80, .2, .05), 1.0); lay(x, .3, wood(260, .14), .8); lay(x, .38, iron(1100, .08, .3), .12)
     return room(x, .3, .25)
+
+# --- The nine newer traps, and what it's like to lose everything at once -----------
+@sound("shutter", 1, .62)
+def shutter(i):
+    """A flash bulb the size of a grapefruit: the shutter, the pop, and the whine while it gets its breath back."""
+    x = buf(1.1)
+    lay(x, 0, ratchet([0, .035], 2300, .004), .5)
+    n = int(SR * .16)
+    lay(x, .045, band(noise(n), 500, 9000) * np.exp(-np.arange(n) / SR / .022), 1.3); lay(x, .045, thud(320, 120, .16, .03), .7)
+    lay(x, .07, modes(.3, [(3100, .5, .05), (4720, .4, .04), (6900, .2, .03)]), .22)
+    m = int(SR * .75)
+    t = np.arange(m) / SR
+    lay(x, .28, np.sin(2 * np.pi * np.cumsum(1700 + 2900 * (t / .75) ** .7) / SR) * ramp(t, .1) * np.linspace(1, 0, m) ** 1.2, .05)
+    for k in range(5): lay(x, .34 + k * .045, paper(.03, 1, 2000, 9000), .28)          # the ticket
+    return room(x, .3, .25)
+@sound("levy", 1, .62)
+def levy(i):
+    """The pan goes down with everything he's paid in it, and a good heavy stamp."""
+    x = buf(1.2)
+    lay(x, 0, scrape(.10, 1500, 90), .3)
+    for k in range(7): lay(x, .05 + k * .026 + rng.uniform(0, .01), coin_ring(rng.uniform(1900, 2700), .22, .8), .30 - k * .02)
+    lay(x, .10, iron(392, .8, 1.1), .34); lay(x, .33, iron(349, .6, .8), .16)
+    lay(x, .46, thud(150, 62, .3, .08), 1.1); lay(x, .46, wood(230, .2, 1.0), .8); lay(x, .47, iron(820, .12, .3), .18)
+    return room(x, .35, .35)
+@sound("revolve", 1, .55)
+def revolve(i):
+    """Four rubber edges go past, each a little slower, and the post wants oiling."""
+    x = buf(1.35)
+    at = 0.0
+    for k, d in enumerate((.13, .15, .19, .25, .34)):
+        n = int(SR * (d + .06))
+        lay(x, at, band(noise(n), 260, 2600 - 300 * k) * np.hanning(n) ** 1.4, .95 - .14 * k)
+        lay(x, at + d * .5, wood(150 - 8 * k, .09, 2.2), .45 - .06 * k)
+        at += d
+    n = int(SR * .5)
+    t = np.arange(n) / SR
+    lay(x, .30, np.sin(2 * np.pi * np.cumsum(880 + 70 * np.sin(2 * np.pi * 3.2 * t)) / SR) * np.hanning(n) * (1 + .6 * np.sin(2 * np.pi * 38 * t)), .045)
+    return room(x, .35, .3)
+@sound("lapse", 1, .5)
+def lapse(i):
+    """The glass goes over, the sand starts again, and a small bell says you're late."""
+    x = buf(1.5)
+    lay(x, 0, wood(420, .12, 1.6), .5)
+    n = int(SR * .8)
+    lay(x, .1, band(noise(n), 3200, 10000) * np.hanning(n) * (1 + .5 * wander(n, 30)), .30)
+    lay(x, .50, wood(300, .14, 1.4), .75); lay(x, .50, iron(700, .1, .3), .14)
+    for k, f in enumerate((1396.9, 1174.7)): lay(x, .56 + k * .17, modes(.8, [(f, 1, .26), (f * 2.02, .45, .14), (f * 2.95, .35, .09), (f * 5.1, .12, .04)]), .34)
+    return room(x, .35, .4)
+@sound("punch_in", 1, .45)
+def punch_in(i):
+    """A latch. You're here until it says you're not."""
+    x = buf(.55)
+    lay(x, 0, iron(520, .16, .4), .5); lay(x, .008, wood(190, .14, 1.3), .9); lay(x, .10, ratchet([0, .05, .10], 1500, .006), .35)
+    return room(x, .3, .2)
+@sound("punch", 1, .6)
+def punch(i):
+    """Card in, lever down, and the bell. Everybody in the building knows that bell."""
+    x = buf(1.6)
+    lay(x, 0, paper(.06, .8, 1500, 8000), .4); lay(x, .07, ratchet([0, .02, .04], 1300, .006), .4)
+    lay(x, .13, thud(210, 90, .18, .045), 1.0); lay(x, .13, iron(640, .2, .5), .45); lay(x, .135, wood(310, .12, 1.4), .7)
+    for k in range(2): lay(x, .26 + k * .11, modes(1.1, [(1046.5, 1, .42), (1046.5 * 2.01, .6, .22), (1046.5 * 2.78, .5, .16), (1046.5 * 4.4, .22, .07)]), .42 - .08 * k)
+    return room(x, .35, .4)
+@sound("drawer", 1, .6)
+def drawer(i):
+    """A steel drawer on its runners, out as far as it goes, and last month's paper."""
+    x = buf(1.35)
+    n = int(SR * .17)
+    lay(x, 0, band(noise(n), 300, 3000) * np.linspace(.2, 1, n) ** 1.5 * (1 + .5 * np.sin(2 * np.pi * 95 * np.arange(n) / SR)), .6)
+    lay(x, .16, iron(262, .5, .9), .55); lay(x, .16, thud(140, 70, .2, .05), .9); lay(x, .165, iron(930, .2, .5), .2)
+    for k in range(3): lay(x, .24 + k * .09, paper(.16, 1.2, 900, 9000), .7 - .12 * k)
+    lay(x, .95, scrape(.14, 600, 60), .25); lay(x, 1.10, iron(300, .2, .5), .25); lay(x, 1.10, wood(170, .12, 1.5), .5)
+    return room(x, .32, .3)
+@sound("compute", 1, .5)
+def compute(i):
+    """Forty relays think about him, and then one of them knows."""
+    x = buf(1.2)
+    times = np.sort(rng.beta(1.0, 1.7, 30) * .44)
+    lay(x, 0, ratchet(list(times), 2100, .004), .55)
+    n = int(SR * .5)
+    lay(x, 0, np.sin(2 * np.pi * np.cumsum(np.linspace(70, 128, n)) / SR) * np.linspace(0, 1, n) ** 1.5 * .5, .5)
+    lay(x, .47, thud(190, 70, .25, .06), 1.0); lay(x, .47, iron(349.2, .5, .7), .4)
+    for f, g in ((698.5, .22), (1046.5, .15), (1108.7, .10)): lay(x, .49, modes(.6, [(f, 1, .18), (f * 2, .3, .08), (f * 3, .15, .04)]), g)
+    return room(x, .32, .35)
+@sound("sale", 1, .5)
+def sale(i):
+    """The bell on a shop door, and a drawer full of somebody else's change."""
+    x = buf(1.4)
+    for k, (f, at) in enumerate(((2093.0, 0), (2637.0, .07), (2093.0, .19), (3136.0, .25))): lay(x, at, modes(.7, [(f, 1, .20), (f * 1.51, .35, .10), (f * 2.74, .3, .06)]), .26 - .03 * k)
+    lay(x, .62, ratchet([0, .03, .06], 1700, .006), .4); lay(x, .72, wood(240, .16, 1.2), .8)
+    lay(x, .72, modes(.6, [(1568, 1, .2), (3140, .4, .1), (4700, .2, .05)]), .22)
+    for k in range(4): lay(x, .76 + k * .035, coin_ring(rng.uniform(2000, 2700), .2, .7), .2)
+    return room(x, .32, .35)
+@sound("sign_here", 1, .55)
+def sign_here(i):
+    """A pen that does all the signing, then a key turned twice."""
+    x = buf(1.6)
+    at = .02
+    for d, g in ((.20, .8), (.13, .6), (.26, .9)):
+        n = int(SR * d)
+        lay(x, at, band(noise(n), 2600, 8500) * (.25 + .75 * np.abs(np.sin(2 * np.pi * 15 * np.arange(n) / SR + at * 9))) * np.hanning(n), g * .6)
+        at += d + .05
+    lay(x, .92, thud(160, 75, .2, .05), .8); lay(x, .92, wood(240, .14, 1.3), .6)
+    for k in range(2): lay(x, 1.10 + k * .16, iron(980 - 160 * k, .14, .35), .30); lay(x, 1.105 + k * .16, wood(520, .06, 2.2), .6)
+    return room(x, .3, .3)
+@sound("stress", 1, .7)
+def stress(i):
+    """Two heartbeats, a wire pulled too tight, and then it isn't there any more."""
+    x = buf(2.3)
+    for at, g in ((0, 1.0), (.17, .7), (.62, 1.0), (.79, .7), (1.18, .9), (1.33, .6)): lay(x, at, thud(88, 44, .28, .07), g * 1.1)
+    n = int(SR * 1.5)
+    t = np.arange(n) / SR
+    bend = 1 + .05 * (t / 1.5) ** 2 + .006 * np.sin(2 * np.pi * 7 * t) * (t / 1.5)
+    for f, g in ((1046.5, .5), (1108.7, .45), (1567.9, .22)): lay(x, .05, np.sin(2 * np.pi * np.cumsum(f * bend) / SR) * (t / 1.5) ** 1.8 * np.clip((1.5 - t) / .03, 0, 1), g * .12)
+    lay(x, .05, band(noise(n), 2500, 7000) * (t / 1.5) ** 3, .10)
+    lay(x, 1.56, wood(150, .2, 1.0), .9); lay(x, 1.56, thud(120, 50, .4, .10), .9)
+    return room(x, .4, .45)

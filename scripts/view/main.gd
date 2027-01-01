@@ -40,6 +40,9 @@ var _said_at := 0.0
 var _stirred := false              # something happened that could change how this ends
 
 const NOWHERE := Vector2i(-1, -1)
+## What each of the traps that goes off once sounds like, and how loud.
+const SPRUNG := {"camera": ["shutter", -2.0], "tax": ["levy", -3.0], "revolve": ["revolve", -3.0], "late": ["lapse", -4.0],
+	"records": ["drawer", -3.0], "algorithm": ["compute", -4.0], "sale": ["sale", -5.0], "contract": ["sign_here", -4.0]}
 const STIRS := ["room", "door", "moment", "choose", "slam", "scratch_over", "gift", "strike", "perk", "queue", "hustle_stopped"]
 
 func _ready() -> void:
@@ -149,6 +152,7 @@ func _open_floor() -> void:
 	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
 	view.watchers.sound = func(what: String): if phase == Phase.WATCH and not sim.over: sound.play(what, -8.0)
 	view.on_reach = func(): sound.play("tongs", -8.0)
+	view.show.on_tick = func(held: bool): if phase == Phase.WATCH and not sim.over: sound.play("tick", -9.0 if held else -17.0, 0.6)
 	view.on_flip = func(): if phase == Phase.WATCH: sound.play("channel", -15.0)
 	view.on_all_at_once = func():
 		sound.play("epic", -2.0)
@@ -523,6 +527,20 @@ func _on_event(e: Dictionary) -> void:
 			sound.play("sit", -6.0)
 			if sim.t - _said_at > 4.0: _say("paperwork")
 		"signed": sound.play("signed", -5.0)
+		"sprung":
+			view.show.sprung(e)
+			sound.play(SPRUNG[e.kind][0], SPRUNG[e.kind][1])
+			if sim.t - _said_at > 4.0: _say(e.kind)
+		"held":
+			sound.play("punch_in", -7.0)
+			if sim.t - _said_at > 4.0: _say("clock")
+		"let_go":
+			view.show.let_go()
+			sound.play("punch", -4.0)
+		"stress":
+			view.show.stressed()
+			sound.play("stress", -2.0)
+			jolt(0.45)
 		"perk":
 			var info := PowerUps.info(e.id)
 			panels.used[e.id] = 1.0

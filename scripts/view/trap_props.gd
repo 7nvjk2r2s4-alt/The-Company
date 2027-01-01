@@ -1,7 +1,8 @@
 class_name TrapProps
 extends RefCounted
-## The five traps, and the few things that belong to one floor. The stamp and the sign are modelled in Blender
-## (tools/blender/traps.py). The television, the telephone and the desk are built here out of simple shapes.
+## The first five traps, and the few things that belong to one floor. The stamp and the sign are modelled in Blender
+## (tools/blender/traps.py). The television, the telephone and the desk are built here out of simple shapes, and
+## the other nine are in trap_models.gd.
 
 const MODEL := preload("res://art/traps.glb")
 
@@ -113,6 +114,7 @@ static func build(root: Node3D, kind: String, grade := 0) -> Dictionary:
 			p.handset.position = ON_HOOK
 			var ear := _stand(p.handset, "handset%d" % grade, _handset.bind(grade))
 			p.inks.append_array([stand.material_override, set.material_override, ear.material_override])
+		_: TrapModels.build(root, kind, grade, p)
 	return p
 
 ## A trap modelled in Blender, on the paper its rarity calls for.

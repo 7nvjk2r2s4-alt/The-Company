@@ -249,6 +249,7 @@ static func weave(ci: CanvasItem, a: Vector2, b: Vector2, high: float, color: Co
 
 static func tool_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, color: Color) -> void:
 	var dark := color.darkened(0.55)
+	var hole := PAPER_LIGHT if color.get_luminance() < 0.5 else INK      # what shows through the gaps in one
 	match kind:
 		"subscription":
 			# a television with its aerial up
@@ -275,6 +276,70 @@ static func tool_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, color:
 		"loan":
 			ci.draw_rect(Rect2(c + Vector2(-0.48, -0.36) * s, Vector2(0.96, 0.72) * s), color, false, 0.08 * s)
 			Look.text(ci, head, c + Vector2(0, 0.17 * s), "+%", int(0.48 * s), color, 1)
+		"camera":
+			# on a post, with its flash out to one side
+			ci.draw_rect(Rect2(c + Vector2(-0.40, -0.40) * s, Vector2(0.60, 0.46) * s), color)
+			ci.draw_circle(c + Vector2(-0.10, -0.17) * s, 0.17 * s, hole, true, -1.0, true)
+			ci.draw_circle(c + Vector2(-0.10, -0.17) * s, 0.08 * s, color, true, -1.0, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.16, 0.06) * s, Vector2(0.12, 0.42) * s), color)
+			ci.draw_rect(Rect2(c + Vector2(-0.34, 0.42) * s, Vector2(0.48, 0.09) * s), color)
+			for a in [-0.6, 0.0, 0.6]: ci.draw_line(c + Vector2(0.26, -0.18) * s + Vector2.from_angle(a) * 0.04 * s, c + Vector2(0.26, -0.18) * s + Vector2.from_angle(a) * 0.25 * s, color, 0.07 * s, true)
+		"tax":
+			# a pair of scales, and one side's had more
+			ci.draw_line(c + Vector2(0, -0.44) * s, c + Vector2(0, 0.42) * s, color, 0.10 * s, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.26, 0.38) * s, Vector2(0.52, 0.10) * s), color)
+			ci.draw_line(c + Vector2(-0.42, -0.38) * s, c + Vector2(0.42, -0.22) * s, color, 0.08 * s, true)
+			for side in [[-0.40, -0.36, -0.02], [0.40, -0.22, 0.14]]:
+				var pan := c + Vector2(side[0], side[2]) * s
+				ci.draw_polyline(PackedVector2Array([pan + Vector2(-0.16, 0) * s, c + Vector2(side[0], side[1]) * s, pan + Vector2(0.16, 0) * s]), color, 0.045 * s, true)
+				ci.draw_colored_polygon(round_shape(pan, Vector2(0.21, 0.17) * s, 12, 0.0, PI), color)
+		"revolve":
+			# the door from above, and which way it goes
+			ci.draw_arc(c, 0.43 * s, 0.35, PI - 0.35, 16, color, 0.09 * s, true)
+			ci.draw_arc(c, 0.43 * s, PI + 0.35, TAU - 0.35, 16, color, 0.09 * s, true)
+			for i in 4: ci.draw_line(c, c + Vector2.from_angle(i * PI / 2 + PI / 4) * 0.36 * s, color, 0.09 * s, true)
+			ci.draw_circle(c, 0.09 * s, color, true, -1.0, true)
+		"late":
+			# an hourglass
+			for y in [-0.46, 0.38]: ci.draw_rect(Rect2(c + Vector2(-0.34, y) * s, Vector2(0.68, 0.09) * s), color)
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-0.27, -0.36) * s, c + Vector2(-0.04, 0.0) * s, c + Vector2(-0.27, 0.38) * s]), color, 0.07 * s, true)
+			ci.draw_polyline(PackedVector2Array([c + Vector2(0.27, -0.36) * s, c + Vector2(0.04, 0.0) * s, c + Vector2(0.27, 0.38) * s]), color, 0.07 * s, true)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.22, 0.38) * s, c + Vector2(0, 0.10) * s, c + Vector2(0.22, 0.38) * s]), color)
+		"clock":
+			# a clock with a card under it
+			ci.draw_circle(c + Vector2(0, -0.16) * s, 0.36 * s, color, true, -1.0, true)
+			ci.draw_circle(c + Vector2(0, -0.16) * s, 0.25 * s, hole, true, -1.0, true)
+			ci.draw_polyline(PackedVector2Array([c + Vector2(0, -0.35) * s, c + Vector2(0, -0.16) * s, c + Vector2(0.13, -0.08) * s]), color, 0.07 * s, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.38, 0.20) * s, Vector2(0.76, 0.10) * s), color)
+			ci.draw_rect(Rect2(c + Vector2(-0.17, 0.30) * s, Vector2(0.34, 0.22) * s), color, false, 0.06 * s)
+		"records":
+			# a filing cabinet with a drawer out
+			ci.draw_rect(Rect2(c + Vector2(-0.30, -0.48) * s, Vector2(0.60, 0.96) * s), color, false, 0.08 * s)
+			for y in [-0.13, 0.18]: ci.draw_line(c + Vector2(-0.30, y) * s, c + Vector2(0.30, y) * s, color, 0.07 * s, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.44, -0.46) * s, Vector2(0.88, 0.25) * s), color)
+			ci.draw_rect(Rect2(c + Vector2(-0.10, -0.38) * s, Vector2(0.20, 0.08) * s), hole)
+			for y in [0.01, 0.32]: ci.draw_rect(Rect2(c + Vector2(-0.10, y) * s, Vector2(0.20, 0.06) * s), color)
+		"algorithm":
+			# a machine with two reels, and a number on its screen
+			ci.draw_rect(Rect2(c + Vector2(-0.44, -0.46) * s, Vector2(0.88, 0.94) * s), color)
+			for x in [-0.20, 0.20]:
+				ci.draw_circle(c + Vector2(x, -0.23) * s, 0.15 * s, hole, true, -1.0, true)
+				ci.draw_circle(c + Vector2(x, -0.23) * s, 0.055 * s, color, true, -1.0, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.33, 0.02) * s, Vector2(0.66, 0.34) * s), hole)
+			for i in 3: ci.draw_rect(Rect2(c + Vector2(-0.24 + i * 0.18, 0.24 - i * 0.07) * s, Vector2(0.11, 0.09 + i * 0.07) * s), color)
+		"sale":
+			# a price ticket on a string
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.48, -0.02) * s, c + Vector2(-0.22, -0.30) * s, c + Vector2(0.48, -0.30) * s, c + Vector2(0.48, 0.26) * s, c + Vector2(-0.22, 0.26) * s]), color)
+			ci.draw_circle(c + Vector2(-0.27, -0.02) * s, 0.065 * s, hole, true, -1.0, true)
+			ci.draw_line(c + Vector2(0.0, 0.15) * s, c + Vector2(0.28, -0.19) * s, hole, 0.07 * s, true)
+			for q in [Vector2(0.0, -0.13), Vector2(0.28, 0.09)]: ci.draw_circle(c + q * s, 0.07 * s, hole, true, -1.0, true)
+		"contract":
+			# a form with a padlock on it
+			ci.draw_rect(Rect2(c + Vector2(-0.42, -0.48) * s, Vector2(0.62, 0.90) * s), color, false, 0.07 * s)
+			for y in [-0.30, -0.14, 0.02]: ci.draw_line(c + Vector2(-0.30, y) * s, c + Vector2(0.08, y) * s, color, 0.06 * s, true)
+			ci.draw_rect(Rect2(c + Vector2(-0.08, 0.04) * s, Vector2(0.60, 0.50) * s), hole)
+			ci.draw_arc(c + Vector2(0.22, 0.14) * s, 0.13 * s, PI, TAU, 12, color, 0.07 * s, true)
+			ci.draw_rect(Rect2(c + Vector2(0.01, 0.14) * s, Vector2(0.42, 0.34) * s), color)
 
 static func padlock(ci: CanvasItem, c: Vector2, s: float, color: Color) -> void:
 	ci.draw_arc(c + Vector2(0, -0.1) * s, 0.23 * s, PI, TAU, 16, color, 0.1 * s, true)
