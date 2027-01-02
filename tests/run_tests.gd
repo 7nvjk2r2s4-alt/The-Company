@@ -839,7 +839,7 @@ func attempts() -> void:
 func any_run() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 77
 	var ends := {}
-	for n in 10:
+	for n in 16:
 		Records.letters = []; Records.mine = []
 		var run := RunState.new(n)
 		if n % 2: run.years = 34

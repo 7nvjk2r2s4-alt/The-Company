@@ -226,6 +226,8 @@ func practice(rng_seed: int) -> FloorSim:
 	sim.may_card = not last_card
 	sim.age = age()
 	sim.gait = gait()
+	sim.looks_first = Defs.AMBITION[ambition_now()].doors
+	sim.buys = Defs.WEALTH[wealth_now()].buys
 	sim.parcels = parcels.duplicate(true)
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
 	sim.toll = toll()

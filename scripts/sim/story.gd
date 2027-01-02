@@ -397,6 +397,7 @@ const UI := {
 	"he_took": "He took %s", "his_turn": "%s picks first", "his_turn_more": "People gave him these today. He can keep one.", "your_turn": "Your turn", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
 	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
+	"box_price": "%d coins", "box_has": "He's got %d", "box_buy": "Buy it", "box_leave": "Leave it", "box_short": "%d short", "box_keys": "Buy it or leave it?", "box_got": "Out of a box",
 	"let_in": "Run simulation", "book": "Notes you've printed", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him down",
 	"best_short": "Closest he's come: %d short",
 }
@@ -422,6 +423,7 @@ static func merge_line(run: RunState, id: String) -> String:
 ## Each is a plain sentence about the one thing that has changed since the last attempt.
 static func _news(run: RunState) -> Array:
 	if run.attempt == 1: return []
+	if not Records.told.has("parcels") and not run.parcels.is_empty(): return ["parcels", "There's a parcel in the building today. What's in it would do him good, and what he pays for it is yours."]
 	if not Records.told.has("numbers"): return ["numbers", "Every attempt you get four new random numbers. The higher the number, the rarer the trap."]
 	if not Records.told.has("clock"): return ["clock", "The clock only runs while he's in here. Once you've had all his coins he goes home, and it stops."]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read

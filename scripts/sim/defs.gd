@@ -19,19 +19,21 @@ const RAISE := 0.10
 # --- The nine couriers -----------------------------------------------------
 ## Every pairing of how well off his family is with how ambitious he is. Retiring one marks it off. The one with
 ## both, a Dreamer with a Trust Fund, is the strongest there is, and retiring him unlocks the next profession.
+## `buys` is how good a parcel looks to him next to what it's worth, and `doors` is how often he takes the door that
+## looks cheaper. So you can steer a Lazy one, and nobody can steer a Dreamer.
 const WEALTH := [
-	{"name": "Poverty", "does": "Nothing but his pay.", "start": 1, "every": 1},
-	{"name": "Upper Middle Class", "does": "Double the money to start with.", "start": 2, "every": 1},
-	{"name": "Trust Fund", "does": "Double the money to start with, and double every try.", "start": 2, "every": 2},
+	{"name": "Poverty", "does": "Nothing but his pay.", "start": 1, "every": 1, "buys": 1.0},
+	{"name": "Upper Middle Class", "does": "Double the money to start with.", "start": 2, "every": 1, "buys": 1.3},
+	{"name": "Trust Fund", "does": "Double the money, every try. Buys any parcel he fancies.", "start": 2, "every": 2, "buys": 2.0},
 ]
 const AMBITION := [
-	{"name": "Lazy", "does": "Walks at an ordinary speed.", "speed": 1.0},
-	{"name": "Driven", "does": "Walks 50% faster.", "speed": 1.5},
-	{"name": "Dreamer", "does": "Walks 100% faster.", "speed": 2.0},
+	{"name": "Lazy", "does": "Walks at an ordinary speed. Nearly always takes the easy door.", "speed": 1.0, "doors": 0.9},
+	{"name": "Driven", "does": "Walks 50% faster. Usually takes the easy door.", "speed": 1.5, "doors": 0.75},
+	{"name": "Dreamer", "does": "Walks 100% faster, and doesn't look where he's going.", "speed": 2.0, "doors": 0.5},
 ]
 ## What the Company gives you to spend on each of them before the first try: [wealth][ambition]. You get more for a
 ## richer one. You don't for a quicker one, because he brings no more money in for anybody to take.
-const BUDGET := [[250, 250, 250], [325, 325, 325], [385, 385, 385]]
+const BUDGET := [[220, 220, 220], [350, 350, 350], [400, 400, 400]]
 
 # --- Financial stress ------------------------------------------------------
 ## Taking everything he has takes years off him as well, and the quicker you do it the more it takes: [seconds since he came in, years].
@@ -213,7 +215,7 @@ const HAND := 4
 const GRADE_FROM := [0, 750, 940, 990]
 const GRADE_STRENGTH := [1.0, 2.0, 3.0]        # and a legendary one has its own, below
 const BEST_STRENGTH := {"subscription": 2.0, "bill": 1.0, "collector": 3.0, "paperwork": 5.0, "loan": 5.0, "camera": 5.0, "tax": 4.0, "revolve": 5.0, "late": 6.0, "clock": 4.0, "records": 1.0, "algorithm": 4.0, "sale": 4.0, "contract": 3.0}
-const FIRST_HAND := [411, 232, 586, 114]       # what it runs the first time anybody plays
+const FIRST_HAND := [411, 232, 579, 114]       # what it runs the first time anybody plays. Three of them are just affordable
 const RERUN_COST := 10           # running it again the same day...
 const RERUN_RISE := 1.5          # ...and how much dearer each go gets, until tomorrow
 ## What he'd most like to shut off with a Strike, worst first.

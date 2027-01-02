@@ -20,7 +20,7 @@ func shop(sim: FloorSim) -> Dictionary:
 	var left: int = sim.coins - p.price
 	if left < sim.short_by() and sim.coins >= sim.short_by() and worth < sim.coins * 0.8: return {"will": false, "why": "He needs it for the paywall."}
 	if rng.randf() < 0.08: return {"will": true, "why": "He felt like treating himself."} if worth < p.price else {"will": false, "why": "He's been told not to buy things."}
-	var mood := rng.randf_range(0.75, 1.35)
+	var mood := rng.randf_range(0.85, 1.45) * sim.buys
 	if worth * mood < p.price: return {"will": false, "why": Parcels.WHY_NOT[rng.randi_range(0, Parcels.WHY_NOT.size() - 1)]}
 	return {"will": true, "why": Parcels.WHY[p.id]}
 

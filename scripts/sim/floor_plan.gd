@@ -4,7 +4,7 @@ extends RefCounted
 ## tools fit in each. They start in room 0 and the gate is in room 8, five rooms away by any route.
 
 const LOOK_TIME := 0.9       # seconds they spend choosing at a fork
-const SENSE := 0.75          # how often they pick the door that looks cheaper
+const SENSE := 0.75          # how often he picks the door that looks cheaper, if nobody says who he is
 
 ## How expensive each tool looks through a doorway.
 const LOOKS := {"subscription": 9.0, "bill": 14.0, "collector": 11.0, "paperwork": 5.0, "loan": 5.0, "camera": 9.0, "tax": 10.0, "revolve": 6.0, "late": 8.0,

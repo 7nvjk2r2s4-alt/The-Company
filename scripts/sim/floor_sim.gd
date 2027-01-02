@@ -38,6 +38,8 @@ var may_card := true             # false if he had one last time
 var carded := false              # he has had one this time
 var age := Defs.START_AGE
 var gait := 1.0                  # how fast he walks for how ambitious he is
+var looks_first := FloorPlan.SENSE      # how often he takes the door that looks cheaper, from Defs.AMBITION
+var buys := 1.0                  # how good a parcel looks to him, from Defs.WEALTH
 var moments := true              # tests turn these off
 var moment := ""                 # the last small thing that happened to him (see Defs.MOMENTS)
 var coming := ""                 # the next one, or ""
@@ -232,7 +234,7 @@ static func moves_of(ups: Dictionary) -> Array[String]:
 	return out
 
 func has(id: String) -> int: return 0 if muted and theirs.has(id) else _held.get(id, 0)
-func sense() -> float: return 1.0 if has("smarts") > 0 else FloorPlan.SENSE
+func sense() -> float: return 1.0 if has("smarts") > 0 else looks_first
 
 func can(move: String) -> bool:
 	if not moves.has(move) or move == "strike" and debt >= 1.0: return false      # he can't afford to
