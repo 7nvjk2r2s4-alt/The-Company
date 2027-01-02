@@ -3,7 +3,7 @@ extends Control
 ## The label on a parcel, tied to it with string. Everything has stopped while he reads it: what it is, what it does, what
 ## it costs, and two places to put a mark. If you're him, you make it. If you aren't, you watch the pencil.
 
-const AT := Vector2(640, 572)
+const AT := Vector2(624, 572)
 const SIZE := Vector2(660, 204)
 const KRAFT := Color("dcbd8c")
 const SAID := Vector2(232, -46)      # the middle of the upper answer, from the middle of the label
@@ -19,6 +19,7 @@ var _t := 0.0
 var _said := {}                      # how it ended, once it has
 var _gone := 0.0
 var _string := Vector2.ZERO
+static var _read_one := false        # the first one stays up a little longer, because everybody reads slower once
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -61,8 +62,9 @@ func _process(delta: float) -> void:
 	hot = -1 if game.pad.active or not game.at_box() else answer(get_local_mouse_position())
 	if not _said.is_empty():
 		# If it was you who said so you know what you said. Otherwise it stays up long enough to read why, and he's off already.
-		_gone += dt * (4.5 if game.playing_him() else 0.75) * quick
+		_gone += dt * (4.5 if game.playing_him() else (0.75 if _read_one else 0.5)) * quick
 		if _gone >= 1.0:
+			_read_one = true
 			drop()
 			return
 	var box: Variant = game.view.parcel_point(game.sim.cell)

@@ -105,7 +105,7 @@ func advance(dt: float, to: Vector3, got: Callable) -> void:
 	if _prize == null: return
 	var up := smoothstep(0.0, 1.0, clampf((_open - OPENS * 0.5) / 0.34, 0.0, 1.0))
 	var over := smoothstep(0.0, 1.0, clampf((_open - FLIES) / 0.26, 0.0, 1.0))
-	var top := to_global(Vector3(0, HIGH + 0.75 * up, 0))
+	var top := to_global(Vector3(0, HIGH + (0.75 if id != "cutout" else 0.0) * up, 0))
 	_prize.scale = Vector3.ONE * maxf(0.01, up) * lerpf(1.15, 1.0, over) / (scale.x if id == "cutout" else 1.0)
 	_prize.global_position = top.lerp(to, over) + Vector3(0, 0.35 * sin(PI * over), 0)
 	_prize.rotation.y = -0.3 + 0.5 * (1.0 - up)

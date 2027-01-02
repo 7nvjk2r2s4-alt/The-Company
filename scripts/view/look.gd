@@ -98,23 +98,26 @@ static func coin(ci: CanvasItem, p: Vector2, r: float, turn := 1.0) -> void:
 	ci.draw_mesh(_coins[key], null, Transform2D(0.0, p))
 
 static var _blocks := {}
+static var _worn_out := {}         # the blocks before these, kept because something on the screen may still be printed with one
 
 ## Nearly everything drawn on paper is the same as it was last frame, and the engine would make each round or ruled
 ## thing again for the graphics card every time. So it's cut once, like a printer's block, and stamped after that.
 static func _stamp(ci: CanvasItem, key: int, cut: Callable, color: Color, at := Vector2.ZERO, turn := 0.0) -> void:
 	if not _blocks.has(key):
-		if _blocks.size() > 1600: _blocks.clear()
+		if _blocks.size() > 1600:
+			_worn_out = _blocks
+			_blocks = {}
+			(Engine.get_main_loop() as SceneTree).root.propagate_call("queue_redraw")
 		var s: Sheet = cut.call()
 		_blocks[key] = null if s.order.is_empty() else s.mesh()
 	if _blocks[key] != null: ci.draw_mesh(_blocks[key], null, Transform2D(turn, at), color)
 
-## For shapes that may be moving: the first time one's seen it's only noted, and it gets a block if it comes again.
+## For shapes that may be moving: it gets a block once it's been the same for a few frames.
 static func _seen_before(key: int) -> bool:
 	if _blocks.has(key): return true
 	if _seen.size() > 4000: _seen.clear()
-	var was: bool = _seen.has(key)
-	_seen[key] = true
-	return was
+	_seen[key] = _seen.get(key, 0) + 1
+	return _seen[key] > 6
 static var _seen := {}
 
 static func disc(ci: CanvasItem, c: Vector2, r: float, color: Color) -> void:

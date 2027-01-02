@@ -377,6 +377,7 @@ func _mind_his_things(sim: FloorSim, dt: float, time: float) -> void:
 		_got.wrap.scale = Vector3.ONE * (1.0 + 0.06 * sin(time * 50.0) * _flinch)
 	if _got.get("knit"):
 		_got.knit.rotation.z = sin(time * 13.0) * 0.14 * _knits
+		_got.knit.position = WORN.knit[1] + Vector3(0, 0.19, 0.03) * _knits      # up where he can see it, over the top of a desk
 		_scarf.scale.y = lerpf(_scarf.scale.y, clampf(0.05 + sim.knitted * 0.025, 0.05, 0.62), minf(1.0, dt * 6.0))
 		_scarf.position = Vector3(0, -0.14 - _scarf.scale.y * 0.5, 0.03)
 	if _got.get("invoice"): _got.invoice.scale = Vector3.ONE * (1.3 + 0.6 * _flinch)

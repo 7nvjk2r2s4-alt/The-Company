@@ -456,7 +456,6 @@ func _has_it(cell: int) -> void:
 		add_child(n)
 		_left_out.append(n)
 	if id == "heater": _dead_t = 0.0
-	_pop(_courier.position + Vector3(0, -1.15, 0), Parcels.info(id).name, Look.INK, 24)
 var on_unpacked: Callable
 
 func _stands(cell: int) -> Vector3: return center(cell) + ParcelBox.SPOT + Vector3(1.35, 0, -0.30)
@@ -1182,7 +1181,7 @@ func _draw_lockable() -> void:
 
 ## At a fork, show the odds over each door, then which way it went. When it's you who chooses, ForkSign has the doors.
 func _draw_fork() -> void:
-	if sim.deciding(): return
+	if _over_to > 0.0: return
 	if sim.looking():
 		var odds := plan.exit_odds(sim.tools, sim.cell, sim.sense())
 		for i in odds.size():
