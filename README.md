@@ -12,7 +12,11 @@ Before every attempt your random number generator comes up with four numbers, an
 
 **The numbers are your luck.** They go from 000 to 999, and the higher the rarer: from 750 a trap is Rare and twice as strong, from 940 it's Epic and three times as strong, and from 990 it's Legendary, with a name and a trick of its own. Rare ones cost no more than common ones. If you don't like your numbers you can pay for new ones.
 
-**The clock on the wall is his life.** A year goes by every 15 seconds he's in the building, and it stops when he goes home. Slow him down and it runs longer. Take all his coins too early and he goes home before it's done much. Whatever he has left when he reaches the paywall goes in, and stays in.
+**At every door he has to choose.** The two rooms ahead put their lights on, and each has a sign with the odds he'll take it. He goes for the one that looks cheaper, and how a trap looks from the door isn't what it takes off him. When it makes a difference, a hand in a white glove points at the door you'd rather he took. The same hand is there while you're building, and so are his footprints, at the door he'd pick as things stand. The game is getting them to the same one.
+
+![The fork: the canteen and the post room put their lights on, and your hand points at the one you'd like](docs/fork.jpg)
+
+**The clock on the wall is his life.** A year goes by every 15 seconds he's in the building, and it stops when he goes home. Slow him down and it runs longer. Running out of coins ages him too: five years if it happens in his first half a minute, then three, then one, and none after a minute. Whatever he has left when he reaches the paywall goes in, and stays in.
 
 Ten little men under his coins stand where he could still end up: in one of the five rooms, part way through paying the paywall, or through it. They stand there while you build, too, so you can see what moving a trap does.
 
