@@ -105,6 +105,15 @@ var show := TrapShow.new(self)    # the newer traps, and what they do to him
 var _showed_off := false          # every arm in the building has reached for him once, on his way in
 var carried := 0                  # what he still had after lunch
 var _pick := {}                   # the door they just chose: {to, odds, t}
+var parcels: Array = []           # the boxes that have come this time, while you're building
+var looking_at := -1              # the room whose box you're pointing at
+var hurry := 1                    # how fast you're watching
+var _boxes := {}                  # room -> the box in it
+var _left_out: Array[Node3D] = [] # a heater, or a sheet of cardboard: it stays where he put it
+var _over_to := 0.0               # 1 = he's gone over to the box to read the label
+var _box_in := -1                 # the room that's in
+var _dead_t := -1.0               # seconds since he switched the heater on
+var _his_time := 0.0              # he goes on breathing when nothing else does
 
 func _ready() -> void:
 	if plan == null: plan = FloorPlan.new()
@@ -322,6 +331,10 @@ func reset(new_sim: FloorSim) -> void:
 	_showed_off = false
 	dusk = false; closing = false
 	_day = 1.0
+	for q in _left_out: q.queue_free()
+	_left_out.clear()
+	_courier.give_back()
+	_over_to = 0.0; _box_in = -1; _dead_t = -1.0
 
 func flash(id: int) -> void: if _props.has(id): _props[id].pulse = 1.0
 
@@ -397,6 +410,104 @@ func open_gift(room: int) -> void:
 	t.tween_callback(func(): g.visible = false)
 	for i in 10: _coins.append({"p": g.position + Vector3(0, 0.6, 0), "v": Vector3(_rng.randf_range(-2, 2), _rng.randf_range(5, 9), _rng.randf_range(-2, 2)), "t": -_rng.randf_range(0.0, 0.3), "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
 
+# --- Parcels -----------------------------------------------------------------
+
+func _parcels_now() -> Array: return sim.parcels if sim else parcels
+
+func _sync_boxes() -> void:
+	var now := _parcels_now()
+	for cell in _boxes.keys():
+		if now.any(func(p): return p.cell == cell and p.id == _boxes[cell].id and (p.state == "bought") == _boxes[cell].opened()): continue
+		_boxes[cell].queue_free()
+		_boxes.erase(cell)
+	for p in now:
+		if _boxes.has(p.cell): continue
+		var b := ParcelBox.new(p.id)
+		b.position = center(p.cell) + ParcelBox.SPOT
+		add_child(b)
+		_boxes[p.cell] = b
+		if p.state == "bought": b.open()
+
+## The middle of the box in a room on screen, or null.
+func parcel_point(cell: int) -> Variant: return on_screen(_boxes[cell].global_position + Vector3(0, 0.45 * _boxes[cell].scale.x, 0)) if _boxes.has(cell) else null
+
+## The room whose box is under a point on screen, or -1.
+func parcel_at(p: Vector2) -> int:
+	for cell in _boxes: if p.distance_to(parcel_point(cell)) < 30.0: return cell
+	return -1
+
+## He's having it. His money goes in the box, the lid comes up, and it's his.
+func open_parcel(e: Dictionary) -> void:
+	for i in e.price:
+		_coins.append({"p": _courier.top(), "v": Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(2.6, 3.8), _rng.randf_range(-0.6, 0.6)), "t": -0.018 * i, "spin": _rng.randf() * 6.0, "axis": Vector3(1, 0, 0.3).normalized(), "mode": 6, "from": _courier.top(), "to": _boxes[e.cell].global_position + Vector3(0, 0.6, 0)})
+	_boxes[e.cell].open()
+
+## It's out of the box. He puts it on, or stands it somewhere.
+func _has_it(cell: int) -> void:
+	var id: String = _boxes[cell].id
+	if on_unpacked.is_valid(): on_unpacked.call(id)
+	_courier.squash()
+	_courier.give(id)
+	if id in ["heater", "cutout"]:
+		var n := ParcelBox.thing(id)
+		n.position = _stands(cell)
+		n.rotation.y = FACE_CAM + (0.25 if id == "heater" else 0.1)
+		n.scale = Vector3.ONE * (1.35 if id == "heater" else 1.0)
+		add_child(n)
+		_left_out.append(n)
+	if id == "heater": _dead_t = 0.0
+	_pop(_courier.position + Vector3(0, -1.15, 0), Parcels.info(id).name, Look.INK, 24)
+var on_unpacked: Callable
+
+func _stands(cell: int) -> Vector3: return center(cell) + ParcelBox.SPOT + Vector3(1.35, 0, -0.30)
+
+## Something he bought has just earned its keep.
+func parcel_works(e: Dictionary) -> void:
+	_courier.works(e.id)
+	match e.id:
+		"wrap": _pop(_courier.top() + Vector3(0, 0.1, 0), "Pop" if e.n == 1 else "Pop %d" % e.n, Look.INK, 20)
+		"pig":
+			for i in mini(e.n, 40): _coins.append({"p": _courier.holding("pig"), "v": Vector3(_rng.randf_range(-2, 2), _rng.randf_range(3, 6), _rng.randf_range(-2, 2)), "t": -_rng.randf_range(0.0, 0.25), "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
+			for i in 9: _shards.append({"n": Kit.ball(self, _rng.randf_range(0.04, 0.10), _courier.holding("pig"), Kit.paint(ParcelBox.PINK)), "v": Vector3(_rng.randf_range(-2, 2), _rng.randf_range(1, 4), _rng.randf_range(-2, 2)), "t": 0.0})
+			_courier.lose("pig")
+			say("+%d" % e.n, Look.INK, 30)
+		"cutout":
+			flash(e.tool)
+			for i in mini(e.n, 4): _shards.append({"n": Kit.box(self, Vector3(0.10, 0.07, 0.012), _stands(sim.decoy) + Vector3(0, 1.3, 0), Kit.paint(ParcelBox.CARD)), "v": Vector3(_rng.randf_range(-2, 2), _rng.randf_range(1, 3), _rng.randf_range(-2, 2)), "t": 0.0})
+			_knocked = 1.0
+		"invoice":
+			if not _props.has(e.tool): return
+			flash(e.tool)
+			for i in e.n: _coins.append({"p": _shelf(_props[e.tool]), "v": Vector3(0, 3.5, 0), "t": -0.08 * i, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
+var _shards: Array[Dictionary] = []
+var _knocked := 0.0
+
+func _advance_boxes(dt: float, sim_dt: float) -> void:
+	_sync_boxes()
+	for cell in _boxes:
+		var b: ParcelBox = _boxes[cell]
+		b.scale = Vector3.ONE * lerpf(1.25, 1.75, smoothstep(22.0, 42.0, _dist))
+		b.advance(sim_dt, _courier.position + Vector3(0, 1.5, 0) if b.id not in ["heater", "cutout"] else _stands(cell), _has_it.bind(cell))
+	_knocked = maxf(0.0, _knocked - sim_dt * 2.5)
+	for q in _left_out: q.rotation.x = -0.22 * _knocked * sin(_knocked * 14.0)
+	for i in range(_shards.size() - 1, -1, -1):
+		var q := _shards[i]
+		q.t += sim_dt
+		q.v.y -= 11.0 * sim_dt
+		q.n.position += q.v * sim_dt
+		q.n.rotation += Vector3(5, 3, 4) * sim_dt
+		if q.n.position.y < 0.04:
+			q.n.position.y = 0.04
+			q.v = Vector3.ZERO
+		if q.t > 1.6:
+			q.n.queue_free()
+			_shards.remove_at(i)
+	if _dead_t >= 0.0: _dead_t += dt
+
+## The heater's on and the fuse has gone, so there isn't a light in the building.
+func _dead() -> bool: return sim != null and sim.fuse > 0.0 and _dead_t > FUSE_GOES and not sim.over
+const FUSE_GOES := 0.69            # into the sound of it
+
 func earn() -> void:
 	_coins.append({"p": _courier.hand() + Vector3(0, 0.2, 0), "v": Vector3(0, 3, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
 
@@ -458,13 +569,21 @@ func chose(cell: int) -> void:
 # --- Every frame -------------------------------------------------------------
 
 func advance(dt: float, sim_dt: float) -> void:
+	_his_time += dt
+	var he := sim_dt
+	var him := dt
+	if sim and sim.deciding():      # everything but him stands still
+		he = dt * hurry
+		dt = 0.0
+		sim_dt = 0.0
 	time += dt
 	_chain_t -= sim_dt
 	if _chain_t <= 0.0: chain = 0
 	_hurt = maxf(0.0, _hurt - dt * 2.2)
-	if _pick: _pick.t += dt
+	if _pick: _pick.t += him
 	_sync_props()
-	_advance_courier(dt, sim_dt)
+	_advance_courier(him, he)
+	_advance_boxes(dt, sim_dt)
 	_calls = 0
 	_cords.start()
 	for tool in _tools_now(): _advance_prop(tool, dt, sim_dt)
@@ -472,7 +591,7 @@ func advance(dt: float, sim_dt: float) -> void:
 	show.advance(dt, sim_dt)
 	_clear_the_step()
 	watchers.advance(sim_dt if sim else dt, _courier.position, sim != null and not sim.over)
-	_advance_rooms(dt)
+	_advance_rooms(him)
 	_advance_coins(maxf(sim_dt, dt * 0.35), dt)
 	for i in range(_pops.size() - 1, -1, -1):
 		_pops[i].t += dt
@@ -486,7 +605,7 @@ func advance(dt: float, sim_dt: float) -> void:
 			flash(id)
 		if on_all_at_once.is_valid(): on_all_at_once.call()
 	_tongs.advance(sim_dt, _courier.top(), _toward_cam, clampf(_dist / 19.0, 1.0, 2.0))
-	_day = move_toward(_day, 0.3 if closing else (0.66 if dusk else 1.0), dt * (0.5 if closing else 0.05))
+	_day = move_toward(_day, 0.3 if closing else (0.22 if _dead() else (0.66 if dusk else 1.0)), dt * (9.0 if _dead() else 0.5 if closing or _dead_t > 0.0 else 0.05))
 	RenderingServer.global_shader_parameter_set("daylight", _day)
 	_speech_t += dt
 	_letter.visible = pinned and _letter_t < 0.5
@@ -531,6 +650,18 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 			at = at.lerp(foot, k) + up * on + Vector3(0, on * 0.25 / 0.45, 0)
 			face = up if k >= 1.0 else foot - at
 	_courier.stroll = -1.0 if _landing == null else (0.0 if _climb < 0 else 62.0)
+	# He goes over to the box to read what it says on it, and comes away again when he's made up his mind.
+	var reads := sim != null and sim.deciding()
+	if reads: _box_in = sim.cell
+	_over_to = move_toward(_over_to, 1.0 if reads else 0.0, sim_dt * (2.4 if reads else 1.7))
+	_courier.weighing = move_toward(_courier.weighing, 1.0 if reads and _over_to > 0.7 else 0.0, sim_dt * 5.0)
+	if _over_to > 0.0 and sim and not sim.over:
+		var by: Vector3 = center(_box_in) + ParcelBox.SPOT + Vector3(0.74, 0, 0.74)
+		var was := at
+		at = at.lerp(by, smoothstep(0.0, 1.0, _over_to))
+		if reads:
+			face = (by - was) if _over_to < 0.85 else center(_box_in) + ParcelBox.SPOT - by + _toward_cam * 0.9
+			_courier.stroll = 78.0 if _over_to < 1.0 else -1.0
 	# Called over to a desk: he walks round to the chair, sits, fills it in and walks back. From next door they bring him a clipboard.
 	var form: Dictionary = sim.tools[sim.at_desk] if sim and sim.at_desk >= 0 and not sim.over else {}
 	var seat_now := 0.0
@@ -566,7 +697,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	_courier.glance = lerpf(_courier.glance, glance, 1.0 - exp(-dt * 9.0))
 	# He cuts a corner and slows into a stop, like anybody. A dash or a cut to somewhere else is sudden.
 	var went := at - _courier.position
-	if sim == null or _landing or read_letter or sim.escaped or (went.length() > 1.2 and turned.is_empty()) or sim.dash_t > 0.0: _courier.position = at
+	if sim == null or _landing or read_letter or sim.escaped or (went.length() > 1.2 and turned.is_empty() and _over_to <= 0.0) or sim.dash_t > 0.0: _courier.position = at
 	else: _courier.position += went * (1.0 - exp(-sim_dt * 9.0))
 	at = _courier.position
 	_courier.scale = Vector3.ONE * lerpf(1.25, 1.75, smoothstep(22.0, 42.0, _dist))     # from far away he's a playing piece
@@ -579,7 +710,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	# His tray goes on whichever side of him we aren't.
 	var from_us := wrapf(atan2(-_toward_cam.x, -_toward_cam.z) - _courier.rotation.y, -PI, PI)
 	_courier.ahead = move_toward(_courier.ahead, 1.0 if absf(from_us) < PI * 0.5 else 0.0, dt * 2.6)
-	_courier.pose(sim, carried if _landing else (sim.coins if sim else start_coins), sim_dt, time, _hurt, _sit)
+	_courier.pose(sim, carried if _landing else (sim.coins if sim else start_coins), sim_dt, _his_time, _hurt, _sit)
 	var debt: float = sim.debt if sim and not sim.over else 0.0
 	_ball.visible = debt > 0.6
 	var r := 0.12 + minf(debt, 24.0) * 0.014
@@ -628,7 +759,7 @@ func _clear_the_step() -> void:
 func _shelf(p: Dictionary) -> Vector3: return (p.home as Vector3) + Vector3(0, 1.7 * TOOL_SCALE, 0)
 
 ## He's stopped for something that isn't us: Bea, a nap, a scratch card. The camera goes in to see.
-func _close_up() -> bool: return sim != null and (sim.end == "old" or not sim.over and (sim.still_t > 0.0 or sim.scratching()))
+func _close_up() -> bool: return sim != null and (sim.end == "old" or not sim.over and (sim.still_t > 0.0 or sim.scratching() or sim.deciding()))
 
 ## Is this trap standing between him and the camera while it's in close? Then it makes room, unless it's busy hitting him.
 func _spoils_it(tool: Dictionary, p: Dictionary) -> bool:
@@ -743,7 +874,7 @@ func _advance_rooms(dt: float) -> void:
 	building.board_up()
 	for i in _lit.size():
 		var want := 0.0
-		if sim: want = 1.0 if sim.cell == i and sim.x > Defs.START_X else 0.0
+		if sim: want = (0.16 if _dead() else 1.0) if sim.cell == i and sim.x > Defs.START_X else 0.0
 		else: want = 0.85 if ghost != "" and hover.x == i else 0.5
 		_lit[i] = lerpf(_lit[i], want, minf(1.0, dt * 7.0))
 	building.light(_lit)
@@ -762,7 +893,7 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 	for i in range(_coins.size() - 1, -1, -1):
 		var c := _coins[i]
 		c.t += dt
-		if c.mode in [3, 4, 5] and c.t < 0.0: continue        # still in somebody's pocket
+		if c.mode in [3, 4, 5, 6] and c.t < 0.0: continue        # still in somebody's pocket
 		c.spin += dt * 11.0
 		if c.mode == 0:
 			c.v.y -= 13.0 * dt
@@ -783,6 +914,12 @@ func _advance_coins(dt: float, real_dt: float) -> void:
 			if k >= 1.0:
 				if p.has("screen"): _change_channel(p)
 				_to_vault.append({"p": on_screen(goal), "t": 0.0})
+				_coins.remove_at(i)
+		elif c.mode == 6:      # over the counter
+			var k := clampf(c.t / 0.30, 0.0, 1.0)
+			c.p = (c.from as Vector3).lerp(c.to, k) + Vector3(0, 0.9 * sin(PI * k), 0)
+			if k >= 1.0:
+				_to_vault.append({"p": on_screen(c.p), "t": -0.1})
 				_coins.remove_at(i)
 		elif c.mode == 5:      # into the mouthpiece, and down the line
 			var p: Dictionary = _props.get(c.tool, {})
@@ -826,6 +963,9 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		if _close_up():
 			want = here + Vector3(0, 1.1, 0)      # he's stopped for something that isn't us, so we go and look
 			dist = 10.5
+			if sim.deciding():
+				want = center(sim.cell) + ParcelBox.SPOT + Vector3(0.45, 0.55, 0.45)
+				dist = 9.5
 		if sim.at_gate():
 			# A step to the side and a little lower, so you see his face while he counts it out.
 			want = building.gate_at() + Vector3(-1.15, 2.55, 0)
@@ -840,13 +980,13 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		want = _landing.position + Vector3(0.88, 2.12, -0.04)
 		dist = 12.8
 	elif view == Shot.TITLE: dist = 60.0
-	var k := 1.0 - exp(-dt * (3.0 if view in [Shot.WATCH, Shot.LETTER] else 5.0))
+	var k := 1.0 - exp(-dt * (5.5 if view == Shot.WATCH and sim and sim.deciding() else 3.0 if view in [Shot.WATCH, Shot.LETTER] else 5.0))
 	if _dist == 0.0: k = 1.0
 	_at = _at.lerp(want, k)
 	_dist = lerpf(_dist if _dist > 0.0 else dist, dist, k)
 	_shot = view
 	# Everything is seen from above, except this: for his post we come down to his height.
-	_low = lerpf(_low, 1.0 if view == Shot.LETTER else 0.82 if view == Shot.LANDING else (0.55 if view == Shot.WATCH and sim and (sim.at_gate() or sim.still_t > 0.0 or sim.end == "old") else 0.0), k)
+	_low = lerpf(_low, 1.0 if view == Shot.LETTER else 0.82 if view == Shot.LANDING else (0.55 if view == Shot.WATCH and sim and (sim.at_gate() or sim.still_t > 0.0 or sim.end == "old") else 0.30 if view == Shot.WATCH and sim and sim.deciding() else 0.0), k)
 	cam.look_at_from_position(_at + _toward_cam.lerp(LOW_CAM, _low).normalized() * _dist, _at)
 	var per_px := 2.0 * _dist * tan(deg_to_rad(cam.fov * 0.5)) / 720.0
 	cam.h_offset = -jolt.x * per_px
@@ -865,6 +1005,7 @@ func _draw_over() -> void:
 	if sim == null:
 		_draw_reach()
 		_draw_slots()
+		for p in parcels: if p.cell == looking_at and _shot == Shot.BUILD: ParcelLabel.ticket(_over, parcel_point(p.cell), p)
 	else:
 		if not sim.over: _draw_fork()
 		if sim.prying and not sim.over:
@@ -879,7 +1020,9 @@ func _draw_over() -> void:
 			_over.draw_rect(Rect2(d - Vector2(45, 2), Vector2(90, 8)), Look.PAPER_LIGHT)
 			_over.draw_rect(Rect2(d - Vector2(45, 2), Vector2(90 * clampf(1.0 - form.form / form.pages, 0.0, 1.0), 8)), Look.INK)
 		for tool in sim.tools:
-			if tool.off > 0.0 and not sim.over: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER_LIGHT)
+			if sim.fuse > 0.0 and not sim.over:
+				if _dead() and tool.room == sim.cell: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "OFF %d" % ceili(sim.fuse), 18, Look.PAPER_LIGHT, Look.INK)
+			elif tool.off > 0.0 and not sim.over: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER_LIGHT)
 		if sim.owing() >= 0.05 and not sim.over: _tag(on_screen(_ball.position) + Vector2(0, 34), "+%d%%" % roundi(sim.owing() * 100.0), 18, Look.INK)
 		if yours.has("time") and not sim.over and sim.x > Defs.START_X and _shot == Shot.WATCH: _draw_watch_hand()
 		if _shot == Shot.REPORT: _draw_route()
@@ -1040,6 +1183,7 @@ func _draw_lockable() -> void:
 
 ## At a fork, show the odds over each door, then which way it went. When it's you who chooses, ForkSign has the doors.
 func _draw_fork() -> void:
+	if sim.deciding(): return
 	if sim.looking():
 		var odds := plan.exit_odds(sim.tools, sim.cell, sim.sense())
 		for i in odds.size():

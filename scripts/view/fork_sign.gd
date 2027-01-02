@@ -70,12 +70,16 @@ static func arrow(ci: CanvasItem, at: Vector2, k: float, way: Vector2, color: Co
 	var side := Vector2(-way.y, way.x)
 	Look.fill(ci, PackedVector2Array([at + way * k, at - side * k, at - side * k * 0.38, at - side * k * 0.38 - way * k, at + side * k * 0.38 - way * k, at + side * k * 0.38, at + side * k]), color)
 
+## On the clock.
+static func stopped(ci: CanvasItem) -> void:
+	var by := LifeClock.AT + Vector2(56, 50)
+	Look.disc(ci, by, 23.0, Look.PAPER_LIGHT)
+	Look.disc(ci, by, 20.0, Look.INK)
+	for i in 2: ci.draw_rect(Rect2(by.x - 8 + i * 10, by.y - 9, 6, 18), Look.PAPER_LIGHT)
+
 ## Below him, where there's never a door. His clock has stopped too.
 func _draw_slip() -> void:
-	var by := LifeClock.AT + Vector2(56, 50)
-	Look.disc(self, by, 23.0, Look.PAPER_LIGHT)
-	Look.disc(self, by, 20.0, Look.INK)
-	for i in 2: draw_rect(Rect2(by.x - 8 + i * 10, by.y - 9, 6, 18), Look.PAPER_LIGHT)
+	stopped(self)
 	var words: String = Story.UI.stopped
 	var keys: String = Story.UI.stopped_pad if game.pad.active else Story.UI.stopped_keys
 	var w := maxf(Look.wide(Look.number, words, 27) + 44.0, Look.wide(Look.hand, keys, 19)) + 52.0

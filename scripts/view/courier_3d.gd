@@ -34,6 +34,8 @@ var painted := false        # never turns into an engraving, whatever his age
 var pure := false           # nothing left but ink
 var upright := false        # chin level, for the last portrait
 var seated := false         # sitting for a portrait, so he holds himself up straighter
+var cut_out := false        # it isn't him. It's a picture of him on a sheet of cardboard
+var weighing := 0.0         # 1 = looking down at a label with his hand on his chin
 
 ## Everything of his is one mesh on one skeleton, so all of him costs a few draws instead of a hundred.
 var _cut := {}              # name -> {mesh, joint, coat, line, at}
@@ -70,12 +72,16 @@ var _go := 0.0              # 0 = standing, 1 = in his stride. He takes a moment
 var _pace := 0.0            # how fast he's going, in his own metres a second
 var _load := 0.0            # how heavy his money is, 0 to 1
 var glance := 0.0           # which way he's looking while he makes up his mind
+var _got := {}              # what he's had out of a parcel -> the thing itself
+var _bubbles: MultiMeshInstance3D
+var _scarf: MeshInstance3D
 
 func _ready() -> void:
 	scale = Vector3.ONE * 1.25
 	_build()
 	_look = -1
 	set_age(age)
+	if cut_out: _flatten()
 
 func _build() -> void:
 	var model: Node = MODEL.instantiate()
@@ -281,6 +287,104 @@ func as_bea() -> void:
 	for i in 7: Kit.ball(mop, 0.07, Vector3(sin(i * 0.9) * 0.10, -0.70 + 0.02 * (i % 2), cos(i * 0.9) * 0.10), Kit.paint(Look.PAPER_LIGHT))
 	Kit.join(mop)
 
+## Stuck on a board with a strut behind it, waving.
+func _flatten() -> void:
+	painted = true
+	set_age(22.0)
+	_him.material_overlay = Kit.outline(Kit.ROUND, Color.BLACK, 1.3, true)
+	_rim.visible = false
+	_tray.visible = false
+	_joints.armR.rotation = Vector3(0, 0, -2.35)
+	_joints.foreR.rotation = Vector3(0, 0, -0.35)
+	_pegs.mouthFlat.visible = false
+	_pegs.mouthOpen.visible = false
+	_dome.visible = false
+	_laptop.visible = false
+	_move_bones()
+	_bones.scale.z = 0.10
+	var board := Node3D.new()
+	add_child(board)
+	for q in [[0.64, 0.64, 0.30], [0.72, 0.60, 0.88], [0.58, 0.62, 1.34]]: Kit.box(board, Vector3(q[0], q[1], 0.02), Vector3(0, q[2] + 0.02, -0.035), Kit.paint(ParcelBox.CARD))
+	Kit.box(board, Vector3(0.16, 1.0, 0.02), Vector3(0, 0.48, -0.20), Kit.paint(ParcelBox.CARD.darkened(0.2))).rotation.x = 0.33
+	Kit.join(board, 1.5)
+
+# --- What he's had out of a parcel -------------------------------------------
+
+const WORN := {"hat": ["neck", Vector3(0, 0.405, -0.045), Vector3(-0.20, 0, 0.05)], "phones": ["neck", Vector3(0, 0.235, 0.0), Vector3.ZERO], "pig": ["torso", Vector3(0.335, 0.10, 0.17), Vector3(0, 0.35, 0)],
+	"knit": ["torso", Vector3(0, 0.13, 0.36), Vector3(0.3, 0, 0)], "invoice": ["foreL", Vector3(0.0, -0.20, 0.10), Vector3(-1.25, 0, 0)]}
+
+## It's his now, and he has it on, or under his arm, or on his face.
+func give(what: String) -> void:
+	if _got.has(what): return
+	_got[what] = null
+	if WORN.has(what):
+		var n := ParcelBox.thing(what)
+		n.position = WORN[what][1]
+		n.rotation = WORN[what][2]
+		_joints[WORN[what][0]].add_child(n)
+		_got[what] = n
+	match what:
+		"cream":
+			_paint("skin", Color("f4f1ea"))
+			_colors[_coats.skin].a = 0.0
+			Kit.set_coats(_skin, _colors)
+		"wrap":
+			var roll := Node3D.new()
+			_joints.torso.add_child(roll)
+			for i in 3: Kit.cyl(roll, 0.325, 0.135, Vector3(0, 0.07 + i * 0.145, -0.04), Kit.flat(Color("d9f0f4"), 0.42), 0.315)
+			_bubbles = Kit.many(roll, _bubble(), 54, Kit.paint(Color.WHITE))
+			for i in 54:
+				@warning_ignore("integer_division")
+				var ring := i / 18
+				var a := (i % 18 + 0.5 * (ring % 2)) * TAU / 18.0
+				_bubbles.multimesh.set_instance_transform((i * 23) % 54, Transform3D(Basis.IDENTITY, Vector3(cos(a) * 0.325, 0.07 + ring * 0.145, -0.04 + sin(a) * 0.325)))
+				_bubbles.multimesh.set_instance_color(i, Color("e9f9fb"))
+			_got[what] = roll
+		"knit":
+			_scarf = Kit.box(_got.knit, Vector3(0.17, 1.0, 0.03), Vector3(0, -0.5, 0.0), Kit.paint(ParcelBox.WOOL.lightened(0.15)))
+
+static func _bubble() -> SphereMesh:
+	var m := SphereMesh.new()
+	m.radius = 0.048
+	m.height = 0.096
+	m.radial_segments = 10
+	m.rings = 5
+	return m
+
+## What's gone when he goes home is gone.
+func give_back() -> void:
+	for what in _got: if _got[what]: _got[what].queue_free()
+	_got.clear()
+	_bubbles = null
+	_scarf = null
+	_paint("skin", SKIN)
+	set_age(age)
+
+func lose(what: String) -> void:
+	if _got.get(what): _got[what].queue_free()
+	_got[what] = null
+
+func holding(what: String) -> Vector3: return (_got[what] as Node3D).global_position if _got.get(what) else top()
+
+func _mind_his_things(sim: FloorSim, dt: float, time: float) -> void:
+	if _got.is_empty() or sim == null: return
+	if _bubbles:
+		var all := maxi(1, int(Parcels.number("wrap", 1)))
+		for p in sim.parcels: if p.id == "wrap": all = p.n
+		_bubbles.multimesh.visible_instance_count = ceili(54.0 * sim.wrap / all)
+		_got.wrap.visible = sim.wrap > 0
+		_got.wrap.scale = Vector3.ONE * (1.0 + 0.06 * sin(time * 50.0) * _flinch)
+	if _got.get("knit"):
+		_got.knit.rotation.z = sin(time * 13.0) * 0.14 * _knits
+		_scarf.scale.y = lerpf(_scarf.scale.y, clampf(0.05 + sim.knitted * 0.025, 0.05, 0.62), minf(1.0, dt * 6.0))
+		_scarf.position = Vector3(0, -0.14 - _scarf.scale.y * 0.5, 0.03)
+	if _got.get("invoice"): _got.invoice.scale = Vector3.ONE * (1.0 + 0.5 * _flinch)
+	_flinch = maxf(0.0, _flinch - dt * 4.0)
+
+var _flinch := 0.0          # one of his things has just done something
+var _knits := 0.0           # 1 = his needles are going
+func works(_what: String) -> void: _flinch = 1.0
+
 func lose_shield() -> void: _blown = 1.0
 func squash() -> void: _squash = 1.0
 func top() -> Vector3: return _joints.pack.to_global(Vector3(0, tower + 0.05, 0))
@@ -306,7 +410,9 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 		if walking and stepped.is_valid(): stepped.call()
 	_squash = maxf(0.0, _squash - dt * 4.0)
 	_skin.set_shader_parameter("flash", hurt * 0.55)
-	var busy := sim != null and stroll < 0.0 and (sim.prying or sim.paying or sim.hustle_t > 0.0)
+	var knits := sim != null and _got.has("knit") and not walking and sim.x > Defs.START_X and not (sim.over or sim.prying or sim.at_gate() or sim.deciding() or sim.hustle_t > 0.0)
+	_knits = move_toward(_knits, float(knits), dt * 5.0)
+	var busy := sim != null and stroll < 0.0 and (sim.prying or sim.paying or sim.hustle_t > 0.0 or knits)
 	var around := _phase / TAU
 	var side: float = signf(_joints.legL.position.x)
 	var gait := [_step_at(fposmod(around, 1.0), step, old), _step_at(fposmod(around + 0.5, 1.0), step, old)]
@@ -349,6 +455,7 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 	_joints.neck.rotation -= Vector3(0, _joints.torso.rotation.y, _joints.torso.rotation.z * 0.8)      # his eyes stay on where he's going
 	if desk > 0.0 or clipboard: _joints.neck.rotation.x += (desk if desk > 0.0 else 1.0) * (0.34 + 0.05 * sin(time * 1.3))
 	if asleep > 0.0: _joints.neck.rotation = Vector3(0.62 + 0.05 * sin(time * 1.4), 0.12, 0.22) * asleep
+	if weighing > 0.0: _joints.neck.rotation += Vector3(0.42 + 0.03 * sin(time * 2.6), 0, 0.10) * weighing
 	if waiting: _joints.neck.rotation += Vector3(-0.30 - 0.05 * sin(time * 0.6), 0.55 + 0.25 * sin(time * 0.45), 0)
 	if upright: _joints.neck.rotation = Vector3(breath, 0, 0)
 	for i in 2:
@@ -378,7 +485,15 @@ func pose(sim: FloorSim, coins: int, dt: float, time: float, hurt: float, sit: f
 			var pen := sin(time * 11.0) * 0.07 + sin(time * 2.3) * 0.10
 			_joints["arm" + s].rotation = _joints["arm" + s].rotation.lerp(Vector3(-0.62 + (pen if i == 1 else 0.0), 0, 0), much)
 			_joints["fore" + s].rotation = _joints["fore" + s].rotation.lerp(Vector3(-0.95, 0, (-0.45 if i == 0 else 0.40 + pen * 1.5)), much)
+	if weighing > 0.0:      # one hand on his chin, and the other one holding that arm up
+		_joints.armR.rotation = _joints.armR.rotation.lerp(Vector3(-0.72, 0, 0.16), weighing)
+		_joints.foreR.rotation = _joints.foreR.rotation.lerp(Vector3(-2.05 + 0.10 * sin(time * 7.0), 0, 0.34), weighing)
+		_joints.armL.rotation = _joints.armL.rotation.lerp(Vector3(-0.30, 0, 0), weighing)
+		_joints.foreL.rotation = _joints.foreL.rotation.lerp(Vector3(-1.35, 0, -0.70), weighing)
+	if _got.get("pig"): _joints.armL.rotation = Vector3(-0.10, 0, 0.22)
+	if _got.get("pig"): _joints.foreL.rotation = Vector3(-1.45, 0, 0)
 	_letter.visible = reading > 0.4 or clipboard
+	_mind_his_things(sim, dt, time)
 	_make_face(sim, dt, hurt, sit)
 	_stack(coins, speed, dt, time)
 	var insured := sim != null and sim.insure_t > 0.0

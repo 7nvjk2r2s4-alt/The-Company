@@ -350,6 +350,7 @@ static func join(root: Node3D, width := 1.6) -> MeshInstance3D:
 			"line": 0.0 if over == null else 1.0, "form": ROUND if over == null else over.get_shader_parameter("form")})
 		used.append(n)
 	for n in used: n.get_parent().remove_child(n); n.queue_free()
+	if solid: for i in coats.size(): coats[i].a = 0.0      # paint, and none of it worn down to an engraving
 	var node := stand(root, sew(pieces), Vector3.ZERO, sewn_ink(coats, solid), width)
 	return node
 

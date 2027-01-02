@@ -20,6 +20,7 @@ var sound := Sound.new()
 var pace := Pace.new()
 var pad := Pad.new()
 var fork := ForkSign.new()        # what's on the screen while you choose a door for him
+var label := ParcelLabel.new()    # and while he, or you, makes up his mind about a parcel
 
 var _rng := RandomNumberGenerator.new()
 var _acc := 0.0
@@ -61,6 +62,8 @@ func _ready() -> void:
 	ui.add_child(card)
 	fork.game = self
 	ui.add_child(fork)
+	label.game = self
+	ui.add_child(label)
 	press.game = self
 	ui.add_child(press)
 	letter.game = self
@@ -147,6 +150,8 @@ func _clear_the_table() -> void:
 	letter.visible = false
 	landing.visible = false
 	card.visible = false
+	label.drop()
+	sound.deciding(false)
 	sound.scratching = false
 
 func _open_floor() -> void:
@@ -160,6 +165,7 @@ func _open_floor() -> void:
 	view.watchers.sound = func(what: String): if phase == Phase.WATCH and not sim.over: sound.play(what, -8.0)
 	view.on_reach = func(): sound.play("tongs", -8.0)
 	view.show.on_tick = func(held: bool): if phase == Phase.WATCH and not sim.over: sound.play("tick", -9.0 if held else -17.0, 0.6)
+	view.on_unpacked = func(id: String): if phase == Phase.WATCH and id in ["hat", "heater", "phones", "cream", "pig"]: sound.play("box_" + id)
 	view.on_flip = func(): if phase == Phase.WATCH: sound.play("channel", -15.0)
 	view.on_all_at_once = func():
 		sound.play("epic", -2.0)
@@ -199,6 +205,7 @@ func _to_build() -> void:
 	view.layout = run.layout
 	view.start_coins = run.coins()
 	view.yours = run.yours
+	view.parcels = run.parcels
 	view.gate_total = run.toll()
 	view.gate_paid = run.in_gate
 	view.age = run.age()
@@ -294,6 +301,12 @@ func _input(e: InputEvent) -> void:
 		if to >= 0:
 			pick_door(-1 if to == 0 else 1)
 			get_viewport().set_input_as_handled()
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not front.visible and at_box():
+		var said := label.answer(e.position)
+		if said >= 0:
+			answer_box(said == 0)
+			get_viewport().set_input_as_handled()
+	if phase == Phase.BUILD and e is InputEventMouse: view.looking_at = -1 if front.visible or _over_panel(e.position) else view.parcel_at(e.position)
 	if phase != Phase.BUILD or front.visible or run.staged or panels.gen.running or panels.gen.waiting: return
 	if e is InputEventMouse:
 		view.hover = view.slot_at(e.position)
@@ -385,16 +398,24 @@ func walking() -> bool: return phase == Phase.WATCH and playing_him() and not fr
 ## He has come to two doors, and nothing in the building moves until you've said which.
 func at_fork() -> bool: return phase == Phase.WATCH and playing_him() and sim.look_t > 0.0 and sim.next_cell < 0 and _you.picked < 0 and not sim.over and not sim.scratching()
 
-## -1 is the door that's higher on the screen and 1 is the lower one.
+## He's standing over a parcel he could have, and nothing in the building moves until you've said whether he will.
+func at_box() -> bool: return phase == Phase.WATCH and playing_him() and sim.deciding() and sim.parcel.can and _you.verdict < 0
+
+## For a moment nothing counts, so the key you were pressing for a door doesn't spend his money.
+const TOO_SOON := 0.3
+func answer_box(buy: bool) -> void: if at_box() and sim.parcel.t >= TOO_SOON: _you.verdict = int(buy)
+
+## -1 is the door that's higher on the screen and 1 is the lower one. Over a parcel the same two keys are the upper answer and the lower.
 func pick_door(way: int) -> void:
-	if at_fork():
+	if sim.deciding(): answer_box(way < 0)
+	elif at_fork():
 		_you.picked = fork.doors()[0 if way < 0 else 1]
 		_leaning = 0
 	else:
 		_leaning = way
 		_lean_t = EARLY
 
-func ask_him(move: String) -> void: if not at_fork(): _you.ask(move)
+func ask_him(move: String) -> void: if not at_fork() and not sim.deciding(): _you.ask(move)
 
 # --- With a controller ------------------------------------------------------
 
@@ -540,7 +561,8 @@ func _process(delta: float) -> void:
 			if _heart <= 0.0:
 				_heart = lerpf(1.0, 0.6, d)
 				sound.play("heart", lerpf(-8.0, 0.0, d))
-		if sim.scratching(): sim_dt = 0.0           # everything holds its breath but the card
+		if sim.scratching() or sim.deciding(): sim_dt = 0.0           # everything holds its breath but the card, or him over his parcel
+		sound.deciding(sim.deciding())
 		if sim.over:
 			_after += dt
 			sim_dt = dt
@@ -550,6 +572,7 @@ func _process(delta: float) -> void:
 	elif phase != Phase.BUILD and phase != Phase.WATCH: sim_dt = dt
 	if phase == Phase.BUILD:
 		practice.advance(dt, view, sound, panels.men)
+	view.hurry = speed
 	view.advance(0.0 if held_up and phase == Phase.WATCH or _stood >= SETTLES else dt, sim_dt)
 	_camera(dt, d)
 
@@ -666,6 +689,17 @@ func _on_event(e: Dictionary) -> void:
 			sound.play("gift", -2.0)
 			view.say("+%d" % e.n, Look.INK, 30)
 			_say("gift")
+		"parcel":
+			label.show_it(e, sim.coins)
+			sound.play("parcel")
+		"parcel_over":
+			label.settle(e)
+			sound.play("parcel_open" if e.bought else ("parcel_leave" if e.can else "parcel_short"))
+			if e.bought: view.open_parcel(e)
+			if not playing_him(): _say("box_" + (e.id if e.bought else ("leave" if e.can else "short")))
+		"parcel_works":
+			view.parcel_works(e)
+			sound.play({"pig": "box_pig_smash"}.get(e.id, "box_" + e.id))
 		"scratch":
 			card.open(e.panels, e.n)
 			sound.scratching = true

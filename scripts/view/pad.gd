@@ -227,7 +227,8 @@ func _press(b: int, woke: bool) -> void:
 		game.pad_start()
 		return
 	if game.walking():
-		if HIS.has(b): game.ask_him(HIS[b])
+		if game.at_box(): if b in [JOY_BUTTON_A, JOY_BUTTON_B]: game.answer_box(b == JOY_BUTTON_A)
+		elif HIS.has(b): game.ask_him(HIS[b])
 		return
 	_look()
 	if woke and on and b == JOY_BUTTON_A: return      # the first press shows you where you are

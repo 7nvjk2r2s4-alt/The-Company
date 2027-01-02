@@ -5,6 +5,7 @@ extends SubjectBrain
 
 var dir := 1                      # 1 onward, -1 while you're keeping him back
 var picked := -1                  # the door you've just chosen, until he gets going
+var verdict := -1                 # what you've said about the parcel in front of him: 1 he'll have it, 0 he won't
 const KEEPS := 0.16               # a key pressed a moment too early still counts
 var _asked := {}                  # move -> seconds it's still wanted for
 
@@ -16,6 +17,12 @@ func choose(_sim: FloorSim, options: Array) -> int:
 	var to := picked
 	picked = -1
 	return to
+
+## The same with a parcel. He stands there till you say.
+func parcel(_sim: FloorSim) -> int:
+	var said := verdict
+	verdict = -1
+	return said
 
 func think(sim: FloorSim) -> Dictionary:
 	if picked >= 0 and sim.look_t > 0.0: sim.look_t = FloorPlan.LOOK_TIME      # you've said, so he doesn't stand there looking
