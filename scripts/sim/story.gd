@@ -396,8 +396,10 @@ static func advice(sim: FloorSim) -> String:
 	}
 	var fooled := sim.tools.filter(func(q): return q.room == sim.decoy).size()
 	if fooled > 0: leaks["%s went for the Cut-Out. Moving them out of there is free." % ("%d of your traps" % fooled if fooled > 1 else "One of your traps")] = fooled * 9
-	var skipped := sim.tools.filter(func(q): return not sim.path.has(q.room)).size()
-	if skipped > 0: leaks["He never went near your trap." if sim.tools.size() == 1 else ("He never went near any of your %d traps." % skipped if skipped == sim.tools.size() else "He never went near %d of your %d traps." % [skipped, sim.tools.size()])] = skipped * 4
+	var skipped := sim.tools.filter(func(q): return not sim.path.has(q.room))
+	if skipped.size() > 0:
+		skipped.sort_custom(func(a, b): return FloorPlan.LOOKS[a.kind] * a.strength > FloorPlan.LOOKS[b.kind] * b.strength)
+		leaks["He never went near %s. That's where your %s is." % [in_room(sim.dept, skipped[0].room), Defs.tool_name(skipped[0].kind, skipped[0].grade)]] = 5 + skipped.size() * 3
 	for turn in sim.turns: if not turn.got or sim.cost.get(turn.cell, 0) >= 8: leaks[at_the_fork(sim, turn)] = turn.stakes
 	var best := ""
 	var worst := 5
@@ -414,12 +416,14 @@ static func at_the_fork(sim: FloorSim, turn: Dictionary) -> String:
 	if turn.got:
 		var so := " It cost him %s." % coins(sim.cost.get(turn.cell, 0))
 		match turn.why:
+			"bea": return "Bea told him to keep out of %s, so he went to %s.%s" % [there, here, so]
 			"cheap": return "%s looked cheap, so he went in.%s" % [here[0].to_upper() + here.substr(1), so]
 			"box": return "He went to %s for the parcel.%s" % [here, so]
 			"gift": return "He went to %s for the free gift.%s" % [here, so]
 			"sale": return "He went to %s for the sale.%s" % [here, so]
 		return "He could have had %s, and he took %s.%s" % [there, here, so]
 	match turn.why:
+		"bea": return "He missed %s. Bea had told him what's in there." % there
 		"box": return "He missed %s, because there was a parcel in %s." % [there, here]
 		"gift": return "He missed %s, because there was a free gift in %s." % [there, here]
 		"sale": return "He missed %s, because there was a sale on in %s." % [there, here]
@@ -556,7 +560,14 @@ static func hint(run: RunState) -> String:
 	var news := _news(run)
 	if not news.is_empty(): return news[1]
 	if run.floor_attempts == 0: return run.here().rule_text
-	return ""
+	return bea(run)
+
+## What she's told him, so you know which way he'll be going.
+static func bea(run: RunState) -> String:
+	if run.plan.shun == "" or not run.layout.any(func(t): return t.kind == run.plan.shun): return ""
+	return "Bea's told him to keep out of any room with %s." % _a(Defs.TOOLS[run.plan.shun].name)
+
+static func _a(what: String) -> String: return what if what.begins_with("The ") or what in ["Paperwork", "Income Tax", "Old Records"] else ("an " if what[0] in "AEIOU" else "a ") + what
 
 ## The same thing, for somebody holding a controller.
 const WITH_A_PAD := {"Drag one of today's traps into a room.": "Pick up one of today's traps and put it in a room.", "Click a door": "Pick a door"}

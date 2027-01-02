@@ -66,10 +66,10 @@ const NOT_FIRST := ["rounding", "service", "sunk", "goodwill", "postage"]
 ## His are things people gave him or taught him. `from` is who.
 const THEIRS := {
 	"raise": {"rarity": COMMON, "max": 6, "name": "Birthday Money", "from": "From his sister", "text": "He starts with %d more coins.", "n": [10, 20, 30, 40, 50, 60]},
-	"shoes": {"rarity": COMMON, "max": 4, "name": "Comfortable Shoes", "from": "From Bea, who cleans floor 2", "text": "He walks %s.", "n": ["faster", "faster still", "faster than that", "as fast as he ever will"]},
-	"crowbar": {"rarity": COMMON, "max": 4, "name": "Borrowed Crowbar", "from": "On loan from a plumber", "text": "He opens doors %s.", "n": ["faster", "faster still", "faster than that", "like a burglar"]},
-	"credit": {"rarity": COMMON, "max": 3, "name": "Evening Class", "from": "Tuesdays, seven till nine", "text": "He reads the contract now. A Loan Offer adds up %s.", "n": ["slower", "slower still", "slower than you'd like"]},
-	"reflexes": {"rarity": COMMON, "max": 1, "name": "Quick Feet", "from": "From running for the 14 bus", "text": "He can Dash more often, so he dodges more Surprise Bills."},
+	"shoes": {"rarity": COMMON, "max": 2, "name": "Comfortable Shoes", "from": "From the market, nearly his size", "text": "He walks %s faster. A Speed Camera fines him %s more.", "n": [["a third", "a third"], ["two thirds", "two thirds"]]},
+	"bea": {"rarity": COMMON, "max": 1, "name": "A Word from Bea", "from": "She cleans floor 2", "text": "He keeps out of rooms with the trap that took most off him last time."},
+	"credit": {"rarity": COMMON, "max": 2, "name": "Evening Class", "from": "Tuesdays, seven till nine", "text": "He reads the contract now. Subscriptions take %s as much, and Loan Offers add up %s as fast.", "n": [["half", "half"], ["a quarter", "a quarter"]]},
+	"reflexes": {"rarity": COMMON, "max": 1, "name": "Quick Feet", "from": "From running for the 14 bus", "text": "He can Dash twice as often, so he dodges more Surprise Bills."},
 
 	"insurance": {"rarity": RARE, "max": 1, "name": "Insurance", "from": "From a leaflet", "text": "It pays the first Surprise Bill that hits him in every room."},
 	"hustle": {"rarity": RARE, "max": 1, "name": "Side Hustle", "from": "From a man in the lift", "text": "New move: he stops to earn some coins and pay off some Debt."},
@@ -139,7 +139,7 @@ static func at_rarity(pool: Dictionary, owned: Dictionary, rarity: int, skip: Ar
 		return not (d.has("without") and owned.has(d.without)))
 
 ## Which of your traps each of these gets him past, and how.
-const ANSWERS := {"reflexes": "bill", "credit": "loan", "hustle": "loan", "limit": "subscription", "insurance": "bill"}
+const ANSWERS := {"reflexes": "bill", "credit": "subscription", "hustle": "loan", "limit": "subscription", "insurance": "bill"}
 const HOW := {"reflexes": "He can dodge more of your %s.", "credit": "He pays less for your %s.", "hustle": "He can pay off some of what your %s cost him.",
 	"limit": "He can cancel your %s.", "insurance": "It pays for your %s."}
 
@@ -155,14 +155,15 @@ static func why(cards: Array, pick: String, layout: Array) -> String:
 	return "He liked the look of it."
 
 ## What the subject takes: the rarest, then whatever answers the tools you own most of.
-static func their_choice(cards: Array[String], layout: Array, rng: RandomNumberGenerator) -> String:
+static func their_choice(cards: Array[String], layout: Array, rng: RandomNumberGenerator, sore := "") -> String:
 	var count := {}
 	for t in layout: count[t.kind] = count.get(t.kind, 0) + 1
 	var best := ""
 	var top := -1.0
 	for id in cards:
 		var score: float = THEIRS[id].rarity * 10.0 + rng.randf()
-		if ANSWERS.has(id): score += count.get(ANSWERS[id], 0)
+		if ANSWERS.has(id): score += count.get(ANSWERS[id], 0) + 3.0 * float(ANSWERS[id] == sore)
+		if id == "bea" and sore != "": score += 1.5
 		if score > top:
 			top = score
 			best = id

@@ -18,6 +18,7 @@ var locked: Array[Vector2i] = []      # doors shut for good, as (from, to)
 var blind := false                    # he can't see ahead, so every fork is a coin toss
 var gifts: Array = []                 # rooms with a free gift in them
 var boxes: Array = []                 # and rooms with a parcel in them
+var shun := ""                        # the kind of trap Bea's told him to keep away from
 
 func _init(shut: Array = [], rule := "") -> void:
 	blind = rule == "blind"
@@ -54,10 +55,13 @@ static func looks(layout: Array, cell: int) -> float:
 func tempts(layout: Array, cell: int) -> bool:
 	return gifts.has(cell) or boxes.has(cell) or layout.any(func(t): return t.kind == "sale" and t.room == cell and t.get("off", 0.0) <= 0.0)
 
+func warned(layout: Array, cell: int) -> bool: return shun != "" and layout.any(func(t): return t.kind == shun and t.room == cell and t.get("off", 0.0) <= 0.0)
+
 ## The chance they take each open door of a room, given what they can see from the fork.
 func exit_odds(layout: Array, cell: int, sense := SENSE) -> Array:
 	var out := ways(cell)
 	if out.size() < 2: return [1.0]
+	if shun != "" and warned(layout, out[0]) != warned(layout, out[1]): return [0.0, 1.0] if warned(layout, out[0]) else [1.0, 0.0]
 	if blind: return [0.5, 0.5]
 	if tempts(layout, out[0]) != tempts(layout, out[1]):
 		return [Defs.GIFT_PULL, 1.0 - Defs.GIFT_PULL] if tempts(layout, out[0]) else [1.0 - Defs.GIFT_PULL, Defs.GIFT_PULL]

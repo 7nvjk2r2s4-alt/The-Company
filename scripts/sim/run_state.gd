@@ -36,6 +36,7 @@ var at_sign := false             # he's at the top of the stairs and you haven't
 var staged := false              # nothing about this run gets written down: you're playing as him
 var yours := {}
 var theirs := {}
+var sore := ""                   # the kind of trap that took most off him last time
 var locks_left := 0              # doors you may still lock on this floor
 var plan: FloorPlan
 var presses := 0                 # notes you have put back under the press this run
@@ -187,7 +188,7 @@ func lock_door(door: Vector2i) -> bool:
 func ghosts() -> Ghosts:
 	var g := Ghosts.new()
 	var twin := RunState.new(1)
-	for field in ["attempt", "years", "part", "end_age", "wealth", "ambition", "raises", "raised", "frozen", "floor_no", "dept", "floor_attempts", "kept", "shrunk", "last_card", "pity", "in_gate", "asked_again"]: twin.set(field, get(field))
+	for field in ["attempt", "years", "part", "end_age", "wealth", "ambition", "raises", "raised", "frozen", "floor_no", "dept", "floor_attempts", "kept", "shrunk", "last_card", "pity", "in_gate", "asked_again", "sore"]: twin.set(field, get(field))
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
@@ -208,6 +209,9 @@ func ghosts_from(sim: FloorSim) -> Ghosts:
 var _dice := randi()
 var _rent_due := 0              # what you couldn't pay when he set off. It comes out of what you take
 
+## What Bea's told him, if he knows her. She's not much use to somebody who picks his own doors.
+func _warn() -> void: plan.shun = sore if theirs.has("bea") and not staged else ""
+
 ## Starts the attempt for real.
 func start_attempt(rng_seed: int) -> FloorSim:
 	walking = {"seed": rng_seed}
@@ -226,6 +230,7 @@ func scout() -> Scout: return Scout.new(practice(1))
 ## The same attempt with nothing at stake.
 func practice(rng_seed: int) -> FloorSim:
 	var sim := FloorSim.new()
+	_warn()
 	sim.floor_no = floor_no
 	sim.dept = dept
 	sim.rule = here().rule
@@ -272,8 +277,15 @@ func finish_attempt(sim: FloorSim) -> void:
 		if closest == 0 or sim.short_by() < closest: closest = sim.short_by()
 		if not staged and (Records.best_short == 0 or sim.short_by() < Records.best_short): Records.best_short = sim.short_by()
 	kept = sim.coins / 2
+	var most_taken := 0
+	sore = ""
+	for tool in sim.tools:
+		if tool.taken <= most_taken: continue
+		most_taken = tool.taken
+		sore = tool.kind
 	if not sim.escaped: in_gate = sim.paid
 	if not sim.escaped and age() < end_age: _close_gate()
+	_warn()
 	result.gate_now = toll() if result.climbed else in_gate
 	if result.climbed and not staged: _his_post()
 	result.merge(Story.report(self, sim))
@@ -390,9 +402,9 @@ func opening_draw() -> Array[String]:
 
 func deal_theirs() -> Dictionary:
 	if not his_hand.is_empty(): return his_hand
-	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, his_table + (["smarts"] if staged else []), clampi(pity - 1, 0, PowerUps.EPIC))
+	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, his_table + (["smarts", "bea"] if staged else []), clampi(pity - 1, 0, PowerUps.EPIC))
 	his_table = cards.duplicate()
-	his_hand = {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng)}
+	his_hand = {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng, sore)}
 	return his_hand
 
 func reprint_cost() -> int: return roundi(Defs.PRESS_COST * pow(Defs.PRESS_RISE, presses) / 5.0) * 5
@@ -447,6 +459,7 @@ func take(id: String) -> void:
 		leave_press()
 	elif PowerUps.THEIRS.has(id):
 		theirs[id] = theirs.get(id, 0) + 1
+		_warn()
 		if not staged: Records.given[id] = Records.given.get(id, 0) + 1
 
 ## You've chosen, or ruined all three. Call this if you go back to the floor with nothing.
@@ -459,8 +472,8 @@ func leave_press() -> void:
 
 # --- Stopping and carrying on -------------------------------------------------
 
-const RETIRED := ["admin", "autopay"]
-const LATER := ["parcels", "last_parcels", "part", "stock", "reruns", "at_sign", "wealth", "ambition", "raises", "raised", "frozen"]            # runs saved before these existed carry on without them
+const RETIRED := ["admin", "autopay", "crowbar"]
+const LATER := ["sore", "parcels", "last_parcels", "part", "stock", "reruns", "at_sign", "wealth", "ambition", "raises", "raised", "frozen"]            # runs saved before these existed carry on without them
 const KEPT := ["attempt", "years", "end_age", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 

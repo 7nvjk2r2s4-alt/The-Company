@@ -5,7 +5,7 @@ extends RefCounted
 ## engraving on the left. His have a picture on the right that somebody painted, and who it's from in their own writing.
 
 const PAINT := [Color("d9582f"), Color("35506b"), Color("5f9f7f"), Color("d98a2b"), Color("8d5a86")]
-const SHAPES := {"raise": "card", "shoes": "cloth", "crowbar": "tag", "credit": "leaflet", "reflexes": "ticket", "insurance": "leaflet",
+const SHAPES := {"raise": "card", "shoes": "cloth", "bea": "torn", "credit": "leaflet", "reflexes": "ticket", "insurance": "leaflet",
 	"hustle": "card", "strike": "badge", "limit": "torn", "smarts": "torn", "cash_back": "slip", "fund": "cloth", "walkout": "badge",
 	"autopay": "slip", "cards": "leaflet", "master_key": "tag", "loophole": "torn"}
 
@@ -13,7 +13,7 @@ const SHAPES := {"raise": "card", "shoes": "cloth", "crowbar": "tag", "credit": 
 const STOCK := {"card": Color("fbf3e2"), "cloth": Color("e9d9c3"), "tag": Color("cf9f63"), "leaflet": Color("f0d774"), "ticket": Color("eeb394"),
 	"badge": Color("f6ead6"), "torn": Color("f3f0e2"), "slip": Color("f4f1ea")}
 ## His sister signs hers, and the sock says who it's from in his own hand. Everybody else's is printed.
-const HANDS := {"raise": [preload("res://fonts/ReenieBeanie.ttf"), 29], "cards": [preload("res://fonts/ReenieBeanie.ttf"), 27], "fund": [preload("res://fonts/CedarvilleCursive.ttf"), 20]}
+const HANDS := {"raise": [preload("res://fonts/ReenieBeanie.ttf"), 29], "cards": [preload("res://fonts/ReenieBeanie.ttf"), 27], "fund": [preload("res://fonts/CedarvilleCursive.ttf"), 20], "bea": [preload("res://fonts/CedarvilleCursive.ttf"), 20]}
 
 static func color_of(id: String) -> Color: return PAINT[absi(id.hash()) % PAINT.size()]
 

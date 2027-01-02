@@ -473,7 +473,7 @@ func _act(act: Dictionary) -> void:
 
 	if act.dash != 0 and can("dash") and not slowed:
 		_resting = true
-		cooldowns.dash = Defs.DASH_COOLDOWN * pow(0.7, has("reflexes"))
+		cooldowns.dash = Defs.DASH_COOLDOWN * pow(0.5, has("reflexes"))
 		dash_t = Defs.DASH_TIME
 		dash_dir = act.dash
 		_emit("dash", {"dir": dash_dir})
@@ -504,7 +504,7 @@ func _act(act: Dictionary) -> void:
 		_hustle()
 		return
 	elif act.dir != 0:
-		var speed := Defs.WALK_SPEED * _pace * gait * (1.0 + 0.12 * has("shoes"))
+		var speed := Defs.WALK_SPEED * _pace * gait * (1.0 + has("shoes") / 3.0)
 		if rule == "carpet": speed *= red_tape(Defs.CARPET)
 		if slowed: speed *= slow
 		if not at_gate(): speed *= maxf(Defs.DESPERATE_SPEED if coins <= Defs.DESPERATE_AT else 1.0, Defs.CLOSING_SPEED if bell else 1.0)
@@ -533,7 +533,7 @@ func _act(act: Dictionary) -> void:
 				if next_cell >= 0: _has_chosen()
 		else:
 			prying = true
-			var time := Defs.DOOR_TIME * sticks[room] / (1.0 + 0.3 * has("crowbar"))
+			var time := Defs.DOOR_TIME * sticks[room]
 			doors[room] = minf(1.0, doors[room] + dt / time * (slow if slowed else 1.0))
 			if doors[room] >= 1.0: _emit("door", {"room": room})
 
@@ -549,6 +549,7 @@ func _has_chosen() -> void:
 
 ## What took him that way: a box, a gift, a sale, the look of it, or nothing much.
 func _why(to: int, other: int) -> String:
+	if plan.warned(tools, other) and not plan.warned(tools, to): return "bea"
 	if plan.blind or next_cell != likes: return ""
 	if plan.tempts(tools, to) == plan.tempts(tools, other): return "cheap"
 	return "box" if plan.boxes.has(to) else ("gift" if plan.gifts.has(to) else "sale")
@@ -761,7 +762,7 @@ func _drain(tool: Dictionary, clock: String) -> void:
 		_charge(tool, 1.0, false)
 
 func _add_debt(amount: float) -> void:
-	debt += Defs.DEBT_PER_SEC * amount * pow(0.6, has("credit"))
+	debt += Defs.DEBT_PER_SEC * amount * pow(0.5, has("credit"))
 	peak_debt = maxf(peak_debt, debt)
 
 func _run_collector(tool: Dictionary) -> void:
@@ -790,7 +791,7 @@ func _run_bill(tool: Dictionary) -> void:
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
 			var hit: bool = tool.near and (tool.grade >= 3 or absf(x - tool.aim) < Defs.BILL_HALF_WIDTH and dash_t <= 0.0)
 			if hit and tool.grade >= 3: tool.aim = x
-			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.7, has("reflexes")) - 1.2
+			var by_dash: bool = not hit and cooldowns.dash > Defs.DASH_COOLDOWN * pow(0.5, has("reflexes")) - 1.2
 			_emit("slam", {"tool": tool.id, "x": tool.aim, "hit": hit, "dodged": by_dash, "n": tool.next, "final": tool.final, "from_room": tool.room, "far": tool.room != cell})
 			if hit:
 				_charge(tool, tool.next, true)
@@ -838,6 +839,7 @@ func _charge(tool: Dictionary, base: float, big: bool) -> void:
 	var owed := owing() * (2.0 if big and has("consolidation") > 0 else 1.0)
 	var amount: float = base * tool.power * (tool.grip if tool.near or tool.following else 1.0) * (1.0 + owed)
 	if boxed.has("hat"): amount *= 0.5
+	if tool.kind == "subscription": amount *= pow(0.5, has("credit"))
 	if has("rock_bottom") > 0 and coins <= Defs.ROCK_BOTTOM: amount *= 2.0
 	tool.rem += amount
 	var n := int(tool.rem)
