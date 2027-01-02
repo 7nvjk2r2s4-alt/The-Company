@@ -14,7 +14,7 @@ Before every attempt your random number generator comes up with four numbers, an
 
 **At every door he has to choose.** The two rooms ahead put their lights on, and each has a sign with the odds he'll take it. He goes for the one that looks cheaper, and how a trap looks from the door isn't what it takes off him. When it makes a difference, a hand in a white glove points at the door you'd rather he took. The same hand is there while you're building, and so are his footprints, at the door he'd pick as things stand. The game is getting them to the same one.
 
-![The fork: the canteen and the post room put their lights on, and your hand points at the one you'd like](docs/fork.jpg)
+![The Courier, 34, at the first fork. The Canteen is 25%, the Post Room is 75%, and the hand points at the Canteen](docs/fork.jpg)
 
 **The clock on the wall is his life.** A year goes by every 15 seconds he's in the building, and it stops when he goes home. Slow him down and it runs longer. Running out of coins ages him too: five years if it happens in his first half a minute, then three, then one, and none after a minute. Whatever he has left when he reaches the paywall goes in, and stays in.
 
