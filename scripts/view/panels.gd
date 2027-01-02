@@ -412,7 +412,7 @@ func _draw_watch() -> void:
 	_draw_moves(Vector2(1256, 636), false)
 	_draw_receipt()
 	if game.playing_him():
-		_draw_keys()
+		if not game.sim.deciding(): _draw_keys()      # a parcel has its own two answers
 		return
 	# the speed, on a strip torn off the till roll
 	var strip := PackedVector2Array([Vector2(966, 654), Vector2(1262, 652)])
