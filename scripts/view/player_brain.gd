@@ -31,6 +31,6 @@ func think(sim: FloorSim) -> Dictionary:
 	if _asked.has("dash"): act.dash = way
 	if _asked.has("strike"): act.strike = worst_near(sim)
 	for m in _asked.keys():
-		_asked[m] -= FloorSim.STEP
+		_asked[m] -= sim.dt
 		if _asked[m] <= 0.0 or sim.can(m): _asked.erase(m)
 	return act

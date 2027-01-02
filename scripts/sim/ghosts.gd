@@ -15,7 +15,10 @@ func play(i: int) -> Dictionary:
 	sim.run_to_end()
 	return tell(sim)
 
-func begin(i: int) -> FloorSim: return now.fork(dice + i) if now else run.practice(dice + i)
+func begin(i: int) -> FloorSim:
+	var sim := now.fork(dice + i) if now else run.practice(dice + i)
+	sim.dt = FloorSim.STRIDE
+	return sim
 
 static func tell(sim: FloorSim) -> Dictionary:
 	return {"end": sim.end, "right": not sim.escaped, "years": sim.years_now(), "cell": sim.cell, "room": sim.room, "x": sim.x, "paid": sim.paid - sim.paid_before, "short": sim.short_by(), "toll": sim.toll, "coins": sim.coins}

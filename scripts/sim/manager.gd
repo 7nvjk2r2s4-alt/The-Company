@@ -90,6 +90,7 @@ func looks_like(run: RunState) -> float:
 	var g := run.ghosts()
 	for i in 3:
 		var sim := g.run.practice(rng.randi())
+		sim.dt = FloorSim.STRIDE
 		sim.run_to_end()
 		sum += worth(run, sim)
 	return sum / 3.0

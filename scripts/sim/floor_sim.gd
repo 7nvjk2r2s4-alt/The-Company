@@ -4,6 +4,9 @@ extends RefCounted
 ## The view reads this state and the `events` list. Tests run it with no window.
 
 const STEP := 1.0 / 60.0
+const STRIDE := 1.0 / 30.0        # what the practice men and the computer's guesses are played at. Half the work, and they end up in the same places
+
+var dt := STEP                   # seconds each step() is worth
 
 var brain: SubjectBrain
 var plan: FloorPlan
@@ -39,7 +42,7 @@ var carded := false              # he has had one this time
 var age := Defs.START_AGE
 var gait := 1.0                  # how fast he walks for how ambitious he is
 var looks_first := FloorPlan.SENSE      # how often he takes the door that looks cheaper, from Defs.AMBITION
-var reads := Parcels.READS       # how long he takes over a label
+var unread: Array = []           # kinds of parcel nobody has seen yet, so he takes longer over the label
 var buys := 1.0                  # how good a parcel looks to him, from Defs.WEALTH
 var moments := true              # tests turn these off
 var moment := ""                 # the last small thing that happened to him (see Defs.MOMENTS)
@@ -355,21 +358,21 @@ func step() -> void:
 	if deciding():
 		_decide()
 		return
-	t += STEP
-	var then := clock + STEP / Defs.YEAR
+	t += dt
+	var then := clock + dt / Defs.YEAR
 	if not _odd_clock and int(then) == int(clock) and absf(then - roundf(then)) > 0.001: clock = then
-	else: _tick(STEP / Defs.YEAR * ageing())
+	else: _tick(dt / Defs.YEAR * ageing())
 	if clock >= years_left:
 		_finish("old")
 		return
-	room_time += STEP
+	room_time += dt
 	if scratching():
 		_scratch()
 		return
 	if _resting:
 		_resting = false
 		for k in cooldowns:
-			cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
+			cooldowns[k] = maxf(0.0, cooldowns[k] - dt)
 			if cooldowns[k] > 0.0: _resting = true
 
 	if t < Defs.CLOSING - Defs.CLOSING_SOON: pass
@@ -381,7 +384,7 @@ func step() -> void:
 		_emit("closing")
 		_finish("broke")
 		return
-	if _odd_clock and has("important") > 0 and t >= Defs.WAITING and t - STEP < Defs.WAITING: _emit("perk", {"id": "important"})
+	if _odd_clock and has("important") > 0 and t >= Defs.WAITING and t - dt < Defs.WAITING: _emit("perk", {"id": "important"})
 	if not _parked and x > Defs.START_X:
 		_parked = true
 		if has("parking") > 0:
@@ -399,13 +402,13 @@ func step() -> void:
 	if _box_here and not over and _finds_parcel(): return
 	if not over: _run_tools()
 	if not over and _hole > 0 and not at_gate():
-		_pocket += STEP
+		_pocket += dt
 		if _pocket >= 0.22:
 			_pocket = 0.0
 			_hole -= 1
 			_fee(1, "pocket")
 	if _each_second and not over and x > Defs.START_X:
-		_second += STEP
+		_second += dt
 		if _second >= 1.0:
 			_second -= 1.0
 			_fee(1, "time")
@@ -433,16 +436,16 @@ func _act(act: Dictionary) -> void:
 
 	if coming != "" and room == coming_room and room_time > 1.4 and dash_t <= 0.0 and hustle_t <= 0.0: _have_moment()
 	if still_t > 0.0:
-		still_t -= STEP
-		insure_t = maxf(0.0, insure_t - STEP)
+		still_t -= dt
+		insure_t = maxf(0.0, insure_t - dt)
 		return
 	if over: return
 
 	if spun >= 0:
 		# Round he goes, and out where he came in.
-		insure_t = maxf(0.0, insure_t - STEP)
+		insure_t = maxf(0.0, insure_t - dt)
 		vel = -Defs.SPUN_SPEED
-		x = maxf(spun_to, x + vel * STEP)
+		x = maxf(spun_to, x + vel * dt)
 		if x <= spun_to:
 			spun = -1
 			vel = 0.0
@@ -450,8 +453,8 @@ func _act(act: Dictionary) -> void:
 			for tool in live: if Defs.SPRINGS.has(tool.kind) and _spring_x(tool) > x: tool.done = false
 		return
 	if buying > 0.0:
-		buying -= STEP
-		insure_t = maxf(0.0, insure_t - STEP)
+		buying -= dt
+		insure_t = maxf(0.0, insure_t - dt)
 		return
 
 	if act.dash != 0 and can("dash") and not slowed:
@@ -477,11 +480,11 @@ func _act(act: Dictionary) -> void:
 				tool.linger = 0.0
 		_emit("strike", {"tool": act.strike})
 
-	insure_t = maxf(0.0, insure_t - STEP)
+	insure_t = maxf(0.0, insure_t - dt)
 
 	if dash_t <= 0.0 and hustle_t <= 0.0 and _sit_down(): return
 	if dash_t > 0.0:
-		dash_t -= STEP
+		dash_t -= dt
 		vel = Defs.DASH_SPEED * dash_dir
 	elif hustle_t > 0.0:
 		_hustle()
@@ -495,7 +498,7 @@ func _act(act: Dictionary) -> void:
 
 	var limit := stop_x()
 	var floor_x := Defs.room_left(room) + 14.0 if room > 0 else 24.0
-	x = clampf(x + vel * STEP, floor_x, limit)
+	x = clampf(x + vel * dt, floor_x, limit)
 	if x >= limit - 0.5 and limit != desk_x() and dash_t <= 0.0 and act.dir > 0:
 		vel = 0.0
 		if room_time < shift() and (at_gate() or next_cell >= 0):
@@ -510,14 +513,14 @@ func _act(act: Dictionary) -> void:
 		elif next_cell < 0:
 			var options := plan.ways(cell)
 			if look_t == 0.0: _emit("look", {"options": options})
-			look_t += STEP
+			look_t += dt
 			if look_t >= FloorPlan.LOOK_TIME:
 				next_cell = brain.choose(self, options)      # -1 if he's still thinking
 				if next_cell >= 0: _emit("choose", {"cell": next_cell})
 		else:
 			prying = true
 			var time := Defs.DOOR_TIME * sticks[room] / (1.0 + 0.3 * has("crowbar"))
-			doors[room] = minf(1.0, doors[room] + STEP / time * (slow if slowed else 1.0))
+			doors[room] = minf(1.0, doors[room] + dt / time * (slow if slowed else 1.0))
 			if doors[room] >= 1.0: _emit("door", {"room": room})
 
 ## He's called over to the desk, and that's where he stays until it's signed. True while he's there.
@@ -530,8 +533,8 @@ func _sit_down() -> bool:
 		at_desk = form.id
 		sat = 0.0
 		_emit("sit", {"tool": form.id, "far": form.room != cell})
-	sat += STEP
-	form.form -= STEP
+	sat += dt
+	form.form -= dt
 	if form.form <= 0.0:
 		at_desk = -1
 		_emit("signed", {"tool": form.id})
@@ -554,7 +557,7 @@ func _have_moment() -> void:
 	_next_moment()
 
 func _hustle() -> void:
-	hustle_t -= STEP
+	hustle_t -= dt
 	for tool in live:
 		if tool.kind == "collector" and tool.following and tool.off <= 0.0 and hustle_t < Defs.HUSTLE_TIME - 0.8:
 			hustle_t = 0.0
@@ -566,9 +569,9 @@ func _hustle() -> void:
 			_emit("hustle_stopped", {"tool": tool.id})
 			return
 	var before := debt
-	debt = maxf(0.0, debt - Defs.HUSTLE_DEBT_PER_SEC * STEP)
+	debt = maxf(0.0, debt - Defs.HUSTLE_DEBT_PER_SEC * dt)
 	debt_cleared += before - debt
-	_hustle_tick += STEP
+	_hustle_tick += dt
 	if _hustle_tick >= Defs.HUSTLE_COIN_EVERY:
 		_hustle_tick -= Defs.HUSTLE_COIN_EVERY
 		coins += 1
@@ -648,12 +651,12 @@ func _plan_next() -> void:
 	next_cell = options[0] if options.size() == 1 else -1
 
 func _run_tools() -> void:
-	fuse = maxf(0.0, fuse - STEP)
+	fuse = maxf(0.0, fuse - dt)
 	for tool in live:
 		if over: return
 		if tool.off > 0.0:
-			tool.off -= STEP
-			if fuse <= 0.0: strike_seconds += STEP
+			tool.off -= dt
+			if fuse <= 0.0: strike_seconds += dt
 			if Defs.SPRINGS.has(tool.kind) and tool.near and x >= _spring_x(tool): tool.done = true      # he's got past it
 			continue
 		if _some_past and past(tool):
@@ -662,10 +665,10 @@ func _run_tools() -> void:
 		match tool.kind:
 			"subscription":
 				if _active(tool): tool.linger = INF if tool.grade >= 3 else 6.0 * has("renew")
-				else: tool.linger = maxf(0.0, tool.linger - STEP)
+				else: tool.linger = maxf(0.0, tool.linger - dt)
 				if _active(tool) or tool.linger > 0.0: _drain(tool, "t")
 			"loan":
-				if _active(tool): _add_debt(tool.power * tool.grip * STEP)
+				if _active(tool): _add_debt(tool.power * tool.grip * dt)
 			"collector":
 				_run_collector(tool)
 			"bill":
@@ -703,7 +706,7 @@ func _spring(tool: Dictionary) -> void:
 	if tool.kind != "revolve": _charge(tool, base, false)
 
 func _drain(tool: Dictionary, clock: String) -> void:
-	tool[clock] += STEP
+	tool[clock] += dt
 	var every := Defs.SUB_EVERY
 	if tool[clock] >= every:
 		tool[clock] -= every
@@ -726,14 +729,14 @@ func _run_collector(tool: Dictionary) -> void:
 		tool.following = false
 		_emit("collector_leaves", {"tool": tool.id})
 	if tool.following:
-		tool.t -= STEP
+		tool.t -= dt
 		if tool.t <= 0.0:
 			tool.t = Defs.COLLECTOR_EVERY
 			_charge(tool, Defs.COLLECTOR_AMOUNT, false)
 
 func _run_bill(tool: Dictionary) -> void:
 	if tool.state == "windup":
-		tool.t -= STEP
+		tool.t -= dt
 		if tool.t <= 0.0:
 			tool.state = "idle"
 			tool.t = Defs.BILL_EVERY - Defs.BILL_WINDUP
@@ -754,7 +757,7 @@ func _run_bill(tool: Dictionary) -> void:
 			else: tool.second = false
 	elif _active(tool):
 		if tool.slams == 0 and tool.t <= 0.0: tool.t = 0.9
-		tool.t -= STEP
+		tool.t -= dt
 		# Don't swing at someone who is about to be through the door.
 		var leaving := room < Defs.ROOMS - 1 and doors[room] > 0.72 and next_cell >= 0 and room_time >= shift()
 		if tool.t <= 0.0 and not leaving: _wind_up(tool, Defs.BILL_WINDUP)
@@ -886,7 +889,7 @@ func _finds_parcel() -> bool:
 		var p: Dictionary = parcels[i]
 		if p.cell != cell or p.state != "waiting": continue
 		var can: bool = coins > p.price      # he can't spend his last coin. He'd have to go home
-		parcel = {"i": i, "id": p.id, "price": p.price, "n": p.n, "can": can, "t": 0.0, "long": reads if can else Parcels.WALKS_PAST}
+		parcel = {"i": i, "id": p.id, "price": p.price, "n": p.n, "can": can, "t": 0.0, "long": (Parcels.FIRST_READ if unread.has(p.id) else Parcels.READS) if can else Parcels.WALKS_PAST}
 		parcel.merge(brain.shop(self) if can else {"will": false, "why": "He can't afford it."})
 		vel = 0.0
 		prying = false
@@ -896,7 +899,7 @@ func _finds_parcel() -> bool:
 
 func _decide() -> void:
 	vel = 0.0
-	parcel.t += STEP
+	parcel.t += dt
 	var said := (-1 if parcel.t < parcel.long else 0) if not parcel.can else brain.parcel(self)
 	if said < 0: return
 	_box_here = false
@@ -942,7 +945,7 @@ func _open(id: String, n: int) -> void:
 ## A trap that can't get at him. In the room with the Cut-Out they all go for that, and say so now and then.
 func _miss(tool: Dictionary) -> void:
 	if tool.room != decoy or cell != decoy or tool.room != cell: return
-	tool.t -= STEP
+	tool.t -= dt
 	if tool.t > 0.0: return
 	tool.t = 1.5
 	_emit("parcel_works", {"id": "cutout", "n": roundi(FloorPlan.LOOKS[tool.kind] * tool.strength), "tool": tool.id})
@@ -958,7 +961,7 @@ func _wrapped(n: int) -> int:
 ## Anywhere he's kept waiting, he gets his needles out. Not at a door, because he needs both hands for the crowbar.
 func _knit() -> void:
 	if vel != 0.0 or prying or paying or at_gate() or hustle_t > 0.0 or (still_t > 0.0 and moment == "nap"): return
-	_knit_t += STEP
+	_knit_t += dt
 	var every: float = 1.0 / Parcels.ALL.knit.n
 	if _knit_t < every: return
 	_knit_t -= every
@@ -979,7 +982,7 @@ func _pay() -> void:
 	if pig > 0:
 		_emit("parcel_works", {"id": "pig", "n": pig})
 		pig = 0
-	_pay_t += STEP
+	_pay_t += dt
 	var wait := pay_wait()
 	if _pay_t < wait: return
 	_pay_t -= wait
@@ -1037,7 +1040,7 @@ func scratching() -> bool: return not card.is_empty()
 func _scratch() -> void:
 	vel = 0.0
 	prying = false
-	card.t += STEP
+	card.t += dt
 	if card.shown < 3 and card.t >= Defs.CARD_SHOWS[card.shown]:
 		card.shown += 1
 		_emit("scratch_panel", {"i": card.shown - 1, "match": card.shown > 1 and card.panels.slice(0, card.shown).count(card.panels[0]) == card.shown})

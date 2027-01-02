@@ -227,7 +227,7 @@ func practice(rng_seed: int) -> FloorSim:
 	sim.age = age()
 	sim.gait = gait()
 	sim.looks_first = Defs.AMBITION[ambition_now()].doors
-	if not staged and not Records.told.has("box"): sim.reads = Parcels.READS * Parcels.FIRST_READ
+	sim.unread = Parcels.ALL.keys().filter(func(id): return not Records.told.has("box_" + id))
 	sim.buys = Defs.WEALTH[wealth_now()].buys
 	sim.parcels = parcels.duplicate(true)
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)

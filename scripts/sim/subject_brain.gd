@@ -44,7 +44,7 @@ func think(sim: FloorSim) -> Dictionary:
 		_pause = rng.randf_range(0.2, 1.2)     # he looks around a new room
 		if sim.parcels.any(func(p): return p.cell == sim.cell and p.state == "waiting"): _pause = 0.0      # unless there's a box in it
 	if _pause > 0.0:
-		_pause -= FloorSim.STEP
+		_pause -= sim.dt
 		act.dir = 0
 
 	if sim._bills and not sim.slowed and sim.can("dash"):

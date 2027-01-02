@@ -537,8 +537,9 @@ static func watch_news(run: RunState, sim: FloorSim) -> String:
 
 ## After an attempt: what you've now seen, so it needn't be said again.
 static func seen(run: RunState, sim: FloorSim) -> void:
-	for thing in [["stress", sim.t > 12.0], ["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled], ["box", sim.parcels.any(func(p): return p.state != "waiting")]]:
+	for thing in [["stress", sim.t > 12.0], ["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
 		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
+	for p in sim.parcels: if p.state != "waiting" and not Records.told.has("box_" + p.id): Records.told.append("box_" + p.id)
 
 ## A notice on the wall, one for each floor, from somebody who works on the simulation. The set changes with
 ## every run. The first says what he is, and after that it dawns on them what it's for.
