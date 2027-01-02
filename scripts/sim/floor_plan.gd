@@ -16,7 +16,7 @@ var grid: Array[Vector2i] = []
 var locked: Array[Vector2i] = []      # doors shut for good, as (from, to)
 var blind := false                    # he can't see ahead, so every fork is a coin toss
 var gifts: Array = []                 # rooms with a free gift in them
-var boxes: Array = []                 # and rooms with a parcel in them, which makes them look better to him
+var boxes: Array = []                 # and rooms with a parcel in them
 
 func _init(shut: Array = [], rule := "") -> void:
 	blind = rule == "blind"
@@ -49,9 +49,9 @@ static func looks(layout: Array, cell: int) -> float:
 		if t.room == cell and t.get("off", 0.0) <= 0.0: sum += LOOKS[t.kind] * (1.0 + 0.5 * t.get("grade", 0))
 	return sum
 
-## Whether there's something in there he'll go out of his way for: a free gift, or a Flash Sale.
+## Whether there's something in there he'll go out of his way for: a free gift, a parcel, or a Flash Sale.
 func tempts(layout: Array, cell: int) -> bool:
-	return gifts.has(cell) or layout.any(func(t): return t.kind == "sale" and t.room == cell and t.get("off", 0.0) <= 0.0)
+	return gifts.has(cell) or boxes.has(cell) or layout.any(func(t): return t.kind == "sale" and t.room == cell and t.get("off", 0.0) <= 0.0)
 
 ## The chance they take each open door of a room, given what they can see from the fork.
 func exit_odds(layout: Array, cell: int, sense := SENSE) -> Array:
@@ -60,8 +60,8 @@ func exit_odds(layout: Array, cell: int, sense := SENSE) -> Array:
 	if blind: return [0.5, 0.5]
 	if tempts(layout, out[0]) != tempts(layout, out[1]):
 		return [Defs.GIFT_PULL, 1.0 - Defs.GIFT_PULL] if tempts(layout, out[0]) else [1.0 - Defs.GIFT_PULL, Defs.GIFT_PULL]
-	var a := looks(layout, out[0]) - (Parcels.PULL if boxes.has(out[0]) else 0.0)
-	var b := looks(layout, out[1]) - (Parcels.PULL if boxes.has(out[1]) else 0.0)
+	var a := looks(layout, out[0])
+	var b := looks(layout, out[1])
 	if is_equal_approx(a, b): return [0.5, 0.5]
 	return [sense, 1.0 - sense] if a < b else [1.0 - sense, sense]
 

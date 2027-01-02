@@ -423,7 +423,7 @@ static func merge_line(run: RunState, id: String) -> String:
 ## Each is a plain sentence about the one thing that has changed since the last attempt.
 static func _news(run: RunState) -> Array:
 	if run.attempt == 1: return []
-	if not Records.told.has("parcels") and not run.parcels.is_empty(): return ["parcels", "There's a parcel in the building today. What's in it would do him good, and what he pays for it is yours."]
+	if not Records.told.has("parcels") and not run.parcels.is_empty(): return ["parcels", "There's a parcel in the building, and he'll go out of his way for it. It would do him good, but what he pays for it is yours."]
 	if not Records.told.has("numbers"): return ["numbers", "Every attempt you get four new random numbers. The higher the number, the rarer the trap."]
 	if not Records.told.has("clock"): return ["clock", "The clock only runs while he's in here. Once you've had all his coins he goes home, and it stops."]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read

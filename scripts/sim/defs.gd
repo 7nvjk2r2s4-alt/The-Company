@@ -27,9 +27,9 @@ const WEALTH := [
 	{"name": "Trust Fund", "does": "Double the money, every try. Buys any parcel he fancies.", "start": 2, "every": 2, "buys": 2.0},
 ]
 const AMBITION := [
-	{"name": "Lazy", "does": "Walks at an ordinary speed. Nearly always takes the easy door.", "speed": 1.0, "doors": 0.9},
-	{"name": "Driven", "does": "Walks 50% faster. Usually takes the easy door.", "speed": 1.5, "doors": 0.75},
-	{"name": "Dreamer", "does": "Walks 100% faster, and doesn't look where he's going.", "speed": 2.0, "doors": 0.5},
+	{"name": "Lazy", "does": "Nearly always takes the easy door.", "speed": 1.0, "doors": 0.9},
+	{"name": "Driven", "does": "Usually takes the easy door.", "speed": 1.5, "doors": 0.75},
+	{"name": "Dreamer", "does": "Doesn't look where he's going.", "speed": 2.0, "doors": 0.5},
 ]
 ## What the Company gives you to spend on each of them before the first try: [wealth][ambition]. You get more for a
 ## richer one. You don't for a quicker one, because he brings no more money in for anybody to take.
@@ -112,8 +112,8 @@ const PACE_OLD := 0.9           # and this much slower by 70
 const MOMENT_ODDS := 0.7
 const MOMENT_ROOMS := [2, 3]     # never before he's well in, so there's something left to play for
 const MOMENTS := {"chat": 0, "sofa": 0, "snack": 0, "pocket": 0, "knack": 30, "nap": 52}
-const SOFA := [0.15, 0.4]        # what's down the back of it
-const POCKET := 0.3              # what he loses through the hole before he notices
+const SOFA := [0.1, 0.3]         # what's down the back of it
+const POCKET := 0.08             # what he loses through the hole before he notices
 const SNACK := 0.1               # what crisps cost these days...
 const SNACK_PACE := 1.35         # ...and how much faster he goes on them
 

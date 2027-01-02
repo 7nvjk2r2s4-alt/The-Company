@@ -257,7 +257,8 @@ func parcels() -> void:
 	var open := FloorPlan.new()
 	check(open.exit_odds([], 0) == [0.5, 0.5], "two empty rooms look the same")
 	open.boxes = [3]
-	check(open.exit_odds([], 0) == [0.25, 0.75], "and the one with a parcel in it looks better")
+	check(open.exit_odds([at("bill", 3, 0)], 0) == [1.0 - Defs.GIFT_PULL, Defs.GIFT_PULL], "but he'll go out of his way for a parcel")
+	check(FloorPlan.new([], "blind").exit_odds([], 0) == [0.5, 0.5], "if he can see it")
 
 	# What the computer does: it buys some and leaves some, for reasons, and never with money he hasn't got.
 	var tally := {"bought": 0, "left": 0, "short": 0}

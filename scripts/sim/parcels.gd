@@ -12,7 +12,6 @@ const HOW_MANY := [0.1, 0.45, 0.45]        # how often there are none, one or tw
 const AT := 0.09                 # how far across the room the box stands, which is before any trap can have a go at him
 const READS := 1.9               # seconds he stands there making up his mind. Nothing else moves
 const WALKS_PAST := 0.9          # and how long it takes him to see he can't afford it
-const PULL := 14.0               # how much cheaper a room looks to him with a box in it
 const KNOWS := 2.0               # what a trap costs him in the end, next to what it looks like from the door
 
 const ALL := {
