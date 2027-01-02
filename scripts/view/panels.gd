@@ -349,6 +349,7 @@ func _draw_build() -> void:
 	var about: Array = game.pointing_at()
 	# One sentence at the top of the page: the trap you're pointing at, or whatever you need to know next.
 	if about.size() > 0: _say_at_top(Defs.tool_does(about[0], about[1]), Defs.TOOLS[about[0]].tip)
+	elif _men_strip.visible and Rect2(Vector2.ZERO, _men_strip.size).has_point(_men_strip.get_local_mouse_position()): _say_at_top(Story.UI.men)
 	elif not gen.running and not gen.waiting:
 		var hint: String = _said(game.said if game.said != "" else Story.hint(run))
 		if run.attempt == 1 and run.layout.is_empty(): _say_on_the_floor(hint)

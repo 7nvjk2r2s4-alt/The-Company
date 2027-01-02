@@ -6,13 +6,14 @@ const SIZE := Building.SIZE
 const EDGE := Building.EDGE
 const DOOR_H := Building.DOOR_H
 const TOOL_SCALE := 1.3
-const SLOTS: Array[Vector3] = [Vector3(2, 0, -2), Vector3(-2, 0, 2), Vector3(2, 0, 2)]      # corners, clear of the paths
+const SLOTS: Array[Vector3] = [Vector3(1.6, 0, -1.6), Vector3(-2, 0, 2), Vector3(2, 0, 2)]      # corners, clear of the paths. The one at the back comes in a bit, or it looks as if it's in the next room
 const PX := 52.0                  # sim units in a metre
 const TILT := deg_to_rad(40.0)
 const LOW_CAM := Vector3(-0.60, 0.34, 0.72)      # which way the camera is when it comes down to his height
 const Wires := preload("res://scripts/view/cords.gd")
 const You := preload("res://scripts/view/player_brain.gd")
 const POST := 4.5                 # the signpost at the top of the stairs
+const LOW := 1.55                 # how high a stamp hangs while you're building
 const AHEAD := 0.46               # how much light there is in the rooms he could go to next
 const FACE_CAM := -PI / 4.0       # turns a prop to face the camera
 
@@ -110,7 +111,11 @@ var _plates := 0.0                # how far the plates over the doors at this fo
 var _points := 0.0                # seconds your hand's been pointing at one of them
 var parcels: Array = []           # the boxes that have come this time, while you're building
 var looking_at := -1              # the room whose box you're pointing at
-var forks: Array = []             # while you're building: which door he'd go for at every fork, and which you'd want (see Scout)
+var _steps: MultiMeshInstance3D   # where he'd walk, up to the door he'd go for
+var forks: Array = []:             # while you're building: which door he'd go for at every fork, and which you'd want (see Scout)
+	set(to):
+		forks = to
+		_step_out()
 var hurry := 1                    # how fast you're watching
 var _boxes := {}                  # room -> the box in it
 var _left_out: Array[Node3D] = [] # a heater, or a sheet of cardboard: it stays where he put it
@@ -233,6 +238,7 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 	root.scale = Vector3.ONE * TOOL_SCALE
 	add_child(root)
 	var p := TrapProps.build(root, tool.kind, tool.grade)
+	if kind_floats(tool.kind): p.under = Kit.cyl(root, 0.62, 0.012, Vector3(0, 0.02, 0), Kit.flat(Look.INK, 0.62))
 	p.merge({"root": root, "home": home, "pulse": 0.0, "slam_t": 9.0, "drop": 0.0, "aside": 0.0})
 	if yours.has("everything") and tool.kind != "subscription":      # it's one now, whatever it looks like
 		p.gilt = Kit.ring(self, 0.95, 0.05, home + Vector3(0, 0.03, 0), Kit.flat(Look.GOLD))
@@ -248,6 +254,9 @@ func _make_prop(tool: Dictionary) -> Dictionary:
 			p.mark = Kit.cyl(self, Defs.BILL_HALF_WIDTH / PX, 0.02, home + Vector3(0, 0.03, 0), Kit.coming())
 			root.tree_exiting.connect(func(): p.mark.queue_free())
 	return p
+
+## It hangs in the air, so there's a hard black shadow right under it to say what it's over.
+static func kind_floats(kind: String) -> bool: return kind == "bill"
 
 # --- Where things are --------------------------------------------------------
 
@@ -308,6 +317,7 @@ func door_point(d: Vector2i) -> Vector2: return on_screen((center(d.x) + center(
 
 func reset(new_sim: FloorSim) -> void:
 	sim = new_sim
+	forks = []
 	vault = 0; chain = 0; _end_t = 0.0; _hurt = 0.0; _sit = 0.0
 	for list in [_coins, _to_vault, _pops]: list.clear()
 	_room_taken.clear()
@@ -818,7 +828,8 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 			p.glass.set_shader_parameter("snow", p.snow)
 			p.glass.set_shader_parameter("on", p.on)
 		"bill":
-			var at: Vector3 = p.home + Vector3(0, 2.5 + sin(time * 2.0 + tool.id) * 0.05, 0)
+			p.high = move_toward(p.get("high", LOW), LOW if sim == null else 2.5, dt * 2.0)      # it goes up when he comes in
+			var at: Vector3 = p.home + Vector3(0, p.high + sin(time * 2.0 + tool.id) * 0.05, 0)
 			p.mark.visible = tool.state == "windup"
 			if tool.state == "windup":
 				var k: float = clampf(1.0 - tool.t / Defs.BILL_WINDUP, 0.0, 1.0)
@@ -1243,35 +1254,52 @@ const HAND := 0.86
 const HAND_FROM := Vector2(0.66, -0.75)      # which way it comes from
 const HAND_STAYS := 1.35
 
+func _foot_of(cell: int) -> Vector2: return on_screen(center(cell) + RoomThings.SPOT + Vector3(-0.25, 0, 0.95)) + Vector2(0, 12)
+
 ## While you build, each room's name is at the foot of the thing that gives it one.
 func _draw_names() -> void:
 	for cell in plan.exits.size():
 		var words := name_of(cell)
-		if words == "": continue
-		var at := on_screen(center(cell) + RoomThings.SPOT + Vector3(-0.25, 0, 0.95)) + Vector2(0, 12)
+		if cell in [0, 8]: continue
+		var at := _foot_of(cell)
 		_over.draw_string_outline(Look.head, at - Vector2(Look.wide(Look.head, words, 15) * 0.5, 0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 7, Color(Look.night(floor_no), 0.9))
 		Look.text(_over, Look.head, at, words, 15, Look.PAPER_LIGHT, 1)
 
-## His feet are at the door he'd go for, and your hand's on the one you'd like him to. When they're at the same door you've got him.
+## He'd walk up to the door he'd go for, left, right, left: a print for each, in the dust.
+func _step_out() -> void:
+	if _steps == null: _steps = Kit.crowd(self, _print_of_his(), range(16).map(func(_i): return Transform3D.IDENTITY), Kit.flat(Look.COURIER))
+	var n := 0
+	for f in forks:
+		if f.want < 0 or f.likes < 0: continue
+		var way: Vector3 = (center(f.likes) - center(f.from)).normalized()
+		for i in 3:
+			var side := Vector3(-way.z, 0, way.x) * (0.30 if i % 2 else -0.30)
+			_steps.multimesh.set_instance_transform(n, Transform3D(Basis(Vector3.UP, atan2(way.x, way.z) + (0.14 if i % 2 else -0.14)).scaled(Vector3.ONE * 0.80), center(f.from) + way * (0.20 + i * 0.47) + side + Vector3(0, 0.015, 0)))
+			n += 1
+	_steps.multimesh.visible_instance_count = n
+
+## The bottom of a trainer: three pieces of tread, a gap, and the heel.
+static func _print_of_his() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for bar in [[0.00, 0.06, 0.24, 0.34], [0.06, 0.25, 0.34, 0.31], [0.34, 0.47, 0.30, 0.40], [0.50, 0.65, 0.42, 0.44], [0.68, 0.80, 0.44, 0.38], [0.80, 0.90, 0.38, 0.20]]:
+		var q := [Vector3(-bar[2] * 0.5, 0, bar[0]), Vector3(bar[2] * 0.5, 0, bar[0]), Vector3(bar[3] * 0.5, 0, bar[1]), Vector3(-bar[3] * 0.5, 0, bar[1])]
+		for i in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[i])
+	return st.commit()
+
+## Your hand's on the door you'd like him to go for. When he's walking up to the same one, you've got him.
 func _draw_forks() -> void:
 	for f in forks:
 		if f.want < 0: continue
-		if f.likes >= 0:
-			var way: Vector3 = (center(f.likes) - center(f.from)).normalized()
-			var side := Vector3(-way.z, 0, way.x)
-			for s: float in [-1.0, 1.0]:
-				var heel: Vector3 = center(f.from) + way * (1.35 + 0.24 * s) + side * 0.28 * s
-				for part in [[0.0, 0.15], [0.40, 0.20]]:
-					var shape := PackedVector2Array()
-					for i in 14: shape.append(on_screen(heel + way * (part[0] + sin(i * TAU / 14.0) * part[1] * 1.5) + side * cos(i * TAU / 14.0) * part[1]))
-					Look.fill(_over, shape, Look.COURIER)
 		# It comes from the middle of the room, where there's never a trap to cover up.
 		var door := door_point(Vector2i(f.from, f.want))
 		var to := (door - on_screen(center(f.from))).angle()
 		if f.likes == f.want: CompanyHand.draw(_over, door + Vector2(-4, -26), 0.0, 0.40, CompanyHand.PLEASED, 1.0, false, true)
-		else: CompanyHand.draw(_over, door - Vector2.from_angle(to) * (CompanyHand.TIP * 0.40 + 4.0), to, 0.40, CompanyHand.POINTS, 1.0, false, true)
+		else: CompanyHand.draw(_over, door - Vector2.from_angle(to) * (CompanyHand.TIP * 0.40 + 15.0), to, 0.40, CompanyHand.POINTS, 1.0, false, true)
 
-func name_of(cell: int) -> String: return Defs.ROOMS_ON[dept][cell].get("name", "")
+func name_of(cell: int) -> String: return Defs.ROOMS_ON[dept][cell].get("name", Story.UI.room_first if cell == 0 else Story.UI.room_last)
 
 ## An enamel plate: what's through there, and how likely he is to go and see.
 static func plate(ci: CanvasItem, at: Vector2, words: String, odds := "", gold := false, big := 1.0, a := 1.0) -> Rect2:
@@ -1298,7 +1326,7 @@ func _draw_route() -> void:
 		last = c
 	_dots(last, spot(sim.x) + Vector3(0, 0.05, 0))
 	for cell in _room_taken:
-		_tag(on_screen(center(cell) + Vector3(0, 0.1, 0)), "%d taken" % _room_taken[cell], 20, Look.INK)
+		_tag(_foot_of(cell), "%s %d" % [name_of(cell), _room_taken[cell]], 18, Look.INK)
 	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.6, 0)), Story.UI.wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
 
 func _dots(a: Vector3, b: Vector3) -> void:

@@ -252,7 +252,11 @@ func _draw() -> void:
 	else: _draw_key()
 	draw_set_transform(Vector2.ZERO)
 	Look.sharp = 0.0
-	if waiting and Records.runs == 0 and k <= 0.0: Look.text(self, Look.hand, Vector2(640, 66), Story.UI.gen_first if game.run.attempt == 1 else Story.UI.gen_space, 21, Look.PAPER_LIGHT, 1)
+	if waiting and Records.runs == 0 and k <= 0.0:      # the first thing anybody's told: what they're for
+		var words: String = Story.UI.gen_first if game.run.attempt == 1 else Story.UI.gen_space
+		var w := Look.wide(Look.hand, words, 23) + 52.0
+		Look.slip(self, Rect2(640 - w * 0.5, 34, w, 50))
+		Look.text(self, Look.hand, Vector2(640, 66), words, 23, Look.INK, 1)
 
 ## What comes up behind the machine when a good one comes out: a ring in the floor's ink, two in silver, or the whole sky in gold.
 func _draw_glory() -> void:
