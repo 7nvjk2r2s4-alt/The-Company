@@ -223,6 +223,62 @@ const SAYS := {
 		["I've got change somewhere.", "Do you do it in instalments?"],
 		["Same as ever, is it?", "Bear with me. It's all small change."],
 	],
+	# Out of a box. box_ and what's in it, as soon as he's paid. Then the ones he leaves, and the ones he can't have.
+	"box_wrap": [
+		["Nobody touch it. I mean it.", "I could do this all day."],
+		["Just one. One more.", "Fragile. That's me."],
+		["I bruise like a peach these days.", "It's the good sort, with the big bubbles."],
+	],
+	"box_hat": [
+		["Morning, all. Carry on.", "Does it suit me?"],
+		["Somebody just called me sir.", "I'll be in my office."],
+		["Forty years, and all it took was a hat.", "They're holding the door. For me."],
+	],
+	"box_heater": [
+		["Is that plug all right?", "It's only a little one."],
+		["Who turned the lights off?", "That wasn't me."],
+		["My knees needed that.", "That wasn't me. That was me."],
+	],
+	"box_cutout": [
+		["He's better looking.", "Look after my spot."],
+		["You do today, I'll do tomorrow.", "Stand up straight."],
+		["Who's that old boy?", "Is that what I look like?"],
+	],
+	"box_pig": [
+		["One for you.", "Don't tell anybody what's in there."],
+		["Nobody robs a pig.", "In you go."],
+		["We'll be all right, you and me.", "I had one of these."],
+	],
+	"box_knit": [
+		["It's a scarf. It might be a scarf.", "My mum showed me. Once."],
+		["Take your time. I'm on the sleeve.", "Take as long as you like."],
+		["That's one sock.", "No rush, love. I'm counting."],
+	],
+	"box_cream": [
+		["It's never too early, it says here.", "It smells of cucumber."],
+		["I can feel it working.", "Ten years younger, it says."],
+		["Do I look any different?", "It's a start."],
+	],
+	"box_phones": [
+		["Pardon?", "What? I've got these on."],
+		["Oh, that's lovely. That's quiet.", "Can't hear you. Sorry."],
+		["I didn't hear it before, to be fair.", "What's that? No? Good."],
+	],
+	"box_invoice": [
+		["Who do I make this out to?", "Thirty days, please."],
+		["I've put my hours on there.", "And that's for the last one."],
+		["I should've done this years ago.", "It's all in here. Every one."],
+	],
+	"box_leave": [
+		["I don't need it. I want it.", "Maybe when I'm paid.", "I'd only lose it."],
+		["Where would I put it?", "I've got one. Somewhere.", "Not at that price."],
+		["What would I do with that?", "I've managed this long.", "Leave it for somebody else."],
+	],
+	"box_short": [
+		["Can I pay you Friday?", "I had that this morning."],
+		["How much?", "I'll just look at the picture."],
+		["They used to be a coin.", "Another day."],
+	],
 	"broke": [
 		["I had it a minute ago.", "That was the rent.", "I'll try again next month."],
 		["Right. Start again.", "I'll just get my breath.", "I was nearly straight."],

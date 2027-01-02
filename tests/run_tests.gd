@@ -172,6 +172,9 @@ func parcels() -> void:
 			check(sim.spent == (cost if yes else 0) and sim.boxed.has(id) == yes and sim.parcels[0].state == ("bought" if yes else "left"), "and he's got it, or he hasn't")
 			check(sim.earned() == sim.fee_taken + sim.spent - sim.invoiced + sim.tools.reduce(func(sum, t): return sum + t.taken, 0), "what he spends on it goes to the Company")
 			check(300 + sim.found == sim.coins + sim.paid + sim.fee_taken + sim.spent + sim.tools.reduce(func(sum, t): return sum + t.taken, 0), "and no coin appears or vanishes with %s" % id)
+	for id in Parcels.ALL.keys() + ["leave", "short"]:
+		check(Story.SAYS.has("box_" + id) and Story.SAYS["box_" + id].size() == 3, "he's got something to say about %s at any age" % id)
+	check(Parcels.ALL.keys().all(func(id): return Parcels.WHY.has(id)), "and there's a reason for having every one")
 	# He needs the money on him, and a coin over.
 	for coins in [Parcels.price("hat", 1), Parcels.price("hat", 1) + 1]:
 		var s := boxed("hat", [], coins, 1)
