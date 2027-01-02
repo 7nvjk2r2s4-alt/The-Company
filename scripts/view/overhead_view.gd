@@ -703,9 +703,8 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 				@warning_ignore("integer_division")
 				if more / 10 > int(p.get("more", 0)) / 10: p.pulse = 1.0
 				p.more = more
-				p.words.text = "+%d%%" % more
-				p.words.pixel_size = [0.56, 0.56, 0.56, 0.56, 0.47, 0.38][mini(5, p.words.text.length())] / 96.0
-			p.words.scale = Vector3.ONE * (1.0 + 0.22 * p.pulse)
+				p.small.text = TrapProps.small_print(more / 100.0)
+			p.words.scale = Vector3.ONE * (1.0 + 0.1 * p.pulse)
 		_: show.prop(tool, p, on, dt, sim_dt)
 
 ## It rings, and then it's for him. The handset goes with him as far as the cord will stretch, and what he

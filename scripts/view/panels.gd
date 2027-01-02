@@ -453,7 +453,8 @@ func _draw_keys() -> void:
 func _draw_news() -> void:
 	var words := Story.watch_news(game.run, game.sim)
 	if words != "": _news = words
-	_news_in = move_toward(_news_in, 1.0 if words != "" else 0.0, get_process_delta_time() * 4.0)
+	var label: Variant = game.get("label")       # a parcel's label goes where this does
+	_news_in = move_toward(_news_in, 1.0 if words != "" and not (label and label.visible) else 0.0, get_process_delta_time() * 4.0)
 	if _news_in <= 0.0: return
 	var lines := Look.lines(Look.hand, _news, 20, 440.0)
 	var w := 40.0
