@@ -209,7 +209,7 @@ func mark(i: int, g: Dictionary) -> void:
 
 func give_letter() -> void: _letter_t = 0.0
 func speak(s: String) -> void:
-	_speech_left = false
+	_speech_left = _at_fork()        # the doors and your hand are on his right
 	_speech = s
 	_speech_t = 0.0
 
@@ -1176,16 +1176,22 @@ func _draw_speech() -> void:
 	if _speech == "" or _speech_t > 2.8: return
 	var a := clampf(minf(_speech_t * 8.0, (2.8 - _speech_t) * 4.0), 0.0, 1.0)
 	var at := on_screen(_courier.face_point()) + Vector2(74, -58 + 10.0 * (1.0 - a))
+	var lines: PackedStringArray = [_speech]
 	var w := Look.wide(Look.hand, _speech, 21) + 26.0
 	at.x = minf(at.x, 1262.0 - w)
 	var tail := [12.0, 34.0, -12.0]
 	if _speech_left:
-		at = Vector2(maxf(18.0 if _shot != Shot.WATCH else 254.0, at.x - 212.0 - w), at.y + 46.0)      # clear of his card
+		var edge := 18.0 if _shot != Shot.WATCH else 254.0      # clear of his card
+		if at.x - 212.0 - w < edge:                             # and of him: a long one goes on two lines
+			var gap := _speech.find(" ", _speech.length() / 2 - 2)
+			if gap > 0: lines = [_speech.left(gap), _speech.substr(gap + 1)]
+			w = maxf(Look.wide(Look.hand, lines[0], 21), Look.wide(Look.hand, lines[-1], 21)) + 26.0
+		at = Vector2(maxf(edge, at.x - 212.0 - w), at.y + 46.0)
 		tail = [w - 12.0, w - 34.0, w + 12.0]
-	var r := Rect2(at.x, at.y - 30.0, w, 40.0)
+	var r := Rect2(at.x, at.y - 30.0 - 24.0 * (lines.size() - 1), w, 40.0 + 24.0 * (lines.size() - 1))
 	Look.fill(_over, PackedVector2Array([Vector2(r.position.x + tail[0], r.end.y - 1), Vector2(r.position.x + tail[1], r.end.y - 1), Vector2(r.position.x + tail[2], r.end.y + 20)]), Color(Look.COURIER, a))
 	_over.draw_rect(r, Color(Look.COURIER, a))
-	Look.text(_over, Look.hand, Vector2(r.position.x + 13, r.end.y - 13), _speech, 21, Color(Look.PAPER_LIGHT, a))
+	for i in lines.size(): Look.text(_over, Look.hand, Vector2(r.position.x + 13, r.position.y + 27 + 24 * i), lines[i], 21, Color(Look.PAPER_LIGHT, a))
 
 # --- The landing ---------------------------------------------------------------
 
