@@ -142,15 +142,15 @@ const COLLECTOR_AMOUNT := 2
 const COLLECTOR_EVERY := 1.3
 const DESK_TIME := 6.0           # Paperwork: seconds he sits there filling it in. Red Tape doubles it
 const DESK_AT := 0.42            # how far across a room he is when he's called over to the desk
-const DEBT_PER_SEC := 1.12
+const DEBT_PER_SEC := 1.5
 const DEBT_BONUS := 0.1          # how much bigger Debt makes every charge
 const DEBT_CURVE := 0.75         # below 1, each new point of Debt matters a little less than the last
 
 const CAMERA_AMOUNT := 10        # Speed Camera: coins at an ordinary walk. Twice as fast is twice the fine
 const TAX_SHARE := 0.15          # Income Tax: how much of what he's holding
-const LATE_EVERY := 3.0          # Late Fee: a coin for every this many seconds since he came in
-const SHIFT := 8.0               # Time Clock: seconds he has to have been in the room before he can go
-const RECORDS_SHARE := 0.5       # Old Records: how much of what the last room cost him
+const LATE_EVERY := 2.0          # Late Fee: a coin for every this many seconds since he came in
+const SHIFT := 12.0              # Time Clock: seconds he has to have been in the room before he can go
+const RECORDS_SHARE := 0.5       # Old Records: how much of everything he's lost so far
 const SALE_AMOUNT := 12          # Flash Sale: what he spends...
 const SALE_STOP := 1.5           # ...while he stands there getting it out
 const CONTRACT_AMOUNT := 12      # Non-Compete: what signing it costs him
@@ -192,16 +192,16 @@ const TOOLS := {
 		"best": "Average Speed Check", "best_does": "The fine is five times as big."},
 	"tax": {"name": "Income Tax", "price": 96, "does": "Takes 15% of everything he's got as he walks in.", "tip": "Best early on, while he's still got it",
 		"best": "Wealth Tax", "best_does": "Takes 60% of everything he's got.", "more": ["", " This one takes 30%.", " This one takes 45%."]},
-	"revolve": {"name": "Revolving Door", "price": 78, "does": "Puts him back where he came in, so he has to cross the room again.", "tip": "Everything else in the room gets another go at him",
+	"revolve": {"name": "Revolving Door", "price": 60, "does": "Puts him back where he came in, so he has to cross the room again.", "tip": "Everything else in the room gets another go at him",
 		"best": "Merry-Go-Round", "best_does": "Puts him back five times.", "more": ["", " This one does it twice.", " This one does it three times."]},
-	"late": {"name": "Late Fee", "price": 60, "does": "Takes a coin for every 3 seconds since he came into the building.", "tip": "Put it late, after everything that slows him down",
+	"late": {"name": "Late Fee", "price": 60, "does": "Takes a coin for every 2 seconds since he came into the building.", "tip": "Put it late, after everything that slows him down",
 		"best": "Final Notice", "best_does": "Takes two coins for every second since he came into the building.", "more": ["", " This one takes two.", " This one takes three."]},
 
-	"clock": {"name": "Time Clock", "price": 78, "does": "He can't leave the room until he's been in it for 8 seconds.", "tip": "He can be as quick as he likes. It's still 8 seconds", "floor": "The Office",
-		"best": "Double Shift", "best_does": "He can't leave the room until he's been in it for 32 seconds.", "more": ["", " This one makes it 16.", " This one makes it 24."]},
-	"records": {"name": "Old Records", "price": 84, "does": "Charges him again for half of what he lost in the last room.", "tip": "Put it right after your worst room", "floor": "The Archive",
-		"best": "Permanent Record", "best_does": "Charges him again for half of everything he's lost since he came in.", "more": ["", " This one charges all of it.", " This one charges it one and a half times."]},
-	"algorithm": {"name": "The Algorithm", "price": 84, "does": "Finds the biggest single charge he's had so far, and charges him that again.", "tip": "Put it after a Surprise Bill", "floor": "The Server Room",
+	"clock": {"name": "Time Clock", "price": 66, "does": "He can't leave the room until he's been in it for 12 seconds.", "tip": "He can be as quick as he likes. It's still 12 seconds", "floor": "The Office",
+		"best": "Double Shift", "best_does": "He can't leave the room until he's been in it for 48 seconds.", "more": ["", " This one makes it 24.", " This one makes it 36."]},
+	"records": {"name": "Old Records", "price": 84, "does": "Charges him again for half of everything he's lost since he came in.", "tip": "Put it late, after everything else has had a go", "floor": "The Archive",
+		"best": "Permanent Record", "best_does": "Charges him again for everything he's lost since he came in, twice.", "more": ["", " This one charges all of it.", " This one charges it one and a half times."]},
+	"algorithm": {"name": "The Algorithm", "price": 102, "does": "Finds the biggest single charge he's had so far, and charges him that again.", "tip": "Put it after a Surprise Bill", "floor": "The Server Room",
 		"best": "Machine Learning", "best_does": "Finds the biggest single charge he's had so far, and charges him four times that.", "more": ["", " This one charges it twice.", " This one charges it three times."]},
 	"sale": {"name": "Flash Sale", "price": 72, "does": "He nearly always picks the door that leads to it, and he spends 12 coins there.", "tip": "Put it in your worst room", "floor": "The Showroom",
 		"best": "Everything Must Go", "best_does": "He nearly always picks the door that leads to it, and he spends 48 coins there.", "more": ["", " He spends 24 at this one.", " He spends 36 at this one."]},
@@ -215,7 +215,7 @@ const TOOLS := {
 const HAND := 4
 const GRADE_FROM := [0, 750, 940, 990]
 const GRADE_STRENGTH := [1.0, 2.0, 3.0]        # and a legendary one has its own, below
-const BEST_STRENGTH := {"subscription": 2.0, "bill": 1.0, "collector": 3.0, "paperwork": 5.0, "loan": 5.0, "camera": 5.0, "tax": 4.0, "revolve": 5.0, "late": 6.0, "clock": 4.0, "records": 1.0, "algorithm": 4.0, "sale": 4.0, "contract": 3.0}
+const BEST_STRENGTH := {"subscription": 2.0, "bill": 1.0, "collector": 3.0, "paperwork": 5.0, "loan": 5.0, "camera": 5.0, "tax": 4.0, "revolve": 5.0, "late": 4.0, "clock": 4.0, "records": 4.0, "algorithm": 4.0, "sale": 4.0, "contract": 3.0}
 const FIRST_HAND := [411, 232, 579, 114]       # what it runs the first time anybody plays. Three of them are just affordable
 const RERUN_COST := 10           # running it again the same day...
 const RERUN_RISE := 1.5          # ...and how much dearer each go gets, until tomorrow

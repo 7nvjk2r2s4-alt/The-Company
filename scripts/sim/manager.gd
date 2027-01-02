@@ -8,6 +8,7 @@ var care := 4                     # how many floors it compares before each atte
 var saw := func(_id: String) -> void: pass      # told about every note it's dealt
 
 const AGAINST_YOU := 1             # how careful it is when you're him: the middle one of the nine should be yours about two times in three
+const MEN := 6                    # how many practice men it sends round each of them. You get ten
 const GATE_WORTH := 14.0          # what a whole paywall's worth of attempts feels worth, in years
 
 func _init(dice := 1, how_careful := 4) -> void:
@@ -53,6 +54,15 @@ func _slots(run: RunState) -> Array:
 
 func _pick(from: Array) -> Variant: return from.pop_at(rng.randi_range(0, from.size() - 1))
 
+## Somewhere to put a trap. If it's being careful it thinks about where he'll walk, and he goes out of his way for a parcel.
+func _place(run: RunState, free: Array) -> Vector2i:
+	if care < 2: return _pick(free)
+	var odds := run.plan.room_odds(run.layout, Defs.AMBITION[run.ambition_now()].doors)
+	var best: int = rng.randi_range(0, free.size() - 1)
+	var other: int = rng.randi_range(0, free.size() - 1)
+	if odds[free[other].x] > odds[free[best].x]: best = other
+	return free.pop_at(best)
+
 ## Everything it owns, somewhere else.
 func _shuffle(run: RunState) -> void:
 	var free := _slots(run)
@@ -60,7 +70,7 @@ func _shuffle(run: RunState) -> void:
 	for r in 9: for s in run.plan.slots[r]: if not free.has(Vector2i(r, s)): spare.append(Vector2i(r, s))
 	for t in run.layout:
 		if free.is_empty(): free = spare
-		var to: Vector2i = _pick(free)
+		var to := _place(run, free)
 		t.room = to.x
 		t.slot = to.y
 
@@ -73,7 +83,7 @@ func _spend(run: RunState) -> void:
 	for i in order:
 		if free.is_empty(): return
 		if run.stock[i].sold or run.price(run.kind_of(run.stock[i].n)) > run.money - keep: continue
-		run.buy_stock(i, _pick(free))
+		run.buy_stock(i, _place(run, free))
 
 ## What a player might feel an attempt was worth, in years. A floor only has so many attempts in it, and money matters less the more of it there is.
 func worth(run: RunState, sim: FloorSim) -> float:
@@ -88,12 +98,12 @@ func worth(run: RunState, sim: FloorSim) -> float:
 func looks_like(run: RunState) -> float:
 	var sum := 0.0
 	var g := run.ghosts()
-	for i in 3:
+	for i in MEN:
 		var sim := g.run.practice(rng.randi())
 		sim.dt = FloorSim.STRIDE
 		sim.run_to_end()
 		sum += worth(run, sim)
-	return sum / 3.0
+	return sum / MEN
 
 ## Its turn at the press. It gambles a note while it can spare the money, then keeps the rarest.
 func draft(run: RunState) -> void:

@@ -169,7 +169,7 @@ func prop(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) -
 				page.global_position = p.drawer.global_position.lerp(v._courier.face_point(), k) + Vector3(0, 0.9 * sin(PI * k), 0)
 				page.rotation = Vector3(-0.6 + k * 2.2, 0.5 * (i - 1), (i - 1) * 0.5 + k * 1.5)
 			var bill := 0.0
-			if v.sim: bill = float(v.sim.lost_all if tool.grade >= 3 else (v.sim.lost_last if tool.near and tool.room == v.sim.cell else v.sim.lost_here)) * Defs.RECORDS_SHARE * _power(tool)
+			if v.sim: bill = float(v.sim.lost_all) * Defs.RECORDS_SHARE * _power(tool)
 			_figure(p, int(bill))
 		"algorithm":
 			for i in 2: p.reels[i].rotation.z -= dt * ((5.0 if on else 1.1) + 14.0 * exp(-s * 2.5)) * (1.0 if i == 0 else 0.8)

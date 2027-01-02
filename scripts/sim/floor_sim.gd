@@ -106,6 +106,7 @@ var parcel := {}                 # the one he's reading the label of: {i, id, pr
 var boxed := {}                  # what he's bought this time -> 1
 var spent := 0                   # and what it all cost him. It goes to you
 var wrap := 0                    # coins the Bubble Wrap will still take for him
+var popped := 0                  # and what it has taken
 var fuse := 0.0                  # seconds until the Space Heater's fuse is mended
 var decoy := -1                  # the room his Cardboard Cut-Out is standing in
 var pig := 0                     # coins in the Piggy Bank. They're still his, and they're in `coins` as well
@@ -687,7 +688,7 @@ func _spring(tool: Dictionary) -> void:
 		"camera": base = Defs.CAMERA_AMOUNT * minf(4.0, absf(vel) / Defs.WALK_SPEED)
 		"tax": base = coins * Defs.TAX_SHARE
 		"late": base = t / Defs.LATE_EVERY
-		"records": base = (lost_all if tool.grade >= 3 else lost_last) * Defs.RECORDS_SHARE
+		"records": base = lost_all * Defs.RECORDS_SHARE
 		"algorithm": base = biggest
 		"sale":
 			base = Defs.SALE_AMOUNT
@@ -953,10 +954,11 @@ func _miss(tool: Dictionary) -> void:
 ## The Bubble Wrap goes first. Nobody gets those coins, because nobody lost any.
 func _wrapped(n: int) -> int:
 	if wrap <= 0 or n <= 0: return n
-	var popped := mini(wrap, n)
-	wrap -= popped
-	_emit("parcel_works", {"id": "wrap", "n": popped, "left": wrap})
-	return n - popped
+	var here := mini(wrap, n)
+	wrap -= here
+	popped += here
+	_emit("parcel_works", {"id": "wrap", "n": here, "left": wrap})
+	return n - here
 
 ## Anywhere he's kept waiting, he gets his needles out. Not at a door, because he needs both hands for the crowbar.
 func _knit() -> void:

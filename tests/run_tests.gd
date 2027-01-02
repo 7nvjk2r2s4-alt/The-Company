@@ -1114,7 +1114,7 @@ func new_traps() -> void:
 		var sim: FloorSim = room_of.call("records", grade, 1000, 1.0, [at("subscription", 0, 0), at("subscription", 1, 0), at("bill", 1, 1)])
 		var last := sim.lost_last; var everything := 1000 - sim.coins
 		var got: int = through.call(sim)[0]
-		check(last > 8 and everything > last and absi(got - int([0.5, 1.0, 1.5, 0.0][grade] * last + (0.5 * everything if grade == 3 else 0.0))) <= 1, "Old Records charges him %d for the %d he lost in the last room, or the %d since he came in" % [got, last, everything])
+		check(last > 8 and everything > last and absi(got - int([0.5, 1.0, 1.5, 2.0][grade] * everything)) <= 1, "Old Records charges him %d for the %d he's lost since he came in" % [got, everything])
 	check(play([at("records", 0, 0)], 400, 3, {}, {}, FORCED).earned() == 0, "and there's nothing on file when he's only just walked in")
 	# The Algorithm: the biggest charge so far, again.
 	for grade in 4:

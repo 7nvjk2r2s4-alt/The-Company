@@ -388,7 +388,11 @@ static func advice(sim: FloorSim) -> String:
 		"His Side Hustle earned %s. A Debt Collector takes his wages." % coins(sim.hustled): sim.hustled + int(sim.debt_cleared),
 		"Strikes shut your traps for %d seconds. He can't afford one while he's in Debt." % roundi(sim.strike_seconds): int(sim.strike_seconds * 1.2),
 		"He said no to %d charges. Fewer, bigger ones get past him." % sim.limited: sim.limited,
+		"His Bubble Wrap took %s for him. If he's poor by the box, he can't buy it." % coins(sim.popped): sim.popped,
+		"His Invoice Book cost you %s. He sends one for every charge, big or small." % coins(sim.invoiced): sim.invoiced,
 	}
+	var fooled := sim.tools.filter(func(q): return q.room == sim.decoy).size()
+	if fooled > 0: leaks["%s went for the Cut-Out. Moving them out of there is free." % ("%d of your traps" % fooled if fooled > 1 else "One of your traps")] = fooled * 9
 	var skipped := sim.tools.filter(func(q): return not sim.path.has(q.room)).size()
 	if skipped > 0: leaks["He never went near %d of your %d traps." % [skipped, sim.tools.size()]] = skipped * 4
 	var best := ""
@@ -483,6 +487,7 @@ static func _news(run: RunState) -> Array:
 	if not Records.told.has("numbers"): return ["numbers", "Every attempt you get four new random numbers. The higher the number, the rarer the trap."]
 	if not Records.told.has("clock"): return ["clock", "The clock only runs while he's in here. Once you've had all his coins he goes home, and it stops."]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
+	if Records.told.has("parcels") and not Records.told.has("bait") and not run.parcels.is_empty() and not run.plan.blind: return ["bait", "He'll go to the box. You know where the box is."]
 	if not Records.told.has("slow"): return ["slow", "The slower he goes, the older he gets. Paperwork sits him down for a while."]
 	if not Records.told.has("stays") and run.in_gate > 0: return ["stays", "What he pays stays in the paywall. One day there'll be enough in it to let him through."]
 	if not Records.told.has("post") and Records.letters.size() > 0 and not run.letter().is_empty(): return ["post", "There's a letter waiting for him on the next floor up."]
