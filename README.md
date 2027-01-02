@@ -20,6 +20,7 @@ Ten little men under his coins stand where he could still end up: in one of the 
 - **The paywall keeps what he puts in it,** and nobody else puts anything in. Keep him broke and he stays on that floor.
 - **There's a cooling-off period.** Nothing can finish him off in his first two rooms.
 - **They lock up after a minute and a half.** If he isn't at the paywall by then, he goes home.
+- **Some days there's a parcel.** Never more than two in the building, from Alas, which is the Company's own shop. You can see where they are before he goes in. When he gets to one, time stops while he reads the label: what it is, what it does and what it costs. Then he buys it with the coins he's living on, or he leaves it. What he spends is yours, and what he bought is gone when he goes home.
 - **Some days he finds a scratch card.**
 - **Everyone gets something.** After each attempt he takes one of the things people gave him, and you take one note off the press. Notes are worth 1, 5, 20 or 100. Most runs won't show you a 100. Some pairs of notes merge into a 50.
 - **A note can go through the press again.** It comes out better or it comes out ruined.
@@ -50,7 +51,7 @@ Ten little men under his coins stand where he could still end up: in one of the 
 
 **Play as him** on the title page is a whole run from the other side, against a computer that plays the Company. **Walk it yourself** on the build screen lets you try your own floor, and doesn't count.
 
-He walks on by himself. At a fork everything stops until you've picked a door.
+He walks on by himself. At a fork everything stops until you've picked a door, and at a parcel it stops until you've bought it or left it.
 
 | Key | Controller | What it does |
 | --- | --- | --- |

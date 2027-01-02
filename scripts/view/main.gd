@@ -156,7 +156,7 @@ func _open_floor() -> void:
 	view.floor_no = mini(run.floor_no, Defs.STAKES.size() - 1)
 	view.dept = run.dept
 	view.age = run.age()
-	view.on_pipe_coin = func(): if _rng.randf() < 0.5: sound.play("tick", -16.0, _rng.randf_range(0.8, 1.2))
+	view.on_pipe_coin = func(): sound.play("vault", -11.0, _rng.randf_range(0.96, 1.04))
 	view.watchers.sound = func(what: String): if phase == Phase.WATCH and not sim.over: sound.play(what, -8.0)
 	view.on_reach = func(): sound.play("tongs", -8.0)
 	view.show.on_tick = func(held: bool): if phase == Phase.WATCH and not sim.over: sound.play("tick", -9.0 if held else -17.0, 0.6)

@@ -43,6 +43,15 @@ def pay(i):
     lay(x, .055 + rng.uniform(0, .015), coin_ring(rng.choice([3136, 4186, 5274]), .14, .6), .10)
     lay(x, .06, wood(300, .1, 1.8), .16)
     return room(x, .3, .25)
+@sound("vault", 5, .34)
+def vault(i):
+    """A coin of his, landing on yours. It isn't a ring any more, it's a pile."""
+    x = buf(.26)
+    f = (2794, 3136, 2637, 3520, 2349)[i]
+    lay(x, 0, coin_ring(f, .11, .8), .55); lay(x, 0, band(noise(int(SR * .012)), 1800, 8000) * np.linspace(1, 0, int(SR * .012)) ** 2, .7)
+    for k in range(3): lay(x, .018 + .019 * k + rng.uniform(0, .008), coin_ring(f * rng.uniform(.8, 1.35), .06, .6), .26 - .06 * k)
+    lay(x, .002, thud(190, 130, .06, .016), .5)
+    return room(x, .2, .08)
 @sound("till", 1, .6)
 def till(i):
     """Drawer out, bell."""
