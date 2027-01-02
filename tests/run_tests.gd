@@ -1576,6 +1576,7 @@ func controls() -> void:
 	await until(func(): return g.phase == g.Phase.BUILD)
 	check(g.run.theirs == {kept: 1} and g.run.yours.size() >= 1 and g.said.contains("The Company printed itself"), "you keep the one you click, and the Company tells you what it took")
 	await new_screens(g)
+	await found_by_playing(g)
 	await with_a_controller(g)
 	await looking_away(g)
 	await over_a_parcel(g)
@@ -2052,6 +2053,32 @@ func new_screens(g: Node) -> void:
 	await until(func(): return g.front._t >= 0.0)
 	await process_frame
 	check(g.front._face.visible, "and then the page")
+
+## What whole runs turned up (round 3): things that only go wrong on a slow machine, or when you leave in the middle.
+func found_by_playing(g: Node) -> void:
+	g.new_run(1, 1)
+	g.run.dept = Building.STUFF.find("stand")
+	g._open_floor()
+	await process_frame
+	var w: Node3D = g.view.watchers
+	for i in 200: w.advance(0.2, w._homes[0].origin, true)      # five pictures a second, at 4x
+	check(w._tags.all(func(l): return l.transform.is_finite()) and w._turn.all(func(t): return t < 3.0), "the spring boxes don't fly off on a slow machine")
+	g.run.stock.clear(); g.run.parcels.clear()
+	g.run.pending_draw = true
+	g._begin()
+	check(g.phase == g.Phase.DRAFT and g.run.stock.is_empty() and g.run.parcels.is_empty(), "coming back to the press doesn't bring tomorrow's numbers or boxes with it")
+	g.new_run(1, 1)
+	g.run.theirs = {"raise": 2}; g.run.yours = {"inflation": 1, "rent_rise": 1}; g.run.kept = 9
+	g.run.layout = [at("loan", 0, 0)]
+	g._to_build(); g.panels.gen.rest()
+	var slip: RefCounted = g.panels.payslip
+	slip._run = null; slip.start(g.run); slip.finish()
+	slip.advance(0.1, g.sound, true); slip.advance(1.0, g.sound, true)
+	check(slip._lines.size() > 4 and slip._up == 0.0, "a long payslip stays down while you read it")
+	slip.advance(5.0, g.sound, true); slip.advance(1.0, g.sound, true)
+	check(slip._up == 1.0, "then it rolls up, if it's in front of a trap")
+	slip.advance(1.0, g.sound, true, slip.AT + Vector2(20, 20))
+	check(slip._up == 0.0, "and comes down again when you point at it")
 
 ## However fast this machine is, wait for the game's own clock.
 func until(done: Callable) -> void:

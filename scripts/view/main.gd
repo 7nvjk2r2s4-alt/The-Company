@@ -201,6 +201,7 @@ func _to_build() -> void:
 		foe.set_up(run)
 		said = Story.as_him(run, _printed)
 		_printed = ""
+	elif run.pending_draw or run.at_sign: pass     # you came back to the press or the sign. Tomorrow's numbers and boxes come after that, as they always do
 	elif run.restock() or run.stock[0].has("new"): panels.gen.wait()      # or you left before you'd pressed the button
 	view.layout = run.layout
 	view.start_coins = run.coins()

@@ -107,6 +107,7 @@ var show := TrapShow.new(self)    # the newer traps, and what they do to him
 var _showed_off := false          # every arm in the building has reached for him once, on his way in
 var carried := 0                  # what he still had after lunch
 var _pick := {}                   # the door he just chose (see chose())
+var _signs: Array[Rect2] = []     # and where they are, so nothing's printed over them
 var _plates := 0.0                # how far the plates over the doors at this fork have come up
 var _points := 0.0                # seconds your hand's been pointing at one of them
 var parcels: Array = []           # the boxes that have come this time, while you're building
@@ -210,7 +211,8 @@ func mark(i: int, g: Dictionary) -> void:
 
 func give_letter() -> void: _letter_t = 0.0
 func speak(s: String) -> void:
-	_speech_left = _at_fork()        # the doors and your hand are on his right
+	# The doors and your hand are on his right, or they will be by the time he's finished saying it.
+	_speech_left = sim != null and not sim.over and sim.next_cell < 0 and sim.room < Defs.ROOMS - 1 and plan.ways(sim.cell).size() > 1
 	_speech = s
 	_speech_t = 0.0
 
@@ -1175,7 +1177,9 @@ func _tally_box() -> Rect2:
 	if sim and sim.at_gate(): at = on_screen(_courier.position) + Vector2(-96, 18)      # clear of the clock
 	var w := Look.wide(Look.number, "-%d" % _tally, size)
 	if not (sim and sim.at_gate()) and _props.values().any(func(p): return p.slam_t < 1.0 and p.drop > 1.0): at += Vector2(-72.0 - w * 0.5, 24)      # there's a stamp on his money
-	return Rect2(at.x - w * 0.5, at.y - size * 0.8, w, size * 0.8)
+	var box := Rect2(at.x - w * 0.5, at.y - size * 0.8, w, size * 0.8)
+	if _signs.any(func(s): return s.intersects(box)): box.position = on_screen(_courier.position) + Vector2(-72.0 - w, -size * 0.5)      # by his feet, not on a sign
+	return box
 
 ## What he's lost in the last second, over his head.
 func _draw_tally() -> void:
@@ -1252,12 +1256,14 @@ func _at_fork() -> bool: return sim != null and not sim.over and sim.next_cell <
 ## Each door he could go through has the room's name over it. If there's one you'd like him to take, your hand's on it.
 ## If you're him nobody points, and nobody tells you the odds (and ForkSign puts the names up).
 func _draw_fork() -> void:
+	_signs.clear()
 	if _over_to > 0.0 or sim.brain is You: return
 	if _at_fork():
 		var ways := plan.ways(sim.cell)
 		var odds := plan.exit_odds(sim.tools, sim.cell, sim.sense())
 		for i in ways.size():
 			var r := plate(_over, _door_top(sim.cell, ways[i]), name_of(ways[i]), "%d%%" % roundi(odds[i] * 100) if sim.looking() else "", false, 1.0, _plates)
+			_signs.append(r.grow(4.0))
 			if ways[i] != sim.want: continue
 			# It knocks twice, and then it just points.
 			var knock := maxf(0.0, sin(minf(_points, 0.9) * TAU / 0.45)) * (1.0 if _points < 0.9 else 0.0) + 0.25 * (0.5 + 0.5 * sin(_points * 4.0))
@@ -1283,8 +1289,8 @@ func _foot_of(cell: int) -> Vector2: return on_screen(center(cell) + RoomThings.
 func _draw_names() -> void:
 	for cell in plan.exits.size():
 		var words := name_of(cell)
-		if cell in [0, 8]: continue
-		var at := _foot_of(cell)
+		if cell == 8 or cell == 0 and not layout.any(func(t): return t.room == 0): continue      # reception's only worth a name once there's something in it
+		var at := _foot_of(cell) if cell > 0 else slot_point(0, 0) + Vector2(0, 20)      # he's standing where that would be
 		_over.draw_string_outline(Look.head, at - Vector2(Look.wide(Look.head, words, 15) * 0.5, 0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 7, Color(Look.night(floor_no), 0.9))
 		Look.text(_over, Look.head, at, words, 15, Look.PAPER_LIGHT, 1)
 
@@ -1348,20 +1354,26 @@ func _draw_route() -> void:
 		_dots(last, c)
 		last = c
 	_dots(last, spot(sim.x) + Vector3(0, 0.05, 0))
+	var up: Array[Rect2] = []
 	for cell in _room_taken:
 		var words := "%s %d" % [name_of(cell), _room_taken[cell]]
-		_tag(_beside_traps(_foot_of(cell), Look.wide(Look.head, words, 18) + 16.0), words, 18, Look.INK)
+		var wide := Look.wide(Look.head, words, 18) + 16.0
+		var at := _beside_traps(_foot_of(cell), wide, up)
+		up.append(Rect2(at - Vector2(wide * 0.5, 20), Vector2(wide, 28)))
+		_tag(at, words, 18, Look.INK)
 	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.6, 0)), Story.UI.wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
 
-## Where a tag this wide can hang without covering a trap: at the foot of the room's own thing, or else left of that, or over it.
-func _beside_traps(at: Vector2, wide: float) -> Vector2:
+## Where a tag this wide can hang without covering a trap or the tags already `up`: at the foot of the room's own thing, or else left of that, or over it.
+func _beside_traps(at: Vector2, wide: float, up: Array[Rect2]) -> Vector2:
 	var traps: Array = _props.values().map(func(p):
 		var foot := on_screen(p.root.global_position)
 		var top := on_screen(p.root.global_position + Vector3(0, 1.9, 0))
 		return Rect2(top.x - 24.0, top.y, 48.0, foot.y - top.y))
-	for nudge: Vector2 in [Vector2.ZERO, Vector2(-wide * 0.5, 0), Vector2(-wide * 0.5, 26), Vector2(0, -74), Vector2(-wide * 0.5, -74)]:
-		var r := Rect2(at + nudge - Vector2(wide * 0.5, 17), Vector2(wide, 23))
-		if not traps.any(func(t): return t.intersects(r)): return at + nudge
+	var nudges := [Vector2.ZERO, Vector2(-wide * 0.5, 0), Vector2(-wide * 0.5, 26), Vector2(0, -74), Vector2(-wide * 0.5, -74), Vector2(0, 28), Vector2(0, -28)]
+	for clear_of in [traps + up, up]:      # covering a bit of a trap is better than covering another tag
+		for nudge: Vector2 in nudges:
+			var r := Rect2(at + nudge - Vector2(wide * 0.5, 17), Vector2(wide, 23))
+			if not clear_of.any(func(t): return t.intersects(r)): return at + nudge
 	return at
 
 func _dots(a: Vector3, b: Vector3) -> void:

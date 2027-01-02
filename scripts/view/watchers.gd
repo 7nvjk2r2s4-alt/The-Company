@@ -89,8 +89,11 @@ func advance(dt: float, him: Vector3, walking: bool) -> void:
 				var goal := 1.0 if walking and away < 3.4 else 0.0
 				if goal > 0.0 and _turn[i] < 0.02 and _speed[i] < 1.0: _say("spring_box")
 				# a spring, so it goes too far and comes back
-				_speed[i] += ((goal - _turn[i]) * (260.0 if goal > 0.0 else 60.0) - _speed[i] * (9.0 if goal > 0.0 else 14.0)) * dt
-				_turn[i] = maxf(0.0, _turn[i] + _speed[i] * dt)
+				# In small steps: on a slow machine at 4x one picture is a fifth of a second, and it flew off to infinity.
+				var steps := ceili(dt * 60.0)
+				for n in steps:
+					_speed[i] += ((goal - _turn[i]) * (260.0 if goal > 0.0 else 60.0) - _speed[i] * (9.0 if goal > 0.0 else 14.0)) * dt / steps
+					_turn[i] = maxf(0.0, _turn[i] + _speed[i] * dt / steps)
 				var k := _turn[i]
 				var box := h * Transform3D(Basis(Vector3.UP, 0.5), BOX)
 				_place(0, i, box * Transform3D(Basis(Vector3.RIGHT, -1.9 * minf(1.15, k)), Vector3(0, 0.31, -0.33)))

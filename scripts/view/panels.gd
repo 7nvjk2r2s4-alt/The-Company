@@ -234,7 +234,7 @@ func _process(delta: float) -> void:
 	play_btn.line = Story.to_go(run.end_age - run.age(), run.end_age)
 	walk_btn.visible = build and not run.staged and not run.layout.is_empty()
 	if build: men.settle(delta, true)
-	if build and not game.front.visible: payslip.advance(delta, game.sound)
+	if build and not game.front.visible: payslip.advance(delta, game.sound, not game.run.staged and (_carrying() or game.run.layout.any(func(t): return t.room == 0)), game._mouse)
 	if watch:
 		if not game.playing_him(): men.advance(delta, run, game.sim, game.sound)
 		if not game.front.visible and not game.at_fork() and (not game.paused or game.sim.over): clock.advance(delta, game.sim, game.sound)
@@ -375,6 +375,7 @@ func _say_at_top(words: String, small := "") -> void:
 	if words == "": return
 	var left := 278.0 + Look.wide(Look.title, Look.NOTES[game.view.floor_no].worth, _worth_size()) + Look.wide(Look.sign, Defs.DEPTS[game.view.dept].name, 28)
 	var right: float = game.view.vault_at.x - 44.0
+	if game.playing_him(): right = minf(right, 1240.0 - Look.wide(Look.hand, Story.UI.its_money, 17))      # whose money it is stays readable
 	var size := 20 if Look.wide(Look.hand, words, 20) < 2.0 * (right - left - 40.0) else 18
 	var lines := Look.lines(Look.hand, words, size, right - left - 40.0)
 	var mid := (left + right) * 0.5
@@ -399,15 +400,16 @@ func _draw_notice(run: RunState) -> void:
 		game.sound.play("notice", -4.0)
 	var k := clampf(_notice_t * 3.0, 0.0, 1.0)
 	if k <= 0.0: return
-	var high := 48.0 + Look.body.get_multiline_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, 222, 16).y
+	var wide := 222.0 if Look.body.get_multiline_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, 222, 16).y < 80.0 else 256.0      # a long one's on wider paper, so it never reaches up to a room's name
+	var high := 48.0 + Look.body.get_multiline_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, wide, 16).y
 	draw_set_transform(Vector2(308, 704.0 - high + 60.0 * pow(1.0 - k, 2.0)), -0.03 + 0.12 * pow(1.0 - k, 2.0))
-	var r := Rect2(0, 0, 248, high)
+	var r := Rect2(0, 0, wide + 26.0, high)
 	Look.hatch(self, Look.shape_of(Rect2(r.position + Vector2(4, 5), r.size)), 0.5, Color(Look.INK, 0.7), 3.0, -0.5)
 	draw_rect(r, Color("fffaf0"))
 	draw_rect(r, Look.INK, false, 1.2)
-	Look.block(self, Look.body, Vector2(13, 28), n.text, 222, 16, Look.INK)
-	Look.text(self, Look.hand, Vector2(236, high - 9), n.from, 17, Look.INK, 2)
-	for x in [9.0, 239.0]:
+	Look.block(self, Look.body, Vector2(13, 28), n.text, wide, 16, Look.INK)
+	Look.text(self, Look.hand, Vector2(wide + 14.0, high - 9), n.from, 17, Look.INK, 2)
+	for x in [9.0, wide + 17.0]:
 		Look.disc(self, Vector2(x, 8), 3.6, Look.INK)
 		Look.disc(self, Vector2(x, 7), 2.4, Look.FADED)
 	draw_set_transform(Vector2.ZERO)
@@ -590,6 +592,8 @@ func _receipt_line(row: Array, x0: float, x1: float, y: float) -> void:
 		draw_rect(Rect2(x0 + 1, y - 13, 17, 13), Look.INK, false, 1.6)
 		draw_arc(Vector2(x0 + 9.5, y - 1.5), 4.6, PI * 1.18, PI * 1.82, 8, Look.INK, 1.6, true)
 	var size := 16
+	var bare: bool = not (Defs.TOOLS.has(row[0]) or PowerUps.YOURS.has(row[0]) or row[0] == "parcels")
+	if bare and Look.wide(Look.body, row[1], 12) > x1 - x0 - 34.0 - Look.wide(Look.number, str(row[2]), 17): x0 -= 26.0      # a long one with no picture starts where the picture would
 	while Look.wide(Look.body, row[1], size) > x1 - x0 - 34.0 - Look.wide(Look.number, str(row[2]), 17) and size > 11: size -= 1
 	Look.text(self, Look.body, Vector2(x0 + 26, y), row[1], size, Look.INK)
 	Look.text(self, Look.number, Vector2(x1, y), str(row[2]), 17, Look.INK, 2)
