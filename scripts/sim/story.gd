@@ -453,7 +453,7 @@ const UI := {
 	"he_took": "He took %s", "his_turn": "%s picks first", "his_turn_more": "People gave him these today. He can keep one.", "your_turn": "Your turn", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
 	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
-	"box_price": "%d coins", "box_has": "He's got %d", "box_buy": "Buy it", "box_leave": "Leave it", "box_short": "%d short", "box_keys": "Buy it or leave it?", "box_got": "Out of a box",
+	"box_price": "%d coins", "box_has": "Leaves him %d", "box_buy": "Buy it", "box_leave": "Leave it", "box_short": "%d short", "box_keys": "Buy it or leave it?", "box_got": "Out of a box",
 	"let_in": "Run simulation", "book": "Notes you've printed", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him down",
 	"best_short": "Closest he's come: %d short",
 }
@@ -537,7 +537,7 @@ static func watch_news(run: RunState, sim: FloorSim) -> String:
 
 ## After an attempt: what you've now seen, so it needn't be said again.
 static func seen(run: RunState, sim: FloorSim) -> void:
-	for thing in [["stress", sim.t > 12.0], ["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
+	for thing in [["stress", sim.t > 12.0], ["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled], ["box", sim.parcels.any(func(p): return p.state != "waiting")]]:
 		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
 
 ## A notice on the wall, one for each floor, from somebody who works on the simulation. The set changes with

@@ -11,17 +11,19 @@ const MOST := 2
 const HOW_MANY := [0.1, 0.45, 0.45]        # how often there are none, one or two
 const AT := 0.09                 # how far across the room the box stands, which is before any trap can have a go at him
 const READS := 1.9               # seconds he stands there making up his mind. Nothing else moves
+const FIRST_READ := 1.5          # and the first box anybody ever sees gets this many times as long
+const CALLS := ["paperwork", "collector"]      # the traps that have to call him over
 const WALKS_PAST := 0.9          # and how long it takes him to see he can't afford it
 const KNOWS := 2.0               # what a trap costs him in the end, next to what it looks like from the door
 
 const ALL := {
 	"wrap": {"name": "Bubble Wrap", "price": 14, "text": "It takes the next %d coins for him."},
-	"hat": {"name": "Bowler Hat", "price": 13, "text": "They take him for management. Every charge is half."},
-	"heater": {"name": "Space Heater", "price": 17, "n": 20, "text": "It blows the fuse. Every trap is dead for %d seconds."},
-	"cutout": {"name": "Cardboard Cut-Out", "price": 7, "text": "It's of him. Every trap in this room goes for it instead."},
+	"hat": {"name": "Bowler Hat", "price": 15, "text": "They take him for management. Every charge is half."},
+	"heater": {"name": "Space Heater", "price": 21, "n": 20, "text": "It blows the fuse. Every trap is dead for %d seconds."},
+	"cutout": {"name": "Cardboard Cut-Out", "price": 8, "text": "It's of him. Every trap in this room goes for it instead."},
 	"pig": {"name": "Piggy Bank", "price": 6, "text": "Half his coins go in. Nothing can touch them till the paywall."},
 	"knit": {"name": "Knitting Kit", "price": 8, "n": 2, "text": "He knits while he's kept waiting, and makes %d coins a second."},
-	"cream": {"name": "Anti-Ageing Cream", "price": 25, "text": "He doesn't get a day older for the rest of this try."},
+	"cream": {"name": "Anti-Ageing Cream", "price": 27, "text": "He doesn't get a day older for the rest of this try."},
 	"phones": {"name": "Headphones", "price": 7, "text": "He can't hear anybody call. No Paperwork, no Debt Collectors."},
 	"invoice": {"name": "Invoice Book", "price": 10, "n": 2, "text": "Every time a trap charges him, the Company pays him %d coins."},
 }
@@ -39,7 +41,8 @@ static func box(id: String, cell: int, attempt: int) -> Dictionary:
 	return {"cell": cell, "id": id, "price": price(id, attempt), "n": number(id, attempt), "state": "waiting"}
 
 ## This try's boxes: different things, in different rooms he can get to, never the first room or the last, and nothing that came last time.
-static func deliver(plan: FloorPlan, attempt: int, rng: RandomNumberGenerator, last: Array = [], how_many := -1) -> Array:
+## `traps` is what you've got standing about. Headphones don't come unless there's something to hear, and the Cut-Out comes to a room with traps in it.
+static func deliver(plan: FloorPlan, attempt: int, rng: RandomNumberGenerator, last: Array = [], how_many := -1, traps: Array = []) -> Array:
 	var out := []
 	if how_many < 0:
 		var r := rng.randf()
@@ -47,8 +50,14 @@ static func deliver(plan: FloorPlan, attempt: int, rng: RandomNumberGenerator, l
 	var odds := plan.room_odds([])
 	var cells := range(1, 8).filter(func(c): return odds[c] > 0.0)
 	var ids := ALL.keys().filter(func(id): return not last.has(id))
+	if not traps.is_empty() and not traps.any(func(t): return t.kind in CALLS): ids.erase("phones")
 	for i in mini(how_many, MOST):
-		out.append(box(ids.pop_at(rng.randi_range(0, ids.size() - 1)), cells.pop_at(rng.randi_range(0, cells.size() - 1)), attempt))
+		var id: String = ids.pop_at(rng.randi_range(0, ids.size() - 1))
+		var where := cells
+		if id == "cutout" and cells.any(func(c): return traps.any(func(t): return t.room == c)): where = cells.filter(func(c): return traps.any(func(t): return t.room == c))
+		var cell: int = where[rng.randi_range(0, where.size() - 1)]
+		cells.erase(cell)
+		out.append(box(id, cell, attempt))
 	return out
 
 ## Why he had it. Everything else he says about them is in SubjectBrain.shop().
@@ -92,6 +101,6 @@ static func worth(sim: FloorSim, id: String, n: int, cost: int) -> float:
 			for tool in sim.tools: if tool.kind in ["paperwork", "clock"]: waits += odds[tool.room] * 6.0 * tool.strength
 			return waits * n * 0.8
 		"cream": return cost * (0.85 + (sim.age - Defs.START_AGE) * 0.012)      # the older he gets, the better it looks
-		"phones": return minf(all, threat(sim, odds, func(q): return q.kind in ["paperwork", "collector"]))
+		"phones": return minf(all, threat(sim, odds, func(q): return q.kind in CALLS))
 		"invoice": return minf(all, threat(sim, odds, func(q): return q.kind in ["subscription", "collector"])) + 2.0 * (Defs.ROOMS - sim.room)
 	return 0.0

@@ -150,6 +150,10 @@ func parcels() -> void:
 		if out.size() == 2: check(out[0].cell != out[1].cell and out[0].id != out[1].id, "two different parcels in two different rooms")
 		last = out.map(func(p): return p.id)
 	check(seen.size() == Parcels.ALL.size() and how_many.min() > 60, "every parcel turns up, and some days there are none (%s)" % [how_many])
+	for i in 200:
+		for p in Parcels.deliver(FloorPlan.new(), 2, rng, [], 2, [at("bill", 4, 0), at("tax", 6, 0)]):
+			check(p.id != "phones", "no Headphones while there's nothing to hear")
+			if p.id == "cutout": check(p.cell in [4, 6], "the Cut-Out comes to a room with traps in it")
 	for id in Parcels.ALL: check(not PowerUps.THEIRS.has(id) and not PowerUps.THEIRS.values().any(func(q): return q.name == Parcels.ALL[id].name), "%s isn't one of his power-ups" % id)
 
 	# Buying one: what it says is what he pays, you get it, and nothing moves while he makes up his mind.

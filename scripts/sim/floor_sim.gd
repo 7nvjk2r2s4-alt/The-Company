@@ -39,6 +39,7 @@ var carded := false              # he has had one this time
 var age := Defs.START_AGE
 var gait := 1.0                  # how fast he walks for how ambitious he is
 var looks_first := FloorPlan.SENSE      # how often he takes the door that looks cheaper, from Defs.AMBITION
+var reads := Parcels.READS       # how long he takes over a label
 var buys := 1.0                  # how good a parcel looks to him, from Defs.WEALTH
 var moments := true              # tests turn these off
 var moment := ""                 # the last small thing that happened to him (see Defs.MOMENTS)
@@ -226,7 +227,7 @@ func _signs() -> void:
 	muted = signed_away or live.any(func(q): return q.kind == "contract" and q.near and q.grip >= 1.0 and q.off <= 0.0 and not past(q))
 
 ## Whether something he bought means this trap can't get at him at all.
-func past(tool: Dictionary) -> bool: return tool.room == decoy or (boxed.has("phones") and tool.kind in ["paperwork", "collector"])
+func past(tool: Dictionary) -> bool: return tool.room == decoy or (boxed.has("phones") and tool.kind in Parcels.CALLS)
 
 static func moves_of(ups: Dictionary) -> Array[String]:
 	var out: Array[String] = ["dash"]
@@ -885,7 +886,7 @@ func _finds_parcel() -> bool:
 		var p: Dictionary = parcels[i]
 		if p.cell != cell or p.state != "waiting": continue
 		var can: bool = coins > p.price      # he can't spend his last coin. He'd have to go home
-		parcel = {"i": i, "id": p.id, "price": p.price, "n": p.n, "can": can, "t": 0.0, "long": Parcels.READS if can else Parcels.WALKS_PAST}
+		parcel = {"i": i, "id": p.id, "price": p.price, "n": p.n, "can": can, "t": 0.0, "long": reads if can else Parcels.WALKS_PAST}
 		parcel.merge(brain.shop(self) if can else {"will": false, "why": "He can't afford it."})
 		vel = 0.0
 		prying = false

@@ -157,7 +157,7 @@ func _deliver() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([rng.state, attempt, "post"])
 	var new_here := Records.runs == 0 and not staged
-	parcels = Parcels.deliver(plan, attempt, dice, last_parcels, -1 if not new_here or attempt > 2 else attempt - 1)
+	parcels = Parcels.deliver(plan, attempt, dice, last_parcels, -1 if not new_here or attempt > 2 else attempt - 1, layout)
 	plan.boxes = parcels.map(func(p): return p.cell)
 
 func rerun_cost() -> int: return roundi(Defs.RERUN_COST * pow(Defs.RERUN_RISE, reruns) / 5.0) * 5
@@ -227,6 +227,7 @@ func practice(rng_seed: int) -> FloorSim:
 	sim.age = age()
 	sim.gait = gait()
 	sim.looks_first = Defs.AMBITION[ambition_now()].doors
+	if not staged and not Records.told.has("box"): sim.reads = Parcels.READS * Parcels.FIRST_READ
 	sim.buys = Defs.WEALTH[wealth_now()].buys
 	sim.parcels = parcels.duplicate(true)
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
