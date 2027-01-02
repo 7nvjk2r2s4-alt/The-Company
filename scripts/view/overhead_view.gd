@@ -431,9 +431,9 @@ func _sync_boxes() -> void:
 ## The middle of the box in a room on screen, or null.
 func parcel_point(cell: int) -> Variant: return on_screen(_boxes[cell].global_position + Vector3(0, 0.45 * _boxes[cell].scale.x, 0)) if _boxes.has(cell) else null
 
-## The room whose box is under a point on screen, or -1.
-func parcel_at(p: Vector2) -> int:
-	for cell in _boxes: if p.distance_to(parcel_point(cell)) < 30.0: return cell
+## The room whose box is under a point on screen, or -1. A controller only has to be somewhere in the room.
+func parcel_at(p: Vector2, roughly := false) -> int:
+	for cell in _boxes: if p.distance_to(parcel_point(cell)) < 30.0 or roughly and slot_at(p).x == cell: return cell
 	return -1
 
 ## He's having it. His money goes in the box, the lid comes up, and it's his.
@@ -1005,7 +1005,6 @@ func _draw_over() -> void:
 	if sim == null:
 		_draw_reach()
 		_draw_slots()
-		for p in parcels: if p.cell == looking_at and _shot == Shot.BUILD: ParcelLabel.ticket(_over, parcel_point(p.cell), p)
 	else:
 		if not sim.over: _draw_fork()
 		if sim.prying and not sim.over:

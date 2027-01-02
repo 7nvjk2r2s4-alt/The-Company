@@ -44,7 +44,11 @@ func answer(p: Vector2) -> int:
 	return -1
 
 func _process(delta: float) -> void:
-	if _it.is_empty(): return
+	if _it.is_empty():
+		var found: bool = game.phase == game.Phase.BUILD and game.view.looking_at >= 0 and not game.front.visible
+		if found or visible: queue_redraw()
+		visible = found
+		return
 	if game.sim == null or game.phase != game.Phase.WATCH:
 		drop()
 		return
@@ -66,7 +70,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if _it.is_empty(): return
+	if _it.is_empty():
+		for p in game.run.parcels: if game.view and p.cell == game.view.looking_at: _ticket(game.view.parcel_point(p.cell), p)
+		return
 	var fall := 1.0 - pow(1.0 - _up, 3.0) - smoothstep(0.82, 1.0, _gone)
 	var mid := AT + Vector2(0, 260.0 * (1.0 - fall))
 	if _said.is_empty(): draw_rect(Rect2(0, 0, 1280, 720), Color(Look.NIGHT, 0.16 * _up))
@@ -161,7 +167,7 @@ func _pencil() -> void:
 
 ## He hasn't got it. It says by how much, and there's nothing to decide.
 func _short() -> void:
-	var words: String = Story.UI.box_short % (_it.price + 1 - _it.has)
+	var words: String = Story.UI.box_short % (maxi(1, _it.price - _it.has))
 	var k := clampf((_t * float(game.speed) - 0.22) * 7.0, 0.0, 1.0)
 	if k <= 0.0: return
 	var size := 34
@@ -175,14 +181,13 @@ func get_canvas_transform_of_stamp(big: float) -> Transform2D:
 	return Transform2D(-0.14, Vector2.ONE * big, 0.0, AT + Vector2(0, 260.0 * (1.0 - fall)) + Vector2(SAID.x, -2))
 
 ## The same thing in short, for when you find one while you're building.
-static func ticket(ci: CanvasItem, at: Vector2, box: Dictionary) -> void:
-	var words := Look.lines(Look.body, Parcels.text(box.id, box.n), 16, 244.0)
-	var high := 68.0 + 19.0 * words.size()
-	var r := Rect2(clampf(at.x - 180.0, 12.0, 1268.0 - 360.0), at.y - high - 30.0, 360, high)
-	if r.position.y < 12.0: r.position.y = at.y + 34.0
-	Look.slip(ci, r, Look.INK, KRAFT, 5.0)
-	ParcelBox.picture(ci, box.id, Vector2(r.position.x + 48, r.get_center().y), 66.0)
-	Look.text(ci, Look.number, r.position + Vector2(98, 30), Parcels.info(box.id).name, 21, Look.INK)
-	for i in words.size(): Look.text(ci, Look.body, r.position + Vector2(98, 53 + 19 * i), words[i], 16, Look.INK)
-	Look.coin(ci, Vector2(r.position.x + 106, r.end.y - 18), 9.0)
-	Look.text(ci, Look.number, Vector2(r.position.x + 121, r.end.y - 11), Story.UI.box_price % box.price, 18, Look.INK)
+func _ticket(at: Vector2, box: Dictionary) -> void:
+	var words := Parcels.text(box.id, box.n)
+	var deep := Look.close.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, 244, 16).y
+	var r := Rect2(clampf(at.x - 180.0, 262.0, 1268.0 - 370.0), at.y + 34.0, 370, 74.0 + deep)
+	Look.slip(self, r, Look.INK, KRAFT, 5.0)
+	ParcelBox.picture(self, box.id, Vector2(r.position.x + 53, r.get_center().y), 70.0)
+	Look.text(self, Look.number, r.position + Vector2(108, 31), Parcels.info(box.id).name, 21, Look.INK)
+	Look.block(self, Look.close, r.position + Vector2(108, 52), words, 250.0, 16, Look.INK)
+	Look.coin(self, Vector2(r.position.x + 117, r.end.y - 20), 9.0)
+	Look.text(self, Look.number, Vector2(r.position.x + 133, r.end.y - 14), Story.UI.box_price % box.price, 18, Look.INK)

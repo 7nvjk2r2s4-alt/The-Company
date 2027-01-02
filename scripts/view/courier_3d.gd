@@ -321,6 +321,7 @@ func give(what: String) -> void:
 		var n := ParcelBox.thing(what)
 		n.position = WORN[what][1]
 		n.rotation = WORN[what][2]
+		if what == "invoice": n.scale = Vector3.ONE * 1.3
 		_joints[WORN[what][0]].add_child(n)
 		_got[what] = n
 	match what:
@@ -378,7 +379,7 @@ func _mind_his_things(sim: FloorSim, dt: float, time: float) -> void:
 		_got.knit.rotation.z = sin(time * 13.0) * 0.14 * _knits
 		_scarf.scale.y = lerpf(_scarf.scale.y, clampf(0.05 + sim.knitted * 0.025, 0.05, 0.62), minf(1.0, dt * 6.0))
 		_scarf.position = Vector3(0, -0.14 - _scarf.scale.y * 0.5, 0.03)
-	if _got.get("invoice"): _got.invoice.scale = Vector3.ONE * (1.0 + 0.5 * _flinch)
+	if _got.get("invoice"): _got.invoice.scale = Vector3.ONE * (1.3 + 0.6 * _flinch)
 	_flinch = maxf(0.0, _flinch - dt * 4.0)
 
 var _flinch := 0.0          # one of his things has just done something
