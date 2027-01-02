@@ -35,7 +35,8 @@ const BUDGET := [[250, 250, 250], [325, 325, 325], [385, 385, 385]]
 
 # --- Financial stress ------------------------------------------------------
 ## Taking everything he has takes years off him as well, and the quicker you do it the more it takes: [seconds since he came in, years].
-const STRESS := [[30.0, 5], [45.0, 3], [60.0, 1]]
+## It makes up for most of the years you missed, so a quick one is fine and a slow one is better.
+const STRESS := [[30.0, 3], [45.0, 2], [60.0, 1]]
 
 ## The floors, from the bottom up. `toll` is what its paywall costs (the code calls it the gate). `note` is the
 ## banknote the floor is printed on, and `rung` is how well off you are if that's the floor you live on.

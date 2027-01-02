@@ -128,6 +128,15 @@ var _second := 0.0
 var _cash_back := 0.0
 var _funds := 0
 var _hits := {}                  # tool id -> hits in this room
+# What a step can skip, worked out once in setup() or on the way into a room. Twenty men are walking at once sometimes.
+var _odd_clock := false          # something makes the clock run fast, or not at all
+var _resting := false            # one of his moves isn't ready yet
+var _wet := 0
+var _each_second := false
+var _bills := false              # there's a Surprise Bill that can matter in this room
+var _desks := false              # or a form to fill in
+var _box_here := false           # or a parcel he hasn't read
+var _some_past := false          # he's bought something that gets him past some of them altogether
 var _knit_t := 0.0
 var _half := 0.0                 # the half coin a Bowler Hat has saved him so far
 
@@ -138,6 +147,9 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 	theirs = their_ups
 	for ups in [yours, theirs]: for id in ups: _held[id] = _held.get(id, 0) + ups[id]
 	_everything = _held.has("everything")
+	_odd_clock = _held.has("deferred") or _held.has("important")
+	_wet = has("wet_floor")
+	_each_second = _held.has("time")
 	brain = SubjectBrain.new()
 	brain.rng.seed = rng_seed
 	luck.seed = hash(rng_seed)
@@ -186,6 +198,8 @@ func _enter() -> void:
 	# Bundle Deal: they work together wherever they can all get at him.
 	var together := tools.filter(func(q): return q.near).size()
 	for tool in live: tool.power = tool.strength * (1.0 + 0.2 * has("bundle") * maxi(0, together - int(tool.near)))
+	_bills = live.any(func(q): return q.kind == "bill")
+	_box_here = parcels.any(func(p): return p.cell == cell and p.state == "waiting")
 	_signs()
 	if muted and theirs.has("master_key") and room < Defs.ROOMS - 1: doors[room] = 0.0
 	held = false
@@ -202,6 +216,7 @@ func _enter() -> void:
 		if tool.room == cell: tool.form = tool.pages
 		elif far.is_empty() or tool.pages > far.pages: far = tool
 	if not far.is_empty(): far.form = far.pages
+	_desks = live.any(func(q): return q.form > 0.0)
 	at_desk = -1
 
 ## Whether a Non-Compete has him in here.
@@ -220,9 +235,9 @@ func has(id: String) -> int: return 0 if muted and theirs.has(id) else _held.get
 func sense() -> float: return 1.0 if has("smarts") > 0 else FloorPlan.SENSE
 
 func can(move: String) -> bool:
-	if move == "strike" and debt >= 1.0: return false      # he can't afford to
+	if not moves.has(move) or move == "strike" and debt >= 1.0: return false      # he can't afford to
 	if spun >= 0 or buying > 0.0 or muted and move != "dash": return false
-	return moves.has(move) and cooldowns[move] <= 0.0 and dash_t <= 0.0 and hustle_t <= 0.0 and not over
+	return cooldowns[move] <= 0.0 and dash_t <= 0.0 and hustle_t <= 0.0 and not over
 
 func looking() -> bool: return next_cell < 0 and room < Defs.ROOMS - 1 and x >= mid_x() - 0.6
 func mid_x() -> float: return Defs.room_left(room) + Defs.ROOM_W * 0.5
@@ -231,7 +246,7 @@ func desk_x() -> float: return Defs.room_left(room) + Defs.ROOM_W * Defs.DESK_AT
 
 ## The next form he has to fill in before he can go on, or an empty one.
 func _form() -> Dictionary:
-	if x > desk_x() + 20.0: return {}
+	if not _desks or x > desk_x() + 20.0: return {}
 	for tool in live: if tool.kind == "paperwork" and tool.form > 0.0 and tool.off <= 0.0 and not past(tool): return tool
 	return {}
 
@@ -338,7 +353,9 @@ func step() -> void:
 		_decide()
 		return
 	t += STEP
-	_tick(STEP / Defs.YEAR * ageing())
+	var then := clock + STEP / Defs.YEAR
+	if not _odd_clock and int(then) == int(clock) and absf(then - roundf(then)) > 0.001: clock = then
+	else: _tick(STEP / Defs.YEAR * ageing())
 	if clock >= years_left:
 		_finish("old")
 		return
@@ -346,17 +363,22 @@ func step() -> void:
 	if scratching():
 		_scratch()
 		return
-	for k in cooldowns: cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
+	if _resting:
+		_resting = false
+		for k in cooldowns:
+			cooldowns[k] = maxf(0.0, cooldowns[k] - STEP)
+			if cooldowns[k] > 0.0: _resting = true
 
-	if not bell and t >= shuts_at() - Defs.CLOSING_SOON and not at_gate():
+	if t < Defs.CLOSING - Defs.CLOSING_SOON: pass
+	elif not bell and t >= shuts_at() - Defs.CLOSING_SOON and not at_gate():
 		bell = true
 		_emit("closing_soon")
-	if t >= shuts_at() and not at_gate():
+	if t >= Defs.CLOSING and t >= shuts_at() and not at_gate():
 		closed = true
 		_emit("closing")
 		_finish("broke")
 		return
-	if has("important") > 0 and t >= Defs.WAITING and t - STEP < Defs.WAITING: _emit("perk", {"id": "important"})
+	if _odd_clock and has("important") > 0 and t >= Defs.WAITING and t - STEP < Defs.WAITING: _emit("perk", {"id": "important"})
 	if not _parked and x > Defs.START_X:
 		_parked = true
 		if has("parking") > 0:
@@ -365,13 +387,13 @@ func step() -> void:
 			if over or scratching(): return
 	slowed = at_desk >= 0
 	slow = 1.0
-	if has("wet_floor") > 0 and room > 0 and room_time < Defs.WET_TIME * has("wet_floor"):
+	if _wet > 0 and room > 0 and room_time < Defs.WET_TIME * _wet:
 		slow = minf(slow, red_tape(Defs.WET_SLOW))
 		slowed = true
 	_act(brain.think(self))
 	if boxed.has("knit") and not over: _knit()
 	_move_room()
-	if not over and _finds_parcel(): return
+	if _box_here and not over and _finds_parcel(): return
 	if not over: _run_tools()
 	if not over and _hole > 0 and not at_gate():
 		_pocket += STEP
@@ -379,7 +401,7 @@ func step() -> void:
 			_pocket = 0.0
 			_hole -= 1
 			_fee(1, "pocket")
-	if not over and has("time") > 0 and x > Defs.START_X:
+	if _each_second and not over and x > Defs.START_X:
 		_second += STEP
 		if _second >= 1.0:
 			_second -= 1.0
@@ -430,17 +452,20 @@ func _act(act: Dictionary) -> void:
 		return
 
 	if act.dash != 0 and can("dash") and not slowed:
+		_resting = true
 		cooldowns.dash = Defs.DASH_COOLDOWN * pow(0.7, has("reflexes"))
 		dash_t = Defs.DASH_TIME
 		dash_dir = act.dash
 		_emit("dash", {"dir": dash_dir})
 	if act.hustle and can("hustle"):
+		_resting = true
 		cooldowns.hustle = Defs.HUSTLE_COOLDOWN
 		hustle_t = Defs.HUSTLE_TIME
 		_hustle_tick = 0.0
 		hustle_earned = 0
 		_emit("hustle")
 	if act.strike >= 0 and can("strike"):
+		_resting = true
 		cooldowns.strike = Defs.STRIKE_COOLDOWN
 		for tool in tools:
 			if tool.id == act.strike or (has("walkout") > 0 and tool.room == cell):
@@ -628,7 +653,7 @@ func _run_tools() -> void:
 			if fuse <= 0.0: strike_seconds += STEP
 			if Defs.SPRINGS.has(tool.kind) and tool.near and x >= _spring_x(tool): tool.done = true      # he's got past it
 			continue
-		if past(tool):
+		if _some_past and past(tool):
 			_miss(tool)
 			continue
 		match tool.kind:
@@ -782,6 +807,7 @@ func _charge(tool: Dictionary, base: float, big: bool) -> void:
 			insurance_broken += 1
 			_emit("insurance_broken")
 		else:
+			_resting = true
 			cooldowns.insurance = 999.0      # until the next room
 			insured_coins += n
 			tool.blocked += n
@@ -870,6 +896,7 @@ func _decide() -> void:
 	parcel.t += STEP
 	var said := (-1 if parcel.t < parcel.long else 0) if not parcel.can else brain.parcel(self)
 	if said < 0: return
+	_box_here = false
 	var was := parcel
 	var bought: bool = said == 1 and parcel.can
 	parcel = {}
@@ -894,7 +921,9 @@ func _open(id: String, n: int) -> void:
 				tool.linger = 0.0
 				if not live.any(func(q): return q.id == tool.id): live.append(tool)
 		"cutout": decoy = cell
+		"cream": _odd_clock = true
 	if id in ["cutout", "phones"]:
+		_some_past = true
 		for tool in live:
 			if not past(tool): continue
 			tool.state = "idle"

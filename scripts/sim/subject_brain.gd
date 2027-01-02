@@ -21,8 +21,8 @@ func shop(sim: FloorSim) -> Dictionary:
 	if left < sim.short_by() and sim.coins >= sim.short_by() and worth < sim.coins * 0.8: return {"will": false, "why": "He needs it for the paywall."}
 	if rng.randf() < 0.08: return {"will": true, "why": "He felt like treating himself."} if worth < p.price else {"will": false, "why": "He's been told not to buy things."}
 	var mood := rng.randf_range(0.75, 1.35)
-	if worth * mood < p.price: return {"will": false, "why": "He thinks it's too dear."}
-	return {"will": true, "why": "He thinks it'll pay for itself."}
+	if worth * mood < p.price: return {"will": false, "why": Parcels.WHY_NOT[rng.randi_range(0, Parcels.WHY_NOT.size() - 1)]}
+	return {"will": true, "why": Parcels.WHY[p.id]}
 
 ## What he says about it: -1 while he's still reading, 0 to leave it, 1 to buy it.
 func parcel(sim: FloorSim) -> int: return -1 if sim.parcel.t < sim.parcel.long else int(sim.parcel.will)
@@ -47,7 +47,7 @@ func think(sim: FloorSim) -> Dictionary:
 		_pause -= FloorSim.STEP
 		act.dir = 0
 
-	if sim.can("dash") and not sim.slowed:
+	if sim._bills and not sim.slowed and sim.can("dash"):
 		for tool in sim.live:
 			if tool.kind != "bill" or tool.state != "windup" or not tool.near: continue
 			if tool.t > 0.32: continue

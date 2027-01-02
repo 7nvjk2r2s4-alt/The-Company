@@ -8,29 +8,30 @@ extends RefCounted
 
 const SHOP := "Alas"
 const MOST := 2
-const HOW_MANY := [0.2, 0.5, 0.3]          # how often there are none, one or two
+const HOW_MANY := [0.1, 0.45, 0.45]        # how often there are none, one or two
 const AT := 0.09                 # how far across the room the box stands, which is before any trap can have a go at him
 const READS := 1.9               # seconds he stands there making up his mind. Nothing else moves
 const WALKS_PAST := 0.9          # and how long it takes him to see he can't afford it
-const PULL := 8.0                # how much cheaper a room looks to him with a box in it
+const PULL := 14.0               # how much cheaper a room looks to him with a box in it
+const KNOWS := 2.0               # what a trap costs him in the end, next to what it looks like from the door
 
 const ALL := {
-	"wrap": {"name": "Bubble Wrap", "price": 18, "text": "It takes the next %d coins for him."},
-	"hat": {"name": "Bowler Hat", "price": 30, "text": "They take him for management. Every charge is half."},
-	"heater": {"name": "Space Heater", "price": 22, "n": 15, "text": "It blows the fuse. Every trap is dead for %d seconds."},
-	"cutout": {"name": "Cardboard Cut-Out", "price": 16, "text": "It's of him. Every trap in this room goes for it instead."},
-	"pig": {"name": "Piggy Bank", "price": 14, "text": "Half his coins go in. Nothing can touch them till the paywall."},
-	"knit": {"name": "Knitting Kit", "price": 12, "n": 2, "text": "He knits while he's kept waiting, and makes %d coins a second."},
-	"cream": {"name": "Anti-Ageing Cream", "price": 26, "text": "He doesn't get a day older for the rest of this try."},
-	"phones": {"name": "Headphones", "price": 12, "text": "He can't hear anybody call. No Paperwork, no Debt Collectors."},
-	"invoice": {"name": "Invoice Book", "price": 24, "n": 2, "text": "Every time a trap charges him, the Company pays him %d coins."},
+	"wrap": {"name": "Bubble Wrap", "price": 14, "text": "It takes the next %d coins for him."},
+	"hat": {"name": "Bowler Hat", "price": 13, "text": "They take him for management. Every charge is half."},
+	"heater": {"name": "Space Heater", "price": 17, "n": 20, "text": "It blows the fuse. Every trap is dead for %d seconds."},
+	"cutout": {"name": "Cardboard Cut-Out", "price": 7, "text": "It's of him. Every trap in this room goes for it instead."},
+	"pig": {"name": "Piggy Bank", "price": 6, "text": "Half his coins go in. Nothing can touch them till the paywall."},
+	"knit": {"name": "Knitting Kit", "price": 8, "n": 2, "text": "He knits while he's kept waiting, and makes %d coins a second."},
+	"cream": {"name": "Anti-Ageing Cream", "price": 25, "text": "He doesn't get a day older for the rest of this try."},
+	"phones": {"name": "Headphones", "price": 7, "text": "He can't hear anybody call. No Paperwork, no Debt Collectors."},
+	"invoice": {"name": "Invoice Book", "price": 10, "n": 2, "text": "Every time a trap charges him, the Company pays him %d coins."},
 }
 
 static func info(id: String) -> Dictionary: return ALL[id]
 static func price(id: String, attempt: int) -> int: return roundi(ALL[id].price * pow(1.0 + Defs.RAISE, attempt - 1))
 
 ## The number on the label, or 0 if there isn't one. Bubble Wrap comes by the roll: the dearer the roll, the more there is on it.
-static func number(id: String, attempt: int) -> int: return roundi(price(id, attempt) * 1.6) if id == "wrap" else ALL[id].get("n", 0)
+static func number(id: String, attempt: int) -> int: return roundi(price(id, attempt) * 2.0) if id == "wrap" else ALL[id].get("n", 0)
 
 ## What it says on the label.
 static func text(id: String, n: int) -> String: return ALL[id].text % n if ALL[id].text.contains("%d") else ALL[id].text
@@ -51,6 +52,11 @@ static func deliver(plan: FloorPlan, attempt: int, rng: RandomNumberGenerator, l
 		out.append(box(ids.pop_at(rng.randi_range(0, ids.size() - 1)), cells.pop_at(rng.randi_range(0, cells.size() - 1)), attempt))
 	return out
 
+## Why he had it. Everything else he says about them is in SubjectBrain.shop().
+const WHY := {"wrap": "He's got a lot to lose.", "hat": "He's always wanted to be asked in.", "heater": "It's freezing in here.", "cutout": "They've got his good side.",
+	"pig": "His sister gave him one just like it.", "knit": "He's here all day anyway.", "cream": "He's seen his portrait.", "phones": "He's heard it all before.", "invoice": "He's kept a note of everything."}
+const WHY_NOT := ["He thinks it's too dear.", "He put it back and had another look.", "He can get it cheaper in town.", "He'd only have to carry it."]
+
 # --- What he makes of it -----------------------------------------------------
 
 ## How likely he is to walk through each room from where he's standing.
@@ -69,7 +75,7 @@ static func ahead(sim: FloorSim) -> Array:
 static func threat(sim: FloorSim, odds: Array, which: Callable) -> float:
 	var sum := 0.0
 	for tool in sim.tools: if which.call(tool): sum += FloorPlan.LOOKS[tool.kind] * minf(4.0, tool.strength) * odds[tool.room]
-	return sum
+	return sum * KNOWS
 
 ## What it looks like it's worth to him from here, in coins. He's walked this way before, so he's got a fair idea.
 static func worth(sim: FloorSim, id: String, n: int, cost: int) -> float:
@@ -86,7 +92,7 @@ static func worth(sim: FloorSim, id: String, n: int, cost: int) -> float:
 			var waits: float = 1.6 * (Defs.ROOMS - sim.room)
 			for tool in sim.tools: if tool.kind in ["paperwork", "clock"]: waits += odds[tool.room] * 6.0 * tool.strength
 			return waits * n * 0.8
-		"cream": return 12.0 + (sim.age - Defs.START_AGE) * 0.6
+		"cream": return cost * (0.85 + (sim.age - Defs.START_AGE) * 0.012)      # the older he gets, the better it looks
 		"phones": return minf(all, threat(sim, odds, func(q): return q.kind in ["paperwork", "collector"]))
 		"invoice": return minf(all, threat(sim, odds, func(q): return q.kind in ["subscription", "collector"])) + 2.0 * (Defs.ROOMS - sim.room)
 	return 0.0
