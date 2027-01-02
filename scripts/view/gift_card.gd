@@ -1,12 +1,19 @@
 class_name GiftCard
 extends RefCounted
-## His power-ups: things people gave him. None of it came off the press, so it is painted, not engraved,
-## and each one is the shape of whatever it is: a key tag, a bus ticket, a leaflet, a patch of cloth.
+## His power-ups: things people gave him. None of it came off the press. Each one is the bit of paper it really came
+## on: a brown tag, a bus ticket, a photocopied leaflet, a page out of somebody's exercise book. Your notes have an
+## engraving on the left. His have a picture on the right that somebody painted, and who it's from in their own writing.
 
 const PAINT := [Color("d9582f"), Color("35506b"), Color("5f9f7f"), Color("d98a2b"), Color("8d5a86")]
 const SHAPES := {"raise": "card", "shoes": "cloth", "crowbar": "tag", "credit": "leaflet", "reflexes": "ticket", "insurance": "leaflet",
 	"hustle": "card", "strike": "badge", "limit": "torn", "smarts": "torn", "cash_back": "slip", "fund": "cloth", "walkout": "badge",
 	"autopay": "slip", "cards": "leaflet", "master_key": "tag", "loophole": "torn"}
+
+## What each of them is made of. The colors of cheap paper, and never the Company's.
+const STOCK := {"card": Color("fbf3e2"), "cloth": Color("e9d9c3"), "tag": Color("cf9f63"), "leaflet": Color("f0d774"), "ticket": Color("eeb394"),
+	"badge": Color("f6ead6"), "torn": Color("f3f0e2"), "slip": Color("f4f1ea")}
+## His sister signs hers, and the sock says who it's from in his own hand. Everybody else's is printed.
+const HANDS := {"raise": [preload("res://fonts/ReenieBeanie.ttf"), 29], "cards": [preload("res://fonts/ReenieBeanie.ttf"), 27], "fund": [preload("res://fonts/CedarvilleCursive.ttf"), 20]}
 
 static func color_of(id: String) -> Color: return PAINT[absi(id.hash()) % PAINT.size()]
 
@@ -60,49 +67,72 @@ static func scrap(ci: CanvasItem, r: Rect2, id: String, fade := 0.0) -> void:
 static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float, brief := false) -> void:
 	if a <= 0.0: return
 	var info := PowerUps.info(id)
+	var kind: String = SHAPES.get(id, "torn")
 	var body := outline_of(r, id)
 	var under := PackedVector2Array()
 	for p in body: under.append(p + Vector2(5, 6))
 	Look.hatch(ci, under, 0.5, Color(Look.INK, 0.6 * a), 3.0, -0.5)
-	var color := color_of(id)
-	Look.fill(ci, body, Color(color, a))
-	var dark := Color(color.darkened(0.28), a)
-	var paper := Color("fffaf0", a)
-	var left := r.position.x + 14.0
-	match SHAPES.get(id, "torn"):
-		"tag":
+	var stock: Color = STOCK[kind]
+	Look.fill(ci, body, Color(stock, a))
+	var ink := Color(Look.INK, a)
+	var dark := Color(stock.darkened(0.22), a)
+	var left := r.position.x + 15.0
+	var right := r.end.x - 14.0
+	match kind:
+		"tag":                # brown, with string
 			var hole := Vector2(r.position.x + 15, r.get_center().y)
-			Look.thread(ci, PackedVector2Array([hole, hole + Vector2(-22, -16), hole + Vector2(-30, -42), hole + Vector2(-14, -50)]), Color(Look.INK, a), 2.0)
-			Look.disc(ci, hole, 7.0, dark)
-			Look.disc(ci, hole, 4.5, Color(Look.PAPER, a))
-			left += 18.0
-		"cloth":
-			for i in 4:
-				var q := Look.shape_of(r.grow(-7.0))
-				ci.draw_dashed_line(q[i], q[(i + 1) % 4], Color(paper, 0.75 * a), 2.0, 7.0, true, true)
-		"leaflet":
-			ci.draw_rect(Rect2(r.position.x + r.size.x * 0.5, r.position.y, r.size.x * 0.5, r.size.y), Color(dark, 0.28 * a))
-			ci.draw_line(Vector2(r.get_center().x, r.position.y), Vector2(r.get_center().x, r.end.y), Color(dark, 0.8 * a), 1.5)
-		"ticket":
-			for x in [r.position.x + 20, r.end.x - 20]: ci.draw_dashed_line(Vector2(x, r.position.y + 4), Vector2(x, r.end.y - 4), Color(paper, 0.6 * a), 1.5, 5.0)
-			left += 12.0
-		"badge": Look.thread(ci, _closed(outline_of(r.grow(-6.0), id)), Color(paper, 0.8 * a), 2.0)
-		"card": ci.draw_rect(r.grow(-6.0), Color(paper, 0.5 * a), false, 1.5)
-		"slip": for i in 3: ci.draw_line(Vector2(left, r.position.y + 47 + i * 21), Vector2(r.end.x - 14, r.position.y + 47 + i * 21), Color(dark, 0.6 * a), 1.0)
-	var width := r.end.x - 14.0 - left
-	Vignettes.his(ci, id, Vector2(left + 17, r.position.y + 30), 36.0)
-	var s := 18
-	while Look.wide(Look.head, info.name, s) > width - 44.0 and s > 13: s -= 1
-	Look.text(ci, Look.head, Vector2(left + 44, r.position.y + 36), info.name, s, paper)
+			Look.thread(ci, PackedVector2Array([hole, hole + Vector2(-22, -16), hole + Vector2(-30, -42), hole + Vector2(-14, -50)]), Color(Look.PAPER, a), 2.0)
+			Look.disc(ci, hole, 8.0, dark)
+			Look.disc(ci, hole, 4.5, Color(Look.INK, 0.8 * a))
+			left += 20.0
+		"cloth":              # a corner of a tea towel
+			for i in 3:
+				for x: float in [r.position.x + 9.0 + i * 5.0, r.end.x - 10.0 - i * 5.0]: ci.draw_line(Vector2(x, r.position.y + 4), Vector2(x, r.end.y - 4), Color(Look.COURIER, [0.5, 0.25, 0.12][i] * a), 2.5)
+				for y: float in [r.position.y + 9.0 + i * 5.0, r.end.y - 9.0 - i * 5.0]: ci.draw_line(Vector2(r.position.x + 3, y), Vector2(r.end.x - 4, y), Color(Look.COURIER, [0.5, 0.25, 0.12][i] * a), 2.5)
+			left += 12.0; right -= 12.0
+		"leaflet":            # folded in three and pushed through the door
+			for i in [1, 2]:
+				var x: float = r.position.x + r.size.x * i / 3.0
+				ci.draw_rect(Rect2(x, r.position.y, 9, r.size.y), Color(dark, 0.35 * a))
+				ci.draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(dark, 0.9 * a), 1.2)
+		"ticket":             # perforated, and numbered like every other one on the roll
+			for x: float in [r.position.x + 20, r.end.x - 20]: ci.draw_dashed_line(Vector2(x, r.position.y + 4), Vector2(x, r.end.y - 4), Color(ink, 0.35 * a), 1.5, 4.0)
+			left += 13.0; right -= 13.0
+		"badge":
+			Look.thread(ci, _closed(outline_of(r.grow(-5.0), id)), Color(Look.COURIER, a), 4.0)
+			left += 6.0; right -= 6.0
+		"card": ci.draw_line(Vector2(r.position.x + 5, r.position.y), Vector2(r.position.x + 5, r.end.y), Color(dark, 0.8 * a), 2.0)
+		"torn":               # out of an exercise book
+			for y in range(int(r.position.y) + 24, int(r.end.y) - 4, 19): ci.draw_line(Vector2(r.position.x + 3, y), Vector2(r.end.x - 3, y), Color("7fa3bd", 0.45 * a), 1.0)
+			ci.draw_line(Vector2(left + 1, r.position.y + 2), Vector2(left + 1, r.end.y - 2), Color(Look.COURIER, 0.5 * a), 1.0)
+			left += 9.0
+		"slip": for i in 2: ci.draw_line(Vector2(left, r.position.y + [44, 112][i]), Vector2(right, r.position.y + [44, 112][i]), Color(ink, 0.3 * a), 1.0)
+	# the picture: a dab of one color, and what it is on top
+	var at := Vector2(right - 28.0, r.position.y + 79.0)
+	Look.fill(ci, _dab(at, 30.0, id), Color(color_of(id), a))
+	Vignettes.his(ci, id, at, 42.0)
+	var width := at.x - 36.0 - left
+	var s := 21
+	while Look.wide(Look.head, info.name, s) > right - left and s > 14: s -= 1
+	Look.text(ci, Look.head, Vector2(left, r.position.y + 36), info.name, s, ink)
 	var words := PowerUps.words(id, owned)
 	var small := 16
-	while small > 13 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 62.0: small -= 1
-	if not brief: Look.block(ci, Look.body, Vector2(left, r.position.y + 63), words, width, small, paper)
+	while small > 13 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 68.0: small -= 1
+	if not brief: Look.block(ci, Look.body, Vector2(left, r.position.y + 61), words, width, small, ink)
 	# Who it's from matters more than what it does.
-	var who := 18
-	var inset: float = {"cloth": 10.0, "badge": 12.0, "ticket": 14.0}.get(SHAPES.get(id, ""), 0.0)
-	while Look.wide(Look.hand, info.from, who) > width - inset and who > 13: who -= 1
-	Look.text(ci, Look.hand, Vector2(r.end.x - 14 - inset, r.end.y - 13 - minf(inset, 7.0)), info.from, who, paper, 2)
+	var pen: Font = HANDS[id][0] if HANDS.has(id) else Look.hand
+	var who: int = HANDS[id][1] if HANDS.has(id) else 18
+	while Look.wide(pen, info.from, who) > right - left and who > 13: who -= 1
+	Look.text(ci, pen, Vector2(right, r.end.y - 14), info.from, who, Color("2b4a8a", a) if HANDS.has(id) else ink, 2)
+
+## One push of a brush, never quite round.
+static func _dab(c: Vector2, r: float, id: String) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var h := float(absi(id.hash()) % 100)
+	for i in 28:
+		var t := TAU * i / 28.0
+		out.append(c + Vector2.from_angle(t) * r * (1.0 + 0.045 * sin(t * 3.0 + h) + 0.035 * sin(t * 5.0 + h * 2.0)))
+	return out
 
 ## How rare it is, on a paper sticker over the top edge: a word, and a gold star for each step up.
 static func sticker(ci: CanvasItem, r: Rect2, id: String, a: float) -> void:
