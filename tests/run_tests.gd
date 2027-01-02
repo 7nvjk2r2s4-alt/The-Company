@@ -1492,6 +1492,7 @@ func controls() -> void:
 	await new_screens(g)
 	await with_a_controller(g)
 	await looking_away(g)
+	await over_a_parcel(g)
 	g.practice.stop()
 	g.queue_free()
 	for i in 3: await process_frame
@@ -1666,6 +1667,121 @@ func looking_away(g: Node) -> void:
 	g.letter._process(30.0)
 	check(g.letter._t - t < 0.06, "half a minute away isn't half a minute of his letter")
 	g.letter.visible = false
+
+## Opens a floor on his third try with a Bowler Hat in every room he could go to first.
+func with_boxes(g: Node, id := "hat") -> void:
+	g.run = RunState.new(5, 1, 1)
+	g.run.attempt = 3
+	g._begin()
+	g.panels.payslip.finish()
+	await numbers(g)
+	g.run.parcels = g.run.plan.ways(0).map(func(c): return Parcels.box(id, c, 3))
+	g.run.plan.boxes = g.run.plan.ways(0)
+	g.view.parcels = g.run.parcels
+	for i in 50: await process_frame
+
+## He's found a parcel. Everything stops, and it's him who says, or you if you're him.
+func over_a_parcel(g: Node) -> void:
+	await with_boxes(g)
+	var cost: int = Parcels.price("hat", 3)
+	var cell: int = g.run.parcels[0].cell
+	check(g.view._boxes.size() == 2, "the boxes are in their rooms while you build")
+	click(g.view.parcel_point(cell), false); await process_frame; await process_frame
+	check(g.view.looking_at == cell and g.label.visible, "point at one and you can read its label")
+	click(Vector2(640, 700), false); await process_frame; await process_frame
+	check(g.view.looking_at == -1 and not g.label.visible, "and it goes again")
+
+	# As him, with the keys.
+	g.walk_it()
+	g.pick_door(-1)
+	await until(func(): return g.at_fork() or g.at_box())
+	g.pick_door(-1)
+	await until(func(): return g.at_box())
+	key(KEY_UP)
+	check(g.at_box() and g._you.verdict < 0, "the key you were pressing for a door doesn't buy anything")
+	var was := [g.sim.x, g.sim.clock, g.sim.coins, g.sim.room_time]
+	for i in 240: await process_frame
+	check(g.at_box() and g.label.visible and was == [g.sim.x, g.sim.clock, g.sim.coins, g.sim.room_time], "over a parcel everything stops until you've said")
+	hold(KEY_SPACE, true); await process_frame; hold(KEY_SPACE, false)
+	key(KEY_E); await process_frame
+	check(g.at_box() and g._you._asked.is_empty(), "and nothing else does anything")
+	key(KEY_ESCAPE)
+	for i in 30: await process_frame
+	var t: float = g.sim.parcel.t
+	key(KEY_UP)
+	for i in 30: await process_frame
+	check(g.front.visible and not g.label.visible and g.sim.parcel.t == t and g._you.verdict < 0, "the pause menu goes on top, and you can't buy anything through it")
+	key(KEY_ESCAPE)
+	await until(func(): return not g.front.visible)
+	await process_frame
+	check(g.at_box() and g.label.visible, "and then he's still standing there")
+	key(KEY_UP)
+	await until(func(): return not g.sim.deciding())
+	check(g.sim.boxed.has("hat") and g.sim.coins == was[2] - cost and g.view.vault == 0, "up buys it, at the price on the label")
+	await until(func(): return g.view._courier._got.has("hat"))
+	check(g.view._courier._got.hat != null and not g.label.visible, "and he puts it on")
+	check(g.run.parcels.all(func(p): return p.state == "waiting"), "walking it yourself doesn't use up the parcel")
+
+	# With the mouse, and with a controller.
+	for how in ["mouse", "pad buys", "pad leaves"]:
+		await with_boxes(g)
+		g.walk_it()
+		await until(func(): return g.at_fork())
+		g.pick_door(1)
+		await until(func(): return g.at_box())
+		await until(func(): return g.sim.parcel.t > 0.5)
+		var had: int = g.sim.coins
+		match how:
+			"mouse":
+				await press(Vector2(640, 300))
+				check(g.at_box(), "a click somewhere else doesn't count")
+				await press(g.label.answer_at(1).get_center())
+			"pad buys": await tap(JOY_BUTTON_A)
+			"pad leaves": await push(0, 1)
+		await until(func(): return not g.sim.deciding())
+		var buys: bool = how == "pad buys"
+		check(g.sim.boxed.has("hat") == buys and g.sim.coins == had - (cost if buys else 0) and g.sim.parcels.any(func(p): return p.state == ("bought" if buys else "left")), "%s" % {"mouse": "a click on Leave it leaves it", "pad buys": "A buys it", "pad leaves": "pushing down leaves it"}[how])
+		await until(func(): return g.sim.x > was[0] + 60.0 or g.at_fork())
+		check(not g.at_box(), "and he walks on")
+	check(g.view._boxes.values().all(func(b): return not b.opened()), "a box he's left stays shut")
+	click(Vector2(640, 300), false)
+
+	# He can't afford it, so there's nothing to ask you.
+	await with_boxes(g)
+	g.walk_it()
+	g.sim.coins = cost
+	await until(func(): return g.at_fork())
+	g.pick_door(1)
+	await until(func(): return g.sim.deciding())
+	check(not g.at_box() and not g.sim.parcel.can, "with no money to spare he isn't asked")
+	await until(func(): return not g.sim.deciding())
+	check(g.sim.coins == cost and g.sim.boxed.is_empty(), "and he goes on with what he had")
+
+	# When he chooses for himself, closing the window over a parcel loses nothing.
+	Records.path = "user://test_parcels.cfg"
+	await with_boxes(g)
+	g.press_play(7)
+	g._set_speed(4)
+	await until(func(): return g.sim.deciding())
+	var then := [g.sim.parcel.id, g.sim.parcel.price, g.sim.parcel.can, g.sim.parcel.get("will"), g.sim.coins, g.sim.cell]
+	g.run.save()
+	g._set_speed(0)
+	t = g.sim.parcel.t
+	for i in 30: await process_frame
+	check(g.sim.parcel.t == t and g.label.visible, "Pause holds the pencil still")
+	g.to_title()
+	for i in 5: await process_frame
+	check(not g.label.visible, "his label doesn't follow you to the title page")
+	g.carry_on()
+	check(g.phase == g.Phase.WATCH and g.sim.parcels.size() == 2, "left over a parcel, he sets off again with both of them still there")
+	g._set_speed(4)
+	await until(func(): return g.sim.deciding())
+	check(then == [g.sim.parcel.id, g.sim.parcel.price, g.sim.parcel.can, g.sim.parcel.get("will"), g.sim.coins, g.sim.cell], "and comes to the same one with the same mind")
+	await until(func(): return not g.sim.deciding())
+	check(g.sim.boxed.has("hat") == then[3], "and does what the pencil said")
+	RunState.drop_saved()
+	Records.path = ""
+	g.to_title()
 
 func button(b: int, down: bool) -> void:
 	var e := InputEventJoypadButton.new()
