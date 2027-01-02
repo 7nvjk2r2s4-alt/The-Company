@@ -381,7 +381,7 @@ const UI := {
 	"pad_choose": "Choose", "pad_on": "Go on", "pad_dial": "Louder or quieter", "pad_turn": "Turn the page", "pad_pick": "Pick it up", "pad_put": "Put it here", "pad_put_back": "Put it back", "pad_sell": "Sell it", "pad_numbers": "New numbers", "pad_hop": "Next", "pad_room": "Next room", "pad_speed": "Speed", "pad_pause": "Pause",
 	 "proof": "Simulation %d",
 	"your_money": "Your money", "gate_wants": "The paywall wants %d more", "wants": "Wants %d more", "age": "%s, %d",
-	"simulation": "SIMULATION %d.%d", "rent": "Rent %d", "run_again": "New numbers", "on_him": "On him", "slip": "Payslip", "slip_try": "Try %d", "slip_first": "His first", "slip_up": "Up 10%% from %d", "slip_frozen": "No raise this time", "slip_taxed": "Inheritance Tax took the rest",
+	"simulation": "SIMULATION %d", "rent": "Rent %d", "run_again": "New numbers", "on_him": "On him", "slip": "Payslip", "slip_try": "Try %d", "slip_first": "His first", "slip_up": "Up 10%% from %d", "slip_frozen": "No raise this time", "slip_taxed": "Inheritance Tax took the rest",
 	"slip_total": "He walks in with", "slip_prices": "Your traps went up 10% too.", "stress": "Financial stress", "stress_years": ["year", "years"], "stress_if": "if he goes broke now", "who": "%s, %s", "went": "He was paid %d", "went_more": "and came by %d more", "went_less": "and lost %d", "went_you": "You took", "went_it": "It took", "went_gate": "Paywall", "went_left": "Left over",
 	"board": "The couriers", "board_him": "Which one are you?", "board_count": "%d of 9 retired", "board_all": "All nine are open when you're him", "board_wealth": "Family wealth", "board_ambition": "Ambition",
 	"board_paid": "First pay", "board_walks": "Walks", "board_normal": "normally", "board_faster": "%d%% faster", "board_yours": "You start with", "board_its": "It starts with", "board_stamp": "RETIRED",
@@ -397,7 +397,7 @@ const UI := {
 	"he_took": "He took %s", "his_turn": "%s picks first", "his_turn_more": "People gave him these today. He can keep one.", "your_turn": "Your turn", "pick": "Take one", "again": "Run it through again", "again_odds": "%d in 10 it's better. Otherwise it's ruined.", "none_left": "You ruined all three", "none_next": "Go without", "back": "Back",
 	"next_draw": "To the press", "next_floor": "Up to %s", "upstairs": "Upstairs", "next_letter": "Read his letter", "finish": "Finish",
 	"lock_door": "Click a door to lock it for good.",
-	"let_in": "Run simulation", "book": "Specimens", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him down",
+	"let_in": "Run simulation", "book": "Notes you've printed", "book_empty": "Not printed yet", "book_his": "Things people gave him", "printed": "Printed %d times", "printed_once": "Printed once", "kept_with": "Kept him down",
 	"best_short": "Closest he's come: %d short",
 }
 

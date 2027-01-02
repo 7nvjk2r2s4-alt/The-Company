@@ -26,6 +26,7 @@ var _ending := {}
 var _free := false
 var _spoken := 0
 var _signed := false
+var _foot := 0.0                  # where the last line of the menu sits
 var _fresh: Ticket                # the line that starts a new run
 var pause_away := true            # stop when the player goes to another tab or window
 
@@ -147,7 +148,7 @@ func _go(mode: String) -> void:
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
 			if not OS.has_feature("web"): _line(ui.quit, func(): get_tree().quit())      # a web page is closed by closing it
-			for i in _items.size(): _items[i].position.y = 322 + i * (46 if _items.size() > 6 else 53)
+			_set_menu()
 		"pause":
 			_line(ui.resume, close)
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
@@ -175,6 +176,27 @@ func _go(mode: String) -> void:
 			add_child(done)
 			_items.append(done)
 		"ending": pass
+
+## The thing you came for is a slip you press. The rest gets smaller the less often you need it.
+func _set_menu() -> void:
+	var first: Ticket = _items[0]
+	first.flat_style = false; first.pale = false; first.middle = true
+	first.position = Vector2(664, 318); first.size = Vector2(440, 62)
+	var small := 1 if OS.has_feature("web") else 2                 # settings, and quit, side by side at the bottom
+	var rest := _items.slice(1, _items.size() - small)
+	var y := 396.0
+	for i in rest.size():
+		rest[i].size_big = 27 if rest[i].note == "" or rest[i] == _fresh else 22
+		rest[i].size.y = 44.0 if rest[i].size_big > 24 else 38.0
+		rest[i].position.y = y
+		y += rest[i].size.y
+	var x := 664.0
+	for b in _items.slice(_items.size() - small):
+		b.size_big = 18
+		b.size = Vector2(Look.wide(Look.head, b.big, 18) + 16.0, 34)
+		b.position = Vector2(x, y + 12.0)
+		x += b.size.x + 20.0
+	_foot = y + 12.0 + 17.0 + 18.0 * 0.34
 
 func _line(word: String, act: Callable) -> Ticket:
 	var b := Ticket.new(word, Rect2(664, 326 + _items.size() * 54, 440, 50))
@@ -369,7 +391,7 @@ func _draw_title(ink: Color) -> void:
 	if _mode == "title":
 		var proof: String = Story.UI.proof % (Records.runs + 1)
 		Look.text(self, Look.hand, Vector2(664, 296), proof, 20, Look.PAPER_LIGHT)
-		Look.text(self, Look.head, Vector2(678 + Look.wide(Look.hand, proof, 20), 296), Defs.VERSION, 15, Color(Look.PAPER_LIGHT, 0.75))
+		Look.text(self, Look.body, Vector2(1104, _foot), Defs.VERSION, 17, Look.PAPER_DARK, 2)
 		if Records.best_short > 0: Look.text(self, Look.hand, Vector2(1104, 296), Story.UI.best_short % Records.best_short, 20, Look.PAPER_LIGHT, 2)
 
 ## He made it, so nothing here is money: no frame, no pattern, no price in the corners. It's the result slip, and

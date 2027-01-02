@@ -38,6 +38,10 @@ var _found := 0.0
 var _gild := 0.0                      # 1 = the whole world is printed in gold
 var _star := {}                       # the note that did it
 var _light: Tween
+var _letters := {}                    # every painted word in the building -> what color it is when the lights are on
+var _plates := {}                     # and every plain board they're painted on
+var _gold := 0.0
+var _off := 0.0
 var _sheet := 1.0                     # the clean paper everything here lies on
 var _again: Array[Lever] = []
 var _none: Ticket
@@ -215,6 +219,12 @@ func _legendary(go: int, n: Dictionary) -> void:
 	n.plate = 0.0
 	_dark = 1.0
 	_aim(-400.0, 0.0)
+	_letters = {}
+	for l in game.view.find_children("*", "Label3D", true, false): if l.modulate.a > 0.0: _letters[l] = [l.modulate, l.outline_modulate]
+	_plates = {}
+	for m in game.view.building.find_children("*", "MeshInstance3D", true, false):
+		var paint: Material = m.material_override if m.material_override != null else (m.mesh.surface_get_material(0) if m.mesh != null and m.mesh.get_surface_count() > 0 else null)
+		if paint is StandardMaterial3D and paint.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED: _plates[paint] = paint.albedo_color
 	_lights(1.0)
 	await _wait(0.6)
 	if go != _go: return
@@ -256,12 +266,30 @@ func _legendary(go: int, n: Dictionary) -> void:
 	await _wait(0.75)
 	_star = {}
 
-func _gilt(k: float) -> void: RenderingServer.global_shader_parameter_set("gilt", k)
+func _gilt(k: float) -> void:
+	RenderingServer.global_shader_parameter_set("gilt", k)
+	_gold = k
+	_sign_painter()
 
 func _lights(k: float) -> void:
 	RenderingServer.global_shader_parameter_set("blacklight", k)
+	_off = k
+	_sign_painter()
 	if k <= 0.0: _aim(-400.0, 0.0)
 	game.view.env.background_color = Look.dark(game.view.floor_no).lerp(Look.NIGHT, k)
+
+## Lettering isn't printed by the shaders, so the signs on the walls and the one on the roof have to be told:
+## off is off, and gold is gold.
+func _sign_painter() -> void:
+	for l in _letters:
+		if not is_instance_valid(l): continue
+		for i in 2:
+			var ink: Color = _letters[l][i]
+			var now := ink.lerp(Look.GOLD if i == 0 else Color.BLACK, _gold * ink.a)
+			now.a = ink.a * (1.0 - _off * (1.0 - _gold))
+			if i == 0: l.modulate = now
+			else: l.outline_modulate = now
+	for paint in _plates: paint.albedo_color = Color((_plates[paint] as Color).lerp(Color.BLACK, maxf(_off, _gold)), _plates[paint].a)
 
 ## Points the blacklight at the building behind as well as at the notes.
 func _aim(x: float, wide: float) -> void:
