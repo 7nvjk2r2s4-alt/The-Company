@@ -51,9 +51,9 @@ func _play() -> void:
 	port.msaa_3d = Viewport.MSAA_DISABLED
 	await _measure("  no edge smoothing", 1.4, 0.4)
 	port.msaa_3d = Viewport.MSAA_4X
-	_game.view._sun.shadow_enabled = false
-	await _measure("  no shadows", 1.4, 0.4)
-	_game.view._sun.shadow_enabled = true
+	_game.view.sun.set_process(false)
+	await _measure("  nothing moving in the sun", 1.4, 0.4)
+	_game.view.sun.set_process(true)
 	port.scaling_3d_scale = 0.66
 	await _measure("  a third fewer pixels each way", 1.4, 0.4)
 

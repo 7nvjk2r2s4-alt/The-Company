@@ -5,8 +5,7 @@
 
 global uniform sampler2D sun_still : filter_nearest, repeat_disable;
 global uniform sampler2D sun_moving : filter_nearest, repeat_disable;
-global uniform mat4 sun_still_at;             // from a place in the building to a place on the map, and how far down
-global uniform mat4 sun_moving_at;
+global uniform mat4 sun_at;                   // from a place in the building to a place on either map, and how deep
 global uniform float daylight;                // they turn it down towards closing time
 const vec3 TO_SUN = vec3(-0.39899, 0.75998, 0.51299);      // as in SunMap
 
@@ -42,8 +41,9 @@ float shade(sampler2D map, vec3 q) {
 float sunlight(vec3 p, vec3 n) {
 	float facing_it = dot(n, TO_SUN);
 	if (facing_it <= 0.0) return 0.0;
-	vec4 q = vec4(p + n * 0.045 + TO_SUN * 0.03, 1.0);
-	return facing_it * min(shade(sun_still, (sun_still_at * q).xyz), shade(sun_moving, (sun_moving_at * q).xyz));
+	vec3 q = (sun_at * vec4(p + n * 0.045 + TO_SUN * 0.03, 1.0)).xyz;
+	float still = shade(sun_still, q);
+	return still <= 0.0 ? 0.0 : facing_it * min(still, shade(sun_moving, q));
 }
 
 // The light is added the way it always has been here: to the finished print, not to the ink. It's what makes the

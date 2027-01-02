@@ -22,6 +22,7 @@ window/stretch/aspect="keep"
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
+driver/depth_prepass/enable=false
 anti_aliasing/quality/msaa_3d=2
 limits/opengl/max_lights_per_object=16
 lights_and_shadows/directional_shadow/size=2048
@@ -55,11 +56,7 @@ sun_moving={
 "type": "sampler2D",
 "value": ""
 }
-sun_still_at={
-"type": "transform",
-"value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-}
-sun_moving_at={
+sun_at={
 "type": "transform",
 "value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 }
