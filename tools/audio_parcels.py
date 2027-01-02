@@ -51,6 +51,25 @@ def parcel(i):
     breath = band(noise(n), 700, 2400) + .5 * band(noise(n), 2400, 6500)
     lay(x, .26, breath * t ** 1.7 * ramp((1 - t) * .42, .025), .5)
     return room(x, .32, .2)
+@sound("pencil", 4, .34)
+def pencil(i):
+    """The point of it comes down on the card, by one answer and then by the other."""
+    x = buf(.12)
+    n = int(SR * .012)
+    lay(x, 0, band(noise(n), 1700 + 250 * i, 6500) * np.exp(-np.arange(n) / (SR * .0022)), 1.0)
+    lay(x, .0005, wood(1480 + 130 * i, .05, 2), .5); lay(x, .001, thud(310, 210, .04, .010), .5)
+    return room(x, .12, .12)
+@sound("pencil_tick", 3, .5)
+def pencil_tick(i):
+    """A short stroke down, a long one up, and that's that."""
+    x = buf(.42)
+    for at, d, g in ((0, .055, .7), (.075 + .006 * i, .135, 1.0)):
+        n = int(SR * d)
+        t = np.arange(n) / n
+        grain = np.maximum(0, .35 + .8 * wander(n, 900))                                          # the tooth of the card
+        lay(x, at, band(noise(n) * grain, 1300, 7200) * np.sin(np.pi * t ** .8) ** .7, g)
+        lay(x, at, thud(260, 180, .03, .008), .25 * g)
+    return room(x, .15, .12)
 @sound("parcel_open", 1, .62)
 def parcel_open(i):
     """Two coins down, the tape comes off, the flaps jump, and the chord goes home."""

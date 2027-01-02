@@ -19,6 +19,7 @@ var _t := 0.0
 var _said := {}                      # how it ended, once it has
 var _gone := 0.0
 var _string := Vector2.ZERO
+var _taps := 0                       # how many times the pencil has changed its mind
 static var _read_one := false        # the first one stays up a little longer, because everybody reads slower once
 
 func _ready() -> void:
@@ -28,7 +29,7 @@ func _ready() -> void:
 
 func show_it(e: Dictionary, has: int) -> void:
 	_it = {"id": e.id, "price": e.price, "n": e.n, "has": has}
-	_up = 0.0; _t = 0.0; _gone = 0.0
+	_up = 0.0; _t = 0.0; _gone = 0.0; _taps = 0
 	_said = {}
 	visible = true
 
@@ -147,7 +148,14 @@ func _pencil() -> void:
 		var p: Dictionary = game.sim.parcel
 		if p.is_empty(): return
 		var k := clampf(p.t / (p.long - LANDS), 0.0, 1.0)
-		where = 0.5 + 0.5 * sin(9.5 * pow(k, 0.7) + 0.6) * (1.0 - 0.35 * k)
+		var turn := 9.5 * pow(k, 0.7) + 0.6
+		where = 0.5 + 0.5 * sin(turn) * (1.0 - 0.35 * k)
+		if floori(turn / PI + 0.5) > _taps:               # it touches the card each time it turns back
+			_taps = floori(turn / PI + 0.5)
+			if p.t > 0.25: game.sound.play("pencil")
+		if _taps < 99 and p.t > p.long - 0.18:            # and the mark's made just before his coins are down
+			_taps = 99
+			game.sound.play("pencil_tick")
 		var down := smoothstep(0.0, 1.0, clampf((p.t - p.long + LANDS) / LANDS, 0.0, 1.0))
 		where = lerpf(where, 0.0 if p.will else 1.0, down)
 		high = 1.0 - down
