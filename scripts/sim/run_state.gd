@@ -69,7 +69,7 @@ func kind_of(n: int) -> String: return Defs.kind_of(n, dept)
 ## His family's money and his ambition as they are now. Two of your power-ups wear them down.
 func wealth_now() -> int: return maxi(0, wealth - yours.get("inheritance", 0))
 func ambition_now() -> int: return maxi(0, ambition - yours.get("burnout", 0))
-func gait() -> float: return Defs.AMBITION[ambition_now()].speed * (1.0 - 0.08 * yours.get("doomscroll", 0))
+func gait() -> float: return Defs.AMBITION[ambition_now()].speed * (1.0 - 0.15 * yours.get("doomscroll", 0))
 
 ## Where every coin he walks in with comes from: {id, text, n}. They add up to coins(). On his pay, `up` is how
 ## much of it is this try's raise, or 0 if he didn't get one.
@@ -81,7 +81,7 @@ func payslip() -> Array:
 	elif w.start > 1: out.append({"id": "wealth", "text": "From his parents", "n": Defs.WAGE * (w.start - 1)})
 	if theirs.has("raise"): out.append({"id": "raise", "text": PowerUps.THEIRS.raise.name, "n": 10 * theirs.raise})
 	var sum: int = out.reduce(func(so_far, line): return so_far + line.n, 0)
-	if yours.has("inflation"): out.append({"id": "inflation", "text": "Inflation", "n": -roundi(sum * [0.3, 0.5][yours.inflation - 1])})
+	if yours.has("inflation"): out.append({"id": "inflation", "text": "Inflation", "n": -roundi(sum * [0.2, 0.35][yours.inflation - 1])})
 	if yours.has("rent_rise"): out.append({"id": "rent_rise", "text": "His rent going up", "n": -8 * yours.rent_rise})
 	if floor_attempts == 0 and kept > 0: out.append({"id": "kept", "text": "Left over from downstairs", "n": kept})
 	return out
@@ -297,7 +297,7 @@ func _fees(sim: FloorSim) -> Array:
 ## The gate shuts with him still this side of it. Your notes about the gate take effect now.
 func _close_gate() -> void:
 	if yours.has("shrinkflation"): shrunk += 1
-	var fee := mini(in_gate, 5 * yours.get("service", 0))
+	var fee := mini(in_gate, 8 * yours.get("service", 0))
 	in_gate -= fee
 	money += fee
 

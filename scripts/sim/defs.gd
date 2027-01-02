@@ -164,10 +164,11 @@ const WET_SLOW := 0.6            # ...at this speed
 const STAMPS := 10               # Loyalty Card: every charge that fills one takes double
 const SURVEY := 6.0              # Exit Survey: seconds
 const BRANCH_RENT := 2           # what each trap costs you every attempt once you have Branch Offices
-const BRANCH_GRIP := 0.25        # how strong a trap is in the room next door, for each Branch Offices
+const BRANCH_GRIP := 0.1         # how strong a trap is in the room next door, for each Branch Offices
 const WAITING := 30.0            # Your Call Is Important: seconds in the building before it starts
 const FASTER := 2.0              # and how much faster the clock runs then. Sleepless Nights runs it this fast too
 const SHRINK := 15               # Inflation: coins on the paywall every time he fails to get through it
+const ROCK_BOTTOM := 40          # Rock Bottom: when he's down to this many coins
 const GLOBAL_GRIP := 0.5         # and anywhere at all, with Going Global
 
 ## The last figure of a number says which trap it is: 1 to 9 are these, in order, and a 0 is the floor's own.
@@ -250,7 +251,7 @@ static func price(kind: String, attempt: int, discount := 0) -> int:
 	return roundi(TOOLS[kind].price * pow(1.0 + RAISE, attempt - 1) * (1.0 - 0.1 * discount))
 
 static func toll_for(floor_no: int, yours: Dictionary) -> int:
-	return STAKES[floor_no].toll + 15 * yours.get("toll", 0)
+	return STAKES[floor_no].toll + 20 * yours.get("toll", 0)
 
 static func room_left(r: int) -> float: return START_X + r * ROOM_W
 static func room_right(r: int) -> float: return START_X + (r + 1) * ROOM_W

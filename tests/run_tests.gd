@@ -500,7 +500,7 @@ func whole_run() -> void:
 	sim = begin(run, 1)
 	check(sim.paid == 20, "the next attempt starts with those coins in the gate")
 	sim.coins = 10; sim.run_to_end(); purse = run.money; run.finish_attempt(sim)
-	check(run.in_gate == 25 and run.money == purse + 5, "Service Fee takes 5 back out of the gate")
+	check(run.in_gate == 22 and run.money == purse + 8, "Service Fee takes 8 back out of the gate")
 	run.buy("bill", Vector2i(0, 0)); purse = run.money
 	sim = begin(run, 1); sim.coins = 300; sim.run_to_end(); run.finish_attempt(sim)
 	check(run.floor_no == 1 and run.in_gate == 0 and run.layout.size() == 1 and run.placed_at(Vector2i(0, 0)) == 0 and run.money == purse + sim.earned(), "a full gate sends him up, and your traps go with him")
@@ -511,7 +511,7 @@ func whole_run() -> void:
 	check(not run.result.letter.is_empty() and Records.letters.size() == 2, "and there's another behind the next one")
 	run.floor_no = 1; run.dept = 1; run._open_floor()
 	run.take("toll")
-	check(run.toll() == Defs.STAKES[1].toll + 15, "Price Increase raises the gate")
+	check(run.toll() == Defs.STAKES[1].toll + 20, "Price Increase raises the gate")
 	run.take("lock")
 	check(run.lock_door(Vector2i(0, 1)) and not run.lock_door(Vector2i(1, 2)), "Out of Order locks one door")
 
@@ -1122,7 +1122,7 @@ func new_traps() -> void:
 	check(near.over and near.tools[3].taken > 0 and not near.muted, "they all reach the whole building with Going Global")
 	var half := FloorSim.new(); half.moments = false
 	half.setup([at("clock", 3, 0)], 400, 3, FloorPlan.new(FORCED), {"branch": 2})
-	check(absf(half.shift() - Defs.SHIFT * 0.5) < 0.001, "half a shift from half a strength")
+	check(absf(half.shift() - Defs.SHIFT * 0.2) < 0.001, "a fifth of a shift from a fifth of its strength")
 	# Asked halfway through what happens next, the twins agree.
 	var sim2: FloorSim = room_of.call("contract", 3, 300, 1.0, [at("revolve", 4, 1), at("clock", 7, 0), at("sale", 7, 1)], {}, {"shoes": 2})
 	for i in 260: sim2.step()
@@ -1137,11 +1137,11 @@ func on_him() -> void:
 	var run := RunState.new(1, 2, 2); run.raises = 4
 	var was := run.coins()
 	run.take("inflation")
-	check(run.coins() == was - roundi(was * 0.3) and PowerUps.words("inflation", 0).contains("30%"), "Inflation takes 30% of his income")
+	check(run.coins() == was - roundi(was * 0.2) and PowerUps.words("inflation", 0).contains("20%"), "Inflation takes 20% of his income")
 	run.raises = 7
-	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.3), "every try")
+	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.2), "every try")
 	run.take("inflation")
-	check(absi(run.coins() - Defs.wage(7)) <= 1 and PowerUps.words("inflation", 1).contains("half"), "and a second one makes it half")
+	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.35) and PowerUps.words("inflation", 1).contains("35%"), "and a second one makes it 35%")
 	run = RunState.new(1); run.raises = 4; was = run.coins()
 	for i in 3:
 		run.take("rent_rise")
@@ -1149,7 +1149,7 @@ func on_him() -> void:
 	run = RunState.new(1, 0, 1)
 	for i in 3:
 		run.take("doomscroll")
-		check(absf(run.gait() / 1.5 - (1.0 - 0.08 * (i + 1))) < 0.001 and PowerUps.words("doomscroll", i).contains("%d%%" % (8 * (i + 1))), "Doomscrolling slows him by %d%%" % (8 * (i + 1)))
+		check(absf(run.gait() / 1.5 - (1.0 - 0.15 * (i + 1))) < 0.001 and PowerUps.words("doomscroll", i).contains("%d%%" % (15 * (i + 1))), "Doomscrolling slows him by %d%%" % (15 * (i + 1)))
 	# Wage Freeze: three raises he'd have had.
 	var pay := func(r: RunState) -> Array:
 		var got := [r.payslip()[0].n]

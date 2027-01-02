@@ -606,7 +606,7 @@ func _move_room() -> void:
 			var here := tools.filter(func(q): return q.near and q.off <= 0.0).size()
 			if here > 0:
 				_emit("perk", {"id": "cover"})
-				_fee(here * has("cover"), "cover")
+				_fee(2 * here * has("cover"), "cover")
 		if has("survey") > 0 and room == Defs.ROOMS - 1 and not _surveyed and not over:
 			_surveyed = true
 			still_t = Defs.SURVEY * has("survey")
@@ -786,7 +786,7 @@ func _charge(tool: Dictionary, base: float, big: bool) -> void:
 	var owed := owing() * (2.0 if big and has("consolidation") > 0 else 1.0)
 	var amount: float = base * tool.power * (tool.grip if tool.near or tool.following else 1.0) * (1.0 + owed)
 	if boxed.has("hat"): amount *= 0.5
-	if has("rock_bottom") > 0 and coins <= 20: amount *= 2.0
+	if has("rock_bottom") > 0 and coins <= Defs.ROCK_BOTTOM: amount *= 2.0
 	tool.rem += amount
 	var n := int(tool.rem)
 	tool.rem -= n

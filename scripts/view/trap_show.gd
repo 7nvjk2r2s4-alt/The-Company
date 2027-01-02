@@ -90,7 +90,7 @@ func advance(dt: float, sim_dt: float) -> void:
 func _power(tool: Dictionary) -> float:
 	var own := Defs.strength(tool.kind, tool.grade)
 	if not tool.get("near", false): return own
-	return tool.power * tool.grip * (1.0 + v.sim.owing()) * (2.0 if v.sim.has("rock_bottom") > 0 and v.sim.coins <= 20 else 1.0)
+	return tool.power * tool.grip * (1.0 + v.sim.owing()) * (2.0 if v.sim.has("rock_bottom") > 0 and v.sim.coins <= Defs.ROCK_BOTTOM else 1.0)
 
 func prop(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) -> void:
 	p.since = p.get("since", 9.0) + (sim_dt if v.sim else dt)
