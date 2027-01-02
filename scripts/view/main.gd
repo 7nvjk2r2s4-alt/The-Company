@@ -306,7 +306,7 @@ func _input(e: InputEvent) -> void:
 		if said >= 0:
 			answer_box(said == 0)
 			get_viewport().set_input_as_handled()
-	if phase == Phase.BUILD and e is InputEventMouse: view.looking_at = -1 if front.visible or _over_panel(e.position) else view.parcel_at(e.position, pad.active)
+	if phase == Phase.BUILD and e is InputEventMouse: view.looking_at = -1 if front.visible or view.ghost != "" or panels.gen.running or panels.gen.waiting or _over_panel(e.position) else view.parcel_at(e.position, pad.active)
 	if phase != Phase.BUILD or front.visible or run.staged or panels.gen.running or panels.gen.waiting: return
 	if e is InputEventMouse:
 		view.hover = view.slot_at(e.position)
