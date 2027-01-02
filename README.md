@@ -29,6 +29,7 @@ Ten little men under his coins stand where he could still end up: in one of the 
 - **Some days there's a parcel.** Never more than two in the building, from Alas, which is the Company's own shop. You can see where they are before he goes in. When he gets to one, time stops while he reads the label: what it is, what it does and what it costs. Then he buys it with the coins he's living on, or he leaves it. What he spends is yours, and what he bought is gone when he goes home.
 - **Some days he finds a scratch card.**
 - **Everyone gets something.** After each attempt he takes one of the things people gave him, and you take one note off the press. Notes are worth 1, 5, 20 or 100. Most runs won't show you a 100. Some pairs of notes merge into a 50.
+- **Bea cleans floor 2, and she likes him.** If he takes her advice, he keeps out of any room with the trap that took most off him last time. Her yellow sign stands in every room she's warned him about, and it moves when your trap does, so you can steer him with it.
 - **A note can go through the press again.** It comes out better or it comes out ruined.
 - **What you've printed and what he's been sent are kept** from one run to the next, in the album and the post on the title page.
 
@@ -92,7 +93,7 @@ https://7nvjk2r2s4-alt.github.io/The-Company/ always has the newest version, wit
 
 ## Change it
 
-Ages, the clock, floors, paywalls and prices are in `scripts/sim/defs.gd`. Every power-up, its words and the odds are in `scripts/sim/power_ups.gd`. Everything anybody says or writes is in `scripts/sim/story.gd`.
+Ages, the clock, floors, paywalls and prices are in `scripts/sim/defs.gd`. Every power-up, its words and the odds are in `scripts/sim/power_ups.gd`. What comes in a parcel is in `scripts/sim/parcels.gd`, and how a trap looks from the door is at the top of `scripts/sim/floor_plan.gd`. Everything anybody says or writes is in `scripts/sim/story.gd`.
 
 | Folder | What's inside |
 | --- | --- |
