@@ -890,6 +890,10 @@ func attempts() -> void:
 	v11.save(RunState._saved_path())
 	back = RunState.saved()
 	check(back != null and back.parcels.is_empty() and back.money == run.money, "a run saved in v1.1 carries on")
+	v11.set_value("run", "his_hand", {"cards": ["shoes", "hustle", "limit"], "pick": "shoes"}); v11.set_value("run", "pending_draw", true)
+	v11.save(RunState._saved_path())
+	var three: Dictionary = RunState.saved().deal_theirs()
+	check(three.cards.size() == 3 and three.pick in three.cards and not three.cards.has("shoes"), "and if he'd picked something nobody gives him any more, he's brought three others")
 	back.stock = []; back.restock(); back.start_attempt(4).run_to_end()
 	for change in [[{"id": "horse", "cell": 1, "price": 3, "n": 0, "state": "waiting"}], [{"id": "hat", "cell": 0, "price": 3, "n": 0, "state": "waiting"}], ["hat"]]:
 		run.save()

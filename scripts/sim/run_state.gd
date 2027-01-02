@@ -516,7 +516,7 @@ static func saved() -> RunState:
 		run.yours.erase(gone)
 		run.theirs.erase(gone)
 		run.hand.erase(gone)
-		if run.his_hand.has("cards"): run.his_hand.cards.erase(gone)
+		if run.his_hand.get("cards", []).has(gone): run.his_hand = {}      # people bring him three others
 	# His post has been rewritten since some runs were saved.
 	run.delivered = run.delivered.filter(func(id): return Story.SINCE.has(id))
 	if not run.post.is_empty(): run.post = Story.letter(run.post.get("id", "")) if Story.SINCE.has(run.post.get("id")) else Story.next_letter(run.age(), run.delivered, run.rng)
