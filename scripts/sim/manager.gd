@@ -9,6 +9,7 @@ var moody := false                # careful one day and careless the next
 var men := 6                      # how many practice men it sends round each of them. You get ten
 var saw := func(_id: String) -> void: pass      # told about every note it's dealt
 
+const LONGEST := 24.0             # against you, the most seconds it'll have you stand by a Time Clock. Watching him wait is a good joke, and waiting isn't
 const GATE_WORTH := 14.0          # what a whole paywall's worth of attempts feels worth, in years
 
 func _init(dice := 1, how_careful := 4) -> void:
@@ -33,6 +34,9 @@ func set_up(run: RunState) -> void:
 			if run.money >= run.rerun_cost() + run.price("bill") * 1.3 and run.rerun(): continue
 		break
 	lock_up(run)
+
+## Whether a Time Clock would have you standing about for longer than anybody wants to play. Red Tape doubles it.
+func too_long(strength: float, tape: int) -> bool: return moody and Defs.SHIFT * strength * pow(2.0, tape) > LONGEST
 
 ## The best of a few rough goes at the floor.
 func _arrange(run: RunState) -> void:
@@ -92,6 +96,7 @@ func _spend(run: RunState) -> void:
 	for i in order:
 		if free.is_empty(): return
 		if run.stock[i].sold or run.price(run.kind_of(run.stock[i].n)) > run.money - keep: continue
+		if run.kind_of(run.stock[i].n) == "clock" and too_long(Defs.strength("clock", Defs.grade_of(run.stock[i].n)), run.yours.get("red_tape", 0)): continue
 		run.buy_stock(i, _place(run, free))
 
 ## What a player might feel an attempt was worth, in years. A floor only has so many attempts in it, and money matters less the more of it there is.
@@ -130,8 +135,10 @@ func draft(run: RunState) -> void:
 
 func take_best(run: RunState) -> void:
 	if run.hand.is_empty(): return
-	var best := run.hand[rng.randi_range(0, run.hand.size() - 1)]
-	for id in run.hand: if PowerUps.YOURS[id].rarity > PowerUps.YOURS[best].rarity: best = id
+	var hand := run.hand.filter(func(id): return id != "red_tape" or not run.layout.any(func(t): return t.kind == "clock" and too_long(Defs.strength("clock", t.grade), run.yours.get("red_tape", 0) + 1)))
+	if hand.is_empty(): hand = run.hand
+	var best: String = hand[rng.randi_range(0, hand.size() - 1)]
+	for id in hand: if PowerUps.YOURS[id].rarity > PowerUps.YOURS[best].rarity: best = id
 	run.take(best)
 	lock_up(run)
 

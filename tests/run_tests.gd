@@ -378,7 +378,27 @@ func loot() -> void:
 func _taped(copies: int) -> float: return 1.0 / play([], 5, 1, {"red_tape": copies}).red_tape(0.6) - 1.0
 
 ## Every power-up has to change something in the direction its card promises.
+## How many lines this takes up on a card.
+func lines(font: Font, words: String, width: float, size: int) -> int:
+	var tall := func(s: String) -> float: return font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, width, size).y
+	return 1 + roundi((tall.call(words) - tall.call("A")) / (tall.call("A\nA") - tall.call("A")))
+
+## What a card says has to stop before whoever signed it, however many of them you've got: three lines on one of his, four on a note.
+func words_fit() -> void:
+	var lost := {"tag": 20.0, "cloth": 24.0, "ticket": 26.0, "badge": 12.0, "torn": 9.0}      # what the kind of paper takes off each line (see GiftCard.face)
+	for id in PowerUps.THEIRS:
+		var width: float = Press.HIS.x - 93.0 - lost.get(GiftCard.SHAPES.get(id, "torn"), 0.0)
+		for n in PowerUps.THEIRS[id].max:
+			var words := PowerUps.words(id, n)
+			check(lines(Look.body, words, width, 14) <= 3, "his card runs over its signature: %s" % words)
+	for id in PowerUps.YOURS:
+		var d: Dictionary = PowerUps.YOURS[id]
+		for n in d.max:
+			var words: String = PowerUps.words(id, n) + (" " + d.small if d.has("small") else "")
+			check(lines(Look.close, words, 168.0 if d.rarity == PowerUps.MERGER else 182.0, 14) <= 4, "a note runs over its signature: %s" % words)
+
 func power_ups() -> void:
+	words_fit()
 	var sub := [at("subscription", 1, 0), at("subscription", 7, 0)]
 	var bill := [at("bill", 1, 0), at("bill", 7, 0)]
 	var paper := [at("paperwork", 1, 0), at("paperwork", 7, 0)]
@@ -564,6 +584,19 @@ func wants() -> void:
 		you.step()
 		if you.want >= 0: break
 	check(you.want == -1, "if you're him, nobody tells you which one it is")
+	# Nobody who's playing should have to stand and watch a clock for 48 seconds.
+	var bought := {true: [], false: []}
+	for kind in [true, false]:
+		for i in 12:
+			var it := RunState.new(i)
+			it.restock()
+			it.money = 900
+			it.stock = [990, 950, 700, 100].map(func(n): return {"n": n, "sold": false}) as Array
+			var foe := Manager.against_you(i) if kind else Manager.new(i, 1)
+			foe._spend(it)
+			for t in it.layout: if t.kind == "clock": bought[kind].append(Defs.SHIFT * Defs.strength("clock", t.grade))
+	check(bought[true].size() > 5 and bought[true].max() <= Manager.LONGEST and bought[false].max() == 48.0, "against you it only buys short Time Clocks (%s)" % [bought[true].max()])
+	check(Manager.against_you(1).too_long(2.0, 1) and not Manager.against_you(1).too_long(1.0, 1), "and Red Tape counts")
 	for d in Defs.DEPTS.size():
 		for c in range(1, 8): check(Defs.ROOMS_ON[d][c].name.length() <= 14 and Defs.ROOMS_ON[d][c].the.length() > 3, "room %d on floor %d has a short name" % [c, d])
 	check(Story.in_room(0, 1) == "the canteen" and Story.in_room(0, 7) == "Accounts" and Story.in_room(3, 8) == "the last room", "and they read properly in a sentence")

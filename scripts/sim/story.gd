@@ -376,7 +376,7 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 			head = "He moved up"
 			line = "He paid the paywall, so now he's %s." % Defs.STAKES[mini(run.floor_no + 1, Defs.STAKES.size() - 1)].rung.to_lower()
 			if run.kept >= 5 and run.floor_no + 1 < Defs.STAKES.size(): line += " He spent half of what he had left on moving, and took %d with him." % run.kept
-	return {"headline": head, "line": line, "sum": sum(r), "advice": COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
+	return {"headline": head, "line": line, "sum": sum(r), "advice": "" if run.staged else (COOLING if sim.cooled and not Records.told.has("cooling") else advice(sim)), "says": says("closing" if sim.closed else sim.end, r.age_was, run.attempt * 7 + r.short_by, r.short_by)}
 
 static func sim_floor(sim: FloorSim) -> String:
 	var n: String = Defs.DEPTS[sim.dept].name
