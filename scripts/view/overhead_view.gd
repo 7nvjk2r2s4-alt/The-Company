@@ -110,6 +110,7 @@ var _plates := 0.0                # how far the plates over the doors at this fo
 var _points := 0.0                # seconds your hand's been pointing at one of them
 var parcels: Array = []           # the boxes that have come this time, while you're building
 var looking_at := -1              # the room whose box you're pointing at
+var forks: Array = []             # while you're building: which door he'd go for at every fork, and which you'd want (see Scout)
 var hurry := 1                    # how fast you're watching
 var _boxes := {}                  # room -> the box in it
 var _left_out: Array[Node3D] = [] # a heater, or a sheet of cardboard: it stays where he put it
@@ -181,6 +182,7 @@ func _make_letter() -> void:
 func hang(post: bool) -> void: pinned = post
 
 func clear_marks() -> void:
+	forks = []
 	for m in _marks: m.queue_free()
 	_marks.clear()
 
@@ -1026,6 +1028,8 @@ func _draw_over() -> void:
 	if _shot == Shot.LANDING: _draw_speech()
 	if _shot in [Shot.TITLE, Shot.LETTER, Shot.LANDING]: return
 	if sim == null:
+		_draw_forks()
+		_draw_names()
 		_draw_reach()
 		_draw_slots()
 	else:
@@ -1238,6 +1242,34 @@ func _draw_fork() -> void:
 const HAND := 0.86
 const HAND_FROM := Vector2(0.66, -0.75)      # which way it comes from
 const HAND_STAYS := 1.35
+
+## While you build, each room's name is at the foot of the thing that gives it one.
+func _draw_names() -> void:
+	for cell in plan.exits.size():
+		var words := name_of(cell)
+		if words == "": continue
+		var at := on_screen(center(cell) + RoomThings.SPOT + Vector3(-0.25, 0, 0.95)) + Vector2(0, 12)
+		_over.draw_string_outline(Look.head, at - Vector2(Look.wide(Look.head, words, 15) * 0.5, 0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 7, Color(Look.night(floor_no), 0.9))
+		Look.text(_over, Look.head, at, words, 15, Look.PAPER_LIGHT, 1)
+
+## His feet are at the door he'd go for, and your hand's on the one you'd like him to. When they're at the same door you've got him.
+func _draw_forks() -> void:
+	for f in forks:
+		if f.want < 0: continue
+		if f.likes >= 0:
+			var way: Vector3 = (center(f.likes) - center(f.from)).normalized()
+			var side := Vector3(-way.z, 0, way.x)
+			for s: float in [-1.0, 1.0]:
+				var heel: Vector3 = center(f.from) + way * (1.35 + 0.24 * s) + side * 0.28 * s
+				for part in [[0.0, 0.15], [0.40, 0.20]]:
+					var shape := PackedVector2Array()
+					for i in 14: shape.append(on_screen(heel + way * (part[0] + sin(i * TAU / 14.0) * part[1] * 1.5) + side * cos(i * TAU / 14.0) * part[1]))
+					Look.fill(_over, shape, Look.COURIER)
+		# It comes from the middle of the room, where there's never a trap to cover up.
+		var door := door_point(Vector2i(f.from, f.want))
+		var to := (door - on_screen(center(f.from))).angle()
+		if f.likes == f.want: CompanyHand.draw(_over, door + Vector2(-4, -26), 0.0, 0.40, CompanyHand.PLEASED, 1.0, false, true)
+		else: CompanyHand.draw(_over, door - Vector2.from_angle(to) * (CompanyHand.TIP * 0.40 + 4.0), to, 0.40, CompanyHand.POINTS, 1.0, false, true)
 
 func name_of(cell: int) -> String: return Defs.ROOMS_ON[dept][cell].get("name", "")
 

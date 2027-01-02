@@ -1544,6 +1544,7 @@ func controls() -> void:
 	await with_a_controller(g)
 	await looking_away(g)
 	await over_a_parcel(g)
+	await at_the_fork(g)
 	g.practice.stop()
 	g.queue_free()
 	for i in 3: await process_frame
@@ -1682,8 +1683,11 @@ func with_a_controller(g: Node) -> void:
 	await until(func(): return g.sim.next_cell >= 0)
 	check(g.sim.next_cell == g.sim.plan.ways(0).reduce(func(a, b): return a if g.view.door_point(Vector2i(0, a)).y < g.view.door_point(Vector2i(0, b)).y else b), "up is the higher door")
 	check(g.sim.t - t < 0.1, "and he's off at once")
-	await until(func(): return g.at_fork())
+	await until(func(): return g.at_fork() or g.sim.over)
 	var cell: int = g.sim.cell
+	check(g.at_fork(), "he gets to the next fork (room %d, %d coins, %.1f s, over %s, still %.1f, debt %.1f)" % [cell, g.sim.coins, g.sim.t, g.sim.over, g.sim.still_t, g.sim.debt])
+	if not g.at_fork(): return
+	check(g.sim.want == -1 and not g.sim.scouting, "and nobody tells him which door the Company would like")
 	var lower: int = g.fork.doors()[1]
 	await press(g.view.door_point(Vector2i(cell, lower)))
 	await until(func(): return g.sim.next_cell >= 0 or g.sim.cell != cell)
@@ -1692,6 +1696,36 @@ func with_a_controller(g: Node) -> void:
 	key(KEY_W)
 	await until(func(): return g.sim.next_cell >= 0)
 	check(g.sim.t > 0.0 and g._leaning == 0, "a door picked just before he gets there counts")
+
+## Every room's thing can be built, you can see what a floor does to him before he walks it, and your hand's on the door you want.
+func at_the_fork(g: Node) -> void:
+	for dept in Defs.DEPTS.size(): for cell in range(1, 8):
+		var n := Node3D.new()
+		var things := RoomThings.new()
+		things.pale = Kit.print_pale(Look.INK)
+		things.dark = things.pale
+		things.lamp = City.glow(Look.INK)
+		things.build(n, Defs.ROOMS_ON[dept][cell].thing, dept)
+		if n.find_children("*", "MeshInstance3D", true, false).size() < 5: check(false, "there's nothing in %s" % Defs.ROOMS_ON[dept][cell].name)
+		n.free()
+	g.new_run()
+	g.panels.payslip.finish()
+	await numbers(g)
+	g.run.parcels = []
+	g.run.plan.boxes = []
+	g.view.parcels = []
+	g.run.layout = [{"kind": "bill", "room": 1, "slot": 1, "grade": 2, "n": -1, "paid": 10}, {"kind": "bill", "room": 2, "slot": 1, "grade": 2, "n": -1, "paid": 10}]
+	g._changed()
+	await until(func(): return not g.view.forks.is_empty())
+	check(g.view.forks.size() == 4 and g.view.forks[0].want == 1 and g.view.forks[0].likes == 3, "while you build, your hand's on one door and his feet are at the other: %s" % [g.view.forks[0]])
+	g.press_play()
+	await until(func(): return g.sim.want >= 0 or g.sim.looking())
+	check(g.sim.want == 1 and not g.sim.looking(), "he's barely in, and there's a hand on the door you want")
+	await until(func(): return g.sim.look_t > 0.3)
+	check(g.view._points > 0.0 and g.view._lit[1] > 0.2 and g.view._lit[3] > 0.2, "and the lights are on in both rooms ahead")
+	await until(func(): return g.sim.next_cell >= 0)
+	check(g.view._pick.got == (g.sim.next_cell == 1) and g.view.name_of(g.sim.next_cell) in ["Canteen", "Post Room"], "then it's a thumb up or a thumb down")
+	g.to_title()
 
 ## Another tab, another window. It stops, goes quiet, and stays stopped till you say.
 func looking_away(g: Node) -> void:

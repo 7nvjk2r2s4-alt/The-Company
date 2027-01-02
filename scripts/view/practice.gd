@@ -15,17 +15,21 @@ var _lock := Mutex.new()
 var _shown := 0
 var _gap := 0.0
 var _slowly: Ghosts.Slowly        # only on a web page, which has no spare thread
+var _scout: Scout                 # and one more goes round by every door, to see which would cost him most
+const SCOUT_STEPS := 120          # how far that one gets in a frame
 
 func start(run: RunState) -> void:
 	_run = run
 	_batch += 1
 	_wait = WAIT
 	_slowly = null
+	_scout = null
 
 func stop() -> void:
 	_batch += 1
 	_wait = -1.0
 	_slowly = null
+	_scout = null
 
 func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 	if _wait >= 0.0:
@@ -37,7 +41,11 @@ func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 			var g := _run.ghosts()
 			if Ghosts.alone(): _slowly = Ghosts.Slowly.new(g)
 			else: WorkerThreadPool.add_task(_play.bind(g, _batch), false, "practice runs")
+			_scout = _run.scout()
 		return
+	if _scout and _scout.go(SCOUT_STEPS):
+		view.forks = _scout.forks()
+		_scout = null
 	if _slowly and not _slowly.done():
 		for out in _slowly.go(): _found.append([_batch, _found.size(), out])
 	_gap -= dt

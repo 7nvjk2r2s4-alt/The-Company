@@ -10,16 +10,16 @@ const SLEEVE := Color("1d2b2a")
 
 static var _shapes := {}
 
-## Everything's drawn pointing right, with the sleeve coming in from the left.
-static func draw(ci: CanvasItem, at: Vector2, turn: float, size: float, pose: int, a := 1.0, flip := false) -> void:
+## Everything's drawn pointing right, with the sleeve coming in from the left, or `only` the hand where there's no room for it.
+static func draw(ci: CanvasItem, at: Vector2, turn: float, size: float, pose: int, a := 1.0, flip := false, only := false) -> void:
 	if _shapes.is_empty(): _cut()
 	ci.draw_set_transform_matrix(Transform2D(turn, Vector2(size, size * (-1.0 if flip else 1.0)), 0.0, at))
 	var ink := Color(Look.INK, a)
 	var skin := Color(Look.PAPER_LIGHT, a)
 	var edge := Color(Look.PAPER_LIGHT, 0.9 * a)
 	# a rim of bare paper round all of it, so it reads on any floor
-	for s in (["sleeve", "cuff", "fist"] + (["finger"] if pose == POINTS else ["thumb_up"])): Look.outline(ci, _shapes[s], edge, 8.0)
-	_sleeve(ci, a)
+	for s in (([] if only else ["sleeve"]) + ["cuff", "fist"] + (["finger"] if pose == POINTS else ["thumb_up"])): Look.outline(ci, _shapes[s], edge, 8.0)
+	if not only: _sleeve(ci, a)
 	Look.fill(ci, _shapes.cuff, skin)
 	Look.hatch(ci, _shapes.cuff_shade, 0.42, ink, 3.2, 1.35)
 	Look.outline(ci, _shapes.cuff, ink, 2.6)
