@@ -22,14 +22,14 @@ func _draw() -> void:
 	var turn := -0.62 + 0.28 * clampf(_up, 0.0, 1.0) - 1.75 * sin(PI * clampf(_pull, 0.0, 1.0))
 	var tip := pivot + Vector2.from_angle(turn - PI * 0.5) * 60.0
 	draw_rect(Rect2(pivot.x - 5, 0, 10, 62), iron)
-	draw_colored_polygon(Look.round_shape(pivot, Vector2(24, 24), 28), iron)
-	draw_arc(pivot, 19.0, 0, TAU, 30, steel, 2.0, true)
+	Look.fill(self, Look.round_shape(pivot, Vector2(24, 24), 28), iron)
+	Look.arc(self, pivot, 19.0, 0, TAU, steel, 2.0)
 	draw_line(pivot, tip, iron, 11.0, true)
 	draw_line(pivot, tip, steel, 4.0, true)
-	draw_circle(pivot, 7.0, steel, true, -1.0, true)
-	draw_circle(tip, 14.0, iron, true, -1.0, true)
-	draw_circle(tip, 11.5, Color(Look.GOLD if not disabled else Look.PAPER_DARK, a), true, -1.0, true)
-	draw_circle(tip - Vector2(4, 4), 3.0, Color(Look.GOLD_LIGHT, a), true, -1.0, true)
+	Look.disc(self, pivot, 7.0, steel)
+	Look.disc(self, tip, 14.0, iron)
+	Look.disc(self, tip, 11.5, Color(Look.GOLD if not disabled else Look.PAPER_DARK, a))
+	Look.disc(self, tip - Vector2(4, 4), 3.0, Color(Look.GOLD_LIGHT, a))
 	var x := 94.0
 	Look.text(self, Look.number, Vector2(x, 30), big, 16, ink)
 	if _up > 0.05: draw_rect(Rect2(x, 35, Look.wide(Look.number, big, 16) * clampf(_up, 0.0, 1.0), 2), ink)
@@ -39,7 +39,7 @@ func _draw() -> void:
 		var r := Rect2(x + i * 19, 44, 15, 10)
 		if i < good:
 			draw_rect(r, Color(Look.PAPER_LIGHT, a))
-			draw_circle(r.get_center(), 2.4, Look.INK, true, -1.0, true)
+			Look.disc(self, r.get_center(), 2.4, Look.INK)
 		else:
 			draw_line(r.position + Vector2(1, 2), r.end - Vector2(1, 1), ink, 3.5, true)
 			draw_line(r.position + Vector2(3, 8), r.end - Vector2(2, 8), ink, 2.5, true)

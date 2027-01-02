@@ -275,7 +275,7 @@ class Specimen extends Ticket:
 		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			var p: Vector2 = r.size * 0.5 * q + q * 3.0
 			var bite := PackedVector2Array([p, p - Vector2(q.x * 24, 0), p - Vector2(0, q.y * 24)])
-			draw_colored_polygon(bite, tab)
+			Look.fill(self, bite, tab)
 			Look.outline(self, bite, Look.INK if not black else Look.GOLD, 1.0)
 		draw_set_transform(Vector2.ZERO)
 
@@ -284,7 +284,7 @@ class Specimen extends Ticket:
 		draw_set_transform(c, lean)
 		if not got:
 			# The paper's a little paler where something of that shape would go.
-			draw_colored_polygon(GiftCard.outline_of(r.grow(-5.0), id), Color(1.0, 0.95, 0.84, 0.09 + 0.025 * (id.hash() % 4)))
+			Look.fill(self, GiftCard.outline_of(r.grow(-5.0), id), Color(1.0, 0.95, 0.84, 0.09 + 0.025 * (id.hash() % 4)))
 		elif loose <= 0.45:
 			var away := clampf(loose / 0.45, 0.0, 1.0)
 			draw_set_transform(c + Vector2(20, -34) * away * away, lean + 0.12 * away)
@@ -308,9 +308,9 @@ class Specimen extends Ticket:
 				draw_set_transform(Vector2.ZERO)
 				var pin := c + Vector2(dice.randf_range(-14, 14), -size.y * 0.5 + 9.0)
 				draw_line(pin + Vector2(2, 3), pin + Vector2(11, 15), Color(Look.INK, 0.4), 2.5, true)
-				draw_circle(pin, 6.5, Look.INK, true, -1.0, true)
-				draw_circle(pin, 5.0, Look.OXBLOOD.lightened(0.15), true, -1.0, true)
-				draw_circle(pin - Vector2(1.6, 1.6), 1.5, Look.PAPER_LIGHT, true, -1.0, true)
+				Look.disc(self, pin, 6.5, Look.INK)
+				Look.disc(self, pin, 5.0, Look.OXBLOOD.lightened(0.15))
+				Look.disc(self, pin - Vector2(1.6, 1.6), 1.5, Look.PAPER_LIGHT)
 
 	func _tape(at: Vector2, turn: float, dice: RandomNumberGenerator) -> void:
 		draw_set_transform(at, turn)
@@ -319,7 +319,7 @@ class Specimen extends Ticket:
 		var strip := PackedVector2Array()
 		for i in 6: strip.append(Vector2(-long + (dice.randf_range(0.0, 3.5) if i % 2 else 0.0), -9.0 + i * 3.6))      # torn, not cut
 		for i in 6: strip.append(Vector2(long - (dice.randf_range(0.0, 3.5) if i % 2 else 0.0), 9.0 - i * 3.6))
-		draw_colored_polygon(strip, Color("d9a94e", 0.66) if old else Color("fff3cf", 0.58))
+		Look.fill(self, strip, Color("d9a94e", 0.66) if old else Color("fff3cf", 0.58))
 		for i in dice.randi_range(1, 3): draw_line(Vector2(dice.randf_range(-long, long) * 0.8, -9), Vector2(dice.randf_range(-long, long) * 0.8, 9), Color(1, 1, 1, 0.25), 1.0)
 
 ## What's in the paper where a note will go: what it's worth, and the shape of the picture. Not what it does.
@@ -358,9 +358,9 @@ class Fold extends Ticket:
 		var c := Vector2(size.x if way > 0 else 0.0, size.y)
 		var a := c - Vector2(way * far, 0)
 		var b := c - Vector2(0, far)
-		draw_colored_polygon(PackedVector2Array([c, a, b]), Look.PAPER_DARK)
+		Look.fill(self, PackedVector2Array([c, a, b]), Look.PAPER_DARK)
 		var tip := c - Vector2(way * far * 0.86, far * 0.86)
-		draw_colored_polygon(PackedVector2Array([a, b, tip]), Look.PAPER)
+		Look.fill(self, PackedVector2Array([a, b, tip]), Look.PAPER)
 		Look.outline(self, PackedVector2Array([a, b, tip]), Look.INK, 1.5)
 
 ## What you're leaning on, held up over the other page at full size.

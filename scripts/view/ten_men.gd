@@ -46,7 +46,7 @@ func stir() -> void: _due = minf(_due, 0.12)
 func advance(dt: float, run: RunState, sim: FloorSim, sound: Sound) -> void:
 	_due -= dt
 	if _slowly and not _slowly.done():
-		for out in _slowly.go(): _found.append([_batch, out])
+		for out in _slowly.go(3000): _found.append([_batch, out])
 	elif _due <= 0.0 and not sim.over:
 		_due = INF
 		_batch += 1

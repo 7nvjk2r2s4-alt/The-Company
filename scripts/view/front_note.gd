@@ -266,7 +266,7 @@ func _draw_rack() -> void:
 	for y in [5.0, 9.0]: draw_line(top.position + Vector2(0, y), Vector2(top.end.x, top.position.y + y), Color(Look.INK, 0.5), 1.0)
 	draw_rect(top, Look.INK, false, 2.5)
 	for x in [r.position.x + 40, r.end.x - 40]:
-		draw_colored_polygon(Look.round_shape(Vector2(x, r.end.y + 11), Vector2(17, 10)), Look.PAPER_DARK)
+		Look.fill(self, Look.round_shape(Vector2(x, r.end.y + 11), Vector2(17, 10)), Look.PAPER_DARK)
 		Look.outline(self, Look.round_shape(Vector2(x, r.end.y + 11), Vector2(17, 10)), Look.INK, 2.0)
 	# lean on a letter and you can read the outside of it
 	for b in _items:
@@ -374,15 +374,15 @@ func _draw_note(ink: Color) -> void:
 	for e in [[Vector2(52, 120), Vector2(52, 600)], [Vector2(1228, 120), Vector2(1228, 600)]]: Look.weave(self, e[0], e[1], 22.0, pale, _t * 0.4)
 	Deco.frame(self, Rect2(20, 20, 1240, 680), ink)
 	for c in [Vector2(84, 84), Vector2(1196, 84), Vector2(84, 636), Vector2(1196, 636)]:
-		draw_circle(c, 44.0, Look.dark(_floor()), true, -1.0, true)
+		Look.disc(self, c, 44.0, Look.dark(_floor()))
 		Look.rosette(self, c, 24.0, 44.0, 14, Color(ink, 0.8), _t * 0.05)
 		var worth: String = Look.NOTES[_floor()].worth
 		var big: int = [40, 32, 25][worth.length() - 1]
-		draw_circle(c, 27.0, Look.dark(_floor()), true, -1.0, true)
+		Look.disc(self, c, 27.0, Look.dark(_floor()))
 		draw_string_outline(Look.title, c + Vector2(-Look.wide(Look.title, worth, big) * 0.5, big * 0.37), worth, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 9, Look.dark(_floor()))
 		Look.text(self, Look.title, c + Vector2(0, big * 0.37), worth, big, Look.PAPER_LIGHT, 1)
 	if _mode == "post": return
-	draw_circle(at, 200.0 * k, Look.dark(_floor()), true, -1.0, true)
+	Look.disc(self, at, 200.0 * k, Look.dark(_floor()))
 	Look.rosette(self, at, 170.0 * k, 222.0 * k, 28, Color(ink, 0.55), _t * 0.03, 3, 1.3)
 
 func _draw_title(ink: Color) -> void:
@@ -404,7 +404,7 @@ func _draw_free() -> void:
 	var n := int(r.size.x / 9.0)
 	for i in n + 1: edge.append(Vector2(r.position.x + r.size.x * i / n, r.position.y + (4.0 if i % 2 else 0.0)))
 	edge.append_array([r.end, Vector2(r.position.x, r.end.y)])
-	draw_colored_polygon(edge, Color("fffaf0"))
+	Look.fill(self, edge, Color("fffaf0"))
 	Look.outline(self, edge, Look.INK, 1.5)
 	var rule := Color(Look.INK, 0.5)
 	draw_line(Vector2(562, r.position.y + 28), Vector2(562, r.end.y - 28), rule, 1.2)
@@ -418,7 +418,7 @@ func _draw_free() -> void:
 		Look.text(self, Look.body, Vector2(x, y), rows[i][0], 15, Look.INK)
 		Look.text(self, LetterView.HANDS[""], Vector2(x + 116, y), rows[i][1], 23, Color("2a2622"))
 		draw_line(Vector2(x, y + 11), Vector2(right, y + 11), rule, 1.0)
-	for i in int((right - x) / 7.0): draw_circle(Vector2(x + 3 + i * 7, 404), 1.3, Look.INK, true, -1.0, true)
+	for i in int((right - x) / 7.0): Look.disc(self, Vector2(x + 3 + i * 7, 404), 1.3, Look.INK)
 	Look.text(self, Look.body, Vector2(x, 428), "Approved by", 15, Look.INK)
 	# The Board signs it last, in one go.
 	var wrote := clampf((_t - _signs_at()) * 1.6, 0.0, 1.0)
@@ -427,7 +427,7 @@ func _draw_free() -> void:
 	var pen := Color("2b4a8c")
 	draw_set_transform(Vector2(x + 96, 396), -0.085)
 	Look.text(self, LetterView.HANDS["Dot"], Vector2.ZERO, name.left(ceili(name.length() * wrote)), 88, pen)
-	if wrote >= 1.0: draw_polyline(PackedVector2Array([Vector2(214, 2), Vector2(120, 13), Vector2(38, 15), Vector2(92, 9), Vector2(250, -3)]), pen, 2.5, true)
+	if wrote >= 1.0: Look.thread(self, PackedVector2Array([Vector2(214, 2), Vector2(120, 13), Vector2(38, 15), Vector2(92, 9), Vector2(250, -3)]), pen, 2.5)
 	draw_set_transform(Vector2.ZERO)
 
 func _signs_at() -> float: return 1.4 + 2.2 * _ending.lines.size() + 0.2

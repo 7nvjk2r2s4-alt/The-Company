@@ -155,14 +155,14 @@ func _window(i: int) -> void:
 func _coin_in_hand(p: Vector2) -> void:
 	var skin := Courier3D.SKIN
 	var arm := PackedVector2Array([p + Vector2(10, 6), p + Vector2(34, -4), p + Vector2(120, 80), p + Vector2(200, 260), p + Vector2(110, 270), p + Vector2(54, 104)])
-	draw_colored_polygon(arm, Look.COURIER)
+	Look.fill(self, arm, Look.COURIER)
 	Look.outline(self, arm, Look.INK, 2.0)
 	var thumb := Look.round_shape(p + Vector2(28, 16), Vector2(30, 19), 24)
-	draw_colored_polygon(thumb, skin)
+	Look.fill(self, thumb, skin)
 	Look.outline(self, thumb, Look.INK, 2.0)
 	Look.coin(self, p, 17.0)
 	var finger := Look.round_shape(p + Vector2(24, -8), Vector2(24, 10), 20)
-	draw_colored_polygon(finger, skin)
+	Look.fill(self, finger, skin)
 	Look.outline(self, finger, Look.INK, 2.0)
 
 ## His own things, in two colors and a black that never quite meet.
@@ -173,21 +173,21 @@ func _thing(what: String, c: Vector2, s: float) -> void:
 	match what:
 		"bike":
 			for x in [-0.27, 0.27]:
-				draw_circle(at.call(x, 0.18) + off, 0.20 * s, Color(SKY, 0.65), true, -1.0, true)
-				draw_arc(at.call(x, 0.18), 0.20 * s, 0, TAU, 28, DARK, ink, true)
-			draw_polyline(PackedVector2Array([at.call(-0.27, 0.18), at.call(-0.10, -0.12), at.call(0.18, -0.12), at.call(-0.02, 0.18), at.call(-0.27, 0.18)]), HOT, ink * 1.5, true)
-			draw_polyline(PackedVector2Array([at.call(-0.02, 0.18), at.call(-0.13, -0.20)]), HOT, ink * 1.5, true)
-			draw_polyline(PackedVector2Array([at.call(0.27, 0.18), at.call(0.16, -0.24), at.call(0.29, -0.28)]), DARK, ink, true)
+				Look.disc(self, at.call(x, 0.18) + off, 0.20 * s, Color(SKY, 0.65))
+				Look.arc(self, at.call(x, 0.18), 0.20 * s, 0, TAU, DARK, ink)
+			Look.thread(self, PackedVector2Array([at.call(-0.27, 0.18), at.call(-0.10, -0.12), at.call(0.18, -0.12), at.call(-0.02, 0.18), at.call(-0.27, 0.18)]), HOT, ink * 1.5)
+			Look.thread(self, PackedVector2Array([at.call(-0.02, 0.18), at.call(-0.13, -0.20)]), HOT, ink * 1.5)
+			Look.thread(self, PackedVector2Array([at.call(0.27, 0.18), at.call(0.16, -0.24), at.call(0.29, -0.28)]), DARK, ink)
 			draw_line(at.call(-0.21, -0.22), at.call(-0.05, -0.21), DARK, ink * 1.7, true)
 		"pan":
-			draw_circle(at.call(-0.12, 0.04) + off, 0.27 * s, Color(HOT, 0.8), true, -1.0, true)
-			draw_arc(at.call(-0.12, 0.04), 0.27 * s, 0, TAU, 32, DARK, ink, true)
+			Look.disc(self, at.call(-0.12, 0.04) + off, 0.27 * s, Color(HOT, 0.8))
+			Look.arc(self, at.call(-0.12, 0.04), 0.27 * s, 0, TAU, DARK, ink)
 			draw_line(at.call(0.13, -0.09), at.call(0.42, -0.25), DARK, ink * 2.2, true)
-			draw_circle(at.call(-0.14, 0.05), 0.14 * s, Color("fffaf0"), true, -1.0, true)
-			draw_circle(at.call(-0.12, 0.03) + off * 0.5, 0.07 * s, SUN, true, -1.0, true)
+			Look.disc(self, at.call(-0.14, 0.05), 0.14 * s, Color("fffaf0"))
+			Look.disc(self, at.call(-0.12, 0.03) + off * 0.5, 0.07 * s, SUN)
 		"keys":
-			draw_arc(at.call(-0.02, -0.24) + off, 0.14 * s, 0, TAU, 28, SKY, ink * 1.6, true)
-			draw_arc(at.call(-0.02, -0.24), 0.14 * s, 0, TAU, 28, DARK, ink, true)
+			Look.arc(self, at.call(-0.02, -0.24) + off, 0.14 * s, 0, TAU, SKY, ink * 1.6)
+			Look.arc(self, at.call(-0.02, -0.24), 0.14 * s, 0, TAU, DARK, ink)
 			for q in [[-0.5, HOT], [0.35, SKY]]:
 				var d := Vector2.from_angle(PI * 0.5 + q[0]) * s
 				var root: Vector2 = at.call(-0.02, -0.12)
@@ -196,14 +196,14 @@ func _thing(what: String, c: Vector2, s: float) -> void:
 				for t in [0.30, 0.42]: draw_line(root + d * t, root + d * t + d.orthogonal() * 0.13, DARK, ink, true)
 		"scissors":
 			for q in [-1.0, 1.0]:
-				draw_circle(at.call(0.16 * q, 0.27) + off, 0.13 * s, Color(HOT if q < 0 else SKY, 0.8), true, -1.0, true)
-				draw_circle(at.call(0.16 * q, 0.27), 0.065 * s, Color("fffaf0"), true, -1.0, true)
-				draw_arc(at.call(0.16 * q, 0.27), 0.13 * s, 0, TAU, 24, DARK, ink, true)
-				draw_colored_polygon(PackedVector2Array([at.call(0.10 * q, 0.17), at.call(-0.20 * q, -0.40), at.call(-0.06 * q, -0.02)]), DARK)
-			draw_circle(at.call(0, 0.0), 0.035 * s, SUN, true, -1.0, true)
+				Look.disc(self, at.call(0.16 * q, 0.27) + off, 0.13 * s, Color(HOT if q < 0 else SKY, 0.8))
+				Look.disc(self, at.call(0.16 * q, 0.27), 0.065 * s, Color("fffaf0"))
+				Look.arc(self, at.call(0.16 * q, 0.27), 0.13 * s, 0, TAU, DARK, ink)
+				Look.fill(self, PackedVector2Array([at.call(0.10 * q, 0.17), at.call(-0.20 * q, -0.40), at.call(-0.06 * q, -0.02)]), DARK)
+			Look.disc(self, at.call(0, 0.0), 0.035 * s, SUN)
 		_:                  # mug
-			draw_arc(at.call(0.20, 0.08), 0.14 * s, -PI * 0.5, PI * 0.5, 16, DARK, ink * 1.4, true)
+			Look.arc(self, at.call(0.20, 0.08), 0.14 * s, -PI * 0.5, PI * 0.5, DARK, ink * 1.4)
 			draw_rect(Rect2(at.call(-0.28, -0.14) + off, Vector2(0.46, 0.46) * s), Color(SKY, 0.85))
 			draw_rect(Rect2(at.call(-0.28, -0.14), Vector2(0.46, 0.46) * s), DARK, false, ink)
 			draw_line(at.call(-0.20, 0.10) + off, at.call(0.10, 0.10) + off, HOT, ink * 2.4)
-			for x in [-0.16, 0.04]: draw_polyline(PackedVector2Array([at.call(x, -0.20), at.call(x + 0.06, -0.27), at.call(x, -0.34), at.call(x + 0.06, -0.42)]), DARK, ink * 0.8, true)
+			for x in [-0.16, 0.04]: Look.thread(self, PackedVector2Array([at.call(x, -0.20), at.call(x + 0.06, -0.27), at.call(x, -0.34), at.call(x + 0.06, -0.42)]), DARK, ink * 0.8)

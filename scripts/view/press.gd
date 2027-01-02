@@ -554,7 +554,7 @@ func _draw_his(shake: Vector2) -> void:
 		var r := Rect2(-HIS * 0.5, HIS)
 		GiftCard.face(self, r, h.id, game.run.theirs.get(h.id, 0), 1.0)
 		GiftCard.sticker(self, r, h.id, 1.0)
-		if not his and took > 0.0: draw_colored_polygon(Look.shape_of(Rect2(-HIS * 0.5 - Vector2(12, 24), HIS + Vector2(28, 40))), Color(Look.dark(game.view.floor_no), 0.55 * took))
+		if not his and took > 0.0: Look.fill(self, Look.shape_of(Rect2(-HIS * 0.5 - Vector2(12, 24), HIS + Vector2(28, 40))), Color(Look.dark(game.view.floor_no), 0.55 * took))
 	for h in _his: if h.id == _their_pick and _took > 0.0:
 		draw_set_transform(Vector2(640 + h.side * lerpf(APART, 296.0, up), lerpf(345.0, 104.0, up)) + shake, h.side * 0.03, Vector2.ONE * big)
 		GiftCard.ring(self, Rect2(-HIS * 0.5 - Vector2(13, 25), HIS + Vector2(26, 38)), _took)

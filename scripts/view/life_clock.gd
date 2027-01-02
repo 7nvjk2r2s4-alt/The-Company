@@ -69,16 +69,16 @@ func draw(ci: CanvasItem, sim: FloorSim, age: int, last: int) -> void:
 	ci.draw_set_transform(at, 0.02 * bang, Vector2.ONE * (1.0 + 0.09 * absf(bang)))
 	Look.hatch(ci, Look.round_shape(Vector2(6, 8), Vector2.ONE * (R + 9.0), 48), 0.5, Color(Look.INK, 0.7), 3.0, -0.5)
 	Deco.fins(ci, R + 7.0, Look.OXBLOOD if fast else Look.INK, Look.PAPER_LIGHT)
-	ci.draw_circle(Vector2.ZERO, R + 9.0, Look.OXBLOOD if fast else Look.INK, true, -1.0, true)
-	ci.draw_circle(Vector2.ZERO, R + 5.0, Look.PAPER_LIGHT, true, -1.0, true)
-	ci.draw_circle(Vector2.ZERO, R + 3.0, Look.INK, true, -1.0, true)
-	ci.draw_circle(Vector2.ZERO, R + 1.5, Look.PAPER_LIGHT, true, -1.0, true)
+	Look.disc(ci, Vector2.ZERO, R + 9.0, Look.OXBLOOD if fast else Look.INK)
+	Look.disc(ci, Vector2.ZERO, R + 5.0, Look.PAPER_LIGHT)
+	Look.disc(ci, Vector2.ZERO, R + 3.0, Look.INK)
+	Look.disc(ci, Vector2.ZERO, R + 1.5, Look.PAPER_LIGHT)
 	# The hand sticks, then jumps. A new year starts at the top.
 	var month := _month % 12
 	var hand := month - exp(-_t * 16.0) * cos(_t * 34.0)
 	if sim.clock >= sim.years_left: hand = 12.0 * minf(1.0, _t * 9.0) - (12.0 if _t * 9.0 >= 1.0 else 1.0)
 	var turn := hand / 12.0 * TAU - PI * 0.5
-	if hand > 0.05: ci.draw_colored_polygon(_slice(31.0, R - 13.0, -PI * 0.5, turn), Look.COURIER)
+	if hand > 0.05: Look.fill(ci, _slice(31.0, R - 13.0, -PI * 0.5, turn), Look.COURIER)
 	for i in 12:
 		var way := Vector2.from_angle(i / 12.0 * TAU - PI * 0.5)
 		ci.draw_line(way * (R - 13.0), way * (R - 9.0 if i % 3 else R - 5.0), Look.INK, 1.5, true)
@@ -86,9 +86,9 @@ func draw(ci: CanvasItem, sim: FloorSim, age: int, last: int) -> void:
 		Look.text(ci, Look.head, mid + Vector2(0, 4), MONTHS[i], 11, Look.INK, 1)
 	var way := Vector2.from_angle(turn)
 	var across := way.orthogonal()
-	ci.draw_colored_polygon(PackedVector2Array([way * 26.0 + across * 3.5, way * (R - 16.0) + across * 2.0, way * (R - 8.0), way * (R - 16.0) - across * 2.0, way * 26.0 - across * 3.5]), Look.INK)
-	ci.draw_circle(Vector2.ZERO, 31.0, Look.INK, true, -1.0, true)
-	ci.draw_circle(Vector2.ZERO, 28.5, Look.PAPER_LIGHT, true, -1.0, true)
+	Look.fill(ci, PackedVector2Array([way * 26.0 + across * 3.5, way * (R - 16.0) + across * 2.0, way * (R - 8.0), way * (R - 16.0) - across * 2.0, way * 26.0 - across * 3.5]), Look.INK)
+	Look.disc(ci, Vector2.ZERO, 31.0, Look.INK)
+	Look.disc(ci, Vector2.ZERO, 28.5, Look.PAPER_LIGHT)
 	Look.text(ci, Look.number, Vector2(0, 13), str(age + years), 36 + int(10.0 * maxf(0.0, 1.0 - _struck * 3.0)), Look.INK, 1)
 	ci.draw_set_transform(at)
 	var left := last - age - years

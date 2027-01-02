@@ -311,16 +311,16 @@ static func glyph(ci: CanvasItem, mid: Vector2, b: String) -> void:
 		ci.draw_rect(Rect2(mid.x - w * 0.5, mid.y - 11, w, 22), Look.INK)
 		Look.text(ci, Look.head, mid + Vector2(0, 5), name_of(b), 14, Look.PAPER_LIGHT, 1)
 		return
-	ci.draw_circle(mid, 12.0, Look.INK, true, -1.0, true)
+	Look.disc(ci, mid, 12.0, Look.INK)
 	if make != Make.PLAYSTATION:
 		Look.text(ci, Look.head, mid + Vector2(0, 5.5), name_of(b), 15, Look.PAPER_LIGHT, 1)
 		return
 	var c := Look.PAPER_LIGHT
 	match b:
 		"A": for s in [-1.0, 1.0]: ci.draw_line(mid - Vector2(5, 5 * s), mid + Vector2(5, 5 * s), c, 2.0, true)
-		"B": ci.draw_arc(mid, 5.5, 0, TAU, 24, c, 2.0, true)
+		"B": Look.arc(ci, mid, 5.5, 0, TAU, c, 2.0)
 		"X": ci.draw_rect(Rect2(mid - Vector2(5, 5), Vector2(10, 10)), c, false, 2.0)
-		"Y": ci.draw_polyline(PackedVector2Array([mid + Vector2(0, -6), mid + Vector2(6, 4), mid + Vector2(-6, 4), mid + Vector2(0, -6)]), c, 2.0, true)
+		"Y": Look.thread(ci, PackedVector2Array([mid + Vector2(0, -6), mid + Vector2(6, 4), mid + Vector2(-6, 4), mid + Vector2(0, -6)]), c, 2.0)
 
 ## The cross, with the arms you'd push filled in.
 static func cross(ci: CanvasItem, mid: Vector2, r: float, ways: Array) -> void:
@@ -333,4 +333,4 @@ static func cross(ci: CanvasItem, mid: Vector2, r: float, ways: Array) -> void:
 	Look.outline(ci, shape, Look.INK, 1.5 if r < 15.0 else 2.5)
 	for q: Vector2 in ways:
 		var s := Vector2(-q.y, q.x)
-		ci.draw_colored_polygon(PackedVector2Array([mid + q * a * 0.6 - s * a, mid + q * r - s * a, mid + q * r + s * a, mid + q * a * 0.6 + s * a]), Look.INK)
+		Look.fill(ci, PackedVector2Array([mid + q * a * 0.6 - s * a, mid + q * r - s * a, mid + q * r + s * a, mid + q * a * 0.6 + s * a]), Look.INK)

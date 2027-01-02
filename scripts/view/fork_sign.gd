@@ -68,13 +68,13 @@ func _draw_arrow(i: int) -> void:
 ## Drawn, because the font hasn't got one and a browser has nowhere else to look for it.
 static func arrow(ci: CanvasItem, at: Vector2, k: float, way: Vector2, color: Color) -> void:
 	var side := Vector2(-way.y, way.x)
-	ci.draw_colored_polygon(PackedVector2Array([at + way * k, at - side * k, at - side * k * 0.38, at - side * k * 0.38 - way * k, at + side * k * 0.38 - way * k, at + side * k * 0.38, at + side * k]), color)
+	Look.fill(ci, PackedVector2Array([at + way * k, at - side * k, at - side * k * 0.38, at - side * k * 0.38 - way * k, at + side * k * 0.38 - way * k, at + side * k * 0.38, at + side * k]), color)
 
 ## Below him, where there's never a door. His clock has stopped too.
 func _draw_slip() -> void:
 	var by := LifeClock.AT + Vector2(56, 50)
-	draw_circle(by, 23.0, Look.PAPER_LIGHT, true, -1.0, true)
-	draw_circle(by, 20.0, Look.INK, true, -1.0, true)
+	Look.disc(self, by, 23.0, Look.PAPER_LIGHT)
+	Look.disc(self, by, 20.0, Look.INK)
 	for i in 2: draw_rect(Rect2(by.x - 8 + i * 10, by.y - 9, 6, 18), Look.PAPER_LIGHT)
 	var words: String = Story.UI.stopped
 	var keys: String = Story.UI.stopped_pad if game.pad.active else Story.UI.stopped_keys

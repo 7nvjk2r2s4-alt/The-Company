@@ -312,7 +312,7 @@ func _paper_strip(foot: float) -> void:
 	var strip := PackedVector2Array([Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(r.end.x, foot)])
 	for i in 24: strip.append(Vector2(r.end.x - (i + 1) * r.size.x / 25.0, foot + (6 if i % 2 == 0 else 0)))
 	strip.append(Vector2(r.position.x, foot))
-	draw_colored_polygon(strip, Look.PAPER_LIGHT)
+	Look.fill(self, strip, Look.PAPER_LIGHT)
 	Look.outline(self, strip, Look.INK, 1.5)
 
 ## Words straight on the picture, with a little of the dark left round them.
@@ -401,8 +401,8 @@ func _draw_notice(run: RunState) -> void:
 	Look.block(self, Look.body, Vector2(13, 28), n.text, 222, 16, Look.INK)
 	Look.text(self, Look.hand, Vector2(236, high - 9), n.from, 17, Look.INK, 2)
 	for x in [9.0, 239.0]:
-		draw_circle(Vector2(x, 8), 3.6, Look.INK, true, -1.0, true)
-		draw_circle(Vector2(x, 7), 2.4, Look.FADED, true, -1.0, true)
+		Look.disc(self, Vector2(x, 8), 3.6, Look.INK)
+		Look.disc(self, Vector2(x, 7), 2.4, Look.FADED)
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_watch() -> void:
@@ -419,7 +419,7 @@ func _draw_watch() -> void:
 	for i in 7: strip.append(Vector2(1262 + (5 if i % 2 else 0), 652 + i * 8))
 	strip.append_array([Vector2(1262, 702), Vector2(966, 703)])
 	for i in 6: strip.append(Vector2(966 - (5 if i % 2 == 0 else 0), 698 - i * 8))
-	draw_colored_polygon(strip, Look.PAPER_LIGHT)
+	Look.fill(self, strip, Look.PAPER_LIGHT)
 	Look.outline(self, strip, Look.INK, 1.5)
 
 ## What to press when you're him. Only the moves he's got.
@@ -485,7 +485,7 @@ func _draw_policies(right: Vector2) -> void:
 		if info.rarity == PowerUps.EPIC: draw_rect(Rect2(r.end.x - 11, r.position.y, 4, r.size.y), Color("aab4ba"))
 		Vignettes.small(self, ids[i], r.get_center(), 27.0)
 		if ups[ids[i]] > 1:
-			draw_circle(r.end - Vector2(3, 3), 9.0, Look.INK, true, -1.0, true)
+			Look.disc(self, r.end - Vector2(3, 3), 9.0, Look.INK)
 			Look.text(self, Look.head, r.end - Vector2(3, -2), str(ups[ids[i]]), 14, Look.PAPER_LIGHT, 1)
 		_hover(ids[i], r)
 
@@ -506,7 +506,7 @@ func _draw_moves(at: Vector2, detail: bool) -> void:
 		Vignettes.his(self, id, r.get_center(), 26.0)
 		if locked: Look.padlock(self, r.get_center(), 30.0, Look.INK)
 		if run.theirs.get(id, 0) > 1:
-			draw_circle(r.end - Vector2(3, 3), 9.0, Look.COURIER, true, -1.0, true)
+			Look.disc(self, r.end - Vector2(3, 3), 9.0, Look.COURIER)
 			Look.text(self, Look.head, r.end - Vector2(3, -2), str(run.theirs[id]), 14, Look.PAPER_LIGHT, 1)
 		_hover(id, r)
 	@warning_ignore("integer_division")
@@ -570,7 +570,7 @@ func _till_roll(r: Rect2) -> void:
 	var edge := PackedVector2Array([r.end, Vector2(r.position.x, r.end.y)])
 	var n := int(r.size.x / 9.0)
 	for i in n + 1: edge.append(Vector2(r.position.x + r.size.x * i / n, r.position.y + (6.0 if i % 2 else 0.0)))
-	draw_colored_polygon(edge, Look.PAPER_LIGHT)
+	Look.fill(self, edge, Look.PAPER_LIGHT)
 	Look.outline(self, edge, Look.INK, 1.5)
 
 func _receipt_line(row: Array, x0: float, x1: float, y: float) -> void:

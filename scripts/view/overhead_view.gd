@@ -932,7 +932,7 @@ func _draw_ways_out() -> void:
 		var to := center(room) + Vector3(0, 0.03, 0)
 		var n := int(from.distance_to(to) / 0.45)
 		for i in range(2, n, 2): _over.draw_line(on_screen(from.lerp(to, float(i) / n)), on_screen(from.lerp(to, (i + 1.0) / n)), Look.INK, 3.0, true)
-		_over.draw_circle(on_screen(to), 5.0, Look.INK, true, -1.0, true)
+		Look.disc(_over, on_screen(to), 5.0, Look.INK)
 
 ## Where a trap can stand. Only printed while you are carrying one, or over the trap you are about to lift.
 func _draw_slots() -> void:
@@ -945,7 +945,7 @@ func _draw_slots() -> void:
 			var c := slot_pos(room, s) + Vector3(0, 0.02, 0)
 			var line := PackedVector2Array()
 			for i in 25: line.append(on_screen(c + Vector3(cos(i * TAU / 24.0), 0, sin(i * TAU / 24.0)) * 0.95))
-			if hot: _over.draw_colored_polygon(line.slice(0, 24), Color(Look.INK, 0.12))
+			if hot: Look.fill(_over, line.slice(0, 24), Color(Look.INK, 0.12))
 			for i in 12 if not hot else 24: _over.draw_line(line[i * (2 if not hot else 1)], line[i * (2 if not hot else 1) + 1], Look.INK, 3.0 if hot else 2.0, true)
 	for tool in _tools_now(): if tool.grade > 0 and tool.grade < 3: _tag(slot_point(tool.room, tool.slot) + Vector2(0, 30), "x%d" % (tool.grade + 1), 15, Look.INK, TrapProps.paper(tool.grade))
 	if locking: _draw_lockable()
@@ -959,9 +959,9 @@ func _draw_watch_hand() -> void:
 	var c := on_screen(_courier.top()) + Vector2(-64, -6)
 	var beat := fposmod(sim.t, 1.0)
 	var r := 23.0 + 4.0 * exp(-beat * 9.0)
-	_over.draw_circle(c, r + 2.5, Look.INK, true, -1.0, true)
-	_over.draw_circle(c, r, Look.GOLD, true, -1.0, true)
-	_over.draw_circle(c, r - 5.0, Look.PAPER_LIGHT, true, -1.0, true)
+	Look.disc(_over, c, r + 2.5, Look.INK)
+	Look.disc(_over, c, r, Look.GOLD)
+	Look.disc(_over, c, r - 5.0, Look.PAPER_LIGHT)
 	for i in 12: _over.draw_line(c + Vector2.from_angle(i * TAU / 12.0) * (r - 9.0), c + Vector2.from_angle(i * TAU / 12.0) * (r - 6.0), Look.INK, 1.5, true)
 	var at := (floorf(sim.t) + smoothstep(0.0, 0.12, beat)) * TAU / 12.0 - PI * 0.5
 	_over.draw_line(c, c + Vector2.from_angle(at) * (r - 8.0), Look.INK, 3.0, true)
@@ -998,7 +998,7 @@ func _draw_speech() -> void:
 		at = Vector2(maxf(18.0, at.x - 212.0 - w), at.y + 46.0)
 		tail = [w - 12.0, w - 34.0, w + 12.0]
 	var r := Rect2(at.x, at.y - 30.0, w, 40.0)
-	_over.draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + tail[0], r.end.y - 1), Vector2(r.position.x + tail[1], r.end.y - 1), Vector2(r.position.x + tail[2], r.end.y + 20)]), Color(Look.COURIER, a))
+	Look.fill(_over, PackedVector2Array([Vector2(r.position.x + tail[0], r.end.y - 1), Vector2(r.position.x + tail[1], r.end.y - 1), Vector2(r.position.x + tail[2], r.end.y + 20)]), Color(Look.COURIER, a))
 	_over.draw_rect(r, Color(Look.COURIER, a))
 	Look.text(_over, Look.hand, Vector2(r.position.x + 13, r.end.y - 13), _speech, 21, Color(Look.PAPER_LIGHT, a))
 
@@ -1036,7 +1036,7 @@ func _draw_lockable() -> void:
 		if not plan.can_lock(d): continue
 		var hot: bool = d == lock_hover
 		var p := door_point(d)
-		_over.draw_circle(p, 24.0 if hot else 19.0 + sin(time * 4.0) * 2.0, Look.PAPER_LIGHT, true, -1.0, true)
+		Look.disc(_over, p, 24.0 if hot else 19.0 + sin(time * 4.0) * 2.0, Look.PAPER_LIGHT)
 		Look.padlock(_over, p, 26.0 if hot else 20.0, Look.INK)
 
 ## At a fork, show the odds over each door, then which way it went. When it's you who chooses, ForkSign has the doors.
@@ -1067,4 +1067,4 @@ func _draw_route() -> void:
 
 func _dots(a: Vector3, b: Vector3) -> void:
 	var n := int(a.distance_to(b) / 0.6)
-	for i in n: _over.draw_circle(on_screen(a.lerp(b, float(i) / n)), 3.6, Look.COURIER, true, -1.0, true)
+	for i in n: Look.disc(_over, on_screen(a.lerp(b, float(i) / n)), 3.6, Look.COURIER)

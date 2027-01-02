@@ -72,7 +72,7 @@ func draw(ci: CanvasItem) -> void:
 	var paper := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y)])
 	var teeth := int(WIDE / 9.0)
 	for i in teeth + 1: paper.append(Vector2(r.end.x - WIDE * i / teeth, r.end.y + (5.0 if i % 2 else 0.0)))
-	ci.draw_colored_polygon(paper, Color("fffaf0"))
+	Look.fill(ci, paper, Color("fffaf0"))
 	Look.outline(ci, paper, Look.INK, 1.3)
 	if high < 28.0: return
 	var x := r.position.x + 12.0

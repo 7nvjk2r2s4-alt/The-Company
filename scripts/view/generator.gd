@@ -272,24 +272,24 @@ func _draw_button(open: float) -> void:
 	for i in 24: draw_line(Vector2(well.position.x, well.position.y + 4 + i * 8.4), Vector2(well.end.x, well.position.y + 4 + i * 8.4), Color(Look.PAPER, 0.10), 1.0)
 	draw_rect(well, Color(Look.PAPER, 0.35), false, 1.0)
 	var steel := Color("8d9a95")
-	draw_circle(BUTTON, WIDE + 16.0, Look.INK, true, -1.0, true)
-	draw_circle(BUTTON, WIDE + 12.0, steel.darkened(0.35), true, -1.0, true)
+	Look.disc(self, BUTTON, WIDE + 16.0, Look.INK)
+	Look.disc(self, BUTTON, WIDE + 12.0, steel.darkened(0.35))
 	for i in 48: draw_line(BUTTON + Vector2.from_angle(i * TAU / 48.0) * (WIDE + 3.0), BUTTON + Vector2.from_angle(i * TAU / 48.0) * (WIDE + 10.0), Color(Look.INK, 0.55), 1.2, true)
-	draw_circle(BUTTON, WIDE + 1.0, Look.INK, true, -1.0, true)
+	Look.disc(self, BUTTON, WIDE + 1.0, Look.INK)
 	var breath := 0.5 + 0.5 * sin(_clock * 2.4)
-	draw_arc(BUTTON, WIDE - 1.5, 0, TAU, 64, Color(_glow(), (1.0 if _over else 0.30 + 0.45 * breath) * (1.0 - _down)), 2.0, true)
+	Look.arc(self, BUTTON, WIDE - 1.5, 0, TAU, Color(_glow(), (1.0 if _over else 0.30 + 0.45 * breath) * (1.0 - _down)), 2.0)
 	# a short fat cylinder, seen from a little above
 	var high := 12.0 * (1.0 - _down) + (2.0 if _over and not _held else 0.0)
 	var wide := WIDE - 8.0
 	var foot := BUTTON + Vector2(0, 5)
 	var top := foot - Vector2(0, high)
-	draw_circle(foot, wide, Look.OXBLOOD.darkened(0.5), true, -1.0, true)
+	Look.disc(self, foot, wide, Look.OXBLOOD.darkened(0.5))
 	if high > 0.5: draw_rect(Rect2(top.x - wide, top.y, wide * 2.0, high), Look.OXBLOOD.darkened(0.5))
 	var face := Look.OXBLOOD.lightened(0.10 if _over else 0.0).darkened(0.25 * _down)
-	draw_circle(top, wide, face, true, -1.0, true)
-	for i in 5: draw_arc(top, wide - 3.0 - i * 2.6, PI * 1.05 + i * 0.07, PI * 1.72 - i * 0.07, 30, Color(1, 0.9, 0.85, 0.34 - 0.06 * i), 1.0, true)
-	for i in 4: draw_arc(top, wide - 3.0 - i * 2.6, PI * 0.12 + i * 0.07, PI * 0.80 - i * 0.07, 30, Color(Look.INK, 0.40 - 0.08 * i), 1.0, true)
-	draw_arc(top, wide, 0, TAU, 64, Look.INK, 1.5, true)
+	Look.disc(self, top, wide, face)
+	for i in 5: Look.arc(self, top, wide - 3.0 - i * 2.6, PI * 1.05 + i * 0.07, PI * 1.72 - i * 0.07, Color(1, 0.9, 0.85, 0.34 - 0.06 * i), 1.0)
+	for i in 4: Look.arc(self, top, wide - 3.0 - i * 2.6, PI * 0.12 + i * 0.07, PI * 0.80 - i * 0.07, Color(Look.INK, 0.40 - 0.08 * i), 1.0)
+	Look.arc(self, top, wide, 0, TAU, Look.INK, 1.5)
 	for i in 2: Look.text(self, Look.head, top + Vector2(0, -2 + i * 18), Story.UI.gen_button[i], 17, Look.PAPER_LIGHT, 1)
 	if open >= 1.0: return
 	var shut := well.size.y * 0.5 * (1.0 - open)
@@ -306,17 +306,17 @@ func _draw_case() -> void:
 	var under := PackedVector2Array()
 	for p in box: under.append(p + Vector2(6, 7))
 	if _dark <= 0.0: Look.hatch(self, under, 0.5, Color(Look.INK, 0.75), 3.0, -0.5)
-	draw_colored_polygon(box, Look.INK)
+	Look.fill(self, box, Look.INK)
 	Look.outline(self, _cut(Rect2(Vector2.ZERO, s).grow(-4.0), 8.0), Color(Look.PAPER, 0.45), 1.0)
 	for c in [Vector2(12, 12), Vector2(s.x - 12, 12), Vector2(12, s.y - 12), Vector2(s.x - 12, s.y - 12)]:
-		draw_circle(c, 3.2, Color(Look.PAPER, 0.55), true, -1.0, true)
+		Look.disc(self, c, 3.2, Color(Look.PAPER, 0.55))
 		draw_line(c + Vector2(-2, -1.4), c + Vector2(2, 1.4), Look.INK, 1.2, true)
 	Look.text(self, Look.head, Vector2(24, 22), Story.UI.simulation % (Records.runs + 1), 13, Color(Look.PAPER, 0.92))
 	var rent: int = game.run.rent()
 	if rent > 0 and not running and not waiting: Look.text(self, Look.hand, Vector2(s.x - 24, 22), Story.UI.rent % rent, 13, Color(Look.PAPER, 0.85), 2)
 	else:                                            # a lamp that says it's thinking
 		var on := running and _t < _end and fmod(_clock, 0.3) < 0.15 or waiting and fmod(_clock, 1.6) < 0.8
-		draw_circle(Vector2(s.x - 28, 17), 4.5, Color(_glow(), 1.0 if on else 0.28), true, -1.0, true)
+		Look.disc(self, Vector2(s.x - 28, 17), 4.5, Color(_glow(), 1.0 if on else 0.28))
 
 func _cut(r: Rect2, c: float) -> PackedVector2Array:
 	var p := r.position
@@ -349,8 +349,8 @@ func _draw_row(i: int) -> void:
 ## A glass tube with a stack of wire figures in it, one of them lit.
 func _draw_tube(r: Rect2, figure: int, light: Color, bright: float) -> void:
 	var glass := _cut(r, 5.0)
-	draw_colored_polygon(glass, Color("050b0c"))
-	draw_colored_polygon(_cut(r.grow(-2.0), 4.0), Color(light, 0.13 * bright))
+	Look.fill(self, glass, Color("050b0c"))
+	Look.fill(self, _cut(r.grow(-2.0), 4.0), Color(light, 0.13 * bright))
 	var foot := Vector2(r.get_center().x, r.end.y - 8)
 	for ghost in ["8", "0"]: Look.text(self, Look.head, foot, ghost, 33, Color(light, 0.05), 1)
 	var s := str(figure)
@@ -414,9 +414,9 @@ func _draw_scale() -> void:
 		elif u <= _sure: on = 1.0
 		elif u <= _could: on = 0.18 + 0.30 * absf(sin(_clock * 9.0 + i * 1.7))
 		var c := Vector2(lerpf(x0, x1, u), y)
-		if on > 0.5: draw_circle(c, 5.0, Color(color, 0.22), true, -1.0, true)
-		draw_circle(c, 2.7, Color("050b0c").lerp(color, 0.12 + 0.88 * on), true, -1.0, true)
-		draw_arc(c, 3.1, 0, TAU, 14, Color(Look.PAPER, 0.35), 0.7, true)
+		if on > 0.5: Look.disc(self, c, 5.0, Color(color, 0.22))
+		Look.disc(self, c, 2.7, Color("050b0c").lerp(color, 0.12 + 0.88 * on))
+		Look.arc(self, c, 3.1, 0, TAU, Color(Look.PAPER, 0.35), 0.7)
 	for b in range(1, 4):
 		var x := lerpf(x0, x1, BANDS[b][1])
 		var at := minf(x + 2.0, x1 - 26.0)

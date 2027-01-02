@@ -51,7 +51,7 @@ static func face(ci: CanvasItem, size: Vector2, n: Dictionary, owned: int, secon
 		return
 	# The portrait: an oval of fine ruled lines, the way faces sit on money.
 	var oval := Look.round_shape(pic, Vector2(51, 60), 44)
-	ci.draw_colored_polygon(oval, Look.GOLD_LIGHT if gold else Look.PAPER_LIGHT)
+	Look.fill(ci, oval, Look.GOLD_LIGHT if gold else Look.PAPER_LIGHT)
 	Look.hatch(ci, oval, 0.16, Color(Look.INK, 0.45), 3.4 * hair, 0.0)
 	Vignettes.big(ci, n.id, pic, 80.0, Look.INK, shrunk)
 	Look.outline(ci, oval, Look.INK, maxf(2.5, 1.3 * hair))
@@ -108,7 +108,7 @@ static func _signed(ci: CanvasItem, x: float, y: float, width: float, k: float) 
 			var tall := (13.0 if q < 9 else 5.0) * (1.0 - 0.6 * u)
 			name.append(a + Vector2(4.0 + u * (long - 12.0) + 5.0 * sin(q * 1.15 + i * 2.0), -3.0 - tall * (0.5 + 0.5 * sin(q * (0.95 if i else 1.2) + i))))
 		if much > 40: name.append(a + Vector2(long * 0.35, 1.0))      # and a flourish back under it
-		if name.size() > 1: ci.draw_polyline(name, TWO_INKS[i].darkened(0.2), 1.6, true)
+		if name.size() > 1: Look.thread(ci, name, TWO_INKS[i].darkened(0.2), 1.6)
 
 ## A silver strip woven in and out of the paper.
 static func _thread(ci: CanvasItem, r: Rect2, x: float, k: float, t: float) -> void:
@@ -131,7 +131,7 @@ static func _smear(ci: CanvasItem, r: Rect2, id: String) -> void:
 		var blot := PackedVector2Array()
 		var big := rng.randf_range(16, 44)
 		for k in 18: blot.append(c + Vector2.from_angle(k * TAU / 18.0) * big * rng.randf_range(0.7, 1.15) * Vector2(1.6, 0.7))
-		ci.draw_colored_polygon(blot, Look.INK)
+		Look.fill(ci, blot, Look.INK)
 	for i in 3: ci.draw_line(Vector2(r.position.x + 10, r.position.y + 40 + i * 62), Vector2(r.end.x - 14, r.position.y + 16 + i * 66), Color(Look.INK, 0.8), 3.0, true)
 
 ## One plate of the press, hinged on the beam above. `open` is 1 when it is folded up out of the way and
@@ -143,15 +143,15 @@ static func plate(ci: CanvasItem, hinge: Vector2, size: Vector2, open: float) ->
 	var shape := PackedVector2Array([hinge + Vector2(-far, 0), hinge + Vector2(far, 0), hinge + Vector2(near, tall), hinge + Vector2(-near, tall)])
 	if open > 0.02 and open < 0.98:
 		var fall := 26.0 + 60.0 * open
-		ci.draw_colored_polygon(PackedVector2Array([shape[3], shape[2], shape[2] + Vector2(-16, fall), shape[3] + Vector2(16, fall)]), Color(Look.INK, 0.22 * (1.0 - open)))
-	ci.draw_colored_polygon(shape, Look.INK)
+		Look.fill(ci, PackedVector2Array([shape[3], shape[2], shape[2] + Vector2(-16, fall), shape[3] + Vector2(16, fall)]), Color(Look.INK, 0.22 * (1.0 - open)))
+	Look.fill(ci, shape, Look.INK)
 	Look.hatch(ci, shape, 0.30, Color("5d6a66"), 5.0, 0.0)
 	# The back of the plate: two ribs and a bolt in each corner, squashed as it folds away.
 	var at := func(x: float, y: float) -> Vector2: return hinge + Vector2(x * lerpf(far, near, y), y * tall)
-	for x in [-0.52, 0.52]: ci.draw_colored_polygon(PackedVector2Array([at.call(x - 0.05, 0.0), at.call(x + 0.05, 0.0), at.call(x + 0.05, 1.0), at.call(x - 0.05, 1.0)]), Color("26302d"))
-	ci.draw_polyline(PackedVector2Array([at.call(-0.95, 0.08), at.call(0.95, 0.08), at.call(0.95, 0.92), at.call(-0.95, 0.92), at.call(-0.95, 0.08)]), Color("8d9a95"), 2.0, true)
+	for x in [-0.52, 0.52]: Look.fill(ci, PackedVector2Array([at.call(x - 0.05, 0.0), at.call(x + 0.05, 0.0), at.call(x + 0.05, 1.0), at.call(x - 0.05, 1.0)]), Color("26302d"))
+	Look.thread(ci, PackedVector2Array([at.call(-0.95, 0.08), at.call(0.95, 0.08), at.call(0.95, 0.92), at.call(-0.95, 0.92), at.call(-0.95, 0.08)]), Color("8d9a95"), 2.0)
 	for x in [-0.88, 0.88]:
-		for y in [0.18, 0.82]: ci.draw_colored_polygon(Look.round_shape(at.call(x, y), Vector2(7, maxf(1.5, 7.0 * tall / size.y)), 14), Color("8d9a95"))
+		for y in [0.18, 0.82]: Look.fill(ci, Look.round_shape(at.call(x, y), Vector2(7, maxf(1.5, 7.0 * tall / size.y)), 14), Color("8d9a95"))
 	ci.draw_rect(Rect2(shape[3], Vector2(near * 2.0, 7.0 * open + 3.0)), Color("8d9a95"))
 	ci.draw_rect(Rect2(shape[3], Vector2(near * 2.0, 7.0 * open + 3.0)), Look.INK, false, 1.5)
 
@@ -173,17 +173,17 @@ static func press(ci: CanvasItem, y: float, turn: float, label: String) -> void:
 	Look.hatch(ci, Look.shape_of(Rect2(beam.position + Vector2(0, 3), Vector2(beam.size.x, 12))), 0.4, Color("8d9a95"), 3.4, 0.0)
 	for x in [34.0, 1246.0]:
 		var c := Vector2(x, y)
-		ci.draw_circle(c, 33, Look.INK, true, -1.0, true)
-		ci.draw_arc(c, 27, 0, TAU, 40, Color("8d9a95"), 4.0, true)
+		Look.disc(ci, c, 33, Look.INK)
+		Look.arc(ci, c, 27, 0, TAU, Color("8d9a95"), 4.0)
 		for i in 5: ci.draw_line(c, c + Vector2.from_angle(turn + i * TAU / 5.0) * 26.0, Color("8d9a95"), 4.0, true)
-		ci.draw_circle(c, 8, Look.INK, true, -1.0, true)
-		ci.draw_circle(c, 5, Look.GOLD, true, -1.0, true)
+		Look.disc(ci, c, 8, Look.INK)
+		Look.disc(ci, c, 5, Look.GOLD)
 	if label == "": return
 	var w := Look.wide(Look.head, label, 22) + 52.0
 	var tag := Rect2(640 - w * 0.5, y - 17, w, 34)
 	ci.draw_rect(tag, Look.PAPER_LIGHT)
 	ci.draw_rect(tag, Look.INK, false, 2.0)
-	for x in [tag.position.x + 10, tag.end.x - 10]: ci.draw_circle(Vector2(x, y), 3.0, Look.INK, true, -1.0, true)
+	for x in [tag.position.x + 10, tag.end.x - 10]: Look.disc(ci, Vector2(x, y), 3.0, Look.INK)
 	Look.text(ci, Look.head, Vector2(640, y + 8), label, 22, Look.INK, 1)
 
 ## The same note with the lights out. `k` is how much of the hidden ink has been found.

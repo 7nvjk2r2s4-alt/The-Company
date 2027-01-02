@@ -248,9 +248,9 @@ func draw(on: Node2D) -> void:
 	if _locked > 0.01:
 		var c := v.on_screen(v._courier.face_point()) + Vector2(-66, 4 - 40.0 * (1.0 - _locked))      # behind him, where he can't reach it
 		var r := 21.0 * (1.0 + 0.5 * sin(PI * _locked))
-		on.draw_circle(c + Vector2(2, 3), r + 2.0, Color(Look.INK, 0.5 * _locked), true, -1.0, true)
-		on.draw_circle(c, r + 2.0, Color(Look.INK, _locked), true, -1.0, true)
-		on.draw_circle(c, r, Color(Look.PAPER_LIGHT, _locked), true, -1.0, true)
+		Look.disc(on, c + Vector2(2, 3), r + 2.0, Color(Look.INK, 0.5 * _locked))
+		Look.disc(on, c, r + 2.0, Color(Look.INK, _locked))
+		Look.disc(on, c, r, Color(Look.PAPER_LIGHT, _locked))
 		Look.padlock(on, c + Vector2(0, -1), r * 1.25, Color(Look.INK, _locked))
 	if v.sim.held and not v.sim.over: _draw_wait(on)
 	if _stress < STRESSED: _draw_stress(on)
@@ -261,17 +261,17 @@ func draw(on: Node2D) -> void:
 		on.draw_rect(Rect2(-20, -20, 1320, 760), Color(1, 1, 1, 0.55 * pow(1.0 - k, 3.0)))
 		var star := PackedVector2Array()
 		for i in 24: star.append(at + Vector2.from_angle(i * TAU / 24.0 + 0.2) * (lerpf(200.0, 90.0, k) * (1.0 if i % 6 == 0 else 0.55) if i % 2 == 0 else 26.0))
-		on.draw_colored_polygon(star, Color(1, 1, 1, 1.0 - k * k))
+		Look.fill(on, star, Color(1, 1, 1, 1.0 - k * k))
 
 ## How much longer the Time Clock wants him for, by his head, because he's stood with his back to it.
 func _draw_wait(on: Node2D) -> void:
 	var left := maxf(0.0, v.sim.shift() - v.sim.room_time)
 	var c := v.on_screen(v._courier.face_point()) + Vector2(-70, -4)
 	var s := str(ceili(left))
-	on.draw_circle(c + Vector2(2, 3), 31.0, Color(Look.INK, 0.5), true, -1.0, true)
-	on.draw_circle(c, 31.0, Look.INK, true, -1.0, true)
-	on.draw_circle(c, 28.0, Look.PAPER_LIGHT, true, -1.0, true)
-	on.draw_arc(c, 24.5, -PI / 2 - TAU * minf(1.0, left / Defs.SHIFT), -PI / 2, 40, Look.OXBLOOD, 5.0, true)
+	Look.disc(on, c + Vector2(2, 3), 31.0, Color(Look.INK, 0.5))
+	Look.disc(on, c, 31.0, Look.INK)
+	Look.disc(on, c, 28.0, Look.PAPER_LIGHT)
+	Look.arc(on, c, 24.5, -PI / 2 - TAU * minf(1.0, left / Defs.SHIFT), -PI / 2, Look.OXBLOOD, 5.0)
 	for i in 12: on.draw_line(c + Vector2.from_angle(i * TAU / 12.0) * 28.0, c + Vector2.from_angle(i * TAU / 12.0) * (23.0 if i % 3 else 20.0), Look.INK, 2.0, true)
 	Look.text(on, Look.number, c + Vector2(0, 9), s, 26, Look.INK, 1)
 
@@ -286,7 +286,7 @@ func _draw_lure(on: Node2D) -> void:
 		for i in 4:
 			var glow := 0.25 + 0.75 * maxf(0.0, sin(v.time * 7.0 - i * 1.1))
 			var tip := from + way * (1.15 + i * 0.5)
-			on.draw_polyline(PackedVector2Array([v.on_screen(tip - way * 0.26 + side * 0.34), v.on_screen(tip), v.on_screen(tip - way * 0.26 - side * 0.34)]), Color(Look.INK, glow), 7.0, true)
+			Look.thread(on, PackedVector2Array([v.on_screen(tip - way * 0.26 + side * 0.34), v.on_screen(tip), v.on_screen(tip - way * 0.26 - side * 0.34)]), Color(Look.INK, glow), 7.0)
 		var at := v._door_top(v.sim.cell, to) - Vector2(0, 42)
 		var flash := fmod(v.time, 0.5) < 0.25
 		v._tag(at, "SALE", 26, Look.PAPER_LIGHT if flash else Look.INK, Look.INK if flash else Look.PAPER_LIGHT)
@@ -302,8 +302,8 @@ func _draw_stress(on: Node2D) -> void:
 		var w := i * 0.83
 		line.append(c + Vector2(cos(w * 1.31) * (30.0 + 8.0 * sin(w * 0.47)), sin(w * 1.07 + 0.6) * 21.0) + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3)))
 	if line.size() > 1:
-		on.draw_polyline(line, Color(Look.PAPER_LIGHT, 0.85 * a), 6.5, true)
-		on.draw_polyline(line, Color(Look.INK, a), 2.6, true)
+		Look.thread(on, line, Color(Look.PAPER_LIGHT, 0.85 * a), 6.5)
+		Look.thread(on, line, Color(Look.INK, a), 2.6)
 	var said := c + Vector2(0, -36)
 	on.draw_string_outline(Look.head, said - Vector2(Look.wide(Look.head, "Financial stress", 24) * 0.5, 0), "Financial stress", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 9, Color(Look.PAPER_LIGHT, a))
 	Look.text(on, Look.head, said, "Financial stress", 24, Color(Look.INK, a), 1)
@@ -311,5 +311,5 @@ func _draw_stress(on: Node2D) -> void:
 		for i in 2:
 			var out := Vector2(s * (48.0 + 6.0 * sin(_stress * 30.0)), -12.0 + i * 22.0)
 			var bolt := PackedVector2Array([c + out, c + out + Vector2(s * 9, -5), c + out + Vector2(s * 10, 3), c + out + Vector2(s * 20, -3)])
-			on.draw_polyline(bolt, Color(Look.PAPER_LIGHT, 0.85 * a), 6.0, true)
-			on.draw_polyline(bolt, Color(Look.INK, a), 2.6, true)
+			Look.thread(on, bolt, Color(Look.PAPER_LIGHT, 0.85 * a), 6.0)
+			Look.thread(on, bolt, Color(Look.INK, a), 2.6)

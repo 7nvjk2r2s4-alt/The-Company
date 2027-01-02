@@ -144,7 +144,7 @@ func _folded(r: Rect2) -> void:
 	draw_line(Vector2(c.x - 1, r.position.y), Vector2(c.x - 1, r.end.y), Color(1, 1, 1, 0.9), 1.5)
 	draw_line(Vector2(r.position.x, c.y - 1), Vector2(r.end.x, c.y - 1), Color(1, 1, 1, 0.9), 1.5)
 	var cup := Vector2(r.position.x + 92, r.end.y - 50)
-	for i in 3: draw_arc(cup, 40.0 + i * 1.7, 0.4 + i * 0.5, 5.6 - i * 0.7, 48, Color(0.55, 0.36, 0.18, 0.20), 2.0 + i * 0.6, true)
+	for i in 3: Look.arc(self, cup, 40.0 + i * 1.7, 0.4 + i * 0.5, 5.6 - i * 0.7, Color(0.55, 0.36, 0.18, 0.20), 2.0 + i * 0.6)
 
 ## The back of one of your own receipts. The printing on the front shows through, backwards.
 func _receipt_back(r: Rect2) -> void:
@@ -152,7 +152,7 @@ func _receipt_back(r: Rect2) -> void:
 	var n := int(r.size.x / 10.0)
 	for i in n + 1: edge.append(Vector2(r.position.x + r.size.x * i / n, r.position.y + (7.0 if i % 2 else 0.0)))
 	for i in range(n, -1, -1): edge.append(Vector2(r.position.x + r.size.x * i / n, r.end.y - (7.0 if i % 2 else 0.0)))
-	draw_colored_polygon(edge, Look.PAPER_LIGHT)
+	Look.fill(self, edge, Look.PAPER_LIGHT)
 	Look.outline(self, edge, Look.INK, 1.5)
 	for i in 6:
 		var y := r.position.y + 60.0 + i * (r.size.y - 110.0) / 5.0
@@ -167,7 +167,7 @@ func _form(r: Rect2) -> void:
 	Look.text(self, Look.body, r.position + Vector2(116, 45), "Reason for writing", 13, rule)
 	draw_line(r.position + Vector2(250, 48), Vector2(r.end.x - 150, r.position.y + 48), rule, 1.0)
 	for y in range(int(r.position.y) + 150, int(r.end.y) - 20, 26): draw_line(Vector2(r.position.x + 30, y), Vector2(r.end.x - 30, y), Color(rule, 0.16), 1.0)
-	for i in 2: draw_circle(Vector2(r.position.x + 14, r.position.y + r.size.y * (0.25 + 0.5 * i)), 7.0, Look.PAPER_DARK, true, -1.0, true)
+	for i in 2: Look.disc(self, Vector2(r.position.x + 14, r.position.y + r.size.y * (0.25 + 0.5 * i)), 7.0, Look.PAPER_DARK)
 
 ## Breaks lines where the finished text will break them, so words never jump down as they are written.
 func _lines(font: Font, at: Vector2, whole: String, part: String, width: float, size: int, ink: Color) -> void:

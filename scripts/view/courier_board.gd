@@ -207,7 +207,7 @@ class Card extends Ticket:
 		Look.slip(self, r, Look.INK, Look.PAPER if stamped else Look.PAPER_LIGHT, 5.0 if open else 0.0)
 		if on: draw_rect(r.grow(3.0), Look.GOLD, false, 3.0)
 		var oval := Look.round_shape(Vector2(12, 13) + FACE * 0.5, FACE * 0.5 + Vector2(3, 3), 40)
-		if face == null: draw_colored_polygon(oval, Look.PAPER_DARK)
+		if face == null: Look.fill(self, oval, Look.PAPER_DARK)
 		Look.outline(self, oval, Look.INK, 2.0)
 		var x := 124.0
 		var right := size.x - 14.0
@@ -229,7 +229,7 @@ class Card extends Ticket:
 		if not open or since < 0.5 and not stamped:
 			var gone := clampf(since * 2.0, 0.0, 1.0) if open else 0.0
 			var at := Vector2(12, 13) + FACE * 0.5 + Vector2(0, 50.0 * gone * gone)
-			on_top.draw_circle(at + Vector2(0, 2), 25.0, Color(Look.INK, 0.75 * (1.0 - gone)), true, -1.0, true)
+			Look.disc(on_top, at + Vector2(0, 2), 25.0, Color(Look.INK, 0.75 * (1.0 - gone)))
 			Look.padlock(on_top, at, 32.0, Color(Look.PAPER_LIGHT, 1.0 - gone))
 		if not stamped: return
 		var k := clampf(since * 7.0, 0.0, 1.0)

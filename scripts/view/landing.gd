@@ -95,12 +95,12 @@ class Arm extends Ticket:
 		var under := PackedVector2Array()
 		for p in shape: under.append(p + Vector2(8, 10 + 3.0 * _up))
 		Look.hatch(self, under, 0.5, Color(Look.INK, 0.75), 3.2, -0.5)
-		draw_colored_polygon(shape, Look.PAPER_LIGHT)
+		Look.fill(self, shape, Look.PAPER_LIGHT)
 		for i in 3: draw_line(Vector2(POINT, h * (0.25 + 0.25 * i)), Vector2(w - POINT, h * (0.25 + 0.25 * i) + 1.5), Color(Look.PAPER_DARK, 0.55), 2.0, true)      # the grain of the board
 		Look.outline(self, shape, Look.INK, 3.0 + 1.0 * maxf(0.0, _up))
 		var at := Vector2(w - 34 if left else 34.0, h * 0.5)
-		draw_circle(at, 9.0, Look.INK, true, -1.0, true)
-		draw_circle(at - Vector2(1.5, 1.5), 5.0, Look.FADED, true, -1.0, true)
+		Look.disc(self, at, 9.0, Look.INK)
+		Look.disc(self, at - Vector2(1.5, 1.5), 5.0, Look.FADED)
 		draw_line(at - Vector2(4, 2), at + Vector2(4, 2), Look.INK, 2.0, true)
 		var info: Dictionary = Defs.DEPTS[dept]
 		var x := POINT + 12.0 if left else 62.0

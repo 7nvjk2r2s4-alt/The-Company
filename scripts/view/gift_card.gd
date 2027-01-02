@@ -55,7 +55,7 @@ static func outline_of(r: Rect2, id: String) -> PackedVector2Array:
 
 ## A small one, for the row of things he's got.
 static func scrap(ci: CanvasItem, r: Rect2, id: String, fade := 0.0) -> void:
-	ci.draw_colored_polygon(outline_of(r, id), color_of(id).lerp(Look.PAPER, fade))
+	Look.fill(ci, outline_of(r, id), color_of(id).lerp(Look.PAPER, fade))
 
 static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float, brief := false) -> void:
 	if a <= 0.0: return
@@ -65,16 +65,16 @@ static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float, bri
 	for p in body: under.append(p + Vector2(5, 6))
 	Look.hatch(ci, under, 0.5, Color(Look.INK, 0.6 * a), 3.0, -0.5)
 	var color := color_of(id)
-	ci.draw_colored_polygon(body, Color(color, a))
+	Look.fill(ci, body, Color(color, a))
 	var dark := Color(color.darkened(0.28), a)
 	var paper := Color("fffaf0", a)
 	var left := r.position.x + 14.0
 	match SHAPES.get(id, "torn"):
 		"tag":
 			var hole := Vector2(r.position.x + 15, r.get_center().y)
-			ci.draw_polyline(PackedVector2Array([hole, hole + Vector2(-22, -16), hole + Vector2(-30, -42), hole + Vector2(-14, -50)]), Color(Look.INK, a), 2.0, true)
-			ci.draw_circle(hole, 7.0, dark, true, -1.0, true)
-			ci.draw_circle(hole, 4.5, Color(Look.PAPER, a), true, -1.0, true)
+			Look.thread(ci, PackedVector2Array([hole, hole + Vector2(-22, -16), hole + Vector2(-30, -42), hole + Vector2(-14, -50)]), Color(Look.INK, a), 2.0)
+			Look.disc(ci, hole, 7.0, dark)
+			Look.disc(ci, hole, 4.5, Color(Look.PAPER, a))
 			left += 18.0
 		"cloth":
 			for i in 4:
@@ -86,7 +86,7 @@ static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float, bri
 		"ticket":
 			for x in [r.position.x + 20, r.end.x - 20]: ci.draw_dashed_line(Vector2(x, r.position.y + 4), Vector2(x, r.end.y - 4), Color(paper, 0.6 * a), 1.5, 5.0)
 			left += 12.0
-		"badge": ci.draw_polyline(_closed(outline_of(r.grow(-6.0), id)), Color(paper, 0.8 * a), 2.0, true)
+		"badge": Look.thread(ci, _closed(outline_of(r.grow(-6.0), id)), Color(paper, 0.8 * a), 2.0)
 		"card": ci.draw_rect(r.grow(-6.0), Color(paper, 0.5 * a), false, 1.5)
 		"slip": for i in 3: ci.draw_line(Vector2(left, r.position.y + 47 + i * 21), Vector2(r.end.x - 14, r.position.y + 47 + i * 21), Color(dark, 0.6 * a), 1.0)
 	var width := r.end.x - 14.0 - left
@@ -119,8 +119,8 @@ static func sticker(ci: CanvasItem, r: Rect2, id: String, a: float) -> void:
 static func star(ci: CanvasItem, c: Vector2, r: float, color: Color, a: float) -> void:
 	var p := PackedVector2Array()
 	for i in 10: p.append(c + Vector2.from_angle(-PI / 2 + PI * i / 5.0) * (r if i % 2 == 0 else r * 0.45))
-	ci.draw_colored_polygon(p, color)
-	ci.draw_polyline(_closed(p), Color(Look.INK, a), 1.2, true)
+	Look.fill(ci, p, color)
+	Look.thread(ci, _closed(p), Color(Look.INK, a), 1.2)
 
 ## A ring round the one he wants, in his own crayon. `k` is how much of it he has drawn.
 static func ring(ci: CanvasItem, r: Rect2, k: float) -> void:
@@ -133,7 +133,7 @@ static func ring(ci: CanvasItem, r: Rect2, k: float) -> void:
 		var d := Vector2.from_angle(turn)
 		# Squarer than an oval, so it goes round the corners of the card.
 		out.append(c + Vector2(signf(d.x) * pow(absf(d.x), 0.55), signf(d.y) * pow(absf(d.y), 0.55)) * (r.size * 0.5) * wobble)
-	if out.size() > 1: ci.draw_polyline(out, Look.COURIER, 4.5, true)
+	if out.size() > 1: Look.thread(ci, out, Look.COURIER, 4.5)
 
 static func _closed(p: PackedVector2Array) -> PackedVector2Array:
 	p.append(p[0])

@@ -119,7 +119,7 @@ func _draw() -> void:
 	if bare: return
 	var c := size * 0.5
 	var r := FACE * 0.5
-	draw_colored_polygon(Look.round_shape(c, r + Vector2(22, 22), 72), Look.PAPER_LIGHT)
+	Look.fill(self, Look.round_shape(c, r + Vector2(22, 22), 72), Look.PAPER_LIGHT)
 	Look.outline(self, Look.round_shape(c, r + Vector2(22, 22), 72), Look.INK, 2.0)
 	Look.outline(self, Look.round_shape(c, r + Vector2(3, 3), 72), Look.INK, 2.5)
 	var span := float(until - Defs.START_AGE)
@@ -140,7 +140,7 @@ func _draw_band() -> void:
 	for s in [-1.0, 1.0]:
 		var x: float = r.get_center().x + s * w * 0.5
 		var tail := PackedVector2Array([Vector2(x - s * 16, r.position.y + 7), Vector2(x + s * 20, r.position.y + 7), Vector2(x + s * 11, r.position.y + 24), Vector2(x + s * 20, r.position.y + 41), Vector2(x - s * 16, r.position.y + 41)])
-		_band.draw_colored_polygon(tail, Look.PAPER_DARK)
+		Look.fill(_band, tail, Look.PAPER_DARK)
 		Look.outline(_band, tail, Look.INK, 2.0)
 	Look.slip(_band, r, Look.INK, Look.PAPER_LIGHT, 0.0)
 	Look.text(_band, Look.head, Vector2(r.get_center().x, r.position.y + 24), words, 20, Look.INK, 1)
