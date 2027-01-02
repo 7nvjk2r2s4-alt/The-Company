@@ -218,9 +218,9 @@ class Card extends Ticket:
 		var w: Dictionary = Defs.WEALTH[wealth]
 		var faster := roundi((Defs.AMBITION[ambition].speed - 1.0) * 100.0)
 		var rows := [[Story.UI.board_paid, str(Defs.WAGE * w.start), true], [Story.UI.board_walks, Story.UI.board_normal if faster == 0 else Story.UI.board_faster % faster, false],
-			[Story.UI.board_its if him else Story.UI.board_yours, str(Defs.BUDGET[wealth][ambition]), true]]
-		for i in 3:
-			var y := 82.0 + i * 23.0
+			[Story.UI.board_doors, Story.UI.board_door_how[ambition], false], [Story.UI.board_its if him else Story.UI.board_yours, str(Defs.BUDGET[wealth][ambition]), true]]
+		for i in 4:
+			var y := 79.0 + i * 18.5
 			Look.text(self, Look.body, Vector2(x, y), rows[i][0], 15, ink)
 			Look.text(self, Look.number if rows[i][2] else Look.head, Vector2(right, y), rows[i][1], 17 if rows[i][2] else 15, ink, 2)
 			if rows[i][2]: Look.coin(self, Vector2(right - Look.wide(Look.number, rows[i][1], 17) - 11, y - 5.5), 6.5)

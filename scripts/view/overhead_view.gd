@@ -842,8 +842,11 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 				@warning_ignore("integer_division")
 				if more / 10 > int(p.get("more", 0)) / 10: p.pulse = 1.0
 				p.more = more
+				p.words.text = "+%d%%" % more
+				p.words.pixel_size = TrapProps.RATE * [1.0, 1.0, 1.0, 1.0, 0.82, 0.61][mini(5, p.words.text.length())] / 96.0
 				p.small.text = TrapProps.small_print(more / 100.0)
-			p.words.scale = Vector3.ONE * (1.0 + 0.1 * p.pulse)
+			p.words.modulate = Look.OXBLOOD if on else Look.INK      # while it's going up
+			p.words.scale = Vector3.ONE * (1.0 + 0.16 * p.pulse)
 		_: show.prop(tool, p, on, dt, sim_dt)
 
 ## It rings, and then it's for him. The handset goes with him as far as the cord will stretch, and what he
@@ -965,6 +968,7 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		want = here.lerp(center(sim.cell), 0.3) + Vector3(0, 1.35, 0)      # low enough to keep the back of the room out from under the clock
 		dist = lerpf(18.4, 13.4, zoom)
 		if sim.looking(): dist = 16.3
+		if sim.tools.any(func(q): return q.kind == "loan" and q.room == sim.cell and q.slot == 0): want.y += 0.95      # its number's what you're watching, so it stays out from under the clock
 		if reach == "global" and sim.t < 2.4:      # you've earned a look at all of it
 			want = Vector3(-0.6, 0.6, 0.2)
 			dist = 38.0

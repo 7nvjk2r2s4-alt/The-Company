@@ -58,7 +58,8 @@ const ON_HOOK := Vector3(0, 1.28, 0)        # where the handset lies
 const SCREEN := Vector3(-0.13, 0.90, 0.37)  # the middle of the picture
 const CHAIR := Vector3(0, 0, -0.52)         # where he sits, behind the desk
 
-const SMALL_PRINT := "*Until you've read this far.\nAfter that it's whatever we say\nit is, and a bit more on top,\nand then we ring your mum."
+const RATE := 0.56                # how tall the number on a Loan Offer is
+const SMALL_PRINT := "*It went up while you were reading\nthis. And this. And this bit down\nhere. You can stop any time you\nlike. It can't."
 ## How much of it has been printed by the time he owes this much: the lot, at 120%.
 static func small_print(owing: float) -> String: return SMALL_PRINT.left(ceili(owing / 1.2 * SMALL_PRINT.length()))
 
@@ -82,10 +83,10 @@ static func build(root: Node3D, kind: String, grade := 0) -> Dictionary:
 		"loan":
 			var m := _printed(kind, grade, true)
 			Kit.stand(root, sewn(kind), Vector3.ZERO, m, 1.4)
-			# It says this whatever he owes. Only the ball on his ankle tells the truth; here, the small print gets longer.
-			p.words = Kit.words(root, "0%", 0.5, Vector3(0, 1.61, 0.05), Look.INK, Look.number)
-			Kit.words(root, "on everything", 0.13, Vector3(0, 1.36, 0.05), Look.INK, Look.hand)
-			p.small = Kit.words(root, "", 0.06, Vector3(-0.55, 1.30, 0.05), Look.INK, Look.body)
+			# What he owes has put this much on every charge, and it goes up for as long as he stands there. So does the small print.
+			p.words = Kit.words(root, "+0%", RATE, Vector3(0, 1.55, 0.05), Look.INK, Look.number)
+			Kit.words(root, "on every charge*", 0.14, Vector3(0, 1.21, 0.05), Look.INK, Look.hand)
+			p.small = Kit.words(root, "", 0.055, Vector3(-0.55, 1.12, 0.05), Look.INK, Look.body)
 			p.small.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			p.small.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 			p.small.line_spacing = -16.0
