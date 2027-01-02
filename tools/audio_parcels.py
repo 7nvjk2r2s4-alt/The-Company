@@ -146,6 +146,23 @@ def box_heater(i):
     ticks = .14 + 1.35 * np.linspace(0, 1, 13) ** 1.7
     for k, a in enumerate(ticks): lay(x, at + a, ratchet([0], 1150 - 50 * k, .006), .30 * (1 - k / 17))
     return np.tanh(room(x, .34, .3) * .95)
+@sound("lights_back", 1, .42)
+def lights_back(i):
+    """Somebody's found the fuse box. The switch goes over, and the tubes think about it one at a time."""
+    x = buf(2.3)
+    lay(x, 0, iron(310, .25, .7), .7); lay(x, 0, thud(140, 70, .2, .05), 1.1); lay(x, .012, wood(520, .09, 2), .6)
+    for k, at in enumerate((.20, .27, .46, .62, .66, .97)):                                        # a strike, a flicker, and then it holds
+        d = (.03, .05, .04, .03, .07, .05)[k]
+        n = int(SR * d)
+        t = np.arange(n) / SR
+        buzz = np.sign(np.sin(2 * np.pi * 100 * t)) * .5 + noise(n) * .5
+        lay(x, at, band(buzz, 500, 6500) * np.linspace(1, 0, n) ** .5, .34)
+        lay(x, at, china(2350 + 310 * ((k * 2) % 5), .22, .8), .30)
+    n = int(SR * 1.6)
+    t = np.arange(n) / SR
+    hum = sum(np.sin(2 * np.pi * 100 * k * t + k) / k for k in (1, 2, 3, 5))
+    lay(x, .62, hum * np.clip(t / .5, 0, 1) * np.clip((1.6 - t) / .8, 0, 1), .07)                   # and under it, the room again
+    return np.tanh(room(x, .34, .3) * 2.6)
 @sound("box_cutout", 3, .6)
 def box_cutout(i):
     """It takes one for him, and wobbles on its little stand."""

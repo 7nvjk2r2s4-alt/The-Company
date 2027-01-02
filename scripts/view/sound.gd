@@ -106,6 +106,9 @@ var _coins_in := 0
 var _paying := 0.0
 var _beat := 0
 var _since := 1.0
+var dark := false                 # the fuse has gone
+var _plugged := false             # he's got his headphones on
+var _wool := 0.0                  # how far the rest of the building has gone away
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -153,6 +156,7 @@ func _process(delta: float) -> void:
 	_breathe(delta)
 	_drum(delta)
 	_reed(delta)
+	_ears(delta)
 	for f in _feet: f.t -= delta
 	while _feet.size() > 0 and _feet[0].t <= 0.0:
 		_put("nearer" if _feet.pop_front().up else "further", -5.0 + randf_range(-2.0, 0.5), randf_range(0.94, 1.06))
@@ -173,7 +177,7 @@ func _process(delta: float) -> void:
 
 ## The room tone fades out, changes floor while nobody can hear it, and fades back.
 func _breathe(delta: float) -> void:
-	var to := 0.0 if _still() else float({"build": 1.0, "watch": 1.0, "draft": 0.3}.get(_scene, 0.0))
+	var to := 0.0 if _still() or dark else float({"build": 1.0, "watch": 1.0, "draft": 0.3}.get(_scene, 0.0))
 	var here := _here()
 	if _air_floor != here:
 		if _air_level < 0.02:
@@ -183,7 +187,7 @@ func _breathe(delta: float) -> void:
 			if s != null: _air.play()
 			_air_floor = here
 		to = 0.0
-	_air_level = lerpf(_air_level, to, minf(1.0, delta * (30.0 if _still() else 2.0)))
+	_air_level = lerpf(_air_level, to, minf(1.0, delta * (30.0 if _still() or dark else 2.0)))
 	_air.volume_db = AIR[clampi(_air_floor, 0, AIR.size() - 1)] + linear_to_db(maxf(0.001, _air_level))
 
 ## Up quickly, and off with a knock: the moment they've all backed off there's nothing left to roll for.
@@ -226,7 +230,7 @@ func _wanted() -> Dictionary:
 	var joins := {"harmonium": 0.5, "press": 0.5, "winds": 1.2, "pizzicato": 1.2, "full": 1.9}
 	for part in joins: out[part] = maxf(band_in.get(part, 0.0), clampf((band - joins[part]) * 5.0, 0.0, 1.0)) * (1.0 - 0.6 * tension)
 	if desk != "": out[desk] = 1.0 - tension
-	for part in out: out[part] *= 0.84 * (1.0 - 0.35 * pow(lean, 3.0))            # the band watches too
+	for part in out: out[part] *= (0.84 + 0.4 * _wool) * (1.0 - 0.35 * pow(lean, 3.0))            # the band watches too
 	out["whistle_young" if age < 40 else ("whistle_middle" if age < 56 else "whistle_old")] = whistle
 	return out
 
@@ -255,6 +259,20 @@ func deciding(on: bool) -> void:
 		for v in _voices: if v.playing and v.stream == breath: v.stop()
 	_deciding = on
 
+## The fuse has gone, or it's back. The rooms hum when the lights are on, and only then.
+func blackout(on: bool, over: bool) -> void:
+	if dark and not on and not over: play("lights_back", -2.0)
+	dark = on
+
+## With his new headphones on, you hear what he hears: the building through a wall, and the band right up close.
+func _ears(delta: float) -> void:
+	if _scene != "watch": _plugged = false
+	_wool = move_toward(_wool, 1.0 if _plugged else 0.0, delta * 2.2)
+	var i := AudioServer.get_bus_index("Effects")
+	if AudioServer.get_bus_effect_count(i) == 0: AudioServer.add_bus_effect(i, AudioEffectLowPassFilter.new())
+	AudioServer.set_bus_effect_enabled(i, 0, _wool > 0.0)
+	(AudioServer.get_bus_effect(i, 0) as AudioEffectFilter).cutoff_hz = 15000.0 * pow(1100.0 / 15000.0, _wool)
+
 ## Takes the music away for a moment. The loudest thing in the game is this silence.
 func hush(seconds: float) -> void: _hush = maxf(_hush, seconds)
 
@@ -278,6 +296,8 @@ func _put(sound: String, volume: float, pitch: float) -> void:
 	var p := _voices[_next]
 	_next = (_next + 1) % _voices.size()
 	p.stream = s
+	if sound == "box_phones": _plugged = true
+	p.bus = "Music" if sound == "box_phones" else "Effects"
 	p.volume_db = volume - (2.6 * log(rush) if _scene == "watch" else 0.0)
 	p.pitch_scale = pitch
 	p.play()

@@ -563,6 +563,7 @@ func _process(delta: float) -> void:
 				sound.play("heart", lerpf(-8.0, 0.0, d))
 		if sim.scratching() or sim.deciding(): sim_dt = 0.0           # everything holds its breath but the card, or him over his parcel
 		sound.deciding(sim.deciding())
+		sound.blackout(view._dead(), sim.over)
 		if sim.over:
 			_after += dt
 			sim_dt = dt
