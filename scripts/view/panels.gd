@@ -536,6 +536,7 @@ func _draw_tip() -> void:
 	var held: int = game.run.yours.get(_tip, 0) + game.run.theirs.get(_tip, 0)
 	var words: String = info.does if move else PowerUps.words(_tip, held - 1)
 	if info.has("small"): words += " " + info.small
+	if game.run.staged: words = words.replace("Your traps", "Its traps")      # you're him, so they aren't yours
 	if not mine and Defs.MOVES.has(_tip): words = "%s %s" % [Defs.MOVES[_tip].does, Defs.MOVES[_tip].but]
 	var r := Rect2(_tip_at, Vector2(286, (88 if info.has("rarity") else 66) + Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, 260, 16).y))
 	Look.slip(self, r, Look.INK if mine else Look.COURIER)

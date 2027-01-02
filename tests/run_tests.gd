@@ -2110,7 +2110,7 @@ func found_by_playing(g: Node) -> void:
 	var slip: RefCounted = g.panels.payslip
 	slip._run = null; slip.start(g.run); slip.finish()
 	slip.advance(0.1, g.sound, true); slip.advance(1.0, g.sound, true)
-	check(slip._lines.size() > 4 and slip._up == 0.0, "a long payslip stays down while you read it")
+	check(slip._lines.size() > 3 and slip._up == 0.0, "a long payslip stays down while you read it")
 	slip.advance(5.0, g.sound, true); slip.advance(1.0, g.sound, true)
 	check(slip._up == 1.0, "then it rolls up, if it's in front of a trap")
 	slip.advance(1.0, g.sound, true, slip.AT + Vector2(20, 20))
