@@ -106,24 +106,41 @@ static func face(ci: CanvasItem, r: Rect2, id: String, owned: int, a: float, bri
 			for y in range(int(r.position.y) + 24, int(r.end.y) - 4, 19): ci.draw_line(Vector2(r.position.x + 3, y), Vector2(r.end.x - 3, y), Color("7fa3bd", 0.45 * a), 1.0)
 			ci.draw_line(Vector2(left + 1, r.position.y + 2), Vector2(left + 1, r.end.y - 2), Color(Look.COURIER, 0.5 * a), 1.0)
 			left += 9.0
-		"slip": for i in 2: ci.draw_line(Vector2(left, r.position.y + [44, 112][i]), Vector2(right, r.position.y + [44, 112][i]), Color(ink, 0.3 * a), 1.0)
+		"slip": for i in (1 if brief else 2): ci.draw_line(Vector2(left, r.position.y + [44, 112][i]), Vector2(right, r.position.y + [44, 112][i]), Color(ink, 0.3 * a), 1.0)
 	# the picture: a dab of one color, and what it is on top
-	var at := Vector2(right - 28.0, r.position.y + 79.0)
-	Look.fill(ci, _dab(at, 30.0, id), Color(color_of(id), a))
-	Vignettes.his(ci, id, at, 42.0)
+	var at := Vector2(right - 28.0, r.position.y + 79.0) if not brief else Vector2(right - 24.0, r.get_center().y + 2.0)
+	Look.fill(ci, _dab(at, 30.0 if not brief else 26.0, id), Color(color_of(id), a))
+	Vignettes.his(ci, id, at, 42.0 if not brief else 37.0)
 	var width := at.x - 36.0 - left
+	# Who it's from matters more than what it does.
+	var pen: Font = HANDS[id][0] if HANDS.has(id) else Look.hand
+	var who: int = HANDS[id][1] if HANDS.has(id) else 18
+	var blue := Color("2b4a8a", a) if HANDS.has(id) else ink
+	if brief:               # stuck in the album: no room for what it does, and he knows
+		if kind in ["cloth", "ticket"]: left -= 9.0
+		width = at.x - 29.0 - left
+		var lines := [info.name]
+		if Look.wide(Look.head, info.name, 17) > width:
+			var cut: int = info.name.rfind(" ")
+			while Look.wide(Look.head, info.name.left(cut), 16) > width: cut = info.name.rfind(" ", cut - 1)
+			lines = [info.name.left(cut), info.name.substr(cut + 1)]
+		var y := r.get_center().y - (8.0 if lines.size() == 1 else 17.0)
+		for l: String in lines:
+			Look.text(ci, Look.head, Vector2(left, y), l, 17 if lines.size() == 1 else 16, ink)
+			y += 19.0
+		who = mini(who, 16 if not HANDS.has(id) else 20)
+		while Look.wide(pen, info.from, who) > width and who > 11: who -= 1
+		Look.text(ci, pen, Vector2(left, y + 7.0), info.from, who, blue)
+		return
 	var s := 21
 	while Look.wide(Look.head, info.name, s) > right - left and s > 14: s -= 1
 	Look.text(ci, Look.head, Vector2(left, r.position.y + 36), info.name, s, ink)
 	var words := PowerUps.words(id, owned)
 	var small := 16
 	while small > 13 and Look.body.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, width, small).y > 68.0: small -= 1
-	if not brief: Look.block(ci, Look.body, Vector2(left, r.position.y + 61), words, width, small, ink)
-	# Who it's from matters more than what it does.
-	var pen: Font = HANDS[id][0] if HANDS.has(id) else Look.hand
-	var who: int = HANDS[id][1] if HANDS.has(id) else 18
+	Look.block(ci, Look.body, Vector2(left, r.position.y + 61), words, width, small, ink)
 	while Look.wide(pen, info.from, who) > right - left and who > 13: who -= 1
-	Look.text(ci, pen, Vector2(right, r.end.y - 14), info.from, who, Color("2b4a8a", a) if HANDS.has(id) else ink, 2)
+	Look.text(ci, pen, Vector2(right, r.end.y - 14), info.from, who, blue, 2)
 
 ## One push of a brush, never quite round.
 static func _dab(c: Vector2, r: float, id: String) -> PackedVector2Array:
