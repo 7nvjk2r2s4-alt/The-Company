@@ -1328,8 +1328,20 @@ func _draw_route() -> void:
 		last = c
 	_dots(last, spot(sim.x) + Vector3(0, 0.05, 0))
 	for cell in _room_taken:
-		_tag(_foot_of(cell), "%s %d" % [name_of(cell), _room_taken[cell]], 18, Look.INK)
+		var words := "%s %d" % [name_of(cell), _room_taken[cell]]
+		_tag(_beside_traps(_foot_of(cell), Look.wide(Look.head, words, 18) + 16.0), words, 18, Look.INK)
 	if gate_paid < gate_total: _tag(on_screen(building.gate_at() + Vector3(0, 5.6, 0)), Story.UI.wants % (gate_total - gate_paid), 20 + int(6.0 * building.beat), Look.INK)
+
+## Where a tag this wide can hang without covering a trap: at the foot of the room's own thing, or else left of that, or over it.
+func _beside_traps(at: Vector2, wide: float) -> Vector2:
+	var traps: Array = _props.values().map(func(p):
+		var foot := on_screen(p.root.global_position)
+		var top := on_screen(p.root.global_position + Vector3(0, 1.9, 0))
+		return Rect2(top.x - 24.0, top.y, 48.0, foot.y - top.y))
+	for nudge: Vector2 in [Vector2.ZERO, Vector2(-wide * 0.5, 0), Vector2(-wide * 0.5, 26), Vector2(0, -74), Vector2(-wide * 0.5, -74)]:
+		var r := Rect2(at + nudge - Vector2(wide * 0.5, 17), Vector2(wide, 23))
+		if not traps.any(func(t): return t.intersects(r)): return at + nudge
+	return at
 
 func _dots(a: Vector3, b: Vector3) -> void:
 	var n := int(a.distance_to(b) / 0.6)

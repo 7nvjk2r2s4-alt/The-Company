@@ -236,7 +236,19 @@ func light(rooms: Array[float]) -> void:
 	var most := rooms.find(rooms.max())
 	var at := center(most)
 	var spot := clampf((rooms[most] - 0.5) * 2.0, 0.0, 1.0)
-	for m in [_print, _dark, _dust]: m.set_shader_parameter("room", Vector4(at.x, at.z, spot, 1.0 - rooms.min() * 1.2))
+	var ahead: Array = range(rooms.size()).filter(func(c): return c != most and rooms[c] > rooms.min() + 0.02)
+	ahead.sort_custom(func(a, b): return rooms[a] > rooms[b])
+	var on := Vector2.ZERO
+	var where := Vector4.ZERO
+	for i in mini(2, ahead.size()):
+		var c := center(ahead[i])
+		on[i] = clampf((rooms[ahead[i]] - rooms.min()) * 1.7, 0.0, 1.0)
+		where[i * 2] = c.x
+		where[i * 2 + 1] = c.z
+	for m in [_print, _dark, _dust]:
+		m.set_shader_parameter("room", Vector4(at.x, at.z, spot, 1.0 - rooms.min() * 1.2))
+		m.set_shader_parameter("ahead", where)
+		m.set_shader_parameter("ahead_lit", on)
 
 ## Boards over every door that is locked for good.
 func board_up() -> void:

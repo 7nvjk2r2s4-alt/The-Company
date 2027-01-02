@@ -11,6 +11,8 @@ uniform float flash = 0.0;                          // turns it to bare paper fo
 uniform float lift = 0.0;                           // brightens it, for things that are switched on
 uniform bool world_lines = false;                   // for parts that must line up with their neighbours
 uniform vec4 room = vec4(0.0);                       // for the building: the middle of the room that's lit (x, z), and how lit it is. w is how dark the rest gets
+uniform vec4 ahead = vec4(0.0);                      // and the two he could go to next (x, z, x, z)
+uniform vec2 ahead_lit = vec2(0.0);                  // with their lights on, how lit those are
 uniform vec3 dusk : source_color = vec3(0.05, 0.08, 0.075);
 uniform bool vertex_paint = false;                  // the vertex color is the paint (coins)
 uniform bool yields = false;                         // it's cut away where it stands in front of him, as the walls are
@@ -96,7 +98,13 @@ void fragment() {
 	gloom = 0.0;
 	if (world_lines) {
 		vec2 off = abs(place.xz - room.xy);
-		gloom = room.w * (1.0 - room.z * (1.0 - smoothstep(3.24, 3.30, max(off.x, off.y))));
+		float lit = room.z * (1.0 - smoothstep(3.24, 3.30, max(off.x, off.y)));
+		if (ahead_lit.x + ahead_lit.y > 0.0) {
+			vec4 far = abs(place.xzxz - ahead);
+			vec2 there = ahead_lit * (1.0 - smoothstep(vec2(3.0), vec2(3.06), vec2(max(far.x, far.y), max(far.z, far.w))));
+			lit = max(lit, max(there.x, there.y));
+		}
+		gloom = room.w * (1.0 - lit);
 		gloom = max(gloom, 0.9 * step(place.y, -0.42));       // the front of the building, down to the street
 		pen = mix(ink, dusk, gloom);
 	}
