@@ -372,12 +372,16 @@ func _say_at_top(words: String, small := "") -> void:
 	if words == "": return
 	var left := 278.0 + Look.wide(Look.title, Look.NOTES[game.view.floor_no].worth, _worth_size()) + Look.wide(Look.sign, Defs.DEPTS[game.view.dept].name, 28)
 	var right: float = game.view.vault_at.x - 44.0
-	var size := 20 if Look.wide(Look.hand, words, 20) < 2.0 * (right - left) else 18
-	var lines := Look.lines(Look.hand, words, size, right - left)
+	var size := 20 if Look.wide(Look.hand, words, 20) < 2.0 * (right - left - 40.0) else 18
+	var lines := Look.lines(Look.hand, words, size, right - left - 40.0)
 	var mid := (left + right) * 0.5
-	var y := 52 if lines.size() == 1 else 38
-	for i in lines.size(): _halo(Look.hand, Vector2(mid, y + i * (size + 6)), lines[i], size, Look.PAPER_LIGHT, 1)
-	if small != "": _halo(Look.head, Vector2(mid, y + lines.size() * 27), small, 16, Look.PAPER, 1)
+	var wide := 0.0
+	for l in lines: wide = maxf(wide, Look.wide(Look.hand, l, size))
+	if small != "": wide = maxf(wide, Look.wide(Look.head, small, 16))
+	var high := lines.size() * (size + 5.0) + (22.0 if small != "" else 0.0) + 15.0
+	Look.slip(self, Rect2(mid - wide * 0.5 - 18.0, 20, wide + 36.0, high), Look.INK, Look.PAPER_LIGHT, 4.0)
+	for i in lines.size(): Look.text(self, Look.hand, Vector2(mid, 24.0 + size + i * (size + 5.0)), lines[i], size, Look.INK, 1)
+	if small != "": Look.text(self, Look.head, Vector2(mid, 20.0 + high - 13.0), small, 16, Look.INK, 1)
 
 ## What somebody who works here has pinned up on this floor. It drops into place when the floor opens.
 func _draw_notice(run: RunState) -> void:
