@@ -62,6 +62,16 @@ const DEPTS := [
 	{"name": "The Executive Suite", "shut": [Vector2i(1, 2), Vector2i(3, 6)],
 		"rule": "carpet", "rule_name": "Thick carpet", "rule_text": "The carpet slows him down. This is the last paywall. There's nothing above it."},
 ]
+## What each room is, by department and then by room: its name, its name in a sentence, and the one big thing in it
+## (see RoomThings). He comes in by the first and the paywall's in the last, and they've got their things already.
+## The lift's always in the middle, because it goes straight up. It's out of order.
+const ROOMS_ON := [
+	[{}, {"name": "Canteen", "the": "the canteen", "thing": "hatch"}, {"name": "Cloakroom", "the": "the cloakroom", "thing": "coats"}, {"name": "Post Room", "the": "the post room", "thing": "pigeonholes"}, {"name": "The Lift", "the": "the lift", "thing": "lift"}, {"name": "The Boss", "the": "the boss", "thing": "door"}, {"name": "Boiler Room", "the": "the boiler room", "thing": "boiler"}, {"name": "Accounts", "the": "Accounts", "thing": "safe"}, {}],
+	[{}, {"name": "Dead Letters", "the": "Dead Letters", "thing": "pigeonholes"}, {"name": "Reading Room", "the": "the reading room", "thing": "table"}, {"name": "Microfilm", "the": "Microfilm", "thing": "reels"}, {"name": "The Lift", "the": "the lift", "thing": "lift"}, {"name": "Secrets", "the": "Secrets", "thing": "safe"}, {"name": "Incinerator", "the": "the incinerator", "thing": "boiler"}, {"name": "Lost Property", "the": "Lost Property", "thing": "coats"}, {}],
+	[{}, {"name": "Cooling", "the": "Cooling", "thing": "fan"}, {"name": "Tapes", "the": "the tapes", "thing": "reels"}, {"name": "Help Desk", "the": "the help desk", "thing": "hatch"}, {"name": "The Lift", "the": "the lift", "thing": "lift"}, {"name": "The Mainframe", "the": "the mainframe", "thing": "mainframe"}, {"name": "The Engine", "the": "the engine", "thing": "boiler"}, {"name": "Passwords", "the": "Passwords", "thing": "safe"}, {}],
+	[{}, {"name": "The Car", "the": "the car", "thing": "car"}, {"name": "The Piano", "the": "the piano", "thing": "piano"}, {"name": "Fitting Rooms", "the": "the fitting rooms", "thing": "coats"}, {"name": "The Lift", "the": "the lift", "thing": "lift"}, {"name": "Returns", "the": "Returns", "thing": "pigeonholes"}, {"name": "The Café", "the": "the café", "thing": "hatch"}, {"name": "Takings", "the": "Takings", "thing": "safe"}, {}],
+	[{}, {"name": "Boardroom", "the": "the boardroom", "thing": "table"}, {"name": "The Fish", "the": "the fish", "thing": "tank"}, {"name": "The Bar", "the": "the bar", "thing": "hatch"}, {"name": "The Lift", "the": "the lift", "thing": "lift"}, {"name": "The Chairman", "the": "the chairman", "thing": "door"}, {"name": "The Founder", "the": "the founder", "thing": "statue"}, {"name": "The Vault", "the": "the vault", "thing": "safe"}, {}],
+]
 const BADGE_FEE := 3
 const GIFT_ROOMS := [2, 6]
 const GIFT_COINS := 10
