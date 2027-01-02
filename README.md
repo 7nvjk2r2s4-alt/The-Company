@@ -2,11 +2,13 @@
 
 A roguelite the wrong way round. You're the machine that runs the Company's simulation of an economy, and the economy has one job: whoever starts at the bottom stays there.
 
-![Late in a run: the Archive full of traps, and everything the Courier has picked up so far](docs/late_in_a_run.png)
+![The Courier, 53, reading the label on a parcel of Anti-Ageing Cream while the Debt Collector waits on the phone](docs/parcel.png)
 
 The Courier isn't a real person. He's the average of four million of them, and he's trying to get up in the world. Every floor is a rung, from Scraping By to Well Off, and every paywall is what the next one costs. You decide what everything else costs.
 
 Before every attempt your random number generator comes up with four numbers, and each one is a trap you can buy. Set them out and press **Run simulation**. Then you watch, because there's nothing to press while he's walking.
+
+![Late in a run: the Server Room, set up and ready to go](docs/late_in_a_run.png)
 
 **The numbers are your luck.** They go from 000 to 999, and the higher the rarer: from 750 a trap is Rare and twice as strong, from 940 it's Epic and three times as strong, and from 990 it's Legendary, with a name and a trick of its own. Rare ones cost no more than common ones. If you don't like your numbers you can pay for new ones.
 
