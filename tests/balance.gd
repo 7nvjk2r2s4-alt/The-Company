@@ -41,7 +41,7 @@ func _init() -> void:
 	boss.saw = saw
 	var good := [0, 0, 0, 0]      # the traps it was offered, by rarity
 	var runs_with_best := 0
-	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "legendary": 0, "sure": 0, "odds": 0.0, "taken": 0, "had": 0, "secs": 0.0, "cards": 0, "wins": 0, "letters": 0, "watched": 0, "moved": 0, "years": 0, "stress": 0, "minutes": {"held": 0.0, "out": 0.0}}
+	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "legendary": 0, "sure": 0, "odds": 0.0, "taken": 0, "had": 0, "secs": 0.0, "cards": 0, "wins": 0, "letters": 0, "watched": 0, "moved": 0, "years": 0, "stress": 0, "boxes": 0, "met": 0, "bought": 0, "short": 0, "spent": 0, "invoiced": 0, "minutes": {"held": 0.0, "out": 0.0}}
 	var ends := {"broke": 0, "short": 0, "old": 0, "through": 0}
 	var by := {}                 # floor -> [attempts, seconds, seconds at the gate, longest, over in his first two rooms, settled]
 	var minutes := []
@@ -83,7 +83,9 @@ func _init() -> void:
 				sim.step()
 				if sim.at_gate(): gate_t += sim.STEP
 				if not fast: for mark in [15, 35]: if not at.has(mark) and sim.t >= mark: at[mark] = middle(six(run.ghosts_from(sim)))
-				for e in sim.events: if e.type == "scratch_over": tally.wins += int(e.n > 0)
+				for e in sim.events:
+					if e.type == "scratch_over": tally.wins += int(e.n > 0)
+					if e.type == "parcel_over": tally.met += 1; tally.bought += int(e.bought); tally.short += int(not e.can)
 				sim.events.clear()
 			if at.has(15):
 				var then: float = at.get(35, how_far(sim.end, sim.x, sim.paid, sim.toll))
@@ -94,6 +96,7 @@ func _init() -> void:
 			by[k][0] += 1; by[k][1] += sim.t; by[k][2] += gate_t; by[k][3] = maxf(by[k][3], sim.t); by[k][4] += int(sim.room < 2 and sim.end == "broke"); by[k][5] += int(fell.values().max() == 6)
 			spent += sim.t
 			tally.cards += int(sim.carded)
+			tally.boxes += sim.parcels.size(); tally.spent += sim.spent; tally.invoiced += sim.invoiced
 			run.finish_attempt(sim)
 			tally.odds += men.filter(func(m): return m.right).size() / 6.0
 			var r := run.result
@@ -129,6 +132,7 @@ func _init() -> void:
 		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.old / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])
 	print("STRESS %.0f%% of his years | %.1f minutes when he's kept down, %.1f when he gets out" % [100.0 * tally.stress / maxi(1, tally.years), tally.minutes.held / maxi(1, tally.held), tally.minutes.out / maxi(1, tally.out)])
 	print("ODDS %.1f cards a run, %d won | %.1f letters a run" % [tally.cards / float(runs), tally.wins, tally.letters / float(runs)])
+	print("PARCELS %.1f a try, he reaches %.1f a run, buys %.1f, can't afford %.1f | %.0f%% of what you earned came from them, less %.0f%% for invoices" % [tally.boxes / float(tally.attempts), tally.met / float(runs), tally.bought / float(runs), tally.short / float(runs), 100.0 * tally.spent / tally.taken, 100.0 * tally.invoiced / tally.taken])
 	print("SHOWN a run: %s" % ", ".join(range(5).map(func(r): return "%.2f %s" % [shown[r] / float(runs), PowerUps.RARITY[r].name])))
 	print("TRAPS offered a run: %s, %d of %d runs saw a legendary one" % [good.map(func(q): return "%.1f" % (q / float(runs))), runs_with_best, runs])
 	var keys := by.keys()
