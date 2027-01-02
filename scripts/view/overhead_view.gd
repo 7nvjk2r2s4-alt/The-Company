@@ -334,7 +334,7 @@ func reset(new_sim: FloorSim) -> void:
 	for q in _left_out: q.queue_free()
 	_left_out.clear()
 	_courier.give_back()
-	_over_to = 0.0; _box_in = -1; _dead_t = -1.0
+	_over_to = 0.0; _box_in = -1; _dead_t = -1.0; _back_t = 9.0
 
 func flash(id: int) -> void: if _props.has(id): _props[id].pulse = 1.0
 
@@ -503,10 +503,16 @@ func _advance_boxes(dt: float, sim_dt: float) -> void:
 			q.n.queue_free()
 			_shards.remove_at(i)
 	if _dead_t >= 0.0: _dead_t += dt
+	if _dead(): _back_t = 0.0
+	elif _back_t >= 0.0: _back_t += dt
 
 ## The heater's on and the fuse has gone, so there isn't a light in the building.
 func _dead() -> bool: return sim != null and sim.fuse > 0.0 and _dead_t > FUSE_GOES and not sim.over
 const FUSE_GOES := 0.69            # into the sound of it
+var _back_t := 9.0                 # seconds since somebody found the fuse box
+
+## How much light there is: none while the fuse is gone, and then the tubes come on, one and then another and then the rest.
+func _power() -> float: return 0.0 if _dead() or _back_t < 0.20 else (0.3 if _back_t < 0.46 else (0.6 if _back_t < 0.97 else 1.0))
 
 func earn() -> void:
 	_coins.append({"p": _courier.hand() + Vector3(0, 0.2, 0), "v": Vector3(0, 3, 0), "t": 0.0, "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
@@ -605,7 +611,7 @@ func advance(dt: float, sim_dt: float) -> void:
 			flash(id)
 		if on_all_at_once.is_valid(): on_all_at_once.call()
 	_tongs.advance(sim_dt, _courier.top(), _toward_cam, clampf(_dist / 19.0, 1.0, 2.0))
-	_day = move_toward(_day, 0.3 if closing else (0.22 if _dead() else (0.66 if dusk else 1.0)), dt * (9.0 if _dead() else 0.5 if closing or _dead_t > 0.0 else 0.05))
+	_day = move_toward(_day, 0.3 if closing else lerpf(0.22, 0.66 if dusk else 1.0, _power()), dt * (12.0 if _dead() or _back_t < 1.5 else 0.5 if closing else 0.05))
 	RenderingServer.global_shader_parameter_set("daylight", _day)
 	_speech_t += dt
 	_letter.visible = pinned and _letter_t < 0.5
@@ -876,9 +882,9 @@ func _advance_rooms(dt: float) -> void:
 	building.board_up()
 	for i in _lit.size():
 		var want := 0.0
-		if sim: want = (0.16 if _dead() else 1.0) if sim.cell == i and sim.x > Defs.START_X else 0.0
+		if sim: want = lerpf(0.16, 1.0, _power()) if sim.cell == i and sim.x > Defs.START_X else 0.0
 		else: want = 0.85 if ghost != "" and hover.x == i else 0.5
-		_lit[i] = lerpf(_lit[i], want, minf(1.0, dt * 7.0))
+		_lit[i] = lerpf(_lit[i], want, minf(1.0, dt * (7.0 if _back_t > 1.5 else 22.0)))
 	building.light(_lit)
 	if sim == null: return
 	for r in sim.doors.size():
