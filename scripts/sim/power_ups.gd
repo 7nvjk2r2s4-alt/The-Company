@@ -68,7 +68,7 @@ const THEIRS := {
 	"raise": {"rarity": COMMON, "max": 6, "name": "Birthday Money", "from": "From his sister", "text": "He starts with %d more coins.", "n": [10, 20, 30, 40, 50, 60]},
 	"glasses": {"rarity": COMMON, "max": 1, "name": "Reading Glasses", "from": "Raymond's old pair", "text": "He can see what a trap really costs, so nothing looks cheap that isn't."},
 	"bea": {"rarity": COMMON, "max": 1, "name": "A Word from Bea", "from": "She cleans floor 2", "text": "He keeps out of rooms with the trap that took most off him last time."},
-	"credit": {"rarity": COMMON, "max": 2, "name": "Evening Class", "from": "Tuesdays, seven till nine", "text": "He reads the contract now. Subscriptions take %s as much, and Loan Offers add up %s as fast.", "n": [["half", "half"], ["a quarter", "a quarter"]]},
+	"credit": {"rarity": COMMON, "max": 2, "name": "Evening Class", "from": "Tuesdays, seven till nine", "text": "He reads the contract now. Subscriptions and Loan Offers work %s as well.", "n": ["half", "a quarter"]},
 	"reflexes": {"rarity": COMMON, "max": 1, "name": "Quick Feet", "from": "From running for the 14 bus", "text": "He can Dash twice as often, so he dodges more Surprise Bills."},
 
 	"insurance": {"rarity": RARE, "max": 1, "name": "Insurance", "from": "From a leaflet", "text": "It pays the first Surprise Bill that hits him in every room."},
