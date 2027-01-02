@@ -108,6 +108,7 @@ var _met := 0                     # the last floor he was heard on
 var _duck := 0.0
 var _coins_in := 0
 var _paying := 0.0
+var _rain := 0.0                  # coins in the air. Ten at once aren't ten times as loud
 var _beat := 0
 var _since := 1.0
 var dark := false                 # the fuse has gone
@@ -153,6 +154,7 @@ func _process(delta: float) -> void:
 	_duck = maxf(0.0, _duck - delta)
 	_paying = maxf(0.0, _paying - delta)
 	_since += delta
+	_rain = maxf(0.0, _rain - delta * 14.0)
 	_settle = maxf(0.0, _settle - delta)
 	_breath = maxf(0.0, _breath - delta)
 	rush = move_toward(rush, 1.0, delta * 6.0)                       # the view sets it every frame he's walking
@@ -316,7 +318,8 @@ func _put(sound: String, volume: float, pitch: float) -> void:
 
 ## A coin leaving him. The pitch climbs while a chain lasts.
 func coin(chain: int) -> void:
-	play("coin", -7.0 + randf_range(-1.5, 0.5), 0.8 * _pace() * pow(2.0, CLIMB[mini(chain, CLIMB.size() - 1)] / 12.0))
+	_rain = minf(_rain + 1.0, 9.0)
+	play("coin", -7.0 - 1.1 * maxf(0.0, _rain - 3.0) + randf_range(-1.5, 0.5), 0.8 * _pace() * pow(2.0, CLIMB[mini(chain, CLIMB.size() - 1)] / 12.0))
 
 ## The nth coin in this floor's gate. The gate is a coin-operated music box: coins play the waltz a
 ## beat at a time, the band goes quiet for it, and it stops wherever his money does. Next time it

@@ -16,6 +16,8 @@ var _shown := 0
 var _gap := 0.0
 var _slowly: Ghosts.Slowly        # only on a web page, which has no spare thread
 var _scout: Scout                 # and one more goes round by every door, to see which would cost him most
+var _got := {}                    # the forks where he'd go for the door you want
+var _got_on := -1                 # and which attempt that was true of
 const SCOUT_STEPS := 120          # how far that one gets in a frame
 
 func start(run: RunState) -> void:
@@ -45,6 +47,7 @@ func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 		return
 	if _scout and _scout.go(SCOUT_STEPS):
 		view.forks = _scout.forks()
+		_snap(view.forks, sound)
 		_scout = null
 	if _slowly and not _slowly.done():
 		for out in _slowly.go(): _found.append([_batch, _found.size(), out])
@@ -60,6 +63,14 @@ func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 		view.mark(i, next)
 		men.take(i, next)
 		sound.play("ghost", -14.0)
+
+## His feet have just turned to the door your hand's on, because of something you moved: fingers snap.
+func _snap(forks: Array, sound: Sound) -> void:
+	var got := {}
+	for f in forks: if f.want >= 0 and f.likes == f.want: got[f.from] = true
+	if _got_on == _run.attempt and got.keys().any(func(at): return not _got.has(at)): sound.play("mark_yes", -6.0)
+	_got = got
+	_got_on = _run.attempt
 
 func _play(g: Ghosts, batch: int) -> void:
 	for i in Ghosts.COUNT:
