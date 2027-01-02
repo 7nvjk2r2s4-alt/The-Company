@@ -438,6 +438,7 @@ func parcel_at(p: Vector2, roughly := false) -> int:
 
 ## He's having it. His money goes in the box, the lid comes up, and it's his.
 func open_parcel(e: Dictionary) -> void:
+	if not _boxes.has(e.cell): _sync_boxes()
 	for i in e.price:
 		_coins.append({"p": _courier.top(), "v": Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(2.6, 3.8), _rng.randf_range(-0.6, 0.6)), "t": -0.018 * i, "spin": _rng.randf() * 6.0, "axis": Vector3(1, 0, 0.3).normalized(), "mode": 6, "from": _courier.top(), "to": _boxes[e.cell].global_position + Vector3(0, 0.6, 0)})
 	_boxes[e.cell].open()
@@ -467,7 +468,7 @@ func parcel_works(e: Dictionary) -> void:
 		"wrap": _pop(_courier.top() + Vector3(0, 0.1, 0), "Pop" if e.n == 1 else "Pop %d" % e.n, Look.INK, 20)
 		"pig":
 			for i in mini(e.n, 40): _coins.append({"p": _courier.holding("pig"), "v": Vector3(_rng.randf_range(-2, 2), _rng.randf_range(3, 6), _rng.randf_range(-2, 2)), "t": -_rng.randf_range(0.0, 0.25), "spin": 0.0, "axis": Vector3.RIGHT, "mode": 1})
-			for i in 9: _shards.append({"n": Kit.ball(self, _rng.randf_range(0.04, 0.10), _courier.holding("pig"), Kit.paint(ParcelBox.PINK)), "v": Vector3(_rng.randf_range(-2, 2), _rng.randf_range(1, 4), _rng.randf_range(-2, 2)), "t": 0.0})
+			for i in 9: _shards.append({"n": Kit.box(self, Vector3(_rng.randf_range(0.08, 0.17), 0.025, _rng.randf_range(0.07, 0.13)), _courier.holding("pig"), Kit.paint(ParcelBox.PINK)), "v": Vector3(_rng.randf_range(-2, 2), _rng.randf_range(1, 4), _rng.randf_range(-2, 2)), "t": 0.0})
 			_courier.lose("pig")
 			say("+%d" % e.n, Look.INK, 30)
 		"cutout":
@@ -635,7 +636,9 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 		elif sim.end == "old": face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
 		elif sim.over: _sit = smoothstep(0.2, 0.9, _end_t) if _landing == null else 0.0
 		elif show.looks_at() != Vector3.ZERO: face = show.looks_at()
-		elif sim.at_gate(): face = Vector3(1, 0, 0.75)           # half turned, so you can see what it does to him
+		elif sim.at_gate():
+			face = Vector3(1, 0, 0.75)           # half turned, so you can see what it does to him
+			at.x -= 0.5 * smoothstep(40.0, 66.0, age)      # the further he stoops the further back he stands, or his head's behind the sign
 		elif sim.moment == "nap" and sim.still_t > 0.0: face = Vector3(_toward_cam.x + 0.25, 0, _toward_cam.z)
 	if _landing:
 		var up := Vector3(0, 0, -1) if _climb == 0 else Vector3(1, 0, 0)
