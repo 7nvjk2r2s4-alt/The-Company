@@ -43,7 +43,7 @@ const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "sp
 const STOPS := {"legendary": 9.0, "his_best": 4.4, "held": 2.4, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "final_slam": 1.3, "merger": 3.2, "box_heater": 2.2}
 ## And things worth hearing over it: the band drops back while they happen. Mostly him.
 const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 1.1, "mark": 0.5, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
-	"gift": 1.1, "year": 0.6, "shatter": 0.5, "closing_soon": 1.6, "cooling": 1.0,
+	"gift": 1.1, "year": 0.6, "shatter": 0.5, "closing_soon": 1.6, "cooling": 1.0, "bea": 1.5,
 	"parcel_open": 1.0, "parcel_short": 1.0, "box_hat": 1.2, "box_cream": 2.0, "box_phones": 2.6, "box_pig_smash": 0.9}
 ## Two things sound different on one floor: nobody talks in the Reading Room, and the Help Desk is shut.
 const HERE := {"table": {1: "shh"}, "hatch": {2: "shut"}}

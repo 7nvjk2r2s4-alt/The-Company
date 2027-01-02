@@ -688,6 +688,7 @@ func _on_event(e: Dictionary) -> void:
 			view.chose(e)
 			sound.play("click", -2.0)
 			if e.want >= 0: sound.play("mark_yes" if e.got else "mark_no", -3.0)
+			if sim.plan.ways(sim.cell).any(func(c): return sim.plan.warned(sim.tools, c)) and not sim.plan.warned(sim.tools, e.cell): sound.play("bea_board", -8.0)
 		"door": sound.play("door", -5.0)
 		"badge":
 			sound.play("badge", -4.0)

@@ -18,6 +18,8 @@ var _slowly: Ghosts.Slowly        # only on a web page, which has no spare threa
 var _scout: Scout                 # and one more goes round by every door, to see which would cost him most
 var _got := {}                    # the forks where he'd go for the door you want
 var _got_on := -1                 # and which attempt that was true of
+var _signs: Array = []            # the rooms Bea's told him to keep out of
+var _mopped := -1                 # and the attempt she last did the floors on
 const SCOUT_STEPS := 120          # how far that one gets in a frame
 
 func start(run: RunState) -> void:
@@ -44,6 +46,7 @@ func advance(dt: float, view: OverheadView, sound: Sound, men: TenMen) -> void:
 			if Ghosts.alone(): _slowly = Ghosts.Slowly.new(g)
 			else: WorkerThreadPool.add_task(_play.bind(g, _batch), false, "practice runs")
 			_scout = _run.scout()
+			_mop(sound)
 		return
 	if _scout and _scout.go(SCOUT_STEPS):
 		view.forks = _scout.forks()
@@ -71,6 +74,15 @@ func _snap(forks: Array, sound: Sound) -> void:
 	if _got_on == _run.attempt and got.keys().any(func(at): return not _got.has(at)): sound.play("mark_yes", -6.0)
 	_got = got
 	_got_on = _run.attempt
+
+## Bea's stood her sign in a room: the mop's wrung out and it goes up. Move the trap and the sign goes with it.
+func _mop(sound: Sound) -> void:
+	var now: Array = range(_run.plan.exits.size()).filter(func(c): return _run.plan.warned(_run.layout, c))
+	if _mopped != _run.attempt and not now.is_empty():
+		_mopped = _run.attempt
+		sound.play("bea", -6.0)
+	elif now.any(func(c): return not _signs.has(c)): sound.play("bea_board", -6.0)
+	_signs = now
 
 func _play(g: Ghosts, batch: int) -> void:
 	for i in Ghosts.COUNT:

@@ -217,3 +217,42 @@ def mark_no(i):
         c = band(noise(n), 1500, 4200) * np.exp(-np.arange(n) / (SR * .0045))
         lay(x, at, c, 1.5); lay(x, at + .002, modes(.07, [((1900, 1720)[k], 1, .011), ((3100, 2850)[k], .5, .006), (760, .5, .010)]), .55)
     return room(x, .35, .15)
+
+# --- Bea, who cleans floor 2 ------------------------------------------------------
+def drip(f, d, up=.55):
+    """A drop of water, which is really the bubble it leaves."""
+    t = T(d * 3.2)
+    return np.sin(2 * np.pi * np.cumsum(f * (1 + up * t / d)) / SR) * np.exp(-t / d) * ramp(t, .002)
+def board(x, at, g=1):
+    """Two sheets of yellow plastic, opened out and stood up."""
+    lay(x, at, squeak(980, 1240, .09, .5), .10 * g)
+    for k, (dt, f) in enumerate(((.10, 395), (.155, 340), (.20, 372))):
+        lay(x, at + dt, modes(.12, [(f, 1, .022), (f * 2.13, .7, .014), (f * 3.9, .5, .008), (f * 6.1, .3, .004)]), (1, .8, .3)[k] * g)
+        lay(x, at + dt, clap(.012, 900, 4200), (.5, .4, .15)[k] * g)
+def clap(d, lo, hi):
+    n = int(SR * d * 4)
+    return band(noise(n), lo, hi) * np.exp(-np.arange(n) / (SR * d * .4)) * 2
+@sound("bea", 1, .5)
+def bea(i):
+    """She wrings the mop out into the bucket, and stands her sign up where he can see it."""
+    x = buf(2.2)
+    lay(x, .02, squeak(310, 455, .34, .35), .22)
+    n = int(SR * .62)
+    t = np.arange(n) / SR
+    pour = band(noise(n), 500, 3800) * ramp(t, .10) * np.exp(-np.maximum(0, t - .22) / .13)
+    lay(x, .12, pour * (1 + .6 * wander(n, 24)), .55)
+    at = .16
+    for k in range(26):
+        f = rng.uniform(430, 1500)
+        lay(x, at, drip(f, rng.uniform(.014, .04)), rng.uniform(.25, .6) * (1 if at < .6 else .7))
+        at += .018 * (1 + (k / 9) ** 2.1) * rng.uniform(.6, 1.5)
+        if at > 1.15: break
+    lay(x, .50, iron(520, .16, .4), .10)
+    board(x, 1.22)
+    return room(x, .45, .3)
+@sound("bea_board", 1, .42)
+def bea_board(i):
+    """The sign, picked up and put down again next door."""
+    x = buf(.5)
+    board(x, 0)
+    return room(x, .45, .25)
