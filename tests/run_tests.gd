@@ -1233,6 +1233,7 @@ func numbers(g: Node) -> void:
 	while g.panels.gen.running or g.panels.gen.waiting: await press(Vector2(640, 366))
 
 func controls() -> void:
+	seed(4)      # the same dice every time, or a check fails one day in three for no reason
 	root.size = Vector2i(2560, 1440)      # the Mac's screen density
 	var g: Node = load("res://scenes/main.tscn").instantiate()
 	var ticket := func(i: int) -> Vector2: return g.panels.gen.ticket_rect(i).get_center()
@@ -1442,6 +1443,7 @@ func controls() -> void:
 		if ending == "old":
 			g.run.attempt = 16
 			g.run.years = 47
+			g.run.part = 0.9      # and it's nearly his birthday
 			for s in 2: g.run.layout.append(at("subscription", 0, s)); g.run.layout.append(at("bill", 8, s))
 			g.run.yours = {"time": 1, "terms": 1}
 		else:
@@ -1537,6 +1539,7 @@ func with_a_controller(g: Node) -> void:
 		if not g.panels.gen.running and not g.panels.gen.waiting: break
 		await tap(JOY_BUTTON_A)
 	g.run.yours.clear()
+	g.run.locks_left = 0      # whatever note that was, it isn't what this is about
 	g.run.stock = Defs.FIRST_HAND.map(func(n): return {"n": n, "sold": false})
 	g.run.money = 500
 	await process_frame; await process_frame
@@ -1597,11 +1600,15 @@ func with_a_controller(g: Node) -> void:
 	g.play_as_him()
 	await until(func(): return not g.front.visible)
 	g.run.theirs = {"hustle": 1, "strike": 1}
+	g.run.parcels = []      # the boxes have their own checks, and one of these would have him stop for it
+	g.run.plan.boxes = []
+	g.view.parcels = []
 	for i in 40: await process_frame
 	await tap(JOY_BUTTON_A)
 	check(on.call(g.panels.play_btn) and g.phase == g.Phase.BUILD, "as him there's one thing to press")
 	await tap(JOY_BUTTON_A)
 	check(g.walking() and not g.pad.on, "and then there's no ring: the buttons are his")
+	g.sim.coins = 900      # whatever the Company's put out, he gets as far as the doors
 	await until(func(): return g.sim.x > 90.0)
 	await tap(JOY_BUTTON_B)
 	check(g.sim.cooldowns.dash > 0.0, "he dashes")
@@ -1639,6 +1646,12 @@ func with_a_controller(g: Node) -> void:
 
 ## Another tab, another window. It stops, goes quiet, and stays stopped till you say.
 func looking_away(g: Node) -> void:
+	g.new_run()
+	g.panels.payslip.finish()
+	await numbers(g)
+	g.press_play()
+	g.sim.coins = 900      # he's got to still be walking when we look back
+	for i in 30: await process_frame
 	var t: float = g.sim.t
 	g.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	for i in 90: await process_frame

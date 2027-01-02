@@ -49,7 +49,7 @@ const SPRUNG := {"camera": ["shutter", -2.0], "tax": ["levy", -3.0], "revolve": 
 const STIRS := ["room", "door", "moment", "choose", "slam", "scratch_over", "gift", "strike", "perk", "queue", "hustle_stopped"]
 
 func _ready() -> void:
-	_rng.randomize()
+	_rng.seed = randi()
 	Records.read()
 	_fit_window()
 	add_child(sound)

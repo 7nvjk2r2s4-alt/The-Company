@@ -52,7 +52,7 @@ var result := {}                 # how the last attempt went; see finish_attempt
 var rng := RandomNumberGenerator.new()
 
 func _init(run_seed := -1, how_rich := 0, how_keen := 0) -> void:
-	if run_seed < 0: rng.randomize()
+	if run_seed < 0: rng.seed = randi()      # so the checks can load the dice with one seed()
 	else: rng.seed = run_seed
 	wealth = how_rich
 	ambition = how_keen
