@@ -336,27 +336,39 @@ func set_gate(total: int, paid: int) -> void:
 
 func _furnish() -> void:
 	var kind: String = STUFF[dept]
+	var things := RoomThings.new()
+	things.pale = _print
+	things.dark = _dark
+	things.lamp = City.glow(Look.neon(floor_no))
 	for cell in plan.exits.size():
-		var spots := [Vector3(-2.1, 0, -2.1)]
-		var by_gate := center(cell).distance_to(gate_at()) < SIZE * 0.6      # nothing ever stands between you and the gate
-		if plan.slots[cell] == 2 and not by_gate: spots.append(Vector3(2.1, 0, 2.1))
-		for i in spots.size():
-			var n := Node3D.new()
-			n.position = center(cell) + spots[i]
-			_set.add_child(n)
-			if (cell + i) % 4 == 0: _plant(n)
-			else:
-				_piece(n, kind)
-				if kind != "shelf": pieces.append(n.transform)
-		if kind == "shelf":        # the Archive's shelves run along every wall, so nobody sees into the next room
-			for side in 2:
-				var n2 := Node3D.new()
-				n2.position = center(cell) + (Vector3(-1.9, 0, -2.72) if side == 0 else Vector3(2.72, 0, -1.9))
-				n2.rotation.y = 0.0 if side == 0 else -PI / 2
-				if side == 0 and cell < 3 or side == 1 and plan.grid[cell].x == 2: continue
-				_set.add_child(n2)
-				_shelf(n2, 2.0)
-				pieces.append(n2.transform)
+		var thing := thing_in(cell)
+		if thing != "":
+			var at := Transform3D(Basis.IDENTITY, center(cell) + RoomThings.SPOT)
+			things.build(_stand(at), thing, dept)
+			match [kind, thing]:      # what knows he's there (see Watchers)
+				["desk", _]: pieces.append(at)
+				["rack", "reels"], ["rack", "mainframe"]: pieces.append(at.translated(Vector3(0, 0, -0.12)))
+				["bust", "statue"]: pieces.append(at.translated(Vector3(0, 0.34, -0.06)))
+		elif cell == 0:
+			for spot: Vector3 in [Vector3(-2.1, 0, -2.1), Vector3(2.1, 0, 2.1)]:
+				var at := Transform3D(Basis.IDENTITY, center(cell) + spot)
+				if spot.x < 0.0 and kind != "stand": _plant(_stand(at))
+				else:
+					_piece(_stand(at), kind)
+					if kind != "shelf": pieces.append(at)
+		if kind == "shelf" and plan.grid[cell].x < 2:      # the Archive's shelves run along the walls, so nobody sees into the next room
+			var at := Transform3D(Basis(Vector3.UP, -PI / 2), center(cell) + Vector3(2.72, 0, -1.9))
+			_shelf(_stand(at), 2.0)
+			pieces.append(at)
+
+func _stand(at: Transform3D) -> Node3D:
+	var n := Node3D.new()
+	n.transform = at
+	_set.add_child(n)
+	return n
+
+## The one big thing in a room, or "" in the one he comes in by and the one with the paywall.
+func thing_in(cell: int) -> String: return Defs.ROOMS_ON[dept][cell].get("thing", "")
 
 func _plant(n: Node3D) -> void:
 	for i in 3: Kit.cyl(n, 0.24 + i * 0.07, 0.17, Vector3(0, 0.085 + i * 0.17, 0), _dark if i % 2 == 0 else _print)
