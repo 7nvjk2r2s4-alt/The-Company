@@ -3,7 +3,7 @@ extends RefCounted
 ## Every number and every piece of game text about the run, tools and moves lives here.
 ## Power-ups have their own list in power_ups.gd. Change a value, press F5, and see what it does.
 
-const VERSION := "v1.1"          # printed small on the title page
+const VERSION := "v1.2"          # printed small on the title page
 
 # --- The run ---------------------------------------------------------------
 const START_AGE := 22

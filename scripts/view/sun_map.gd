@@ -34,6 +34,7 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("sun_at", flat * (_still.get_child(0) as Camera3D).global_transform.affine_inverse())
 
 func _process(_delta: float) -> void:
+	if get_viewport().disable_3d: return
 	_frames += 1
 	if _frames == 1: _still.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if _frames == 2: RenderingServer.global_shader_parameter_set("sun_still", _still.get_texture())

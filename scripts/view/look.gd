@@ -101,12 +101,12 @@ static var _blocks := {}
 
 ## Nearly everything drawn on paper is the same as it was last frame, and the engine would make each round or ruled
 ## thing again for the graphics card every time. So it's cut once, like a printer's block, and stamped after that.
-static func _stamp(ci: CanvasItem, key: int, cut: Callable, color: Color, at := Vector2.ZERO) -> void:
+static func _stamp(ci: CanvasItem, key: int, cut: Callable, color: Color, at := Vector2.ZERO, turn := 0.0) -> void:
 	if not _blocks.has(key):
 		if _blocks.size() > 1600: _blocks.clear()
 		var s: Sheet = cut.call()
 		_blocks[key] = null if s.order.is_empty() else s.mesh()
-	if _blocks[key] != null: ci.draw_mesh(_blocks[key], null, Transform2D(0.0, at), color)
+	if _blocks[key] != null: ci.draw_mesh(_blocks[key], null, Transform2D(turn, at), color)
 
 ## For shapes that may be moving: the first time one's seen it's only noted, and it gets a block if it comes again.
 static func _seen_before(key: int) -> bool:
@@ -316,6 +316,17 @@ static func cut_line(ci: CanvasItem, r: Rect2, cut: float, color: Color, w: floa
 static func rosette(ci: CanvasItem, c: Vector2, r0: float, r1: float, petals: int, color: Color, turn := 0.0, threads := 3, width := 1.0) -> void:
 	var mid := (r0 + r1) * 0.5
 	var swing := (r1 - r0) * 0.5
+	var key := hash([r0, r1, petals, threads, width])
+	if _seen_before(key):
+		_stamp(ci, key, func() -> Sheet:
+			var s := Sheet.new()
+			for t in threads:
+				var line := PackedVector2Array()
+				var n := petals * (10 if r1 < 130.0 else 22)
+				for i in n: line.append(Vector2.from_angle(TAU * i / n) * (mid + swing * sin(TAU * i / n * petals + t * TAU / threads)))
+				s.path(line, Color.WHITE, width, true)
+			return s, color, c, turn)
+		return
 	for t in threads:
 		var line := PackedVector2Array()
 		var n := petals * (10 if r1 < 130.0 else 22)
