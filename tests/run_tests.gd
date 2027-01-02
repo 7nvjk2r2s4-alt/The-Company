@@ -592,7 +592,7 @@ func attempts() -> void:
 			else: sim.coins = 3; sim.run_to_end()
 			run.finish_attempt(sim); run.in_gate = mini(run.in_gate, 20)
 			said.append(Story.hint(run))
-		check(said[0].contains("15 seconds") and said[2].begins_with("Every attempt you get four") and said[3].begins_with("The clock only runs") and said.filter(func(x): return x != "").all(func(x): return said.count(x) == 1), "one new thing at a time, and nothing twice (%s)" % [said])
+		check(said[0].contains("15 seconds") and said[2].begins_with("He usually takes the door") and said[3].begins_with("Every attempt you get four") and said[4].begins_with("The clock only runs") and said.filter(func(x): return x != "").all(func(x): return said.count(x) == 1), "one new thing at a time, and nothing twice (%s)" % [said])
 	Records.clear()
 	for i in 60:
 		run = RunState.new(i); run.attempt = 2
