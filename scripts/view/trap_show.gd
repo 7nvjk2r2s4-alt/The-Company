@@ -150,7 +150,7 @@ func prop(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) -
 			if on and n != p.get("n", n) and n > 0 and on_tick.is_valid(): on_tick.call(v.sim.held)
 			p.n = n
 			_figure(p, n)
-			p.words.modulate = Look.OXBLOOD if on and v.sim.held else Look.INK
+			Kit.ink_words(p.words, Look.OXBLOOD if on and v.sim.held else Look.INK)
 			var a := -TAU * (1.0 - left / maxf(0.1, whole))
 			p.hand.position = Vector3(0, 1.27, 0.285) + Vector3(-sin(a), cos(a), 0) * 0.215
 			p.hand.rotation.z = a
@@ -175,7 +175,7 @@ func prop(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt: float) -
 			for i in 2: p.reels[i].rotation.z -= dt * ((5.0 if on else 1.1) + 14.0 * exp(-s * 2.5)) * (1.0 if i == 0 else 0.8)
 			p.bulbs.set_shader_parameter("pace", 2.5 if on else 0.7)
 			_figure(p, int(v.sim.biggest * _power(tool)) if v.sim else 0)
-			p.words.modulate = Look.PAPER_LIGHT if s > 0.6 or fmod(s, 0.14) < 0.07 else Look.GOLD
+			Kit.ink_words(p.words, Look.PAPER_LIGHT if s > 0.6 or fmod(s, 0.14) < 0.07 else Look.GOLD)
 		"sale":
 			var wanted: bool = v.sim != null and not v.sim.over and v.sim.looking() and not v.plan.blind and tool.off <= 0.0 and v.plan.ways(v.sim.cell).has(tool.room)
 			p.call = move_toward(p.get("call", 0.0), 1.0 if wanted else 0.0, dt * 5.0)

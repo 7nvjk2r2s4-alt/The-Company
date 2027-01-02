@@ -185,6 +185,12 @@ static func words(parent: Node, s: String, height: float, pos: Vector3, color: C
 	parent.add_child(l)
 	return l
 
+## Changes the color of some words, once. In a blackout it's the press that says what color they are (see Press._sign_painter).
+static func ink_words(l: Label3D, color: Color) -> void:
+	if l.get_meta("ink", Color.BLACK) == color: return
+	l.set_meta("ink", color)
+	l.modulate = color
+
 static func many(parent: Node, mesh: Mesh, count: int, material: ShaderMaterial) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

@@ -8,6 +8,7 @@ const LATE := 1.0 / 44.0          # a frame longer than this is one you can feel
 const AWFUL := 1.0 / 25.0         # and at this, take two steps
 const LOOK := 0.5                 # seconds it watches before it makes up its mind
 const SETTLE := 0.4               # and how long it gives a change to sink in
+const UNPACK := 1.0               # and how long when the building's only just come up, and everything's being unpacked
 ## How many lines tall the building is drawn, however sharp the screen, and how smooth its edges are. What's printed on
 ## top of it is always as sharp as the screen.
 const STEPS := [[1600, Viewport.MSAA_4X], [1300, Viewport.MSAA_2X], [1000, Viewport.MSAA_2X], [900, Viewport.MSAA_DISABLED], [720, Viewport.MSAA_DISABLED], [720, Viewport.MSAA_DISABLED]]
@@ -19,7 +20,8 @@ static var clear_air := false      # no beams of light to see
 static var plain := false          # and no fine lines
 var step := 0
 var _times: Array[float] = []
-var _watched := -1.5              # it doesn't count the first moments, when everything's being unpacked
+var _watched := -UNPACK
+var _last := 0
 var _slow := 0                    # how many looks in a row have been bad
 
 func _ready() -> void:
@@ -29,10 +31,14 @@ func _ready() -> void:
 	if Records.path != "" and file.load("user://settings.cfg") == OK: was = int(file.get_value("screen", "ease", 0)) - 1
 	ease_to(clampi(was, WEB_START if OS.has_feature("web") else 0, STEPS.size() - 1))
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()          # the engine never owns up to a frame longer than an eighth of a second
+	var delta := (now - _last) / 1000000.0
+	_last = now
 	# A window nobody's looking at gets less time from the system, and a page with no building behind it isn't slow because of the building.
 	if delta > 1.0 or not get_window().has_focus() or get_viewport().disable_3d:
 		_rest()
+		if get_viewport().disable_3d: _watched = -UNPACK
 		return
 	_watched += delta
 	if _watched < 0.0: return

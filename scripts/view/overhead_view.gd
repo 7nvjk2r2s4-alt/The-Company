@@ -866,7 +866,7 @@ func _advance_prop(tool: Dictionary, dt: float, sim_dt: float) -> void:
 				p.words.text = "+%d%%" % more
 				p.words.pixel_size = TrapProps.RATE * [1.0, 1.0, 1.0, 1.0, 0.82, 0.61][mini(5, p.words.text.length())] / 96.0
 				p.small.text = TrapProps.small_print(more / 100.0)
-			p.words.modulate = Look.OXBLOOD if on else Look.INK      # while it's going up
+			Kit.ink_words(p.words, Look.OXBLOOD if on else Look.INK)      # while it's going up
 			p.words.scale = Vector3.ONE * (1.0 + 0.16 * p.pulse)
 		_: show.prop(tool, p, on, dt, sim_dt)
 
