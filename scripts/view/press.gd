@@ -16,12 +16,15 @@ const BEAM := 236.0                   # the beam the plates hang from
 const HIS := Vector2(272, 148)
 const HIS_BIG := 1.36                 # on his turn they're as big as your notes will be
 const OFFERED := 1.9                  # seconds he spends making up his mind
+const LANDS := 2.05                   # when a legendary of his is put down, by itself, on the top note of his whistle
 
 var game: Node
 var _his: Array[Dictionary] = []      # {id, at, side}
 var _took := 0.0                      # how much of the ring round the one he wants he has drawn
 var _aside := 0.0                     # 0 = his turn, 1 = they've gone up out of your way
 var _why := ""                        # his reason
+var _best := ""                       # the legendary among his three, if there is one
+var _warm := 0.0                      # and how far somebody's turned the lamp on over it
 var _is_him := false                  # you're him, so they're yours to pick from
 var _open_hand := false               # and you can now
 var _on: Ticket                       # "Your turn"
@@ -77,7 +80,13 @@ func start(his: Array[String], pick: String, mine: Array[String]) -> void:
 	_fast = false; _ready_now = false
 	_dark = 0.0; _gild = 0.0; _sheet = 1.0; _star = {}; _found = 0.0; _lamp = -400.0
 	_gilt(0.0)
-	for i in his.size(): _his.append({"id": his[i], "at": -0.4 - i * 0.45, "side": (i - (his.size() - 1) * 0.5)})
+	_best = ""; _warm = 0.0
+	for id in his: if PowerUps.info(id).rarity == PowerUps.LEGENDARY: _best = id
+	var laid := his.duplicate()
+	if _best != "" and his.size() == 3:                # it goes in the middle, and last
+		laid.erase(_best)
+		laid.insert(1, _best)
+	for i in laid.size(): _his.append({"id": laid[i], "at": -0.4 - i * 0.45 if laid[i] != _best else 1.0 - 2.6 * LANDS, "side": (i - (laid.size() - 1) * 0.5)})
 	_took = 0.0
 	_aside = 1.0 if his.is_empty() else 0.0
 	_is_him = not his.is_empty() and pick == ""
@@ -120,14 +129,17 @@ func _run(go: int) -> void:
 		if go != _go: return
 		if best == PowerUps.LEGENDARY: game.sound.play("his_best", -4.0)
 		elif best > PowerUps.COMMON: game.sound.play("rare" if best == PowerUps.RARE else "epic", -9.0)
+		if _best != "":
+			await _wait(LANDS - 0.9)
+			if go != _go: return
 		if _is_him:
 			_open_hand = true
 			return
 		await _wait(OFFERED)
 		if go != _go: return
-		for h in _his: h.at = 1.0
+		for h in _his: h.at = maxf(h.at, 1.0)
 		_took = 0.01
-		game.sound.play("given")
+		if _best == "": game.sound.play("given")
 		_fast = false
 		# Nothing of yours happens until you've seen what he took.
 		while _aside <= 0.0 and go == _go: await get_tree().process_frame
@@ -459,6 +471,7 @@ func _process(delta: float) -> void:
 	if _found > 0.0: _found = minf(1.0, _found + dt * 2.0)
 	for h in _his:
 		h.at += dt * 2.6
+		if h.id == _best and h.at > 0.2: _warm = minf(1.0, _warm + dt * 1.6)
 	if _took > 0.0: _took = minf(1.0, _took + dt * 1.7)
 	if _aside > 0.0: _aside = minf(1.0, _aside + dt * 2.4)
 	_on.visible = his_turn() and _took >= 1.0 and not _is_him
@@ -546,19 +559,21 @@ func _draw_his(shake: Vector2) -> void:
 	var big := lerpf(HIS_BIG, 0.92, up)
 	var took := smoothstep(0.0, 1.0, _took)
 	Look.sharp = big * get_viewport().get_final_transform().get_scale().x
-	for h in _his:
+	var warm := smoothstep(0.0, 1.0, _warm) * (1.0 - up)
+	for h in _his.filter(func(q): return q.id != _best) + _his.filter(func(q): return q.id == _best):
+		if h.id == _best: _draw_warm(warm)
 		var k := clampf(h.at, 0.0, 1.0)
 		if k <= 0.0: continue
 		var his: bool = h.id == _their_pick
-		var c := Vector2(640 + h.side * lerpf(APART, 296.0, up), lerpf(345.0, 104.0, up) - 420.0 * pow(1.0 - k, 3.0))
+		var c := Vector2(640 + h.side * lerpf(APART + 22.0 * warm, 296.0, up), lerpf(345.0, 104.0, up) - 420.0 * pow(1.0 - k, 3.0))
 		var hot := _open_hand and his_rect(h).has_point(get_local_mouse_position())
-		draw_set_transform(c + shake - Vector2(0, 8.0 if hot else 0.0), h.side * 0.03, Vector2.ONE * big * (1.0 if his else lerpf(1.0, 0.94, took)))
+		draw_set_transform(c + shake - Vector2(0, 8.0 if hot else 0.0), h.side * 0.03, Vector2.ONE * big * (1.0 if his else lerpf(1.0, 0.94, took)) * (1.0 + 0.2 * warm if h.id == _best else 1.0))
 		var r := Rect2(-HIS * 0.5, HIS)
 		GiftCard.face(self, r, h.id, game.run.theirs.get(h.id, 0), 1.0)
 		GiftCard.sticker(self, r, h.id, 1.0)
 		if not his and took > 0.0: Look.fill(self, Look.shape_of(Rect2(-HIS * 0.5 - Vector2(12, 24), HIS + Vector2(28, 40))), Color(Look.dark(game.view.floor_no), 0.55 * took))
 	for h in _his: if h.id == _their_pick and _took > 0.0:
-		draw_set_transform(Vector2(640 + h.side * lerpf(APART, 296.0, up), lerpf(345.0, 104.0, up)) + shake, h.side * 0.03, Vector2.ONE * big)
+		draw_set_transform(Vector2(640 + h.side * lerpf(APART, 296.0, up), lerpf(345.0, 104.0, up)) + shake, h.side * 0.03, Vector2.ONE * big * (1.0 + 0.2 * warm if h.id == _best else 1.0))
 		GiftCard.ring(self, Rect2(-HIS * 0.5 - Vector2(13, 25), HIS + Vector2(26, 38)), _took)
 	Look.sharp = 0.0
 	draw_set_transform(shake)
@@ -575,6 +590,20 @@ func _draw_his(shake: Vector2) -> void:
 			Look.text(self, Look.number, Vector2(640, 532), Story.UI.he_took % name, 30, Color(Look.PAPER_LIGHT, there), 1)
 			Look.text(self, Look.hand, Vector2(640, 566), _why, 22, Color(Look.PAPER_LIGHT, there), 1)
 	if up >= 1.0: Look.text(self, Look.hand, Vector2(640, 206), Story.UI.he_took % name, 19, Look.PAPER_LIGHT, 1)
+
+## The best thing anybody's ever given him, and somebody's turned a lamp on to see his face. An ordinary lamp:
+## the blacklight and the gold are the Company's.
+func _draw_warm(warm: float) -> void:
+	if warm <= 0.0: return
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(0, 0, 1280, 720), Color(Look.dark(game.view.floor_no).darkened(0.5), 0.55 * warm))
+	var bulb := Color("ffd9a0")
+	for k in 5:
+		var w := 430.0 - k * 46.0
+		Look.fill(self, PackedVector2Array([Vector2(640 - 34, -10), Vector2(640 + 34, -10), Vector2(640 + w, 560 - k * 8), Vector2(640 - w, 560 - k * 8)]), Color(bulb, 0.035 * warm))
+		draw_set_transform(Vector2(640, 560 - k * 8), 0.0, Vector2(1.0, 0.14))
+		draw_circle(Vector2.ZERO, w, Color(bulb, 0.035 * warm))
+		draw_set_transform(Vector2.ZERO)
 
 ## A plate on its way down, resting, or lifting away, and the note under it.
 func _draw_slot(n: Dictionary, shake: Vector2) -> void:

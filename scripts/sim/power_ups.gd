@@ -82,8 +82,8 @@ const THEIRS := {
 	"fund": {"rarity": EPIC, "max": 2, "name": "Money in a Sock", "from": "From himself, years ago", "text": "He finds 15 coins the first %s he goes broke.", "n": ["time", "two times"]},
 	"walkout": {"rarity": EPIC, "max": 1, "name": "Walkout", "needs": "strike", "from": "From the whole night shift", "text": "When he goes on Strike, so does every trap in the room."},
 
-	"master_key": {"rarity": LEGENDARY, "max": 1, "name": "Spare Keys", "from": "From Olu, the caretaker", "text": "Every door is already unlocked."},
-	"loophole": {"rarity": LEGENDARY, "max": 1, "name": "A Friend in Accounts", "from": "She owed him one", "text": "Every coin he puts in a paywall counts as two."},
+	"master_key": {"rarity": LEGENDARY, "max": 1, "name": "Spare Keys", "from": "From Olu, the caretaker", "text": "Every door is already unlocked.", "why": "He's never had the key to anything."},
+	"loophole": {"rarity": LEGENDARY, "max": 1, "name": "A Friend in Accounts", "from": "She owed him one", "text": "Every coin he puts in a paywall counts as two.", "why": "Nobody's ever put in a word for him before."},
 }
 
 static func info(id: String) -> Dictionary: return YOURS[id] if YOURS.has(id) else THEIRS[id]
@@ -147,6 +147,7 @@ const HOW := {"reflexes": "He can dodge more of your %s.", "credit": "He pays le
 static func why(cards: Array, pick: String, layout: Array) -> String:
 	var others := cards.filter(func(id): return id != pick)
 	if others.is_empty(): return ""
+	if THEIRS[pick].has("why"): return THEIRS[pick].why
 	if others.all(func(id): return THEIRS[id].rarity < THEIRS[pick].rarity): return "It's the rarest of the three."
 	var kind: String = ANSWERS.get(pick, "")
 	var yours := layout.filter(func(t): return t.kind == kind).size()
