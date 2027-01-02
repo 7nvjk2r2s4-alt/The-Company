@@ -33,7 +33,7 @@ const AMBITION := [
 ]
 ## What the Company gives you to spend on each of them before the first try: [wealth][ambition]. You get more for a
 ## richer one. You don't for a quicker one, because he brings no more money in for anybody to take.
-const BUDGET := [[220, 220, 220], [350, 350, 350], [400, 400, 400]]
+const BUDGET := [[265, 265, 265], [375, 375, 375], [430, 430, 430]]
 
 # --- Financial stress ------------------------------------------------------
 ## Taking everything he has takes years off him as well, and the quicker you do it the more it takes: [seconds since he came in, years].
