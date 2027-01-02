@@ -117,6 +117,7 @@ var forks: Array = []:             # while you're building: which door he'd go f
 		forks = to
 		_step_out()
 var hurry := 1                    # how fast you're watching
+var building_it := true          # nothing's lying on top of the floor, so there's a point in naming the rooms
 var _boxes := {}                  # room -> the box in it
 var _left_out: Array[Node3D] = [] # a heater, or a sheet of cardboard: it stays where he put it
 var _over_to := 0.0               # 1 = he's gone over to the box to read the label
@@ -1039,8 +1040,9 @@ func _draw_over() -> void:
 	if _shot == Shot.LANDING: _draw_speech()
 	if _shot in [Shot.TITLE, Shot.LETTER, Shot.LANDING]: return
 	if sim == null:
-		_draw_forks()
-		_draw_names()
+		if building_it:
+			_draw_forks()
+			_draw_names()
 		_draw_reach()
 		_draw_slots()
 	else:

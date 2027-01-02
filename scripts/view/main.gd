@@ -574,6 +574,7 @@ func _process(delta: float) -> void:
 	if phase == Phase.BUILD:
 		practice.advance(dt, view, sound, panels.men)
 	view.hurry = speed
+	view.building_it = phase == Phase.BUILD
 	view.advance(0.0 if held_up and phase == Phase.WATCH or _stood >= SETTLES else dt, sim_dt)
 	_camera(dt, d)
 
