@@ -76,6 +76,8 @@ static func edges(ink: Color, strength := 0.8) -> MeshInstance3D:
 	n.position.z = -5.0
 	n.extra_cull_margin = 1000.0
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_to_group("fine lines")
+	n.visible = not Pace.plain
 	return n
 
 static func outline(form: int, hidden := Color.BLACK, width := 1.6, sewn := false, yields := false) -> ShaderMaterial:

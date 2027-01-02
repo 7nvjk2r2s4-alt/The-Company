@@ -614,7 +614,7 @@ func _on_event(e: Dictionary) -> void:
 			sound.play("final_slam" if e.final else "slam", 0.0 if e.hit else -5.0)
 			_shake = (1.0 if e.hit else 0.55) * (1.5 if e.final else 1.0)
 			if e.hit: _freeze = 0.18 if e.final else 0.09
-			elif e.dodged: view.dodged()
+			elif e.dodged: view.dodged(e.tool)
 		"dash":
 			sound.play("whoosh", -3.0)
 			panels.used["dash"] = 1.0

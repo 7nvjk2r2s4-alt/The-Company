@@ -1,7 +1,7 @@
 class_name Pace
 extends Node
 ## If this machine can't keep up, quietly ask it for less, and get there while the title's still up: fewer pixels behind
-## the same sharp words and paper, then no smoothing and no beams in the air, then fewer pixels again. It never says
+## the same sharp words and paper, then no smoothing and no beams in the air, then fewer pixels again, then no fine lines. It never says
 ## anything about it. Each launch starts one step better than the last one ended, in case it was only having a bad day.
 
 const LATE := 1.0 / 44.0          # a frame longer than this is one you can feel
@@ -10,11 +10,13 @@ const LOOK := 0.5                 # seconds it watches before it makes up its mi
 const SETTLE := 0.4               # and how long it gives a change to sink in
 ## How many lines tall the building is drawn, however sharp the screen, and how smooth its edges are. What's printed on
 ## top of it is always as sharp as the screen.
-const STEPS := [[1600, Viewport.MSAA_4X], [1300, Viewport.MSAA_2X], [1000, Viewport.MSAA_2X], [900, Viewport.MSAA_DISABLED], [720, Viewport.MSAA_DISABLED], [560, Viewport.MSAA_DISABLED]]
+const STEPS := [[1600, Viewport.MSAA_4X], [1300, Viewport.MSAA_2X], [1000, Viewport.MSAA_2X], [900, Viewport.MSAA_DISABLED], [720, Viewport.MSAA_DISABLED], [720, Viewport.MSAA_DISABLED]]
 const CLEAR := 3                  # no beams of light from this step on
+const PLAIN := 5                  # and no fine line drawn round everything from this one. Any fewer pixels than that and his face goes
 const WEB_START := 2              # a browser is slower at everything, so it begins here
 
 static var clear_air := false      # no beams of light to see
+static var plain := false          # and no fine lines
 var step := 0
 var _times: Array[float] = []
 var _watched := -1.5              # it doesn't count the first moments, when everything's being unpacked
@@ -58,7 +60,10 @@ func ease_to(n: int) -> void:
 	port.msaa_3d = STEPS[n][1]
 	port.scaling_3d_scale = minf(1.0, STEPS[n][0] / float(maxi(1, get_window().size.y)))
 	clear_air = n >= CLEAR
-	if is_inside_tree(): get_tree().call_group("haze", "set_visible", not clear_air)
+	plain = n >= PLAIN
+	if is_inside_tree():
+		get_tree().call_group("haze", "set_visible", not clear_air)
+		get_tree().call_group("fine lines", "set_visible", not plain)
 
 ## For a beam of light: this machine may have to do without it.
 static func haze(n: Node3D) -> void:

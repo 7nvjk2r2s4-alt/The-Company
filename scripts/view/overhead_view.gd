@@ -338,11 +338,11 @@ func reset(new_sim: FloorSim) -> void:
 
 func flash(id: int) -> void: if _props.has(id): _props[id].pulse = 1.0
 
-## One word by his feet that counts up, instead of a pile of them.
-func dodged() -> void:
+## One word by the thing that missed him, and it counts up instead of there being a pile of them.
+func dodged(tool: int) -> void:
 	_dodges = _dodges + 1 if _pops.any(func(q): return q.s.begins_with("Dodged")) else 1
 	_pops = _pops.filter(func(q): return not q.s.begins_with("Dodged"))
-	_pop(_courier.position + Vector3(0, -0.55, 0), "Dodged" if _dodges == 1 else "Dodged %d" % _dodges, Look.INK, 24)
+	_pop((_props[tool].get("aim", _courier.position) as Vector3) + Vector3(0, -1.0, 0), "Dodged" if _dodges == 1 else "Dodged %d" % _dodges, Look.INK, 24)
 
 ## The law's on his side for a moment.
 func cooling() -> void: _pop(_courier.position + Vector3(0, -0.55, 0), "Cooling-off period", Look.INK, 24)
@@ -956,9 +956,9 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 	var dist := 45.0
 	if view == Shot.WATCH and sim:
 		var here := _courier.position
-		want = here.lerp(center(sim.cell), 0.3) + Vector3(0, 0.95, 0)
-		dist = lerpf(17.5, 13.0, zoom)
-		if sim.looking(): dist = 15.5
+		want = here.lerp(center(sim.cell), 0.3) + Vector3(0, 1.35, 0)      # low enough to keep the back of the room out from under the clock
+		dist = lerpf(18.4, 13.4, zoom)
+		if sim.looking(): dist = 16.3
 		if reach == "global" and sim.t < 2.4:      # you've earned a look at all of it
 			want = Vector3(-0.6, 0.6, 0.2)
 			dist = 38.0
@@ -1024,7 +1024,10 @@ func _draw_over() -> void:
 			if sim.fuse > 0.0 and not sim.over:
 				if _dead() and tool.room == sim.cell: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "OFF %d" % ceili(sim.fuse), 18, Look.PAPER_LIGHT, Look.INK)
 			elif tool.off > 0.0 and not sim.over: _tag(on_screen(slot_pos(tool.room, tool.slot) + Vector3(0, 2.0, 0)), "ON STRIKE", 18, Look.INK, Look.PAPER_LIGHT)
-		if sim.owing() >= 0.05 and not sim.over: _tag(on_screen(_ball.position) + Vector2(0, 34), "+%d%%" % roundi(sim.owing() * 100.0), 18, Look.INK)
+		if sim.owing() >= 0.05 and not sim.over:      # on the far side of the ball from him
+			var ball := on_screen(_ball.position)
+			var off := (ball - on_screen(_courier.position)).normalized() * Vector2(46, 30)
+			_tag(ball + off + Vector2(0, 7), "+%d%%" % roundi(sim.owing() * 100.0), 18, Look.INK)
 		if yours.has("time") and not sim.over and sim.x > Defs.START_X and _shot == Shot.WATCH: _draw_watch_hand()
 		if _shot == Shot.REPORT: _draw_route()
 	show.draw(_over)
@@ -1118,6 +1121,7 @@ func _tally_box() -> Rect2:
 	var at := on_screen(_courier.top()) + Vector2(0, -16 - 22.0 * maxf(0.0, _tally_t - 0.5))
 	if sim and sim.at_gate(): at = on_screen(_courier.position) + Vector2(-96, 18)      # clear of the clock
 	var w := Look.wide(Look.number, "-%d" % _tally, size)
+	if not (sim and sim.at_gate()) and _props.values().any(func(p): return p.slam_t < 1.0 and p.drop > 1.0): at += Vector2(-72.0 - w * 0.5, 24)      # there's a stamp on his money
 	return Rect2(at.x - w * 0.5, at.y - size * 0.8, w, size * 0.8)
 
 ## What he's lost in the last second, over his head.
@@ -1138,7 +1142,7 @@ func _draw_speech() -> void:
 	at.x = minf(at.x, 1262.0 - w)
 	var tail := [12.0, 34.0, -12.0]
 	if _speech_left:
-		at = Vector2(maxf(18.0, at.x - 212.0 - w), at.y + 46.0)
+		at = Vector2(maxf(18.0 if _shot != Shot.WATCH else 254.0, at.x - 212.0 - w), at.y + 46.0)      # clear of his card
 		tail = [w - 12.0, w - 34.0, w + 12.0]
 	var r := Rect2(at.x, at.y - 30.0, w, 40.0)
 	Look.fill(_over, PackedVector2Array([Vector2(r.position.x + tail[0], r.end.y - 1), Vector2(r.position.x + tail[1], r.end.y - 1), Vector2(r.position.x + tail[2], r.end.y + 20)]), Color(Look.COURIER, a))
