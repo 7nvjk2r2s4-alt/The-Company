@@ -249,7 +249,11 @@ func ending(free: bool) -> void:
 	_solo_play("ending_free" if free else "ending_held")
 
 ## Time has stopped, or it hasn't: true every frame he's standing over a parcel, or once when he starts and once when he's done.
-func deciding(on: bool) -> void: _deciding = on
+func deciding(on: bool) -> void:
+	if _deciding and not on:                  # at four times the speed he's made up his mind before he's breathed in
+		var breath := _open("res://audio/parcel")
+		for v in _voices: if v.playing and v.stream == breath: v.stop()
+	_deciding = on
 
 ## Takes the music away for a moment. The loudest thing in the game is this silence.
 func hush(seconds: float) -> void: _hush = maxf(_hush, seconds)
