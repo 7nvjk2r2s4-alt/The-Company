@@ -118,6 +118,7 @@ var forks: Array = []:             # while you're building: which door he'd go f
 		_step_out()
 var hurry := 1                    # how fast you're watching
 var building_it := true          # nothing's lying on top of the floor, so there's a point in naming the rooms
+var _wet := {}                    # room -> Bea's sign in it
 var _boxes := {}                  # room -> the box in it
 var _left_out: Array[Node3D] = [] # a heater, or a sheet of cardboard: it stays where he put it
 var _over_to := 0.0               # 1 = he's gone over to the box to read the label
@@ -586,6 +587,19 @@ func shield_break() -> void: _courier.lose_shield()
 ## The door he picked at a fork, how likely that was, and whether it's the one you wanted.
 func chose(e: Dictionary) -> void:
 	_pick = {"to": e.cell, "from": sim.cell, "odds": plan.exit_odds(sim.tools, sim.cell, sim.sense()), "t": 0.0, "want": e.want, "got": e.got, "fooled": e.fooled}
+	if sim.turns and sim.turns[-1].why == "bea" and _wet.has(sim.turns[-1].not): _wet[sim.turns[-1].not].rock()
+
+## One of her signs in every room Bea's told him to keep out of, while you build and while he walks.
+func _put_out_signs(dt: float) -> void:
+	if plan.shun == "" and _wet.is_empty(): return
+	var tools := _tools_now()
+	for cell in range(1, 9):
+		var wanted := plan.warned(tools, cell)
+		if wanted and not _wet.has(cell):
+			_wet[cell] = WetSign.new()
+			_wet[cell].position = center(cell) + WetSign.SPOT
+			add_child(_wet[cell])
+		if _wet.has(cell): _wet[cell].advance(dt, wanted and not (sim and sim.cell == cell))
 
 ## The one big thing in a room, by name.
 func thing(cell: int) -> String: return building.thing_in(cell)
@@ -609,6 +623,7 @@ func advance(dt: float, sim_dt: float) -> void:
 	_plates = move_toward(_plates, 1.0 if fork else 0.0, him * (4.0 if fork else 9.0))
 	_points = _points + him if fork and sim.want >= 0 else 0.0
 	_sync_props()
+	_put_out_signs(him)
 	_advance_courier(him, he)
 	_advance_boxes(dt, sim_dt)
 	_calls = 0
