@@ -251,7 +251,9 @@ func _process(delta: float) -> void:
 	_men_strip.queue_redraw()
 	if game.phase == game.Phase.BUILD and not game.front.visible and not gen.running and not gen.waiting: _notice_t += delta
 	portrait.until = run.end_age
-	portrait.name_of = run.subject()
+	# His first letter's what tells you his name, so not before you've opened it.
+	var sealed: bool = game.phase == game.Phase.REPORT and not run.result.get("letter", {}).is_empty() and Records.letters.size() == 1 and not Records.told.has("name")
+	portrait.name_of = Story.NO_NAME if sealed else run.subject()
 	portrait.ink = Look.NOTES[game.view.floor_no].ink
 	var target: float = game.sim.coins if game.sim else (payslip.so_far() if build else run.coins())
 	_shown_coins = lerpf(_shown_coins, target, minf(1.0, delta * 14.0))

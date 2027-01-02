@@ -16,7 +16,7 @@ const NO_NAME := "The Courier"
 static func who(run: RunState) -> String: return UI.who % [Defs.WEALTH[run.wealth_now()].name, Defs.AMBITION[run.ambition_now()].name]
 
 ## The name of a room in the middle of a sentence: "the canteen", "Accounts".
-static func in_room(dept: int, cell: int) -> String: return Defs.ROOMS_ON[dept][cell].get("the", "the first room" if cell == 0 else "the last room")
+static func in_room(dept: int, cell: int) -> String: return Defs.ROOMS_ON[dept][cell].get("the", "reception" if cell == 0 else "the last room")
 
 # --- His post ---------------------------------------------------------------
 ## `age` is how old he was when it was written. They turn up years apart and in no particular order, so each
@@ -197,7 +197,7 @@ const SAYS := {
 		["That's these trousers finished.", "Leave it. My back won't have it."],
 	],
 	"knack": [
-		["It sticks. You have to lift it.", "It sticks. You have to lift it."],
+		["It sticks. You have to lift it.", "There's a knack to this one."],
 		["You have to lift it a bit.", "I know this one."],
 		["Lift, then push.", "Thirty years I've known this door."],
 	],
