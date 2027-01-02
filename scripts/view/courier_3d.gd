@@ -236,6 +236,7 @@ func set_age(years: float) -> void:
 		var late: float = {"trousers": 0.0, "parcel": 0.12, "jacket": 0.18, "pockets": 0.18, "skin": 0.45, "hair": 0.3}.get(p, 0.3)
 		var drawn := 0.0 if painted else clampf((t - late) / (1.0 - late), 0.0, 1.0) * (1.0 if p != "skin" or pure else 0.8)
 		if not seated and p in ["jacket", "pockets"]: drawn = minf(drawn, 0.66)      # out on the floor there's always enough red to find him by
+		if p == "skin" and _got.has("cream"): drawn = 0.0      # years off him
 		_colors[_coats[p]].a = drawn
 	if look != _look:
 		_look = look
@@ -327,8 +328,18 @@ func give(what: String) -> void:
 	match what:
 		"cream":
 			_paint("skin", Color("f4f1ea"))
-			_colors[_coats.skin].a = 0.0
-			Kit.set_coats(_skin, _colors)
+			set_age(age)
+			var slices := Node3D.new()      # and two bits of cucumber, pushed up out of his eyes
+			_joints.neck.add_child(slices)
+			for s in [-1.0, 1.0]:
+				var q := Node3D.new()
+				q.position = Vector3(s * 0.092, 0.315, 0.205)
+				q.rotation = Vector3(-0.30, s * 0.42, 0)
+				slices.add_child(q)
+				Kit.cyl(q, 0.066, 0.022, Vector3.ZERO, Kit.paint(Color("5f9a4b"))).rotation.x = PI / 2.0
+				Kit.cyl(q, 0.050, 0.030, Vector3.ZERO, Kit.paint(Color("d5e8b4"))).rotation.x = PI / 2.0
+			Kit.join(slices, 1.2)
+			_got[what] = slices
 		"wrap":
 			var roll := Node3D.new()
 			_joints.torso.add_child(roll)
