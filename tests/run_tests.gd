@@ -529,8 +529,9 @@ func wants() -> void:
 		you.step()
 		if you.want >= 0: break
 	check(you.want == -1, "if you're him, nobody tells you which one it is")
-	for d in Defs.DEPTS.size(): check(Story.ROOMS[d].size() == 9 and Story.ROOMS[d][4] == "The Lift" and Story.ROOMS[d].all(func(w): return w.length() <= 14), "nine rooms with short names on floor %d" % d)
-	check(Story.in_room(0, 1) == "the Canteen" and Story.in_room(0, 5) == "the Boss" and Story.in_room(0, 7) == "Accounts", "and they read properly in a sentence")
+	for d in Defs.DEPTS.size():
+		for c in range(1, 8): check(Defs.ROOMS_ON[d][c].name.length() <= 14 and Defs.ROOMS_ON[d][c].the.length() > 3, "room %d on floor %d has a short name" % [c, d])
+	check(Story.in_room(0, 1) == "the canteen" and Story.in_room(0, 7) == "Accounts" and Story.in_room(3, 8) == "the last room", "and they read properly in a sentence")
 
 func whole_run() -> void:
 	Records.letters = []
@@ -1213,11 +1214,11 @@ func on_him() -> void:
 	var run := RunState.new(1, 2, 2); run.raises = 4
 	var was := run.coins()
 	run.take("inflation")
-	check(run.coins() == was - roundi(was * 0.2) and PowerUps.words("inflation", 0).contains("20%"), "Inflation takes 20% of his income")
+	check(run.coins() == was - roundi(was * 0.3) and PowerUps.words("inflation", 0).contains("30%"), "Inflation takes 30% of his income")
 	run.raises = 7
 	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.2), "every try")
 	run.take("inflation")
-	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.35) and PowerUps.words("inflation", 1).contains("35%"), "and a second one makes it 35%")
+	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.5) and PowerUps.words("inflation", 1).contains("half"), "and a second one makes it half")
 	run = RunState.new(1); run.raises = 4; was = run.coins()
 	for i in 3:
 		run.take("rent_rise")

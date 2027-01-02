@@ -507,6 +507,8 @@ static func saved() -> RunState:
 	run.rng.state = file.get_value("run", "dice")
 	for i in run.layout.size():      # from before traps had a rarity and a receipt
 		run.layout[i].merge({"grade": 0, "n": -1, "paid": Defs.price(run.layout[i].kind, 1)})
+	for i in range(run.layout.size() - 1, -1, -1):      # from when more of them fitted in the first room and the last. You get your money back
+		if run.layout[i].slot >= run.plan.slots[run.layout[i].room]: run.sell(i)
 	return run
 
 func _makes_sense() -> bool:

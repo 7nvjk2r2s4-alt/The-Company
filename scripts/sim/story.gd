@@ -15,21 +15,8 @@ const NO_NAME := "The Courier"
 ## Which of the nine he is, in two words or so.
 static func who(run: RunState) -> String: return UI.who % [Defs.WEALTH[run.wealth_now()].name, Defs.AMBITION[run.ambition_now()].name]
 
-## What it says on the door of each room, floor by floor in the order of Defs.DEPTS. He comes in at 0, and 8 is the paywall.
-## The forks are always 1 or 3, 2 or 4, 4 or 6, 5 or 7. The lift goes straight up, so it's in the middle of every floor, and it's out of order.
-const ROOMS := [
-	["Reception", "Canteen", "Cloakroom", "Post Room", "The Lift", "The Boss", "Boiler Room", "Accounts", "Paywall"],
-	["Enquiries", "Dead Letters", "Reading Room", "Microfilm", "The Lift", "Secrets", "Incinerator", "Lost Property", "Paywall"],
-	["Log In", "Cooling", "Tapes", "Help Desk", "The Lift", "The Mainframe", "The Engine", "Passwords", "Paywall"],
-	["Entrance", "The Car", "The Piano", "Fitting Rooms", "The Lift", "Returns", "The Café", "Takings", "Paywall"],
-	["The Anteroom", "Boardroom", "The Fish", "The Bar", "The Lift", "The Chairman", "The Founder", "The Vault", "Paywall"],
-]
-const NO_THE := ["Accounts", "Dead Letters", "Microfilm", "Secrets", "Lost Property", "Cooling", "Tapes", "Passwords", "Returns", "Takings", "Reception", "Enquiries"]
-
-## The same in the middle of a sentence: "the Canteen", "the Boss", "Accounts".
-static func in_room(dept: int, cell: int) -> String:
-	var it: String = ROOMS[dept][cell]
-	return it if NO_THE.has(it) else "the " + it.trim_prefix("The ")
+## The name of a room in the middle of a sentence: "the canteen", "Accounts".
+static func in_room(dept: int, cell: int) -> String: return Defs.ROOMS_ON[dept][cell].get("the", "the first room" if cell == 0 else "the last room")
 
 # --- His post ---------------------------------------------------------------
 ## `age` is how old he was when it was written. They turn up years apart and in no particular order, so each

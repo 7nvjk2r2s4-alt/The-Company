@@ -2,6 +2,7 @@ class_name FloorPlan
 extends RefCounted
 ## A 3 by 3 block of rooms: which doors join them, which are locked for good, and how many
 ## tools fit in each. They start in room 0 and the gate is in room 8, five rooms away by any route.
+## He can't miss those two, so there's only room for one trap in each. The rest have to go where he's got a choice.
 
 const LOOK_TIME := 0.9       # seconds they spend choosing at a fork
 const SENSE := 0.75          # how often he picks the door that looks cheaper, if nobody says who he is
@@ -27,7 +28,7 @@ func _init(shut: Array = [], rule := "") -> void:
 			if x < 2: out.append(y * 3 + x + 1)
 			if y < 2: out.append((y + 1) * 3 + x)
 			exits.append(out)
-			slots.append(2 if (x + y == 0 or x + y == 4) else 3)
+			slots.append(1 if (x + y == 0 or x + y == 4) else 3)
 			grid.append(Vector2i(x, y))
 	locked.assign(shut)
 
