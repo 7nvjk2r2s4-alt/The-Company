@@ -158,7 +158,7 @@ func _pencil() -> void:
 			game.sound.play("pencil_tick")
 		var down := smoothstep(0.0, 1.0, clampf((p.t - p.long + LANDS) / LANDS, 0.0, 1.0))
 		where = lerpf(where, 0.0 if p.will else 1.0, down)
-		high = 1.0 - down
+		high = (1.0 - down) * (1.0 - 0.9 * pow(absf(sin(turn)), 14.0))
 	else:
 		where = 0.0 if _said.bought else 1.0
 		high = clampf(_gone * 6.0, 0.0, 6.0)
