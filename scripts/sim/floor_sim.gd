@@ -91,7 +91,20 @@ var strike_seconds := 0.0
 var found := 0                   # coins from Adrenaline, Cash Back and the Emergency Fund
 var limited := 0                 # hits their Spending Limit stopped
 var fee_taken := 0               # coins taken by floor rules and power-ups, not by a trap
+var fees := {}                   # which was for what: a power-up's id, "badge", "snack" or "pocket" -> coins
 var postage := 0                 # coins he paid a gate that you were paid as well
+
+# What he's found in a box. See parcels.gd
+var parcels: Array = []          # the boxes in the building: {cell, id, price, n, state}, and state is "waiting", "bought" or "left"
+var parcel := {}                 # the one he's reading the label of: {i, id, price, n, can, t, long, will, why}. Nothing moves while he is
+var boxed := {}                  # what he's bought this time -> 1
+var spent := 0                   # and what it all cost him. It goes to you
+var wrap := 0                    # coins the Bubble Wrap will still take for him
+var fuse := 0.0                  # seconds until the Space Heater's fuse is mended
+var decoy := -1                  # the room his Cardboard Cut-Out is standing in
+var pig := 0                     # coins in the Piggy Bank. They're still his, and they're in `coins` as well
+var knitted := 0                 # coins he's made with the Knitting Kit
+var invoiced := 0                # and what the Invoice Book has cost you
 
 var live: Array[Dictionary] = []  # the tools that can matter in this room, so the rest cost nothing
 var _held := {}                  # every power-up in play -> copies, both sides
@@ -115,6 +128,8 @@ var _second := 0.0
 var _cash_back := 0.0
 var _funds := 0
 var _hits := {}                  # tool id -> hits in this room
+var _knit_t := 0.0
+var _half := 0.0                 # the half coin a Bowler Hat has saved him so far
 
 ## layout is a list of {"kind": String, "room": int, "slot": int}, and "grade" if it's better than ordinary
 func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan, your_ups := {}, their_ups := {}) -> void:
@@ -147,6 +162,7 @@ func setup(layout: Array, coin_count: int, rng_seed: int, floor_plan: FloorPlan,
 			"power": 1.0, "near": false, "grip": 1.0, "next": 0, "final": false,
 			"grade": p.get("grade", 0), "strength": Defs.strength(p.kind, p.get("grade", 0)), "form": 0.0, "pages": 0.0, "lent": 0.0, "done": false, "turns": 0.0,
 		})
+	plan.boxes = parcels.map(func(p): return p.cell)
 	_enter()
 
 ## The next small thing that will happen to him, in one of the rooms he hasn't got to yet.
@@ -170,7 +186,7 @@ func _enter() -> void:
 	# Bundle Deal: they work together wherever they can all get at him.
 	var together := tools.filter(func(q): return q.near).size()
 	for tool in live: tool.power = tool.strength * (1.0 + 0.2 * has("bundle") * maxi(0, together - int(tool.near)))
-	muted = signed_away or live.any(func(q): return q.kind == "contract" and q.near and q.grip >= 1.0 and q.off <= 0.0)
+	_signs()
 	if muted and theirs.has("master_key") and room < Defs.ROOMS - 1: doors[room] = 0.0
 	held = false
 	_clocked = live.any(func(q): return q.kind == "clock" and q.near)
@@ -187,6 +203,13 @@ func _enter() -> void:
 		elif far.is_empty() or tool.pages > far.pages: far = tool
 	if not far.is_empty(): far.form = far.pages
 	at_desk = -1
+
+## Whether a Non-Compete has him in here.
+func _signs() -> void:
+	muted = signed_away or live.any(func(q): return q.kind == "contract" and q.near and q.grip >= 1.0 and q.off <= 0.0 and not past(q))
+
+## Whether something he bought means this trap can't get at him at all.
+func past(tool: Dictionary) -> bool: return tool.room == decoy or (boxed.has("phones") and tool.kind in ["paperwork", "collector"])
 
 static func moves_of(ups: Dictionary) -> Array[String]:
 	var out: Array[String] = ["dash"]
@@ -209,7 +232,7 @@ func desk_x() -> float: return Defs.room_left(room) + Defs.ROOM_W * Defs.DESK_AT
 ## The next form he has to fill in before he can go on, or an empty one.
 func _form() -> Dictionary:
 	if x > desk_x() + 20.0: return {}
-	for tool in live: if tool.kind == "paperwork" and tool.form > 0.0 and tool.off <= 0.0: return tool
+	for tool in live: if tool.kind == "paperwork" and tool.form > 0.0 and tool.off <= 0.0 and not past(tool): return tool
 	return {}
 
 func stop_x() -> float:
@@ -229,7 +252,7 @@ func _shift_of(tool: Dictionary) -> float: return Defs.SHIFT * tool.strength * t
 ## The Time Clock that keeps him longest, or an empty one.
 func _time_clock() -> Dictionary:
 	var most := {}
-	for tool in live: if tool.kind == "clock" and tool.near and tool.off <= 0.0 and (most.is_empty() or _shift_of(tool) > _shift_of(most)): most = tool
+	for tool in live: if tool.kind == "clock" and tool.near and tool.off <= 0.0 and not past(tool) and (most.is_empty() or _shift_of(tool) > _shift_of(most)): most = tool
 	return most
 
 ## Years he'd lose to financial stress if his money ran out this second.
@@ -245,7 +268,7 @@ func at_gate() -> bool: return room == Defs.ROOMS - 1 and x >= gate_x() - 1.0
 
 ## What you earn from this attempt, before any bounty.
 func earned() -> int:
-	var sum := fee_taken + postage
+	var sum := fee_taken + postage + spent - invoiced
 	for tool in tools: sum += tool.taken
 	return sum
 
@@ -257,6 +280,7 @@ func years_now() -> int: return int(clock)
 
 ## How fast the clock is running: 1 is a year every Defs.YEAR seconds.
 func ageing() -> float:
+	if boxed.has("cream"): return 0.0
 	return (Defs.FASTER if has("deferred") > 0 and debt >= 1.0 else 1.0) * (Defs.FASTER if has("important") > 0 and t >= Defs.WAITING else 1.0)
 
 ## Runs the clock on by this many years, and says so every time a whole one goes by.
@@ -268,7 +292,7 @@ func _tick(more: float) -> void:
 
 ## Years that go on the clock when he has to go home: for financial stress, or one of your power-ups.
 func _put_on(id: String, more: float) -> void:
-	if more <= 0.0 or clock >= years_left: return
+	if more <= 0.0 or clock >= years_left or boxed.has("cream"): return
 	var was := years_now()
 	if id == "stress": _emit("stress", {"n": int(more)})
 	else: _emit("perk", {"id": id})
@@ -310,6 +334,9 @@ func _fields() -> Array:
 
 func step() -> void:
 	if over: return
+	if deciding():
+		_decide()
+		return
 	t += STEP
 	_tick(STEP / Defs.YEAR * ageing())
 	if clock >= years_left:
@@ -334,7 +361,7 @@ func step() -> void:
 		_parked = true
 		if has("parking") > 0:
 			_emit("perk", {"id": "parking"})
-			_fee(Defs.PARKING * has("parking"))
+			_fee(Defs.PARKING * has("parking"), "parking")
 			if over or scratching(): return
 	slowed = at_desk >= 0
 	slow = 1.0
@@ -342,19 +369,21 @@ func step() -> void:
 		slow = minf(slow, red_tape(Defs.WET_SLOW))
 		slowed = true
 	_act(brain.think(self))
+	if boxed.has("knit") and not over: _knit()
 	_move_room()
+	if not over and _finds_parcel(): return
 	if not over: _run_tools()
 	if not over and _hole > 0 and not at_gate():
 		_pocket += STEP
 		if _pocket >= 0.22:
 			_pocket = 0.0
 			_hole -= 1
-			_fee(1)
+			_fee(1, "pocket")
 	if not over and has("time") > 0 and x > Defs.START_X:
 		_second += STEP
 		if _second >= 1.0:
 			_second -= 1.0
-			_fee(1)
+			_fee(1, "time")
 	if not over: _pay()
 
 func _emit(type: String, data := {}) -> void:
@@ -491,7 +520,7 @@ func _have_moment() -> void:
 		"sofa": _find(maxi(6, roundi(start_coins * luck.randf_range(Defs.SOFA[0], Defs.SOFA[1]))), "")
 		"snack":
 			_pace *= Defs.SNACK_PACE
-			_fee(maxi(4, roundi(start_coins * Defs.SNACK)))
+			_fee(maxi(4, roundi(start_coins * Defs.SNACK)), "snack")
 		"pocket": _hole = maxi(5, roundi(start_coins * Defs.POCKET))
 		"knack": if next_cell >= 0 or plan.ways(cell).size() == 1: doors[room] = maxf(doors[room], 0.9)
 	_next_moment()
@@ -541,16 +570,16 @@ func _move_room() -> void:
 		_emit("room", {"room": r, "cell": cell})
 		if rule == "badge":
 			_emit("badge", {"n": Defs.BADGE_FEE})
-			_fee(Defs.BADGE_FEE)
+			_fee(Defs.BADGE_FEE, "badge")
 		if has("sticky") > 0 and not over:
 			_emit("perk", {"id": "sticky"})
-			_fee(2 * has("sticky"))
+			_fee(2 * has("sticky"), "sticky")
 		if has("wet_floor") > 0 and not over: _emit("perk", {"id": "wet_floor"})
 		if has("cover") > 0 and not over:
 			var here := tools.filter(func(q): return q.near and q.off <= 0.0).size()
 			if here > 0:
 				_emit("perk", {"id": "cover"})
-				_fee(here * has("cover"))
+				_fee(here * has("cover"), "cover")
 		if has("survey") > 0 and room == Defs.ROOMS - 1 and not _surveyed and not over:
 			_surveyed = true
 			still_t = Defs.SURVEY * has("survey")
@@ -591,12 +620,16 @@ func _plan_next() -> void:
 	next_cell = options[0] if options.size() == 1 else -1
 
 func _run_tools() -> void:
+	fuse = maxf(0.0, fuse - STEP)
 	for tool in live:
 		if over: return
 		if tool.off > 0.0:
 			tool.off -= STEP
-			strike_seconds += STEP
+			if fuse <= 0.0: strike_seconds += STEP
 			if Defs.SPRINGS.has(tool.kind) and tool.near and x >= _spring_x(tool): tool.done = true      # he's got past it
+			continue
+		if past(tool):
+			_miss(tool)
 			continue
 		match tool.kind:
 			"subscription":
@@ -725,6 +758,7 @@ func _cross_sell(from: Dictionary) -> void:
 func _charge(tool: Dictionary, base: float, big: bool) -> void:
 	var owed := owing() * (2.0 if big and has("consolidation") > 0 else 1.0)
 	var amount: float = base * tool.power * (tool.grip if tool.near or tool.following else 1.0) * (1.0 + owed)
+	if boxed.has("hat"): amount *= 0.5
 	if has("rock_bottom") > 0 and coins <= 20: amount *= 2.0
 	tool.rem += amount
 	var n := int(tool.rem)
@@ -760,7 +794,7 @@ func owing() -> float: return Defs.DEBT_BONUS * pow(debt, Defs.DEBT_CURVE)
 
 ## `lent` is how much of it is the Loan Offer's doing.
 func _lose(tool: Dictionary, amount: int, lent := 0.0) -> void:
-	var n := _spare(amount)
+	var n := _wrapped(_spare(amount))
 	if n <= 0: return
 	coins -= n
 	biggest = maxi(biggest, n)
@@ -769,6 +803,10 @@ func _lose(tool: Dictionary, amount: int, lent := 0.0) -> void:
 	tool.taken += n
 	tool.lent += n * lent
 	_emit("take", {"tool": tool.id, "kind": tool.kind, "n": n, "from_room": tool.room, "far": tool.room != cell and not tool.following})
+	if boxed.has("invoice") and coins > 0:
+		invoiced += Parcels.ALL.invoice.n
+		_find(Parcels.ALL.invoice.n, "")
+		_emit("parcel_works", {"id": "invoice", "n": Parcels.ALL.invoice.n, "tool": tool.id})
 	if has("cash_back") > 0:
 		_cash_back += n * has("cash_back") / 6.0
 		if _cash_back >= 1.0 and coins > 0:
@@ -776,15 +814,21 @@ func _lose(tool: Dictionary, amount: int, lent := 0.0) -> void:
 			_cash_back -= int(_cash_back)
 	if coins <= 0: _broke()
 
-## Coins one of your power-ups takes by itself.
-func _fee(amount: int) -> void:
-	var n := _spare(amount)
+## Coins taken by something that isn't a trap: a floor's rule, or one of your power-ups. If it's his own doing, nothing he's bought can help.
+func _fee(amount: int, id := "") -> void:
+	var his_own := id in ["pocket", "snack"]
+	if boxed.has("hat") and not his_own:
+		_half += amount * 0.5
+		amount = int(_half)
+		_half -= amount
+	var n := _spare(amount) if his_own else _wrapped(_spare(amount))
 	if n <= 0: return
 	coins -= n
 	biggest = maxi(biggest, n)
 	lost_here += n
 	lost_all += n
 	fee_taken += n
+	if id != "": fees[id] = fees.get(id, 0) + n
 	_emit("take", {"tool": -1, "kind": "fee", "n": n})
 	if coins <= 0: _broke()
 
@@ -792,15 +836,103 @@ func _fee(amount: int) -> void:
 ## Goodwill Gesture nothing takes his last few coins until he has seen the gate.
 func _spare(amount: int) -> int:
 	var cooling := ceili(start_coins * Defs.COOLING) if hours < Defs.COOLING_DOORS else 0
-	var kept := 8 * has("goodwill")
+	var kept := maxi(8 * has("goodwill"), pig)
 	var n := clampi(coins - maxi(cooling, kept), 0, amount)
 	if n < amount and cooling > kept and not cooled:
 		cooled = true
 		_emit("cooling")
-	elif n < amount and kept > cooling and not _goodwill:
+	elif n < amount and kept > maxi(cooling, pig) and not _goodwill:
 		_goodwill = true
 		_emit("perk", {"id": "goodwill"})
 	return n
+
+# --- Parcels ------------------------------------------------------------------
+
+func deciding() -> bool: return not parcel.is_empty()
+
+## There's a box just inside the door of some rooms. He stops and reads the label, and everything else stops with him.
+func _finds_parcel() -> bool:
+	if x < Defs.room_left(room) + Defs.ROOM_W * Parcels.AT or dash_t > 0.0 or spun >= 0: return false
+	for i in parcels.size():
+		var p: Dictionary = parcels[i]
+		if p.cell != cell or p.state != "waiting": continue
+		var can: bool = coins > p.price      # he can't spend his last coin. He'd have to go home
+		parcel = {"i": i, "id": p.id, "price": p.price, "n": p.n, "can": can, "t": 0.0, "long": Parcels.READS if can else Parcels.WALKS_PAST}
+		parcel.merge(brain.shop(self) if can else {"will": false, "why": "He can't afford it."})
+		vel = 0.0
+		prying = false
+		_emit("parcel", {"cell": cell, "id": p.id, "price": p.price, "n": p.n, "can": can})
+		return true
+	return false
+
+func _decide() -> void:
+	vel = 0.0
+	parcel.t += STEP
+	var said := (-1 if parcel.t < parcel.long else 0) if not parcel.can else brain.parcel(self)
+	if said < 0: return
+	var was := parcel
+	var bought: bool = said == 1 and parcel.can
+	parcel = {}
+	parcels[was.i].state = "bought" if bought else "left"
+	if bought:
+		coins -= was.price
+		spent += was.price
+		boxed[was.id] = 1
+	_emit("parcel_over", {"cell": cell, "id": was.id, "price": was.price, "n": was.n, "bought": bought, "can": was.can, "why": was.why})
+	if bought: _open(was.id, was.n)
+
+## What only happens once, as he gets it out of the box. The rest is in the rules, wherever they ask what's in `boxed`.
+func _open(id: String, n: int) -> void:
+	match id:
+		"wrap": wrap = n
+		"pig": pig = coins / 2
+		"heater":
+			fuse = n
+			for tool in tools:
+				tool.off = maxf(tool.off, n)
+				tool.state = "idle"
+				tool.linger = 0.0
+				if not live.any(func(q): return q.id == tool.id): live.append(tool)
+		"cutout": decoy = cell
+	if id in ["cutout", "phones"]:
+		for tool in live:
+			if not past(tool): continue
+			tool.state = "idle"
+			tool.linger = 0.0
+			tool.t = 0.5 + 0.35 * tool.slot
+			if tool.following: _emit("collector_leaves", {"tool": tool.id})
+			tool.following = false
+			tool.woke = -9
+	var was := muted
+	_signs()
+	if was and not muted and has("master_key") > 0 and room < Defs.ROOMS - 1: doors[room] = 1.0
+
+## A trap that can't get at him. In the room with the Cut-Out they all go for that, and say so now and then.
+func _miss(tool: Dictionary) -> void:
+	if tool.room != decoy or cell != decoy or tool.room != cell: return
+	tool.t -= STEP
+	if tool.t > 0.0: return
+	tool.t = 1.5
+	_emit("parcel_works", {"id": "cutout", "n": roundi(FloorPlan.LOOKS[tool.kind] * tool.strength), "tool": tool.id})
+
+## The Bubble Wrap goes first. Nobody gets those coins, because nobody lost any.
+func _wrapped(n: int) -> int:
+	if wrap <= 0 or n <= 0: return n
+	var popped := mini(wrap, n)
+	wrap -= popped
+	_emit("parcel_works", {"id": "wrap", "n": popped, "left": wrap})
+	return n - popped
+
+## Anywhere he's kept waiting, he gets his needles out. Not at a door, because he needs both hands for the crowbar.
+func _knit() -> void:
+	if vel != 0.0 or prying or paying or at_gate() or hustle_t > 0.0 or (still_t > 0.0 and moment == "nap"): return
+	_knit_t += STEP
+	var every: float = 1.0 / Parcels.ALL.knit.n
+	if _knit_t < every: return
+	_knit_t -= every
+	knitted += 1
+	_find(1, "")
+	_emit("parcel_works", {"id": "knit", "n": 1})
 
 func _find(n: int, id: String) -> void:
 	coins += n
@@ -812,6 +944,9 @@ func _pay() -> void:
 	if not paying:
 		_pay_t = 0.0
 		return
+	if pig > 0:
+		_emit("parcel_works", {"id": "pig", "n": pig})
+		pig = 0
 	_pay_t += STEP
 	var wait := pay_wait()
 	if _pay_t < wait: return

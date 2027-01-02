@@ -11,9 +11,10 @@ func check(ok: bool, what: String) -> void:
 
 func at(kind: String, r: int, s: int) -> Dictionary: return {"kind": kind, "room": r, "slot": s}
 
-func play(layout: Array, coins: int, sd: int, yours := {}, theirs := {}, shut := []) -> FloorSim:
+func play(layout: Array, coins: int, sd: int, yours := {}, theirs := {}, shut := [], boxes := []) -> FloorSim:
 	var sim := FloorSim.new()
 	sim.moments = false
+	sim.parcels = boxes.duplicate(true)
 	sim.setup(layout, coins, sd, FloorPlan.new(shut), yours, theirs)
 	sim.run_to_end()
 	return sim
@@ -56,9 +57,10 @@ func rules() -> void:
 		for k in i % 9:
 			var a := PowerUps.deal(PowerUps.YOURS, yours, rng)[0]; yours[a] = yours.get(a, 0) + 1
 			var b := PowerUps.deal(PowerUps.THEIRS, theirs, rng)[0]; theirs[b] = theirs.get(b, 0) + 1
-		var x := play(lay, 100, i, yours, theirs)
-		var y := play(lay, 100, i, yours, theirs)
-		var taken := x.fee_taken
+		var boxes := Parcels.deliver(plan, 1 + i % 6, rng, [], i % 3)
+		var x := play(lay, 100, i, yours, theirs, [], boxes)
+		var y := play(lay, 100, i, yours, theirs, [], boxes)
+		var taken := x.fee_taken + x.spent
 		for t in x.tools: taken += t.taken
 		check(x.over and x.end != "", "every attempt ends (run %d)" % i)
 		check(x.path.size() <= 5 and x.path[0] == 0, "they walk one route (run %d)" % i)
@@ -104,6 +106,170 @@ func rules() -> void:
 	sim.debt = 2.0
 	check(not sim.can("strike"), "but nobody in Debt can afford to")
 	check(total("earned", [at("loan", 0, 0), at("bill", 4, 0)]) > total("earned", [at("bill", 4, 0), at("loan", 8, 0)]), "Debt makes later charges bigger, so Loan Offer works best early")
+
+## Says yes or no to every parcel, whatever he'd have done himself.
+class Shopper extends SubjectBrain:
+	var yes := true
+	func parcel(sim: FloorSim) -> int: return -1 if sim.parcel.t < sim.parcel.long else int(yes)
+
+## An attempt where he's offered one thing in one room, and buys it or doesn't. `each` is called after every step.
+func boxed(id: String, layout: Array, coins: int, sd: int, yes := true, cell := 1, yours := {}, each := Callable()) -> FloorSim:
+	var sim := FloorSim.new()
+	sim.moments = false
+	sim.parcels = [Parcels.box(id, cell, 1)]
+	sim.setup(layout, coins, sd, FloorPlan.new(FORCED), yours)
+	var him := Shopper.new()
+	him.rng.seed = sd
+	him.yes = yes
+	sim.brain = him
+	while not sim.over and sim.t < 300.0:
+		sim.step()
+		if each.is_valid(): each.call(sim)
+		sim.events.clear()
+	return sim
+
+## The boxes from Alas.
+func parcels() -> void:
+	# How many, where, and what.
+	var rng := RandomNumberGenerator.new(); rng.seed = 11
+	var plan := FloorPlan.new(FORCED)
+	var seen := {}
+	var how_many := [0, 0, 0]
+	var last := []
+	for i in 600:
+		var a := 1 + i % 12
+		var out := Parcels.deliver(plan, a, rng, last)
+		check(out.size() <= 2, "never more than two parcels in the building")
+		how_many[out.size()] += 1
+		for p in out:
+			seen[p.id] = true
+			check(p.cell in [1, 4, 7], "a parcel is always in a room he can get to, and never the first or the last")
+			check(not last.has(p.id), "nothing comes two tries running")
+			check(p.price == roundi(Parcels.ALL[p.id].price * pow(1.1, a - 1)), "a parcel goes up 10% a try, like everything else")
+			check(Parcels.text(p.id, p.n).length() <= 64 and not Parcels.text(p.id, p.n).contains("%") and Parcels.ALL[p.id].name.length() <= 18, "%s fits on its label" % p.id)
+		if out.size() == 2: check(out[0].cell != out[1].cell and out[0].id != out[1].id, "two different parcels in two different rooms")
+		last = out.map(func(p): return p.id)
+	check(seen.size() == Parcels.ALL.size() and how_many.min() > 60, "every parcel turns up, and some days there are none (%s)" % [how_many])
+	for id in Parcels.ALL: check(not PowerUps.THEIRS.has(id) and not PowerUps.THEIRS.values().any(func(q): return q.name == Parcels.ALL[id].name), "%s isn't one of his power-ups" % id)
+
+	# Buying one: what it says is what he pays, you get it, and nothing moves while he makes up his mind.
+	var traps := [at("subscription", 1, 0), at("bill", 1, 1), at("bill", 4, 0), at("collector", 4, 1), at("paperwork", 7, 0), at("bill", 7, 1)]
+	for id in Parcels.ALL:
+		for yes in [true, false]:
+			var seen_at := {"t": -1.0, "steps": 0, "over": {}, "was": 0, "now": 0}
+			var sim := boxed(id, traps, 300, 4, yes, 1, {"time": 1}, func(s: FloorSim):
+				for e in s.events:
+					if e.type == "parcel_over":
+						seen_at.over = e
+						seen_at.now = s.coins
+				if s.deciding():
+					if seen_at.steps == 0: seen_at.merge({"t": s.t, "was": s.coins, "clock": s.clock, "x": s.x, "tools": s.tools.duplicate(true)}, true)
+					seen_at.steps += 1
+					check(s.t == seen_at.t and s.clock == seen_at.clock and s.x == seen_at.x and s.coins == seen_at.was and s.tools == seen_at.tools, "time stands still while he reads the label"))
+			check(absf(seen_at.steps * FloorSim.STEP - Parcels.READS) < 0.1, "he takes %.1f seconds over it (%.1f)" % [Parcels.READS, seen_at.steps * FloorSim.STEP])
+			var cost: int = Parcels.price(id, 1)
+			check(seen_at.over.bought == yes and seen_at.over.price == cost and seen_at.now == seen_at.was - (cost if yes else 0), "%s costs exactly what it says" % id)
+			check(sim.spent == (cost if yes else 0) and sim.boxed.has(id) == yes and sim.parcels[0].state == ("bought" if yes else "left"), "and he's got it, or he hasn't")
+			check(sim.earned() == sim.fee_taken + sim.spent - sim.invoiced + sim.tools.reduce(func(sum, t): return sum + t.taken, 0), "what he spends on it goes to the Company")
+			check(300 + sim.found == sim.coins + sim.paid + sim.fee_taken + sim.spent + sim.tools.reduce(func(sum, t): return sum + t.taken, 0), "and no coin appears or vanishes with %s" % id)
+	# He needs the money on him, and a coin over.
+	for coins in [Parcels.price("hat", 1), Parcels.price("hat", 1) + 1]:
+		var s := boxed("hat", [], coins, 1)
+		check(s.spent == (0 if coins == Parcels.price("hat", 1) else coins - 1) and s.coins + s.paid == coins - s.spent, "he can only buy with what he's got (%d)" % coins)
+
+	# Each one does what it does in real life.
+	var big := [at("bill", 4, 0), at("bill", 4, 1), at("bill", 7, 0), at("subscription", 1, 0), at("subscription", 7, 1)]
+	var without := 0; var wrapped := 0; var halved := 0
+	for i in 12:
+		without += boxed("wrap", big, 400, i, false).lost_all
+		var w := boxed("wrap", big, 400, i)
+		wrapped += w.lost_all
+		check(w.wrap == 0, "the Bubble Wrap runs out")
+		halved += boxed("hat", big, 400, i).lost_all
+	check(absf((without - wrapped) / 12.0 - Parcels.number("wrap", 1)) < 9.0, "Bubble Wrap takes about its %d coins for him (%.0f)" % [Parcels.number("wrap", 1), (without - wrapped) / 12.0])
+	check(absf(halved / float(without) - 0.5) < 0.08, "a Bowler Hat halves every charge (%.2f)" % (halved / float(without)))
+	var fused := {"on": 0.0, "hit": 0}
+	boxed("heater", big, 400, 2, true, 1, {}, func(s: FloorSim):
+		if s.fuse > 0.0:
+			fused.on += FloorSim.STEP
+			for e in s.events: if e.type == "take": fused.hit += 1)
+	check(absf(fused.on - Parcels.ALL.heater.n) < 0.1 and fused.hit == 0, "a Space Heater kills every trap for exactly %d seconds (%.1f, %d charges)" % [Parcels.ALL.heater.n, fused.on, fused.hit])
+	var decoyed := {"here": 0, "works": 0, "after": 0}
+	for i in 6: boxed("cutout", [at("bill", 1, 0), at("paperwork", 1, 1), at("collector", 1, 2), at("subscription", 4, 0)], 400, i, true, 1, {}, func(s: FloorSim):
+		for e in s.events:
+			if e.type in ["take", "sit"] and s.boxed.has("cutout") and s.room == 1: decoyed.here += 1
+			if e.type == "parcel_works": decoyed.works += 1
+			if e.type == "take" and s.room == 2: decoyed.after += 1)
+	check(decoyed.here == 0 and decoyed.works > 6 and decoyed.after > 6, "the traps in that room go for the Cut-Out, and the next room's don't (%s)" % decoyed)
+	for i in 6:
+		var pig := {"most": 0, "low": 999, "smashed": 0}
+		var s := boxed("pig", [at("bill", 1, 0), at("bill", 1, 1), at("bill", 4, 0), at("bill", 4, 1), at("tax", 4, 2), at("bill", 7, 0), at("bill", 7, 1), at("bill", 7, 2)], 60, i, true, 1, {"time": 1}, func(q: FloorSim):
+			pig.most = maxi(pig.most, q.pig)
+			if q.pig > 0: pig.low = mini(pig.low, q.coins)
+			for e in q.events: if e.type == "parcel_works": pig.smashed = e.n)
+		check(pig.most > 10 and pig.low >= pig.most and pig.smashed == pig.most and s.end == "short" and s._fed >= 1, "what's in the Piggy Bank gets to the paywall (%s)" % pig)
+	var slow := [at("paperwork", 1, 0), at("paperwork", 4, 0), at("paperwork", 7, 0)]
+	var s := boxed("knit", slow, 200, 3)
+	check(s.knitted >= 36 and s.knitted < 60, "Paperwork pays him while he knits (%d)" % s.knitted)
+	check(boxed("knit", [], 200, 3).knitted < 16, "and there isn't much in it if nothing keeps him waiting (%d)" % boxed("knit", [], 200, 3).knitted)
+	s = boxed("cream", traps, 200, 3)
+	check(s.years_now() == 0 and boxed("cream", traps, 200, 3, false).years_now() >= 2, "nobody gets older with Anti-Ageing Cream on")
+	s = boxed("cream", [], 200, 3); s = FloorSim.new(); s.moments = false; s.parcels = [Parcels.box("cream", 1, 1)]; s.setup([], 60, 3, FloorPlan.new(FORCED)); var him := Shopper.new(); s.brain = him
+	while not s.boxed.has("cream"): s.step()
+	var years := s.years_now()
+	fleece(s)
+	check(s.end == "broke" and s.years_now() == years and s.extra.is_empty(), "not even from financial stress")
+	s = boxed("phones", [at("paperwork", 1, 0), at("collector", 1, 1), at("paperwork", 7, 0), at("collector", 4, 0)], 200, 3)
+	check(s.sat == 0.0 and s.tools.all(func(t): return t.taken == 0), "nobody can call him over with Headphones on")
+	s = boxed("invoice", [at("subscription", 1, 0), at("subscription", 4, 0)], 200, 3)
+	var hits := s.tools.reduce(func(sum, t): return sum + t.taken, 0) as int
+	check(s.invoiced == hits * 2 and s.earned() == Parcels.price("invoice", 1) - hits, "a Subscription costs you money once he's sending Invoices (%d charges)" % hits)
+
+	# In a run: nobody's first try, always on the second, new ones every try, and nothing carried over.
+	var was_runs := Records.runs
+	Records.runs = 0
+	for i in 20:
+		var run := RunState.new(900 + i)
+		run.restock()
+		check(run.parcels.is_empty(), "no parcels on the very first try there is")
+		var sim := run.start_attempt(i); sim.run_to_end(); run.finish_attempt(sim); run.restock()
+		check(run.parcels.size() == 1, "and always one on the next")
+	Records.runs = 3
+	var run := RunState.new(77)
+	var before := []
+	for i in 6:
+		run.restock()
+		check(run.parcels.size() <= 2 and run.parcels.all(func(p): return p.state == "waiting" and not before.has(p.id)), "new parcels every try")
+		check(run.plan.boxes == run.parcels.map(func(p): return p.cell), "and he can see them from the door")
+		var held: Array = run.parcels.duplicate(true)
+		run.rerun()
+		check(run.parcels == held, "New numbers don't change them")
+		before = run.parcels.map(func(p): return p.id)
+		var sim := run.start_attempt(50 + i)
+		check(sim.boxed.is_empty() and sim.wrap == 0 and sim.pig == 0, "nothing is left of last time's")
+		sim.run_to_end()
+		check(run.parcels.all(func(p): return p.state == "waiting"), "a walk leaves the run's own list alone")
+		var purse: int = run.money
+		run.finish_attempt(sim)
+		check(run.money == maxi(0, purse + sim.earned()) and run.result.spent == sim.spent, "his parcels are your money")
+	Records.runs = was_runs
+	# A bait: he'd sooner go through a door with a box behind it.
+	var open := FloorPlan.new()
+	check(open.exit_odds([], 0) == [0.5, 0.5], "two empty rooms look the same")
+	open.boxes = [3]
+	check(open.exit_odds([], 0) == [0.25, 0.75], "and the one with a parcel in it looks better")
+
+	# What the computer does: it buys some and leaves some, for reasons, and never with money he hasn't got.
+	var tally := {"bought": 0, "left": 0, "short": 0}
+	var whys := {}
+	for i in 240:
+		var id: String = Parcels.ALL.keys()[i % Parcels.ALL.size()]
+		var lay := []
+		for r in [1, 4, 7]: for q in 3: if rng.randf() < 0.5: lay.append(at(Defs.TOOL_ORDER[rng.randi_range(0, 8)], r, q))
+		var sim := play(lay, rng.randi_range(12, 110), i, {}, {}, FORCED, [Parcels.box(id, [1, 4, 7][i % 3], 1)])
+		if sim.parcels[0].state == "waiting": continue
+		tally["bought" if sim.spent > 0 else "left"] += 1
+	check(tally.bought > 40 and tally.left > 40, "he buys some and leaves some (%s)" % tally)
 
 ## Rare traps, and what the generator says about them.
 func loot() -> void:
@@ -691,7 +857,7 @@ func any_run() -> void:
 			var out := run.result
 			ends[sim.end] = ends.get(sim.end, 0) + 1
 			check(sim.over and out.headline != "" and out.line != "" and out.says != "" and not (out.line + out.says).contains("%"), "every attempt ends and gets a report")
-			check(out.years >= mini(int(sim.t / Defs.YEAR), run.end_age - was[0]) and run.age() == was[0] + out.years and run.age() <= run.end_age, "the clock says how much older he is (%s after %.0f s)" % [out.years, sim.t])
+			check((sim.boxed.has("cream") or out.years >= mini(int(sim.t / Defs.YEAR), run.end_age - was[0])) and run.age() == was[0] + out.years and run.age() <= run.end_age, "the clock says how much older he is (%s after %.0f s)" % [out.years, sim.t])
 			check(run.won() if sim.end == "old" else (not run.won() or not out.extra.is_empty()), "and when it gets to 70 that's the end (%s)" % sim.end)
 			check(run.money >= maxi(0, was[1] - rent) + sim.earned() and run.floor_no == was[2] + int(out.climbed), "and pays you what the report said")
 			if not run.pending_draw: continue
@@ -1652,7 +1818,7 @@ func _init() -> void:
 	Records.path = ""
 	await process_frame
 	var only := OS.get_cmdline_user_args()      # `-- rules` or `-- controls` runs one part
-	if only.is_empty() or only.has("rules"): rules(); forks(); whole_run(); attempts(); couriers(); any_run()
+	if only.is_empty() or only.has("rules"): rules(); parcels(); forks(); whole_run(); attempts(); couriers(); any_run()
 	if only.is_empty() or only.has("loot"): loot(); new_traps()
 	if only.is_empty() or only.has("powers"): power_ups(); on_him()
 	if only.is_empty() or only.has("controls"): await controls()

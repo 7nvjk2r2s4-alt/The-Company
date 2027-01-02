@@ -462,6 +462,10 @@ static func hint(run: RunState) -> String:
 ## The same thing, for somebody holding a controller.
 const WITH_A_PAD := {"Drag one of today's traps into a room.": "Pick up one of today's traps and put it in a room.", "Click a door": "Pick a door"}
 
+## What the report calls the coins that weren't a trap's doing. Your own power-ups go by their own names.
+const FEES := {"badge": "Badge readers", "snack": "His crisps", "pocket": "The hole in his pocket", "parcels": "His parcels", "invoice": "His invoices"}
+static func fee_name(id: String) -> String: return FEES[id] if FEES.has(id) else PowerUps.info(id).name
+
 const COOLING := "The first two rooms can't take more than half of what he's got. It's the law."
 
 ## The one sentence while he walks, or "". The first time any of these happens, and never again.

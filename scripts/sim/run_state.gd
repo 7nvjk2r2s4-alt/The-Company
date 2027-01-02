@@ -29,6 +29,8 @@ var asked_again := false
 var money := 0
 var layout: Array = []           # placed tools: {kind, room, slot, grade, paid, n}
 var stock: Array = []            # what the generator came up with today: {n, sold}
+var parcels: Array = []          # the boxes in the building today, see parcels.gd
+var last_parcels: Array = []     # and what came last time
 var reruns := 0                  # times you've paid it to go again today
 var at_sign := false             # he's at the top of the stairs and you haven't sent him anywhere yet
 var staged := false              # nothing about this run gets written down: you're playing as him
@@ -147,7 +149,16 @@ func move(i: int, slot: Vector2i) -> void:
 func restock() -> bool:
 	if not stock.is_empty(): return false
 	_run_numbers()
+	_deliver()
 	return true
+
+## Today's parcels. Nobody gets one on his very first try, and there's always one on the second.
+func _deliver() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([rng.state, attempt, "post"])
+	var new_here := Records.runs == 0 and not staged
+	parcels = Parcels.deliver(plan, attempt, dice, last_parcels, -1 if not new_here or attempt > 2 else attempt - 1)
+	plan.boxes = parcels.map(func(p): return p.cell)
 
 func rerun_cost() -> int: return roundi(Defs.RERUN_COST * pow(Defs.RERUN_RISE, reruns) / 5.0) * 5
 
@@ -180,6 +191,7 @@ func ghosts() -> Ghosts:
 	twin.layout = layout.duplicate(true)
 	twin.yours = yours.duplicate()
 	twin.theirs = theirs.duplicate()
+	twin.parcels = parcels.duplicate(true)
 	twin.plan = FloorPlan.new(here().shut, here().rule)
 	twin.plan.locked = plan.locked.duplicate()
 	g.run = twin
@@ -214,6 +226,7 @@ func practice(rng_seed: int) -> FloorSim:
 	sim.may_card = not last_card
 	sim.age = age()
 	sim.gait = gait()
+	sim.parcels = parcels.duplicate(true)
 	sim.setup(layout, coins(), rng_seed, plan, yours, theirs)
 	sim.toll = toll()
 	sim.paid = in_gate
@@ -228,13 +241,15 @@ func finish_attempt(sim: FloorSim) -> void:
 	walking = {}
 	stock.clear()
 	reruns = 0
-	money += sim.earned()
+	last_parcels = parcels.map(func(p): return p.id)
+	parcels = []
+	money = maxi(0, money + sim.earned())      # an Invoice Book can't take more than you've got
 	years += result.years
 	part = sim.clock - result.years
 	asked_again = sim.asked_again
 	last_card = sim.carded
 	attempt += 1
-	result.merge({"paid": sim.start_coins, "took": sim.earned() - sim.postage, "put_in": sim._fed, "left": sim.coins})      # where his money went
+	result.merge({"paid": sim.start_coins, "took": sim.earned() - sim.postage, "put_in": sim._fed, "left": sim.coins, "spent": sim.spent, "parcels": sim.parcels, "fees": _fees(sim)})      # where his money went
 	raised = frozen == 0
 	if raised: raises += 1
 	else: frozen -= 1
@@ -267,6 +282,15 @@ func finish_attempt(sim: FloorSim) -> void:
 		Records.past.append({"kept": won(), "age": age(), "floor": mini(floor_no + 1, Defs.STAKES.size()), "attempts": attempt - 1, "letters": delivered.size(), "wealth": wealth, "ambition": ambition})
 	Records.write()
 	save()
+
+## The lines on the report that aren't traps, biggest first: [id, coins]. Story.fee_name has the words.
+func _fees(sim: FloorSim) -> Array:
+	var all := sim.fees.duplicate()
+	if sim.spent > 0: all.parcels = sim.spent
+	if sim.invoiced > 0: all.invoice = -sim.invoiced
+	var out := all.keys().map(func(id): return [id, all[id]])
+	out.sort_custom(func(a, b): return a[1] > b[1])
+	return out
 
 ## The gate shuts with him still this side of it. Your notes about the gate take effect now.
 func _close_gate() -> void:
@@ -306,6 +330,7 @@ func send_to(which: int) -> void:
 	dept = which
 	been[-1] = which
 	plan = FloorPlan.new(here().shut, here().rule)
+	if not parcels.is_empty(): _deliver()
 	save()
 
 func _open_floor() -> void:
@@ -423,7 +448,7 @@ func leave_press() -> void:
 # --- Stopping and carrying on -------------------------------------------------
 
 const RETIRED := ["admin", "autopay"]
-const LATER := ["part", "stock", "reruns", "at_sign", "wealth", "ambition", "raises", "raised", "frozen"]            # runs saved before these existed carry on without them
+const LATER := ["parcels", "last_parcels", "part", "stock", "reruns", "at_sign", "wealth", "ambition", "raises", "raised", "frozen"]            # runs saved before these existed carry on without them
 const KEPT := ["attempt", "years", "end_age", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]
 
@@ -470,6 +495,7 @@ static func saved() -> RunState:
 	if not run._makes_sense(): return null
 	run.plan = FloorPlan.new(run.here().shut, run.here().rule)
 	run.plan.locked.assign(file.get_value("run", "locked"))
+	run.plan.boxes = run.parcels.map(func(p): return p.cell)
 	run.rng.state = file.get_value("run", "dice")
 	for i in run.layout.size():      # from before traps had a rarity and a receipt
 		run.layout[i].merge({"grade": 0, "n": -1, "paid": Defs.price(run.layout[i].kind, 1)})
@@ -482,6 +508,7 @@ func _makes_sense() -> bool:
 	if not hand.all(func(id): return PowerUps.YOURS.has(id)) or not his_hand.get("cards", []).all(func(id): return PowerUps.THEIRS.has(id)): return false
 	if not (offer + been).all(func(d): return d is int and d >= 0 and d < Defs.DEPTS.size()): return false
 	if not delivered.all(func(id): return Story.SINCE.has(id)) or not (post.is_empty() or Story.SINCE.has(post.get("id"))): return false
+	if parcels.size() > Parcels.MOST or not parcels.all(func(p): return p is Dictionary and Parcels.ALL.has(p.get("id")) and p.get("cell") in range(1, 8) and p.get("price") is int and p.get("n") is int and p.get("state") is String): return false
 	return layout.all(func(t): return t is Dictionary and Defs.TOOLS.has(t.get("kind")) and t.get("room") in range(9) and t.get("slot") in range(3) and t.get("grade", 0) in range(4)) and stock.all(func(s): return s is Dictionary and s.get("n") is int and s.n >= 0 and s.n <= 999 and s.get("sold") is bool)
 
 static func has_saved() -> bool: return saved() != null

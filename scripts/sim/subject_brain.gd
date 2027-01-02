@@ -13,6 +13,20 @@ func choose(sim: FloorSim, options: Array) -> int:
 	var odds := sim.plan.exit_odds(sim.tools, sim.cell, sim.sense())
 	return options[0] if rng.randf() < odds[0] else options[1]
 
+## Reading the label on a parcel: whether he'll have it, and why. He's sensible about it, and he's only human.
+func shop(sim: FloorSim) -> Dictionary:
+	var p := sim.parcel
+	var worth := Parcels.worth(sim, p.id, p.n, p.price)
+	var left: int = sim.coins - p.price
+	if left < sim.short_by() and sim.coins >= sim.short_by() and worth < sim.coins * 0.8: return {"will": false, "why": "He needs it for the paywall."}
+	if rng.randf() < 0.08: return {"will": true, "why": "He felt like treating himself."} if worth < p.price else {"will": false, "why": "He's been told not to buy things."}
+	var mood := rng.randf_range(0.75, 1.35)
+	if worth * mood < p.price: return {"will": false, "why": "He thinks it's too dear."}
+	return {"will": true, "why": "He thinks it'll pay for itself."}
+
+## What he says about it: -1 while he's still reading, 0 to leave it, 1 to buy it.
+func parcel(sim: FloorSim) -> int: return -1 if sim.parcel.t < sim.parcel.long else int(sim.parcel.will)
+
 ## Someone just like him who hasn't made up his mind yet.
 func copy(dice: int) -> SubjectBrain:
 	var twin := SubjectBrain.new()
@@ -28,6 +42,7 @@ func think(sim: FloorSim) -> Dictionary:
 	if sim.room != _last_room:
 		_last_room = sim.room
 		_pause = rng.randf_range(0.2, 1.2)     # he looks around a new room
+		if sim.parcels.any(func(p): return p.cell == sim.cell and p.state == "waiting"): _pause = 0.0      # unless there's a box in it
 	if _pause > 0.0:
 		_pause -= FloorSim.STEP
 		act.dir = 0
