@@ -1273,7 +1273,7 @@ func _draw_fork() -> void:
 		for i in ways.size():
 			var r := plate(_over, _door_top(sim.cell, ways[i]), name_of(ways[i]), "%d%%" % roundi(odds[i] * 100) if sim.looking() else "", false, 1.0, _plates)
 			_signs.append(r.grow(4.0))
-			if ways[i] != sim.want: continue
+			if ways[i] != sim.want or odds[i] <= 0.0: continue      # there's no point in pointing where he'll never go
 			# It knocks twice, and then it just points.
 			var knock := maxf(0.0, sin(minf(_points, 0.9) * TAU / 0.45)) * (1.0 if _points < 0.9 else 0.0) + 0.25 * (0.5 + 0.5 * sin(_points * 4.0))
 			CompanyHand.draw(_over, r.position + Vector2(r.size.x * 0.72, -4) + HAND_FROM * (CompanyHand.TIP * HAND + 12.0 * knock + 60.0 * pow(1.0 - minf(1.0, _points * 6.0), 2.0)), PI - 0.85, HAND, CompanyHand.POINTS, minf(1.0, _points * 8.0), true)
@@ -1281,7 +1281,7 @@ func _draw_fork() -> void:
 		var i: int = plan.ways(_pick.from).find(_pick.to)
 		var a := clampf((HAND_STAYS - _pick.t) * 4.0, 0.0, 1.0)
 		plate(_over, _door_top(_pick.from, _pick.to), name_of(_pick.to), "%d%%" % roundi(_pick.odds[i] * 100), true, 1.0 + 0.35 * maxf(0.0, 1.0 - _pick.t * 4.0), a)
-		if _pick.want < 0: return
+		if _pick.want < 0 or _pick.odds[plan.ways(_pick.from).find(_pick.want)] <= 0.0: return
 		# Thumb up, or thumb down. When he's only gone in because it looked cheap, that's the whole job, and it knows it.
 		var k := 1.0 - pow(1.0 - minf(1.0, _pick.t * 5.0), 3.0)
 		var at := _door_top(_pick.from, _pick.want) + Vector2(64, -58 if _pick.got else -34.0 + 30.0 * _pick.t)
