@@ -108,7 +108,7 @@ func _draw() -> void:
 	var can: bool = _it.has > _it.price
 	Look.coin(self, Vector2(-124, 47), 13.0)
 	Look.text(self, Look.number, Vector2(-103, 57), Story.UI.box_price % _it.price, 27, Look.INK if can else Look.OXBLOOD)
-	var note: String = Story.UI.box_has % _it.has
+	var note: String = Story.UI.box_has % (_it.has - _it.price) if can else Story.UI.box_only % _it.has
 	if not _said.is_empty() and not game.playing_him(): note = _said.why
 	Look.text(self, Look.hand, Vector2(-138, 84), note, 18, Look.INK)
 	if can: _answers()
