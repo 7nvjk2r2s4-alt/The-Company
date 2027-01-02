@@ -391,6 +391,19 @@ def given(i):
     lay(x, 0, paper(.22, 1.0, 700, 6000), .55); lay(x, .16, wood(300, .1, 1.5), .5)
     lay(x, .22, lips([(.02, .13, 84, .8), (.17, .42, 93, .9)], .75, .1, 57), .55)
     return room(x, .4, .3)
+@sound("his_best", 1, .5)
+def his_best(i):
+    """The thing he's always wanted. He whistles the leap the Company's band has to hire forty people for,
+    somebody's piano is open at home, and he can't help doing the next bit as well."""
+    x = buf(5.0)
+    lay(x, 0, paper(.30, 1.2, 700, 6000), .35)
+    line = [(.45, .15, 84, .7), (.64, .15, 84, .75), (.83, .15, 84, .8), (1.04, 1.35, 93, 1), (2.44, .28, 91, .85), (2.78, .24, 89, .8), (3.06, .20, 88, .75), (3.30, 1.30, 89, .9)]
+    lay(x, 0, lips(line, 4.9, .06, 91), .85)
+    for at, low, chord in ((1.04, 41, (60, 65, 69)), (2.44, 46, (58, 62, 65)), (3.30, 41, (57, 60, 65))):
+        lay(x, at, piano(low, 1.4, .5), .5)
+        for k, m in enumerate(chord): lay(x, at + .05 + .035 * k, piano(m, 1.3, .45), .36)
+    x *= np.clip((4.95 - np.arange(len(x)) / SR) / 1.0, 0, 1)
+    return room(x, .45, .3)
 @sound("keep", 1, .7)
 def keep_note(i):
     """Yours: counted, stamped and put in the drawer."""
@@ -472,6 +485,51 @@ def epic(i):
     for k, m in enumerate((93, 89, 96, 101)): lay(x, .42 + k * .07, celesta(m, 1.8), .7 - .1 * k)
     lay(x, .42, tuba(41, .7, 1), .7); lay(x, .42, cymbal(1.8), .35)
     return big(x, .4, .8)
+# What the blacklight finds, before you can read it. It's the only thing you can hear, so it's a present being shaken.
+@sound("secret_time", 1, .4)
+def secret_time(i):
+    """Somebody's pocket watch, held right up to your ear, and a coin gone for every tick of it."""
+    x = buf(1.3)
+    for k in range(6):
+        at = .02 + k * .2
+        lay(x, at, iron((2900, 2550)[k % 2], .05, .18), .5); lay(x, at, wood((1500, 1320)[k % 2], .03, 2.4), .6); lay(x, at + .055, iron(4100, .03, .1), .12)
+        if k % 2: lay(x, at + .07, coin_ring(3492, .18, .6), .10 + .05 * k)
+    return room(x, .2, .15)
+@sound("secret_queue", 1, .3)
+def secret_queue(i):
+    """Please take a number."""
+    x = buf(1.4)
+    lay(x, .02, ratchet(list(.01 * np.arange(7) ** 1.25), 1400, .004), .4); lay(x, .17, paper(.13, 1.8, 1500, 9000), .8)
+    lay(x, .48, modes(.9, [(1568, 1, .30), (1568 * 2.01, .4, .2), (1568 * 2.77, .4, .12), (1568 * 5.1, .2, .05)]), .5); lay(x, .48, wood(620, .05, 2), .3)
+    return room(x, .4, .3)
+@sound("secret_global", 1, .15)
+def secret_global(i):
+    """One telephone. Then one further off, and then one in another building altogether."""
+    x = buf(1.7)
+    for n, (at, a, b, g, dull) in enumerate(((.0, 1175, 1480, .8, 9000), (.28, 1046, 1318, .45, 3200), (.56, 1245, 1568, .25, 1900))):
+        y = buf(.9)
+        for k in range(12): lay(y, k / 23, modes(.3, [(a if k % 2 else b, 1, .09), ((a if k % 2 else b) * 2.7, .35, .04)]), .5 * (1 - k / 30))
+        lay(x, at, band(one_room(y, BANK, .25 + .5 * n, .3), None, dull), g)
+    return room(x, .2, .1)
+@sound("secret_terms", 1, .5)
+def secret_terms(i):
+    """A page turned over, a pen put through something, and the page turned back before you've seen."""
+    x = buf(1.3)
+    lay(x, 0, paper(.26, 1.1, 800, 7000), .7)
+    n = int(SR * .2)
+    lay(x, .40, band(noise(n) * (.35 + .65 * np.abs(np.sin(np.linspace(0, 70, n)))), 2200, 8000) * np.hanning(n) ** .5, .8); lay(x, .605, wood(900, .04, 2.2), .35)
+    lay(x, .76, paper(.2, 1.3, 800, 7000), .8); lay(x, .95, wood(260, .1, 1.6), .5)
+    return room(x, .3, .2)
+@sound("secret_everything", 1, .34)
+def secret_everything(i):
+    """A wall of televisions, coming on one after another."""
+    x = buf(1.5)
+    for k in range(6):
+        at = .02 + .15 * k
+        n = int(SR * (1.3 - at))
+        lay(x, at, wood(210 * (1 + .09 * k), .08, 1.4), .7); lay(x, at, thud(140, 70, .1, .025), .5)
+        lay(x, at + .01, band(noise(n), 1400 + 350 * k, 7500) * np.exp(-np.arange(n) / (SR * .16)), .5); lay(x, at + .05, band(noise(n), 1800, 6000) * ramp(np.arange(n) / SR, .05) * np.exp(-np.arange(n) / (SR * .45)), .05)
+    return room(x, .25, .15)
 @sound("legendary", 1, .78)
 def legendary(i):
     """The leap the tune has been promising, with the whole band on it. The third chord is the sad

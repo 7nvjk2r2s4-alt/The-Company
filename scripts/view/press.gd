@@ -118,7 +118,8 @@ func _run(go: int) -> void:
 		var best: int = _his.map(func(h): return PowerUps.info(h.id).rarity).max()
 		await _wait(0.9)
 		if go != _go: return
-		if best > PowerUps.COMMON: game.sound.play("rare" if best == PowerUps.RARE else "epic", -9.0)
+		if best == PowerUps.LEGENDARY: game.sound.play("his_best", -4.0)
+		elif best > PowerUps.COMMON: game.sound.play("rare" if best == PowerUps.RARE else "epic", -9.0)
 		if _is_him:
 			_open_hand = true
 			return
@@ -238,6 +239,7 @@ func _legendary(go: int, n: Dictionary) -> void:
 	await _sweep(x, 0.5)
 	if go != _go: return
 	_found = 0.01
+	game.sound.play("secret_" + n.id, -4.0)
 	_light = create_tween()
 	_light.tween_method(func(w): _aim(_lamp, w), 0.13, 1.6, 0.6)
 	await _wait(0.75)

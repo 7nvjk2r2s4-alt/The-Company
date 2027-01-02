@@ -40,7 +40,7 @@ const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4,
 const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7, "tongs": 0.12, "nag": 0.7, "channel": 0.25, "phone": 0.8,
 	"vault": 0.05, "parcel_works": 0.8, "box_wrap": 0.06, "box_cutout": 0.35, "box_knit": 0.6, "box_invoice": 0.14}
 ## Sounds with a chord of their own. The band stops for them, or the two would fight.
-const STOPS := {"legendary": 9.0, "held": 2.4, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "final_slam": 1.3, "merger": 3.2, "box_heater": 2.2}
+const STOPS := {"legendary": 9.0, "his_best": 4.4, "held": 2.4, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "final_slam": 1.3, "merger": 3.2, "box_heater": 2.2}
 ## And things worth hearing over it: the band drops back while they happen. Mostly him.
 const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 0.7, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
 	"gift": 1.1, "year": 0.6, "shatter": 0.5, "closing_soon": 1.6, "cooling": 1.0,
