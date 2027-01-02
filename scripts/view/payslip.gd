@@ -40,7 +40,7 @@ func finish() -> void:
 func advance(dt: float, sound: Sound, behind := false, mouse := Vector2.ZERO) -> void:
 	_t += dt
 	_read = _read + dt if done() and not Rect2(AT, Vector2(WIDE, lerpf(DOWN_TO - AT.y, 60.0, _up))).has_point(mouse) else 0.0
-	_up = move_toward(_up, float(behind and _lines.size() > 3 and _read > READS), dt * 4.0)
+	_up = move_toward(_up, float(behind and _lines.size() > 2 and _read > READS), dt * 4.0)
 	while _out <= _lines.size() and _t >= FIRST + EVERY * _out:
 		_out += 1
 		if done(): sound.play("ticket", -7.0)
