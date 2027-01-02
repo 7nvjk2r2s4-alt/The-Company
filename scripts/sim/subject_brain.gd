@@ -41,7 +41,7 @@ func think(sim: FloorSim) -> Dictionary:
 
 	if sim.room != _last_room:
 		_last_room = sim.room
-		_pause = rng.randf_range(0.2, 1.2)     # he looks around a new room
+		_pause = _looks_round()                # he looks around a new room
 		if sim.parcels.any(func(p): return p.cell == sim.cell and p.state == "waiting"): _pause = 0.0      # unless there's a box in it
 	if _pause > 0.0:
 		_pause -= sim.dt
@@ -54,7 +54,7 @@ func think(sim: FloorSim) -> Dictionary:
 			var key: int = tool.id * 100000 + tool.slams
 			if _judged.has(key): continue
 			_judged[key] = true
-			if absf(sim.x - tool.aim) < Defs.BILL_HALF_WIDTH + 12.0 and rng.randf() < Defs.DASH_SKILL:
+			if absf(sim.x - tool.aim) < Defs.BILL_HALF_WIDTH + 12.0 and _quick():
 				var ahead := sim.stop_x() - sim.x
 				act.dash = 1 if ahead > 70.0 else -1
 
@@ -63,6 +63,9 @@ func think(sim: FloorSim) -> Dictionary:
 			act.hustle = true
 	if sim.can("strike") and sim.room_time > 0.5: act.strike = worst_near(sim)
 	return act
+
+func _looks_round() -> float: return rng.randf_range(0.2, 1.2)
+func _quick() -> bool: return rng.randf() < Defs.DASH_SKILL
 
 ## The trap he'd most like shut off, or -1.
 static func worst_near(sim: FloorSim) -> int:

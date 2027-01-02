@@ -6,6 +6,8 @@ extends RefCounted
 const STEP := 1.0 / 60.0
 const STRIDE := 1.0 / 30.0        # what the practice men and the computer's guesses are played at. Half the work, and they end up in the same places
 
+const SCOUT_STEPS := 120          # how far a Scout gets in one of his
+
 var dt := STEP                   # seconds each step() is worth
 
 var brain: SubjectBrain
@@ -44,6 +46,12 @@ var gait := 1.0                  # how fast he walks for how ambitious he is
 var looks_first := FloorPlan.SENSE      # how often he takes the door that looks cheaper, from Defs.AMBITION
 var unread: Array = []           # kinds of parcel nobody has seen yet, so he takes longer over the label
 var buys := 1.0                  # how good a parcel looks to him, from Defs.WEALTH
+var scouting := false            # somebody's watching, so work out which door they'd want. Practice men don't
+var want := -1                   # the room you're hoping he'll go to, from just after he walks in here until he's through the door. -1 if it makes no odds
+var likes := -1                  # and the one he'd go for himself, by the look of it
+var doors_met := 0               # forks this time that made any odds to you...
+var doors_won := 0               # ...and how many of them went your way
+var average := false             # no good days and no bad ones, for a Scout
 var moments := true              # tests turn these off
 var moment := ""                 # the last small thing that happened to him (see Defs.MOMENTS)
 var coming := ""                 # the next one, or ""
@@ -145,6 +153,7 @@ var _desks := false              # or a form to fill in
 var _box_here := false           # or a parcel he hasn't read
 var _some_past := false          # he's bought something that gets him past some of them altogether
 var _knit_t := 0.0
+var _scout: Scout                # who's gone ahead to look
 var _half := 0.0                 # the half coin a Bowler Hat has saved him so far
 
 ## layout is a list of {"kind": String, "room": int, "slot": int}, and "grade" if it's better than ordinary
@@ -338,9 +347,9 @@ func fork(dice: int) -> FloorSim:
 	twin._own_luck = dice
 	for r in range(room + 1, twin.sticks.size()):
 		twin.luck.seed = hash([dice, r, "door"])
-		twin.sticks[r] = twin.luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1])
+		twin.sticks[r] = twin.luck.randf_range(Defs.DOOR_LUCK[0], Defs.DOOR_LUCK[1]) if not average else (Defs.DOOR_LUCK[0] + Defs.DOOR_LUCK[1]) * 0.5
 	twin.luck.seed = hash([dice, "moment"])
-	if coming != "" and room < coming_room: twin._next_moment()      # nobody knows what's coming
+	if coming != "" and room < coming_room and not average: twin._next_moment()      # nobody knows what's coming
 	twin._new_luck()
 	return twin
 
@@ -351,7 +360,7 @@ func _new_luck() -> void:
 static var _names: Array = []
 func _fields() -> Array:
 	if _names.is_empty():
-		for p in get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name not in ["brain", "luck", "live"]: _names.append(p.name)
+		for p in get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name not in ["brain", "luck", "live", "_scout"]: _names.append(p.name)
 	return _names
 
 func step() -> void:
@@ -367,6 +376,7 @@ func step() -> void:
 		_finish("old")
 		return
 	room_time += dt
+	if _scout: _look_ahead()
 	if scratching():
 		_scratch()
 		return
@@ -517,12 +527,19 @@ func _act(act: Dictionary) -> void:
 			look_t += dt
 			if look_t >= FloorPlan.LOOK_TIME:
 				next_cell = brain.choose(self, options)      # -1 if he's still thinking
-				if next_cell >= 0: _emit("choose", {"cell": next_cell})
+				if next_cell >= 0: _has_chosen()
 		else:
 			prying = true
 			var time := Defs.DOOR_TIME * sticks[room] / (1.0 + 0.3 * has("crowbar"))
 			doors[room] = minf(1.0, doors[room] + dt / time * (slow if slowed else 1.0))
 			if doors[room] >= 1.0: _emit("door", {"room": room})
+
+## He's picked a door. It's the one you wanted, or it isn't, or it never mattered.
+func _has_chosen() -> void:
+	if want >= 0:
+		doors_met += 1
+		doors_won += int(next_cell == want)
+	_emit("choose", {"cell": next_cell, "want": want, "got": next_cell == want, "fooled": next_cell == want and next_cell == likes})
 
 ## He's called over to the desk, and that's where he stays until it's signed. True while he's there.
 func _sit_down() -> bool:
@@ -650,6 +667,23 @@ func _plan_next() -> void:
 	look_t = 0.0
 	var options := plan.ways(cell)
 	next_cell = options[0] if options.size() == 1 else -1
+	want = -1
+	likes = -1
+	_scout = Scout.new(self) if scouting and next_cell < 0 and room < Defs.ROOMS - 1 else null
+
+func start_scouting() -> void:
+	scouting = true
+	_plan_next()
+
+## Somebody's gone ahead to see which door would cost him more. They're back before he's halfway across.
+func _look_ahead() -> void:
+	if not _scout.go(SCOUT_STEPS): return
+	for f in _scout.forks():
+		if f.from != cell: continue
+		want = f.want
+		likes = f.likes
+		if want >= 0: _emit("want", {"cell": want, "likes": likes})
+	_scout = null
 
 func _run_tools() -> void:
 	fuse = maxf(0.0, fuse - dt)
@@ -767,8 +801,8 @@ func _wind_up(tool: Dictionary, time: float) -> void:
 	tool.state = "windup"
 	tool.t = time
 	tool.slams += 1
-	tool.next = luck.randi_range(Defs.BILL_FROM, Defs.BILL_TO)
-	tool.final = luck.randf() < Defs.BILL_FINAL or tool.grade >= 3
+	tool.next = luck.randi_range(Defs.BILL_FROM, Defs.BILL_TO) if not average else Defs.BILL_AMOUNT
+	tool.final = (luck.randf() < Defs.BILL_FINAL and not average) or tool.grade >= 3
 	if tool.final: tool.next *= Defs.BILL_FINAL_TIMES
 	var lead := x + vel * time
 	if dash_t > 0.0: lead = x + vel * dash_t + Defs.WALK_SPEED * gait * (time - dash_t)      # where the dash will leave them

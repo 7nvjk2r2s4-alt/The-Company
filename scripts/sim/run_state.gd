@@ -213,7 +213,12 @@ func start_attempt(rng_seed: int) -> FloorSim:
 	save()
 	if not staged: Story.heard(self)
 	money -= rent()
-	return practice(rng_seed)
+	var sim := practice(rng_seed)
+	if not staged: sim.start_scouting()      # if you're him, nobody tells you
+	return sim
+
+## Which door you'd want him to take at every fork on the floor as it stands, and which he'd go for. See Scout.
+func scout() -> Scout: return Scout.new(practice(1))
 
 ## The same attempt with nothing at stake.
 func practice(rng_seed: int) -> FloorSim:

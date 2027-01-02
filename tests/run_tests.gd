@@ -484,6 +484,54 @@ func forks() -> void:
 	for f in Defs.DEPTS:
 		for cell in 8: check(FloorPlan.new(f.shut).ways(cell).size() > 0, "%s has a way through" % f.name)
 
+## The mark on a door: which one you'd want him to take, and whether he'd take it anyway.
+func wants() -> void:
+	var run := RunState.new(7)
+	run.money = 9000
+	run.parcels = []
+	run.plan.boxes = []
+	run.buy("paperwork", Vector2i(1, 0)); run.buy("subscription", Vector2i(1, 1), 1)      # looks cheaper than it is
+	run.buy("tax", Vector2i(3, 0)); run.buy("bill", Vector2i(3, 1))                        # and the other way round
+	run.layout[1].grade = 0
+	var s := run.scout()
+	check(not s.go(10) and s.go(1000000), "a scout can be sent a bit at a time")
+	var first: Dictionary = s.forks()[0]
+	check(first.from == 0 and first.doors == [1, 3] and first.likes == 1, "he goes for the door that looks cheaper")
+	check(s.forks().all(func(f): return f.want == -1 or f.want in f.doors) and s.forks().size() == 4, "one answer for every fork he could come to")
+	var marked := 0
+	for i in 60:
+		var it := RunState.new(i)
+		it.money = 900
+		Manager.new(i, 1).set_up(it)
+		var seed_it := 50 + i
+		var sim := it.start_attempt(seed_it)
+		var plain := it.practice(seed_it)
+		check(sim.scouting and not plain.scouting, "only the man you're watching has somebody sent ahead of him")
+		while not sim.over and sim.t < 300.0:
+			sim.step()
+			if sim.look_t > 0.0 and sim.next_cell < 0: check(sim._scout == null and (sim.want == -1 or sim.want in sim.plan.ways(sim.cell)), "you know which door you want by the time he stops to look")
+			for e in sim.events:
+				if e.type == "choose":
+					marked += int(e.want >= 0)
+					check(e.got == (e.cell == e.want) and (not e.fooled or e.got and e.cell == sim.likes), "and it says whether you got it")
+				if e.type == "room": check(sim.want == -1 or sim.want in sim.plan.ways(sim.cell), "the mark comes down when he's through the door")
+			sim.events.clear()
+		plain.run_to_end()
+		check([sim.end, sim.coins, sim.t, sim.path, sim.paid] == [plain.end, plain.coins, plain.t, plain.path, plain.paid], "knowing which door you want changes nothing")
+		check(sim.doors_won <= sim.doors_met and sim.doors_met <= 3 + 3 * int(sim._queued), "he comes to three forks at most")
+	check(marked > 20, "some of them matter (%d)" % marked)
+	var him := RunState.new(3)
+	him.staged = true
+	him.money = 900
+	Manager.new(3, 2).set_up(him)
+	var you := him.start_attempt(5)
+	while not you.over and you.t < 300.0:
+		you.step()
+		if you.want >= 0: break
+	check(you.want == -1, "if you're him, nobody tells you which one it is")
+	for d in Defs.DEPTS.size(): check(Story.ROOMS[d].size() == 9 and Story.ROOMS[d][4] == "The Lift" and Story.ROOMS[d].all(func(w): return w.length() <= 14), "nine rooms with short names on floor %d" % d)
+	check(Story.in_room(0, 1) == "the Canteen" and Story.in_room(0, 5) == "the Boss" and Story.in_room(0, 7) == "Accounts", "and they read properly in a sentence")
+
 func whole_run() -> void:
 	Records.letters = []
 	var run := RunState.new()
@@ -1976,7 +2024,7 @@ func _init() -> void:
 	Records.path = ""
 	await process_frame
 	var only := OS.get_cmdline_user_args()      # `-- rules` or `-- controls` runs one part
-	if only.is_empty() or only.has("rules"): rules(); parcels(); forks(); whole_run(); attempts(); couriers(); any_run()
+	if only.is_empty() or only.has("rules"): rules(); parcels(); forks(); wants(); whole_run(); attempts(); couriers(); any_run()
 	if only.is_empty() or only.has("loot"): loot(); new_traps()
 	if only.is_empty() or only.has("powers"): power_ups(); on_him()
 	if only.is_empty() or only.has("controls"): await controls()
