@@ -5,19 +5,28 @@ extends RefCounted
 
 var rng := RandomNumberGenerator.new()
 var care := 4                     # how many floors it compares before each attempt: 1 is careless, 6 is thoughtful
+var moody := false                # careful one day and careless the next
+var men := 6                      # how many practice men it sends round each of them. You get ten
 var saw := func(_id: String) -> void: pass      # told about every note it's dealt
 
-const AGAINST_YOU := 1             # how careful it is when you're him: the middle one of the nine should be yours about two times in three
-const MEN := 6                    # how many practice men it sends round each of them. You get ten
 const GATE_WORTH := 14.0          # what a whole paywall's worth of attempts feels worth, in years
 
 func _init(dice := 1, how_careful := 4) -> void:
 	rng.seed = dice
 	care = how_careful
 
+## Who you're up against when you're him. Some days it has a proper look at the floor and some days it doesn't.
+## The middle one of the nine should be yours about two times in three.
+static func against_you(dice: int) -> Manager:
+	var boss := Manager.new(dice, 1)
+	boss.moody = true
+	boss.men = 1
+	return boss
+
 ## A day's work: look at the numbers, buy, move things about, and maybe pay for more numbers.
 func set_up(run: RunState) -> void:
 	run.restock()
+	if moody: care = rng.randi_range(1, 2)
 	for go in 4:
 		_arrange(run)
 		if run.stock.all(func(s): return s.sold) or go < 2:      # a thin hand is worth another go if there's money for what's in it
@@ -54,7 +63,7 @@ func _slots(run: RunState) -> Array:
 
 func _pick(from: Array) -> Variant: return from.pop_at(rng.randi_range(0, from.size() - 1))
 
-## Somewhere to put a trap. If it's being careful it thinks about where he'll walk, and he goes out of his way for a parcel.
+## Somewhere to put a trap. He takes the easy door, usually, and he goes out of his way for a parcel.
 func _place(run: RunState, free: Array) -> Vector2i:
 	if care < 2: return _pick(free)
 	var odds := run.plan.room_odds(run.layout, Defs.AMBITION[run.ambition_now()].doors)
@@ -98,12 +107,12 @@ func worth(run: RunState, sim: FloorSim) -> float:
 func looks_like(run: RunState) -> float:
 	var sum := 0.0
 	var g := run.ghosts()
-	for i in MEN:
+	for i in men:
 		var sim := g.run.practice(rng.randi())
 		sim.dt = FloorSim.STRIDE
 		sim.run_to_end()
 		sum += worth(run, sim)
-	return sum / MEN
+	return sum / men
 
 ## Its turn at the press. It gambles a note while it can spare the money, then keeps the rarest.
 func draft(run: RunState) -> void:

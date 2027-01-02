@@ -108,7 +108,7 @@ func play_as_him(wealth := 0, ambition := 0) -> void:
 	run = RunState.new(-1, wealth, ambition)
 	run.staged = true
 	run.end_age = Defs.END_AGE
-	foe = Foe.new(randi(), Foe.AGAINST_YOU)
+	foe = Foe.against_you(randi())
 	if not run.opening_draw().is_empty(): foe.take_best(run)
 	_begin()
 

@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays whole runs with a simple bot and prints how each one went:
 ##   godot --headless --path . -s tests/balance.gd -- <runs> <seed> [care] [power-ups]
 ## Which of the nine couriers it's playing is W (family wealth, 0 to 2) and A (ambition, 0 to 2) in the environment.
+## HIM=1 is who you're up against when you play as him.
 ## RICH=3 starts it with three times the money, for seeing what a much better player would do.
 ## care:  how many floors it compares before each attempt (1 is careless, 6 is thoughtful).
 ## power-ups: names with commas between. Put a number first and it gets them before that attempt.
@@ -38,6 +39,7 @@ func _init() -> void:
 	seed(rng.seed)
 	if args.size() > 2: care = int(args[2])
 	boss = Manager.new(rng.randi(), care)
+	if OS.get_environment("HIM") != "": boss = Manager.against_you(rng.randi())
 	boss.saw = saw
 	var good := [0, 0, 0, 0]      # the traps it was offered, by rarity
 	var runs_with_best := 0
