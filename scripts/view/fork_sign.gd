@@ -64,6 +64,9 @@ func _draw_arrow(i: int) -> void:
 	draw_rect(r, Look.GOLD if on else Look.PAPER_LIGHT)
 	draw_rect(r.grow(-5.0), Look.INK, false, 2.0)
 	arrow(self, at, s * 0.27, Vector2.UP if up else Vector2.DOWN, Look.INK)
+	var words: String = game.view.name_of(doors()[i])      # which room it is. Nobody tells him any more than that
+	var w := Look.wide(Look.head, words, 21) + 20.0
+	OverheadView.plate(self, at + Vector2(s * 0.5 + 10.0 + w * 0.5, 6), words, "", on, 1.0, _in)
 
 ## Drawn, because the font hasn't got one and a browser has nowhere else to look for it.
 static func arrow(ci: CanvasItem, at: Vector2, k: float, way: Vector2, color: Color) -> void:

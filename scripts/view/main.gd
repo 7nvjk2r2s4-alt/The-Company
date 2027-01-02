@@ -677,10 +677,16 @@ func _on_event(e: Dictionary) -> void:
 			for tool in sim.tools:
 				if tool.room != e.cell or tool.off > 0.0: continue
 				if tool.kind == "loan" and sim.t - _said_at > 5.0: _say("loan")
-		"look": if e.options.size() > 1: sound.play("look")
+			sound.thing(view.thing(e.cell))
+		"want": sound.play("mark", -8.0)
+		"look":
+			if e.options.size() > 1:
+				sound.play("look")
+				sound.ahead(e.options.map(view.thing))
 		"choose":
-			view.chose(e.cell)
+			view.chose(e)
 			sound.play("click", -2.0)
+			if e.want >= 0: sound.play("mark_yes" if e.got else "mark_no", -6.0)
 		"door": sound.play("door", -5.0)
 		"badge":
 			sound.play("badge", -4.0)

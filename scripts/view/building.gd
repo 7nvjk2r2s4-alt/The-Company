@@ -346,7 +346,7 @@ func _furnish() -> void:
 			var at := Transform3D(Basis.IDENTITY, center(cell) + RoomThings.SPOT)
 			things.build(_stand(at), thing, dept)
 			match [kind, thing]:      # what knows he's there (see Watchers)
-				["desk", _]: pieces.append(at)
+				["desk", "door"], ["desk", "pigeonholes"]: pieces.append(at)
 				["rack", "reels"], ["rack", "mainframe"]: pieces.append(at.translated(Vector3(0, 0, -0.12)))
 				["bust", "statue"]: pieces.append(at.translated(Vector3(0, 0.34, -0.06)))
 		elif cell == 0:

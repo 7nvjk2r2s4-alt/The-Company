@@ -13,6 +13,7 @@ const LOW_CAM := Vector3(-0.60, 0.34, 0.72)      # which way the camera is when 
 const Wires := preload("res://scripts/view/cords.gd")
 const You := preload("res://scripts/view/player_brain.gd")
 const POST := 4.5                 # the signpost at the top of the stairs
+const AHEAD := 0.46               # how much light there is in the rooms he could go to next
 const FACE_CAM := -PI / 4.0       # turns a prop to face the camera
 
 enum Shot { BUILD, WATCH, REPORT, LETTER, TITLE, LANDING }
@@ -104,7 +105,9 @@ var _tongs := LongArm.new()
 var show := TrapShow.new(self)    # the newer traps, and what they do to him
 var _showed_off := false          # every arm in the building has reached for him once, on his way in
 var carried := 0                  # what he still had after lunch
-var _pick := {}                   # the door they just chose: {to, odds, t}
+var _pick := {}                   # the door he just chose (see chose())
+var _plates := 0.0                # how far the plates over the doors at this fork have come up
+var _points := 0.0                # seconds your hand's been pointing at one of them
 var parcels: Array = []           # the boxes that have come this time, while you're building
 var looking_at := -1              # the room whose box you're pointing at
 var hurry := 1                    # how fast you're watching
@@ -567,10 +570,12 @@ func _change_channel(p: Dictionary) -> void:
 
 func shield_break() -> void: _courier.lose_shield()
 
-## The door they picked at a fork, and how likely that was.
-func chose(cell: int) -> void:
-	var odds := plan.exit_odds(sim.tools, sim.cell, sim.sense())
-	_pick = {"to": cell, "from": sim.cell, "odds": odds, "t": 0.0}
+## The door he picked at a fork, how likely that was, and whether it's the one you wanted.
+func chose(e: Dictionary) -> void:
+	_pick = {"to": e.cell, "from": sim.cell, "odds": plan.exit_odds(sim.tools, sim.cell, sim.sense()), "t": 0.0, "want": e.want, "got": e.got, "fooled": e.fooled}
+
+## The one big thing in a room, by name.
+func thing(cell: int) -> String: return building.thing_in(cell)
 
 # --- Every frame -------------------------------------------------------------
 
@@ -587,6 +592,9 @@ func advance(dt: float, sim_dt: float) -> void:
 	if _chain_t <= 0.0: chain = 0
 	_hurt = maxf(0.0, _hurt - him * 2.2)
 	if _pick: _pick.t += him
+	var fork := _at_fork()
+	_plates = move_toward(_plates, 1.0 if fork else 0.0, him * (4.0 if fork else 9.0))
+	_points = _points + him if fork and sim.want >= 0 else 0.0
 	_sync_props()
 	_advance_courier(him, he)
 	_advance_boxes(dt, sim_dt)
@@ -883,9 +891,10 @@ func _advance_phone(tool: Dictionary, p: Dictionary, on: bool, dt: float, sim_dt
 
 func _advance_rooms(dt: float) -> void:
 	building.board_up()
+	var ahead: Array = plan.ways(sim.cell) if _at_fork() and not plan.blind else []      # he can see in from here, and so can you
 	for i in _lit.size():
 		var want := 0.0
-		if sim: want = lerpf(0.16, 1.0, _power()) if sim.cell == i and sim.x > Defs.START_X else 0.0
+		if sim: want = lerpf(0.16, 1.0, _power()) if sim.cell == i and sim.x > Defs.START_X else (AHEAD * _power() if ahead.has(i) else 0.0)
 		else: want = 0.85 if ghost != "" and hover.x == i else 0.5
 		_lit[i] = lerpf(_lit[i], want, minf(1.0, dt * (7.0 if _back_t > 1.5 else 22.0)))
 	building.light(_lit)
@@ -967,7 +976,9 @@ func aim(dt: float, view: int, zoom: float, jolt: Vector2) -> void:
 		var here := _courier.position
 		want = here.lerp(center(sim.cell), 0.3) + Vector3(0, 1.35, 0)      # low enough to keep the back of the room out from under the clock
 		dist = lerpf(18.4, 13.4, zoom)
-		if sim.looking(): dist = 16.3
+		if sim.looking():
+			want += Vector3(0.5, 0.55, 0.5)      # a step back and to the side, to see what's in both the rooms ahead
+			dist = 17.6
 		if sim.tools.any(func(q): return q.kind == "loan" and q.room == sim.cell and q.slot == 0): want.y += 0.95      # its number's what you're watching, so it stays out from under the clock
 		if reach == "global" and sim.t < 2.4:      # you've earned a look at all of it
 			want = Vector3(-0.6, 0.6, 0.2)
@@ -1197,17 +1208,52 @@ func _draw_lockable() -> void:
 		Look.padlock(_over, p, 26.0 if hot else 20.0, Look.INK)
 
 ## At a fork, show the odds over each door, then which way it went. When it's you who chooses, ForkSign has the doors.
+## He's in a room with two ways on, and he hasn't picked one.
+func _at_fork() -> bool: return sim != null and not sim.over and sim.next_cell < 0 and sim.room < Defs.ROOMS - 1 and sim.x > Defs.START_X and plan.ways(sim.cell).size() > 1
+
+## Each door he could go through has the room's name over it. If there's one you'd like him to take, your hand's on it.
+## If you're him nobody points, and nobody tells you the odds (and ForkSign puts the names up).
 func _draw_fork() -> void:
-	if _over_to > 0.0: return
-	if sim.looking():
+	if _over_to > 0.0 or sim.brain is You: return
+	if _at_fork():
+		var ways := plan.ways(sim.cell)
 		var odds := plan.exit_odds(sim.tools, sim.cell, sim.sense())
-		for i in odds.size():
-			var top := _door_top(sim.cell, plan.ways(sim.cell)[i])
-			if not sim.brain is You: _tag(top, "%d%%" % roundi(odds[i] * 100), 26, Look.INK if odds[i] >= 0.5 else Look.FADED)
-		_tag(on_screen(_courier.top() + Vector3(0, 0.3, 0)), "?", 30, Look.INK)
-	elif _pick and _pick.t < 1.0 and not sim.brain is You:
+		for i in ways.size():
+			var r := plate(_over, _door_top(sim.cell, ways[i]), name_of(ways[i]), "%d%%" % roundi(odds[i] * 100) if sim.looking() else "", false, 1.0, _plates)
+			if ways[i] != sim.want: continue
+			# It knocks twice, and then it just points.
+			var knock := maxf(0.0, sin(minf(_points, 0.9) * TAU / 0.45)) * (1.0 if _points < 0.9 else 0.0) + 0.25 * (0.5 + 0.5 * sin(_points * 4.0))
+			CompanyHand.draw(_over, r.position + Vector2(r.size.x * 0.72, -4) + HAND_FROM * (CompanyHand.TIP * HAND + 12.0 * knock + 60.0 * pow(1.0 - minf(1.0, _points * 6.0), 2.0)), PI - 0.85, HAND, CompanyHand.POINTS, minf(1.0, _points * 8.0), true)
+	elif _pick and _pick.t < (HAND_STAYS if _pick.want >= 0 else 1.0):
 		var i: int = plan.ways(_pick.from).find(_pick.to)
-		_tag(_door_top(_pick.from, _pick.to), "%d%%" % roundi(_pick.odds[i] * 100), 26 + int(12.0 * maxf(0.0, 1.0 - _pick.t * 4.0)), Look.INK, Look.GOLD)
+		var a := clampf((HAND_STAYS - _pick.t) * 4.0, 0.0, 1.0)
+		plate(_over, _door_top(_pick.from, _pick.to), name_of(_pick.to), "%d%%" % roundi(_pick.odds[i] * 100), true, 1.0 + 0.35 * maxf(0.0, 1.0 - _pick.t * 4.0), a)
+		if _pick.want < 0: return
+		# Thumb up, or thumb down. When he's only gone in because it looked cheap, that's the whole job, and it knows it.
+		var k := 1.0 - pow(1.0 - minf(1.0, _pick.t * 5.0), 3.0)
+		var at := _door_top(_pick.from, _pick.want) + Vector2(64, -58 if _pick.got else -34.0 + 30.0 * _pick.t)
+		if _pick.fooled: Deco.burst(_over, at, 34.0 * k, 104.0 * k, 24, Color(Look.GOLD, a))
+		CompanyHand.draw(_over, at, PI - 0.85 * (1.0 - k) + (0.10 * sin(_pick.t * 16.0) * exp(-_pick.t * 3.0)), HAND * (1.0 + (0.3 if _pick.fooled else 0.12) * sin(PI * minf(1.0, _pick.t * 3.0))), CompanyHand.PLEASED if _pick.got else CompanyHand.CROSS, a, _pick.got)
+
+const HAND := 0.86
+const HAND_FROM := Vector2(0.66, -0.75)      # which way it comes from
+const HAND_STAYS := 1.35
+
+func name_of(cell: int) -> String: return Defs.ROOMS_ON[dept][cell].get("name", "")
+
+## An enamel plate: what's through there, and how likely he is to go and see.
+static func plate(ci: CanvasItem, at: Vector2, words: String, odds := "", gold := false, big := 1.0, a := 1.0) -> Rect2:
+	var size := int(21 * big)
+	var w := Look.wide(Look.head, words, size) + 20.0 * big
+	var w2 := Look.wide(Look.number, odds, size) + 16.0 * big if odds != "" else 0.0
+	var h := 31.0 * big
+	var r := Rect2(at - Vector2((w + w2) * 0.5, h * 0.7), Vector2(w + w2, h))
+	ci.draw_rect(r.grow(3.0), Color(Look.INK, a))
+	ci.draw_rect(r, Color(Look.GOLD if gold else Look.PAPER_LIGHT, a))
+	ci.draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(w - 2.0, h - 4.0)), Color(Look.INK, a))
+	Look.text(ci, Look.head, r.position + Vector2(w * 0.5, h * 0.72), words, size, Color(Look.GOLD_LIGHT if gold else Look.PAPER_LIGHT, a), 1)
+	if odds != "": Look.text(ci, Look.number, r.position + Vector2(w + w2 * 0.5 - 1.0, h * 0.72), odds, size, Color(Look.INK, a), 1)
+	return r
 
 func _door_top(from: int, to: int) -> Vector2: return on_screen((center(from) + center(to)) * 0.5 + Vector3(0, 1.75, 0))
 
