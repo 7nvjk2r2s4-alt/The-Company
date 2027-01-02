@@ -51,7 +51,7 @@ func _ready() -> void:
 	_furnish()
 	_gate()
 	_hang_doors()
-	Kit.merge(_set)
+	Kit.merge(_set, true)
 
 func center(cell: int) -> Vector3:
 	var g := plan.grid[cell]
@@ -110,7 +110,7 @@ func _rooms() -> void:
 	_tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)
 	_tiles.set_shader_parameter("pattern", dept)
 	_tiles.set_shader_parameter("dusk", Look.night(floor_no))
-	Kit.box(self, Vector3(EDGE * 2.0, 0.3, EDGE * 2.0), Vector3(0, -0.15, 0), _tiles)
+	Kit.box(self, Vector3(EDGE * 2.0, 0.3, EDGE * 2.0), Vector3(0, -0.15, 0), _tiles).layers = SunMap.SEEN | SunMap.STILL
 	for cell in plan.exits.size():
 		var c := center(cell)
 		for to in plan.exits[cell]:
@@ -280,7 +280,7 @@ func _gate() -> void:
 		var ray := Kit.box(front, Vector3(0.10, 1.5 - 0.14 * absf(i - 4.0), 0.13), Vector3.ZERO, heavy if i % 2 else black)
 		ray.position = at + Vector3(0.1, 4.2 + cos(lean) * 0.95, sin(lean) * 1.15)
 		ray.rotation.x = lean
-	Kit.join(front)
+	Kit.in_the_sun(Kit.join(front), true)
 	Kit.box(front, Vector3(0.04, 0.44, 3.2), at + Vector3(-0.68, 2.38, 0), Kit.flat(Look.PAPER_LIGHT))
 	var sign := Kit.words(self, "PAYWALL", 0.52, at + Vector3(-0.72, 2.37, 0), Look.INK, Look.number)
 	sign.rotation.y = -PI / 2

@@ -45,6 +45,8 @@ var _colors := PackedColorArray()      # and alpha is how far it has turned into
 var _skin := Kit.sewn_ink(PackedColorArray([Color.WHITE]), true)
 var _bones := Skeleton3D.new()
 var _him := MeshInstance3D.new()
+var _cast := MeshInstance3D.new()          # the shadow he throws and the paper rim round him, both cut rougher than he is
+var _rim := MeshInstance3D.new()
 var _sewn_as := []
 var _look := -1
 var _coins: MultiMeshInstance3D
@@ -131,11 +133,23 @@ func _build() -> void:
 	_bones.add_child(_him)
 	_him.skeleton = ^".."
 	_skin.set_shader_parameter("rigged", true)
+	if seated: _skin.shader = Kit.SITTER_SHADER
 	_him.material_override = _skin
 	_him.material_overlay = Kit.his_outline() if not seated else Kit.outline(Kit.ROUND, Color.BLACK, 1.3, true)
 	_him.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3.6, 3))
 	_him.skin = Skin.new()
 	for i in _joints.size(): _him.skin.add_bind(i, Transform3D.IDENTITY)
+	if not seated:
+		_him.layers = SunMap.SEEN
+		_cast.layers = SunMap.MOVING
+		_cast.material_override = _skin
+		_rim.layers = SunMap.SEEN
+		_rim.material_override = Kit.his_rim()
+		for n in [_cast, _rim]:
+			n.skeleton = ^".."
+			n.skin = _him.skin
+			n.custom_aabb = _him.custom_aabb
+			_bones.add_child(n)
 	var pack := _joint("pack", torso, STACK, Vector3.ZERO)
 	_coins = Kit.many(pack, Kit.coin_mesh(0.09, 0.042), COINS, Kit.paint(Color.WHITE))
 	for group in PILES:
@@ -187,7 +201,10 @@ func _dress() -> void:
 		var p: Dictionary = _cut[n]
 		pieces.append({"mesh": p.mesh, "at": Transform3D(Basis.IDENTITY, p.at - home[p.joint]), "coat": p.coat, "line": p.line, "bone": bone.find(p.joint),
 			"lift": 1.0 if p.coat in [_coats.jacket, _coats.skin, _coats.trousers] else 0.0})      # what goes white when he's hit
-	_him.mesh = Kit.sew(pieces, true, 0.0026)
+	_him.mesh = Kit.sew(pieces, true, 0.0026 if seated else 0.006)
+	if seated: return
+	_rim.mesh = Kit.sew(pieces.filter(func(p): return p.line > 0.0), true, 0.015)
+	_cast.mesh = _rim.mesh
 	Kit.set_coats(_skin, _colors)
 
 func _paint(coat: String, color: Color) -> void: _colors[_coats[coat]] = Color(color, _colors[_coats[coat]].a)
@@ -255,6 +272,7 @@ func as_bea() -> void:
 	Kit.set_coats(_skin, _colors)
 	mood = "glad"
 	_him.material_overlay = Kit.outline(Kit.ROUND, Color.BLACK, 1.3, true)
+	_rim.visible = false
 	var mop := Node3D.new()
 	_joints.foreR.add_child(mop)
 	mop.position = Vector3(0.0, -0.18, 0.06)

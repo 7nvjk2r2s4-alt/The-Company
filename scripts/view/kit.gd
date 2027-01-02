@@ -8,6 +8,7 @@ extends RefCounted
 ##   paint         him, his things, and the money. The only solid color in the world.
 
 const INK_SHADER := preload("res://shaders/ink.gdshader")
+const SITTER_SHADER := preload("res://shaders/ink_sitter.gdshader")      # for a portrait, which has a lamp of its own
 const LINE_SHADER := preload("res://shaders/outline.gdshader")
 enum { ROUND, BOX, UPRIGHT, BAKED }
 
@@ -93,7 +94,15 @@ static func outline(form: int, hidden := Color.BLACK, width := 1.6, sewn := fals
 ## The Courier's own outline: black, then a rim of bare paper round that, and they show through whatever is
 ## in front of them. Nobody else gets this.
 static func his_outline() -> ShaderMaterial:
-	if _outlines.has("his"): return _outlines.his
+	_his()
+	return _outlines.his
+
+static func his_rim() -> ShaderMaterial:
+	_his()
+	return _outlines.rim
+
+static func _his() -> void:
+	if _outlines.has("his"): return
 	var line := outline(ROUND, Color.BLACK, 1.3, true).duplicate() as ShaderMaterial
 	var rim := line.duplicate() as ShaderMaterial
 	rim.set_shader_parameter("ink", Look.PAPER_LIGHT)
@@ -102,10 +111,9 @@ static func his_outline() -> ShaderMaterial:
 	rim.set_shader_parameter("push", 0.42)
 	var through := ShaderMaterial.new()
 	through.shader = preload("res://shaders/overprint.gdshader")
-	line.next_pass = rim
 	rim.next_pass = through
 	_outlines["his"] = line
-	return line
+	_outlines["rim"] = rim
 
 static func add(parent: Node, mesh: Mesh, pos: Vector3, material: Material, form := ROUND) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -116,9 +124,14 @@ static func add(parent: Node, mesh: Mesh, pos: Vector3, material: Material, form
 		if material.has_meta("line"):
 			n.material_override = material
 			n.material_overlay = outline(form, material.get_meta("line"))
-	else: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	in_the_sun(n)
 	parent.add_child(n)
 	return n
+
+## Anything printed throws a shadow. `still` if it never moves, which costs nothing after the first frame.
+static func in_the_sun(n: GeometryInstance3D, still := false) -> void:
+	var m := n.material_override as ShaderMaterial
+	n.layers = SunMap.SEEN | (0 if m == null or m.shader != INK_SHADER else (SunMap.STILL if still else SunMap.MOVING))
 
 static func box(parent: Node, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
 	var m := BoxMesh.new()
@@ -181,6 +194,7 @@ static func many(parent: Node, mesh: Mesh, count: int, material: ShaderMaterial)
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = material
+	in_the_sun(n)
 	parent.add_child(n)
 	return n
 
@@ -226,14 +240,22 @@ static func sew(pieces: Array, rigged := false, rough := 0.006) -> ArrayMesh:
 			var a: Array = p.mesh.surface_get_arrays(s)
 			var pts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-			var base := v.size()
-			v.append_array(to * pts)
-			n.append_array(Transform3D(turn, Vector3.ZERO) * ns)
-			if a[Mesh.ARRAY_COLOR] != null: c.append_array(a[Mesh.ARRAY_COLOR])
-			else: for i in pts.size(): c.append(Color.WHITE)
-			if a[Mesh.ARRAY_TEX_UV] != null: uv.append_array(a[Mesh.ARRAY_TEX_UV])
-			else: for i in pts.size(): uv.append(Vector2.ZERO)
-			for i in pts.size():
+			var shades: Variant = a[Mesh.ARRAY_COLOR]
+			var uvs: Variant = a[Mesh.ARRAY_TEX_UV]
+			# Only the corners this version of it uses. The rest would be sent to the graphics card for nothing.
+			var place := PackedInt32Array()
+			place.resize(pts.size())
+			place.fill(-1)
+			for i in _corners(p.mesh, s, a[Mesh.ARRAY_INDEX], rough):
+				if place[i] >= 0:
+					tris.append(place[i])
+					continue
+				place[i] = v.size()
+				tris.append(place[i])
+				v.append(to * pts[i])
+				n.append(turn * ns[i])
+				c.append(shades[i] if shades != null else Color.WHITE)
+				uv.append(uvs[i] if uvs != null else Vector2.ZERO)
 				var d := ns[i]
 				if form == BOX: d = pts[i].sign()
 				elif form == UPRIGHT:
@@ -247,7 +269,6 @@ static func sew(pieces: Array, rigged := false, rough := 0.006) -> ArrayMesh:
 					rest_n.append_array([ns[i].x, ns[i].y, ns[i].z])
 					bones.append_array([p.bone, 0, 0, 0])
 					pull.append_array([1.0, 0.0, 0.0, 0.0])
-			for i in _corners(p.mesh, s, a[Mesh.ARRAY_INDEX], rough): tris.append(base + i)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = v
@@ -305,6 +326,7 @@ static func stand(parent: Node, mesh: Mesh, pos: Vector3, m: ShaderMaterial, wid
 	node.position = pos
 	node.material_override = m
 	if width > 0.0: node.material_overlay = outline(BAKED, m.get_shader_parameter("hidden"), width, true, m.get_shader_parameter("yields") == true)
+	in_the_sun(node)
 	parent.add_child(node)
 	return node
 
@@ -354,11 +376,13 @@ static func crowd(parent: Node, mesh: Mesh, places: Array, m: Material, width :=
 	n.multimesh = mm
 	n.material_override = m
 	if width > 0.0: n.material_overlay = outline(BAKED, (m as ShaderMaterial).get_shader_parameter("hidden"), width, true)
+	in_the_sun(n)
 	parent.add_child(n)
 	return n
 
 ## Joins everything under a node that shares a material into one mesh, so the building draws in a few calls.
-static func merge(root: Node3D) -> void:
+## If it's `still`, the sides that face away go: the camera and the sun are always on the same side of this building.
+static func merge(root: Node3D, still := false) -> void:
 	var tools := {}
 	var used: Array[MeshInstance3D] = []
 	for n: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -377,9 +401,43 @@ static func merge(root: Node3D) -> void:
 		n.queue_free()
 	for m in tools:
 		var whole := MeshInstance3D.new()
-		whole.mesh = tools[m].commit()
+		whole.mesh = _seen_sides(tools[m]) if still else tools[m].commit()
 		whole.material_override = m
+		in_the_sun(whole, still)
 		root.add_child(whole)
+
+static func _seen_sides(st: SurfaceTool) -> ArrayMesh:
+	var a := st.commit_to_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var order: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var new_at := PackedInt32Array()
+	new_at.resize(v.size())
+	new_at.fill(-1)
+	var keep := PackedInt32Array()
+	for i in range(0, order.size(), 3):
+		var away := true
+		for k in 3:
+			var d := n[order[i + k]]
+			away = away and d.x > -0.05 and d.y < 0.05 and d.z < 0.05
+		if not away: for k in 3: keep.append(order[i + k])
+	var v2 := PackedVector3Array()
+	var n2 := PackedVector3Array()
+	for i in keep.size():
+		var old := keep[i]
+		if new_at[old] < 0:
+			new_at[old] = v2.size()
+			v2.append(v[old])
+			n2.append(n[old])
+		keep[i] = new_at[old]
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v2
+	out[Mesh.ARRAY_NORMAL] = n2
+	out[Mesh.ARRAY_INDEX] = keep
+	var whole := ArrayMesh.new()
+	whole.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return whole
 
 ## Stretch a one-metre box so it runs from a to b.
 static func beam(n: MeshInstance3D, a: Vector3, b: Vector3, thick: float) -> void:

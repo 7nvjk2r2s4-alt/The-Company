@@ -48,7 +48,8 @@ var cam := Camera3D.new()
 var env := Environment.new()
 var dusk := false                 # ten seconds to closing time
 var closing := false              # and they've started turning the lights off
-var _sun := DirectionalLight3D.new()
+var sun := SunMap.new()
+var _day := 1.0                   # how much sun there is
 var _over := Node2D.new()         # flat labels drawn over the 3D picture
 var _toward_cam := Vector3(-cos(TILT) * sqrt(0.5), sin(TILT), cos(TILT) * sqrt(0.5))
 var _at := Vector3.ZERO
@@ -113,14 +114,7 @@ func _ready() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	var sun := _sun
-	sun.light_specular = 0.0
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 80.0
-	sun.shadow_blur = 0.6
 	add_child(sun)
-	sun.look_at_from_position(Vector3(-4.2, 8.0, 5.4), Vector3.ZERO)
 	cam.fov = 32.0
 	cam.near = 2.0
 	cam.far = 220.0
@@ -327,7 +321,7 @@ func reset(new_sim: FloorSim) -> void:
 	_tongs.golden = reach == "global"
 	_showed_off = false
 	dusk = false; closing = false
-	_sun.light_energy = 1.0
+	_day = 1.0
 
 func flash(id: int) -> void: if _props.has(id): _props[id].pulse = 1.0
 
@@ -492,7 +486,8 @@ func advance(dt: float, sim_dt: float) -> void:
 			flash(id)
 		if on_all_at_once.is_valid(): on_all_at_once.call()
 	_tongs.advance(sim_dt, _courier.top(), _toward_cam, clampf(_dist / 19.0, 1.0, 2.0))
-	_sun.light_energy = move_toward(_sun.light_energy, 0.3 if closing else (0.66 if dusk else 1.0), dt * (0.5 if closing else 0.05))
+	_day = move_toward(_day, 0.3 if closing else (0.66 if dusk else 1.0), dt * (0.5 if closing else 0.05))
+	RenderingServer.global_shader_parameter_set("daylight", _day)
 	_speech_t += dt
 	_letter.visible = pinned and _letter_t < 0.5
 	if pinned and _letter_t < 0.0: _letter.rotation.z = 0.06 + sin(time * 2.2) * 0.03
@@ -577,7 +572,7 @@ func _advance_courier(dt: float, sim_dt: float) -> void:
 	_courier.scale = Vector3.ONE * lerpf(1.25, 1.75, smoothstep(22.0, 42.0, _dist))     # from far away he's a playing piece
 	var line := Kit.his_outline()
 	line.set_shader_parameter("width", lerpf(1.3, 0.6, smoothstep(22.0, 42.0, _dist)))
-	(line.next_pass as ShaderMaterial).set_shader_parameter("width", lerpf(3.6, 2.4, smoothstep(22.0, 42.0, _dist)))
+	Kit.his_rim().set_shader_parameter("width", lerpf(3.6, 2.4, smoothstep(22.0, 42.0, _dist)))
 	RenderingServer.global_shader_parameter_set("him", Vector4(at.x, at.y, at.z, 0.62 * _courier.scale.x))
 	var turn := wrapf(atan2(face.x, face.z) - _courier.rotation.y, -PI, PI)
 	_courier.rotation.y += clampf(turn * (1.0 - exp(-dt * 7.0)), -3.8 * dt, 3.8 * dt) if sim_dt <= dt * 1.5 else turn * (1.0 - exp(-sim_dt * 7.0))

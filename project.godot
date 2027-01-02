@@ -24,7 +24,7 @@ window/stretch/aspect="keep"
 renderer/rendering_method="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
 limits/opengl/max_lights_per_object=16
-lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size=2048
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.067, 0.122, 0.106, 1)
@@ -46,4 +46,24 @@ him={
 lamp={
 "type": "vec2",
 "value": Vector2(0.5, 0)
+}
+sun_still={
+"type": "sampler2D",
+"value": ""
+}
+sun_moving={
+"type": "sampler2D",
+"value": ""
+}
+sun_still_at={
+"type": "transform",
+"value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+}
+sun_moving_at={
+"type": "transform",
+"value": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+}
+daylight={
+"type": "float",
+"value": 1.0
 }

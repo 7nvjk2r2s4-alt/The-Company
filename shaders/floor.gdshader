@@ -1,7 +1,7 @@
 shader_type spatial;
 // Office floors, printed in the floor's own color. Laid out by world position, so they line up between rooms.
-render_mode ambient_light_disabled, specular_disabled;
-#include "res://shaders/engrave.gdshaderinc"
+render_mode unshaded;
+#include "res://shaders/sun.gdshaderinc"
 
 uniform vec3 paper : source_color = vec3(0.94, 0.89, 0.80);
 uniform vec3 ink : source_color = vec3(0.4, 0.5, 0.45);
@@ -12,7 +12,6 @@ uniform float lit[9];          // the room he is in is cleaner paper; row by row
 
 varying vec3 at;
 varying vec4 lines;
-varying float base_tone;
 varying vec3 sheet;            // the paper in this room
 varying float stroke;          // drawn lines: joints, borders
 varying vec3 cut;              // the ink here: a room with nobody in it is nearly all ink
@@ -100,20 +99,12 @@ void fragment() {
 	cut = mix(dusk, ink, smoothstep(0.1, 1.0, here));
 	float freq = line_rate(7.0, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
 	lines = vec4(a * freq, b * freq, max(fwidth(a) * freq * 1.3, 0.02), max(fwidth(b) * freq * 1.3, 0.02));
-	base_tone = tone;
 	sheet = mix(mix(ink, dim, 0.75) * mix(0.48, 1.0, smoothstep(0.0, 0.5, here)), paper, smoothstep(0.3, 1.0, here));
 	sheet = mix(sheet, mix(dim, hidden, 0.45) * 1.15, moon);
-	ALBEDO = vec3(1.0);
-	ROUGHNESS = 1.0;
 	vec3 day = mix(gild(cut), sheet, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
 	vec3 night = ink * 0.02 + hidden * glowing(SCREEN_UV) * (stroke * 0.5 + 0.35 * (1.0 - bare(tone, 0.8, lines)));
 	night = mix(night, GOLD_LEAF * (0.75 * stroke + 0.6 * (1.0 - bare(tone, 0.8, lines))), gilt);
-	EMISSION = mix(day, night, blacklight);
-}
-
-void light() {
-	float sun = ATTENUATION * clamp(dot(NORMAL, LIGHT) * 1.3, 0.0, 1.0);
-	vec3 unlit = mix(gild(cut), sheet, bare(base_tone * 0.36, 0.72, lines) * (1.0 - stroke));
-	vec3 sunlit = mix(gild(cut), sheet, bare(mix(base_tone * 0.36, base_tone, sun), 0.72, lines) * (1.0 - stroke));
-	DIFFUSE_LIGHT += sun_adds(unlit, sunlit) * (1.0 - blacklight) * LIGHT_COLOR / PI;
+	float sun = clamp(sunlight(at, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)) * 1.3, 0.0, 1.0);
+	vec3 sunlit = mix(gild(cut), sheet, bare(mix(tone * 0.36, tone, sun), 0.72, lines) * (1.0 - stroke));
+	ALBEDO = PROJECTION_MATRIX[3][3] > 0.5 ? how_far(-VERTEX.z) : in_the_sun(mix(day, night, blacklight), day, sunlit);
 }

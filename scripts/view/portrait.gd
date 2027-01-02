@@ -21,6 +21,9 @@ var _face := TextureRect.new()
 var _t := 0.0
 var _pop := 0.0
 var until := Defs.END_AGE         # the age that fills the ring
+const BEATS := 1.0 / 15.0         # he's drawn fifteen times a second, as in a cartoon. It costs a quarter as much, and it suits him
+var _since := 1.0
+var _shown := []                  # what the ring and the band say now
 
 func _ready() -> void:
 	size = FACE + Vector2(48, 48)
@@ -29,7 +32,7 @@ func _ready() -> void:
 	_port.own_world_3d = true
 	_port.transparent_bg = true
 	_port.msaa_3d = Viewport.MSAA_4X
-	_port.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_port.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_port)
 	var sun := DirectionalLight3D.new()
 	sun.light_specular = 0.0
@@ -93,14 +96,24 @@ func _process(delta: float) -> void:
 	_pop = maxf(0.0, _pop - delta * 2.0)
 	hurt = maxf(0.0, hurt - delta * 2.5)
 	age = lerpf(age, minf(years + int(maybe), until), 1.0 - exp(-delta * 5.0))
-	_him.age = age
-	_him.mood = mood
-	_him.pose(null, 0, delta, _t, hurt, 0.0)
-	(_face.material as ShaderMaterial).set_shader_parameter("ink", ink)
+	_since += delta
+	if not is_visible_in_tree():
+		_since = 1.0
+		return
 	_face.scale = Vector2.ONE * (1.0 + 0.06 * _pop)
 	_face.pivot_offset = FACE * 0.5
-	queue_redraw()
-	_band.queue_redraw()
+	var now := [bare, size, until, int(years), int((years + maybe) * 40.0), name_of, roundi(age)]
+	if now != _shown:
+		_shown = now
+		queue_redraw()
+		_band.queue_redraw()
+	if _since < BEATS: return
+	_him.age = age
+	_him.mood = mood
+	_him.pose(null, 0, minf(_since, 0.1), _t, hurt, 0.0)
+	_since = 0.0
+	(_face.material as ShaderMaterial).set_shader_parameter("ink", ink)
+	_port.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _draw() -> void:
 	if bare: return
