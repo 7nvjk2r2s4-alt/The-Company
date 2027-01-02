@@ -6,6 +6,7 @@ extends Node
 const REPORT := "res://bench.txt"
 const WARM_UP := 1.0              # seconds of each part that don't count, while shaders are being built
 const LONGEST := 60.0             # whatever happens, it's gone after this
+const ENOUGH := 30                # fewer frames than this and another program having a busy second would change the answer
 const LAYOUT := [["loan", 0, 0], ["bill", 4, 0], ["paperwork", 4, 1], ["collector", 1, 0], ["subscription", 8, 0], ["bill", 5, 0],
 	["paperwork", 7, 1], ["subscription", 3, 1], ["collector", 3, 2], ["bill", 1, 1], ["loan", 6, 0], ["subscription", 2, 0]]
 const YOURS := ["branch", "bundle", "sticky", "red_tape", "sunk", "toll", "cover", "loyalty"]
@@ -100,8 +101,8 @@ func _measure(part: String, seconds: float, warm_up := WARM_UP) -> void:
 	_times.sort()
 	var mean: float = _times.reduce(func(a, b): return a + b, 0.0) / _times.size()
 	var late := _times.filter(func(t): return t > 1000.0 / 60.0 + 0.5).size()
-	_lines.append("%-32s %6.1f ms  %5.0f fps   95%% under %6.1f   worst %6.1f   late %3d of %-5d  gpu %5.1f   asking it %5.1f   draw calls %4d   settling in %6.1f" % [
-		part, mean, 1000.0 / mean, _times[int(_times.size() * 0.95)], _times[-1], late, _times.size(), _gpu / _times.size(), _cpu / _times.size(), _calls, _hitch])
+	_lines.append("%-32s %6.1f ms  %5.0f fps   95%% under %6.1f   worst %6.1f   late %3d of %-5d  gpu %5.1f   asking it %5.1f   draw calls %4d   settling in %6.1f%s" % [
+		part, mean, 1000.0 / mean, _times[int(_times.size() * 0.95)], _times[-1], late, _times.size(), _gpu / _times.size(), _cpu / _times.size(), _calls, _hitch, "   TOO FEW FRAMES TO GO BY" if _times.size() < ENOUGH else ""])
 
 func _start() -> void:
 	_times.clear()
