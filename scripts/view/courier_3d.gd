@@ -207,9 +207,9 @@ func _dress() -> void:
 		var p: Dictionary = _cut[n]
 		pieces.append({"mesh": p.mesh, "at": Transform3D(Basis.IDENTITY, p.at - home[p.joint]), "coat": p.coat, "line": p.line, "bone": bone.find(p.joint),
 			"lift": 1.0 if p.coat in [_coats.jacket, _coats.skin, _coats.trousers] else 0.0})      # what goes white when he's hit
-	_him.mesh = Kit.sew(pieces, true, 0.0026 if seated else 0.006)
+	_him.mesh = Kit.sew(pieces, true, 0.0035 if seated else 0.010)
 	if seated: return
-	_rim.mesh = Kit.sew(pieces.filter(func(p): return p.line > 0.0), true, 0.015)
+	_rim.mesh = Kit.sew(pieces.filter(func(p): return p.line > 0.0), true, 0.020)
 	_cast.mesh = _rim.mesh
 	Kit.set_coats(_skin, _colors)
 

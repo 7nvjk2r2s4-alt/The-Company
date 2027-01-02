@@ -20,10 +20,12 @@ void fragment() {
 	float u = texture(depth_map, SCREEN_UV - vec2(0.0, px.y)).r;
 	float d = texture(depth_map, SCREEN_UV + vec2(0.0, px.y)).r;
 	float uneven = (abs(l + r - 2.0 * c) + abs(u + d - 2.0 * c)) / max(c, 0.00001);
+	float line = smoothstep(0.00035, 0.0012, uneven);
+	if (line <= 0.0) discard;
 	// The Courier has an outline of his own. A second set of lines over it would only clog his face.
 	vec4 there = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, c * 2.0 - 1.0, 1.0);
 	vec3 spot = (INV_VIEW_MATRIX * vec4(there.xyz / there.w, 1.0)).xyz - him.xyz;
-	if (spot.y > 0.05 && spot.y < 4.0 && length(spot.xz) < him.w) uneven = 0.0;
+	if (spot.y > 0.05 && spot.y < 4.0 && length(spot.xz) < him.w) line = 0.0;
 	ALBEDO = mix(ink, mix(vec3(0.79, 0.54, 0.06), vec3(0.98, 0.72, 0.16), blacklight), gilt);
-	ALPHA = smoothstep(0.00035, 0.0012, uneven) * strength * max(1.0 - blacklight, gilt);
+	ALPHA = line * strength * max(1.0 - blacklight, gilt);
 }

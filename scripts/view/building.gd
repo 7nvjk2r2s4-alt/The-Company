@@ -64,6 +64,7 @@ func _ground() -> void:
 	sheet.size = Vector2(260, 260)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/note_paper.gdshader")
+	m.render_priority = 20             # printed last, so nobody works out the streets under the building
 	m.set_shader_parameter("paper", Look.dark(floor_no))
 	m.set_shader_parameter("ink", Look.pale(floor_no))
 	m.set_shader_parameter("hidden", Look.neon(floor_no))
@@ -105,6 +106,7 @@ func _flat(w: float, h: float, d: float, wide_x: bool) -> Vector3: return Vector
 
 func _rooms() -> void:
 	_tiles.shader = preload("res://shaders/floor.gdshader")
+	_tiles.render_priority = 1        # after the walls that stand in front of it
 	_tiles.set_shader_parameter("ink", Look.PAPER.lerp(Look.NOTES[floor_no].ink.darkened(0.25), 0.75))
 	_tiles.set_shader_parameter("dim", Look.dim(floor_no))
 	_tiles.set_shader_parameter("hidden", Look.NOTES[floor_no].hidden)

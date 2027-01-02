@@ -37,7 +37,8 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.light_specular = 0.0
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 12.0
+	sun.directional_shadow_max_distance = 6.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # or he\'s drawn four more times for it
 	_port.add_child(sun)
 	sun.look_at_from_position(Vector3(-3, 5, 5), Vector3.ZERO)
 	_him.seated = true

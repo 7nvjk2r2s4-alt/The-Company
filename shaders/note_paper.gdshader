@@ -54,13 +54,13 @@ void fragment() {
 	float r = length(at.xz);
 	float turn = atan(at.z, at.x);
 	float net = 0.0;
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 3 && r > 12.0 && r < 40.0; i++) {
 		float k = float(i);
 		float wave = sin(turn * petals + k * 2.094) * (0.5 + 0.35 * sin(r * 0.5));
 		net = max(net, thread((r + wave) * 0.72, 0.045));
 	}
 	net *= smoothstep(12.0, 13.5, r) * (1.0 - smoothstep(22.0, 40.0, r));
-	vec3 road = streets(at.xz) * (1.0 - smoothstep(30.0, 70.0, r));
+	vec3 road = r > 11.0 && r < 70.0 ? streets(at.xz) * (1.0 - smoothstep(30.0, 70.0, r)) : vec3(0.0);
 	float a = (at.x + at.z) * 0.7071;
 	float b = (at.x - at.z) * 0.7071;
 	float freq = line_rate(6.0, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);

@@ -34,6 +34,8 @@ float blinds(float in_from, float along, float f) {
 }
 
 void fragment() {
+	if (PROJECTION_MATRIX[3][3] > 0.5) ALBEDO = how_far(-VERTEX.z);
+	else {
 	vec2 p = at.xz;
 	vec2 fw = fwidth(p);
 	float f = max(fw.x, fw.y) * 1.2;
@@ -94,7 +96,8 @@ void fragment() {
 	here = lit[place.y * 3 + place.x];
 	// Hard light from above, in the one room he's in. Everywhere else it's nearly all ink.
 	tone = mix(tone - 0.40, tone + 0.10, smoothstep(0.0, 0.8, here));
-	moon = max(blinds(p.y + 9.0, p.x, f), blinds(9.0 - p.x, -p.y, f)) * (1.0 - smoothstep(0.3, 0.9, here));
+	moon = 0.0;
+	if (here < 0.9 && (p.y < -5.5 || p.x > 5.5)) moon = max(blinds(p.y + 9.0, p.x, f), blinds(9.0 - p.x, -p.y, f)) * (1.0 - smoothstep(0.3, 0.9, here));
 	tone += 0.55 * moon;
 	cut = mix(dusk, ink, smoothstep(0.1, 1.0, here));
 	float freq = line_rate(7.0, -VERTEX.z, VIEWPORT_SIZE.y, PROJECTION_MATRIX[1][1]);
@@ -102,9 +105,14 @@ void fragment() {
 	sheet = mix(mix(ink, dim, 0.75) * mix(0.48, 1.0, smoothstep(0.0, 0.5, here)), paper, smoothstep(0.3, 1.0, here));
 	sheet = mix(sheet, mix(dim, hidden, 0.45) * 1.15, moon);
 	vec3 day = mix(gild(cut), sheet, bare(tone * 0.36, 0.72, lines) * (1.0 - stroke));
-	vec3 night = ink * 0.02 + hidden * glowing(SCREEN_UV) * (stroke * 0.5 + 0.35 * (1.0 - bare(tone, 0.8, lines)));
-	night = mix(night, GOLD_LEAF * (0.75 * stroke + 0.6 * (1.0 - bare(tone, 0.8, lines))), gilt);
+	vec3 now = day;
+	if (blacklight > 0.0) {
+		float shown = 1.0 - bare(tone, 0.8, lines);
+		vec3 night = ink * 0.02 + hidden * glowing(SCREEN_UV) * (stroke * 0.5 + 0.35 * shown);
+		now = mix(day, mix(night, GOLD_LEAF * (0.75 * stroke + 0.6 * shown), gilt), blacklight);
+	}
 	float sun = clamp(sunlight(at, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)) * 1.3, 0.0, 1.0);
-	vec3 sunlit = mix(gild(cut), sheet, bare(mix(tone * 0.36, tone, sun), 0.72, lines) * (1.0 - stroke));
-	ALBEDO = PROJECTION_MATRIX[3][3] > 0.5 ? how_far(-VERTEX.z) : in_the_sun(mix(day, night, blacklight), day, sunlit);
+	ALBEDO = now;
+	if (sun > 0.0) ALBEDO = in_the_sun(now, day, mix(gild(cut), sheet, bare(mix(tone * 0.36, tone, sun), 0.72, lines) * (1.0 - stroke)));
+	}
 }

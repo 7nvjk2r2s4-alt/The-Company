@@ -79,6 +79,8 @@ void fragment() {
 	bool in_sun = IN_SHADOW_PASS;
 #else
 	bool in_sun = PROJECTION_MATRIX[3][3] > 0.5;
+	if (in_sun) ALBEDO = how_far(-VERTEX.z);              // all the sun wants to know
+	else {
 #endif
 	vec3 n = abs(normalize(facing));
 	float wave = 0.10 * sin(at.x * 1.7 + at.z * 1.1) + 0.05 * sin(at.y * 3.1 + at.x * 0.7);
@@ -107,13 +109,14 @@ void fragment() {
 	float soft = max(lines.z * broad, 0.02);
 	left = aged < 0.27 ? 1.0 : 1.0 - smoothstep(cover - soft, cover + soft, comb(lines.x * broad));
 	left *= 1.0 - smoothstep(0.96, 0.99, aged);            // the very last of it goes
-	vec3 low = dark_of(mine_now());
 	vec3 day = unlit_print();
-	vec3 night = low * 0.03 + hidden * glowing(SCREEN_UV) * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
-	// The person and the coins are never printed in gold. They just light up.
-	vec3 leaf = mix(GOLD_LEAF * (1.0 - bare(fill + 0.22 + 0.25 * n.y, heavy(), lines)), day, solid);
-	night = mix(night, leaf, gilt);
-	vec3 now = mix(day, night, blacklight);
+	vec3 now = day;
+	if (blacklight > 0.0) {
+		vec3 night = dark_of(mine_now()) * 0.03 + hidden * glowing(SCREEN_UV) * (0.25 + 0.75 * smoothstep(0.3, 0.7, comb(lines.x * 0.5)));
+		// The person and the coins are never printed in gold. They just light up.
+		vec3 leaf = mix(GOLD_LEAF * (1.0 - bare(fill + 0.22 + 0.25 * n.y, heavy(), lines)), day, solid);
+		now = mix(day, mix(night, leaf, gilt), blacklight);
+	}
 #ifdef SITTER
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
@@ -125,6 +128,7 @@ void light() {
 }
 #else
 	float sun = clamp(sunlight(place, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)) * 1.15, 0.0, 1.0);
-	ALBEDO = in_sun ? how_far(-VERTEX.z) : in_the_sun(now, day, sunlit_print(sun));
+	ALBEDO = sun > 0.0 ? in_the_sun(now, day, sunlit_print(sun)) : now;
+	}
 }
 #endif

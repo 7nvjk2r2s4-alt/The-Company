@@ -384,7 +384,8 @@ static func crowd(parent: Node, mesh: Mesh, places: Array, m: Material, width :=
 	return n
 
 ## Joins everything under a node that shares a material into one mesh, so the building draws in a few calls.
-## If it's `still`, the sides that face away go: the camera and the sun are always on the same side of this building.
+## If it's `still`, the sides that face away go, and what's left is in order, nearest first, so what's hidden behind a wall
+## is never worked out: the camera and the sun are always on the same side of this building.
 static func merge(root: Node3D, still := false) -> void:
 	var tools := {}
 	var used: Array[MeshInstance3D] = []
@@ -409,6 +410,7 @@ static func merge(root: Node3D, still := false) -> void:
 		in_the_sun(whole, still)
 		root.add_child(whole)
 
+const TOWARDS_US := Vector3(-0.5417, 0.6428, 0.5417)      # where the camera is, from anywhere in here
 static func _seen_sides(st: SurfaceTool) -> ArrayMesh:
 	var a := st.commit_to_arrays()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -418,12 +420,17 @@ static func _seen_sides(st: SurfaceTool) -> ArrayMesh:
 	new_at.resize(v.size())
 	new_at.fill(-1)
 	var keep := PackedInt32Array()
+	var faces := PackedInt64Array()      # how far away it is, then which one it is
 	for i in range(0, order.size(), 3):
 		var away := true
 		for k in 3:
 			var d := n[order[i + k]]
 			away = away and d.x > -0.05 and d.y < 0.05 and d.z < 0.05
-		if not away: for k in 3: keep.append(order[i + k])
+		if away: continue
+		var nearer := (v[order[i]] + v[order[i + 1]] + v[order[i + 2]]).dot(TOWARDS_US)
+		faces.append((int((3000.0 - nearer) * 1000.0) << 24) | i)
+	faces.sort()
+	for f in faces: for k in 3: keep.append(order[(f & 0xffffff) + k])
 	var v2 := PackedVector3Array()
 	var n2 := PackedVector3Array()
 	for i in keep.size():

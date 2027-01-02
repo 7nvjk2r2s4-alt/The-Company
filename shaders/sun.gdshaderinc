@@ -20,20 +20,20 @@ vec3 how_far(float depth) {
 	return want * 2.0 - on_screen(want);
 }
 
+float reaches(vec2 two_bytes, float deep) { return step(deep, (floor(two_bytes.r * 255.0 + 0.5) - 50.0 + (two_bytes.g * 255.0 - 50.0) / 199.0) / 200.0); }
+
 float shade(sampler2D map, vec3 q) {
 	if (q.x < 0.002 || q.y < 0.002 || q.x > 0.998 || q.y > 0.998) return 1.0;
 	vec2 t = q.xy * vec2(textureSize(map, 0)) - 0.5;
 	ivec2 i = ivec2(floor(t));
 	vec2 f = t - floor(t);
-	vec4 r;
-	vec4 g;
-	vec4 s;
-	s = texelFetch(map, i, 0); r.x = s.r; g.x = s.g;
-	s = texelFetch(map, i + ivec2(1, 0), 0); r.y = s.r; g.y = s.g;
-	s = texelFetch(map, i + ivec2(0, 1), 0); r.z = s.r; g.z = s.g;
-	s = texelFetch(map, i + ivec2(1, 1), 0); r.w = s.r; g.w = s.g;
-	vec4 far = (floor(r * 255.0 + 0.5) - 50.0 + (g * 255.0 - 50.0) / 199.0) / 200.0;
-	vec4 lit = step(vec4(q.z), far);
+	// Two opposite corners first. Nearly everywhere they agree, and that's the answer; only an edge needs all four.
+	vec2 one = texelFetch(map, i, 0).rg;
+	vec2 two = texelFetch(map, i + ivec2(1, 1), 0).rg;
+	vec4 lit = vec4(reaches(one, q.z), 0.0, 0.0, reaches(two, q.z));
+	if (lit.x == lit.w) return lit.x;
+	lit.y = reaches(texelFetch(map, i + ivec2(1, 0), 0).rg, q.z);
+	lit.z = reaches(texelFetch(map, i + ivec2(0, 1), 0).rg, q.z);
 	return mix(mix(lit.x, lit.y, f.x), mix(lit.z, lit.w, f.x), f.y);
 }
 

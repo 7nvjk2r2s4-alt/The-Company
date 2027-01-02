@@ -38,6 +38,7 @@ func _ready() -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/city.gdshader")
+	m.render_priority = 10            # after the building, and before the streets
 	m.set_shader_parameter("dark", Look.dark(floor_no))
 	m.set_shader_parameter("pale", Look.pale(floor_no))
 	m.set_shader_parameter("glow", Look.neon(floor_no))
