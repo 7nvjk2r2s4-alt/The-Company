@@ -5,6 +5,7 @@ Needs numpy, scipy, numba and ffmpeg. The music goes to audio/music, everything 
   audio_score.py    The Company Waltz, the letter and the two endings
   audio_effects.py  every one-off sound
   audio_parcels.py  the boxes, what's in them, and the chord that hangs while he decides
+  audio_things.py   the one big thing in each room, and the Company's hand on the door
   audio_desks.py    a player from each department, who sits in while he's on their floor
   audio_rooms.py    the air on each floor
 """
@@ -14,6 +15,7 @@ import audio_kit as kit
 from audio_score import PARTS
 from audio_effects import S
 import audio_parcels
+import audio_things
 from audio_desks import DESKS
 from audio_rooms import ROOMS
 
@@ -33,12 +35,12 @@ def main(only):
 	for name, (fn, take, peak) in S.items():
 		if only and name not in only: continue
 		kit.rng = kit.rng.__class__(np.random.PCG64(zlib.crc32(name.encode())))
-		for m in ("audio_score", "audio_desks", "audio_effects", "audio_parcels", "audio_rooms"): sys.modules[m].rng = kit.rng
+		for m in ("audio_score", "audio_desks", "audio_effects", "audio_parcels", "audio_things", "audio_rooms"): sys.modules[m].rng = kit.rng
 		kit.save_effect(os.path.join(OUT, name), fn(take), peak)
 	for name, fn in {**PARTS, **audio_parcels.MUSIC, **DESKS, **ROOMS}.items():
 		if only and name not in only: continue
 		kit.rng = kit.rng.__class__(np.random.PCG64(zlib.crc32(name.encode())))
-		for m in ("audio_score", "audio_desks", "audio_effects", "audio_parcels", "audio_rooms"): sys.modules[m].rng = kit.rng
+		for m in ("audio_score", "audio_desks", "audio_effects", "audio_parcels", "audio_things", "audio_rooms"): sys.modules[m].rng = kit.rng
 		kit.save_ogg(os.path.join(OUT, "music", name + ".ogg"), fn(), GAIN[name], QUALITY.get(name, 1))
 	print("done")
 

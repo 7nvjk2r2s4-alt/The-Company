@@ -8,7 +8,7 @@ extends Node
 ##
 ## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1), `floor_no`, `dept` and `scene()`,
 ## `lean` (0 to 1: how close the first of the ten little men is to the line you don't want crossed) and `scratching`, and calls play(), coin(),
-## step(), tock(), year(), man(), scratch(), deciding() and hush().
+## step(), tock(), year(), man(), scratch(), thing(), ahead(), deciding() and hush().
 
 const MUSIC := "res://audio/music/"
 const SILENT := -60.0
@@ -35,7 +35,7 @@ const AIR := [-20.0, -17.0, -16.0, -22.0, -7.0]
 const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4, "badge": 2, "press_1": 2,
 	"zap": 3, "look": 3, "door": 2, "paper": 2, "pocket": 2, "tray": 4, "sign": 2, "nearer": 3, "further": 3,
 	"chair": 3, "ladder": 2, "spring_box": 2, "heads": 2, "page": 2, "tongs": 3,
-	"tube": 4, "ticket": 3, "channel": 3, "nag": 4, "box_wrap": 5, "box_cutout": 3, "box_knit": 3, "box_invoice": 3, "vault": 5, "pencil": 4, "pencil_tick": 3}
+	"tube": 4, "ticket": 3, "channel": 3, "nag": 4, "box_wrap": 5, "box_cutout": 3, "box_knit": 3, "box_invoice": 3, "vault": 5, "pencil": 4, "pencil_tick": 3, "mark": 2}
 ## Some things can happen many times a second. They're only heard this often.
 const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7, "tongs": 0.12, "nag": 0.7, "channel": 0.25, "phone": 0.8,
 	"vault": 0.05, "parcel_works": 0.8, "box_wrap": 0.06, "box_cutout": 0.35, "box_knit": 0.6, "box_invoice": 0.14}
@@ -45,6 +45,8 @@ const STOPS := {"legendary": 9.0, "held": 2.4, "epic": 2.4, "scratch_card": 0.8,
 const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 0.7, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
 	"gift": 1.1, "year": 0.6, "shatter": 0.5, "closing_soon": 1.6, "cooling": 1.0,
 	"parcel_open": 1.0, "parcel_short": 1.0, "box_hat": 1.2, "box_cream": 2.0, "box_phones": 2.6, "box_pig_smash": 0.9}
+## Two things sound different on one floor: nobody talks in the Reading Room, and the Help Desk is shut.
+const HERE := {"table": {1: "shh"}, "hatch": {2: "shut"}}
 ## The drum roll, when one of them has a foot on the line.
 const ROLL := -9.0
 ## The one chord that hangs in the air while he stands over a parcel.
@@ -98,6 +100,7 @@ var _scene := "title"
 var _hush := 0.0
 var _breath := 0.0
 var _feet: Array[Dictionary] = []
+var _doors: Array[Dictionary] = []               # what he can hear through them, and when
 var _turn := -1
 var _settle := 0.0
 var _met := 0                     # the last floor he was heard on
@@ -160,6 +163,10 @@ func _process(delta: float) -> void:
 	for f in _feet: f.t -= delta
 	while _feet.size() > 0 and _feet[0].t <= 0.0:
 		_put("nearer" if _feet.pop_front().up else "further", -5.0 + randf_range(-2.0, 0.5), randf_range(0.94, 1.06))
+	for d in _doors:
+		d.t -= delta
+		if d.t <= 0.0 and _scene == "watch" and not _still(): _put(d.name, -15.0, 0.94)
+	_doors = _doors.filter(func(d): return d.t > 0.0)
 	if _solo.playing and not _scene in ["letter", "end"]:          # whoever was playing takes their hands off slowly
 		_solo.volume_db -= 32.0 * delta
 		if _solo.volume_db < -48.0: _solo.stop()
@@ -331,6 +338,18 @@ func step(coins := 0) -> void:
 ## One of the ten little men has moved along the line to the gate. A crowd of them goes one after another.
 func man(up: bool, _standing := 0) -> void:
 	if _feet.size() < 6: _feet.append({"t": 0.045 * _feet.size(), "up": up})
+
+## The room he's walked into, by the big thing in it. Every one of them is the noise of somebody using it.
+func thing(what: String) -> void:
+	if what != "": play(_noise(what), -7.0, randf_range(0.97, 1.03))
+
+## The rooms he could go into next, one after the other, through the door. He stands there and listens, and so do you.
+func ahead(things: Array) -> void:
+	if rush > 2.0: return
+	for i in things.size():
+		if things[i] != "": _doors.append({"t": 0.15 + 0.75 * i, "name": _noise(things[i])})
+
+func _noise(what: String) -> String: return "thing_" + HERE.get(what, {}).get(_here(), what)
 
 ## The nth panel of the scratch card, 0 to 2. They take longer as they go.
 func scratch(n: int) -> void: _put(["scratch", "scratch_2", "scratch_3"][clampi(n, 0, 2)], -1.0, 1.0)
