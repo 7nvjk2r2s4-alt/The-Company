@@ -504,7 +504,7 @@ func _act(act: Dictionary) -> void:
 		_hustle()
 		return
 	elif act.dir != 0:
-		var speed := Defs.WALK_SPEED * _pace * gait * (1.0 + has("shoes") / 3.0)
+		var speed := Defs.WALK_SPEED * _pace * gait
 		if rule == "carpet": speed *= red_tape(Defs.CARPET)
 		if slowed: speed *= slow
 		if not at_gate(): speed *= maxf(Defs.DESPERATE_SPEED if coins <= Defs.DESPERATE_AT else 1.0, Defs.CLOSING_SPEED if bell else 1.0)

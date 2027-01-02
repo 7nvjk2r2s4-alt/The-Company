@@ -5,7 +5,7 @@ extends RefCounted
 ## engraving on the left. His have a picture on the right that somebody painted, and who it's from in their own writing.
 
 const PAINT := [Color("d9582f"), Color("35506b"), Color("5f9f7f"), Color("d98a2b"), Color("8d5a86")]
-const SHAPES := {"raise": "card", "shoes": "cloth", "bea": "torn", "credit": "leaflet", "reflexes": "ticket", "insurance": "leaflet",
+const SHAPES := {"raise": "card", "glasses": "slip", "bea": "torn", "credit": "leaflet", "reflexes": "ticket", "insurance": "leaflet",
 	"hustle": "card", "strike": "badge", "limit": "torn", "smarts": "torn", "cash_back": "slip", "fund": "cloth", "walkout": "badge",
 	"autopay": "slip", "cards": "leaflet", "master_key": "tag", "loophole": "torn"}
 

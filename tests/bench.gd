@@ -9,7 +9,7 @@ const LONGEST := 60.0             # whatever happens, it's gone after this
 const LAYOUT := [["loan", 0, 0], ["bill", 4, 0], ["paperwork", 4, 1], ["collector", 1, 0], ["subscription", 8, 0], ["bill", 5, 0],
 	["paperwork", 7, 1], ["subscription", 3, 1], ["collector", 3, 2], ["bill", 1, 1], ["loan", 6, 0], ["subscription", 2, 0]]
 const YOURS := ["branch", "bundle", "sticky", "red_tape", "sunk", "toll", "cover", "loyalty"]
-const HIS := ["shoes", "raise", "strike", "insurance", "hustle", "limit", "cards"]
+const HIS := ["glasses", "raise", "strike", "insurance", "hustle", "limit", "cards"]
 
 var _game: Node
 var _lines: Array[String] = []

@@ -209,8 +209,11 @@ func ghosts_from(sim: FloorSim) -> Ghosts:
 var _dice := randi()
 var _rent_due := 0              # what you couldn't pay when he set off. It comes out of what you take
 
-## What Bea's told him, if he knows her. She's not much use to somebody who picks his own doors.
-func _warn() -> void: plan.shun = sore if theirs.has("bea") and not staged else ""
+## What he knows about the floor before he sets out: what Bea's told him, and what he can see with his glasses on.
+## None of it's much use to somebody who picks his own doors.
+func _warn() -> void:
+	plan.shun = sore if theirs.has("bea") and not staged else ""
+	plan.glasses = theirs.has("glasses") and not staged
 
 ## Starts the attempt for real.
 func start_attempt(rng_seed: int) -> FloorSim:
@@ -402,7 +405,7 @@ func opening_draw() -> Array[String]:
 
 func deal_theirs() -> Dictionary:
 	if not his_hand.is_empty(): return his_hand
-	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, his_table + (["smarts", "bea"] if staged else []), clampi(pity - 1, 0, PowerUps.EPIC))
+	var cards := PowerUps.deal(PowerUps.THEIRS, theirs, rng, his_table + (["smarts", "bea", "glasses"] if staged else []), clampi(pity - 1, 0, PowerUps.EPIC))
 	his_table = cards.duplicate()
 	his_hand = {"cards": cards, "pick": PowerUps.their_choice(cards, layout, rng, sore)}
 	return his_hand
@@ -472,7 +475,7 @@ func leave_press() -> void:
 
 # --- Stopping and carrying on -------------------------------------------------
 
-const RETIRED := ["admin", "autopay", "crowbar"]
+const RETIRED := ["admin", "autopay", "crowbar", "shoes"]
 const LATER := ["sore", "parcels", "last_parcels", "part", "stock", "reruns", "at_sign", "wealth", "ambition", "raises", "raised", "frozen"]            # runs saved before these existed carry on without them
 const KEPT := ["attempt", "years", "end_age", "ruined", "closest", "most", "floor_no", "dept", "been", "offer", "floor_attempts", "shrunk", "last_card", "pity", "kept",
 	"in_gate", "asked_again", "money", "layout", "yours", "theirs", "locks_left", "presses", "table", "his_table", "post", "delivered", "pending_draw", "hand", "dealt", "his_hand", "walking", "_dice"]

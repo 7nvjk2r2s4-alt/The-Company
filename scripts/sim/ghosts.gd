@@ -18,6 +18,7 @@ func play(i: int) -> Dictionary:
 func begin(i: int) -> FloorSim:
 	var sim := now.fork(dice + i) if now else run.practice(dice + i)
 	sim.dt = FloorSim.STRIDE
+	sim.scouting = false      # nobody's watching this one
 	return sim
 
 static func tell(sim: FloorSim) -> Dictionary:

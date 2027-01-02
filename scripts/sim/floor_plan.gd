@@ -7,9 +7,13 @@ extends RefCounted
 const LOOK_TIME := 0.9       # seconds they spend choosing at a fork
 const SENSE := 0.75          # how often he picks the door that looks cheaper, if nobody says who he is
 
-## How expensive each tool looks through a doorway.
-const LOOKS := {"subscription": 9.0, "bill": 14.0, "collector": 11.0, "paperwork": 5.0, "loan": 5.0, "camera": 9.0, "tax": 10.0, "revolve": 6.0, "late": 8.0,
-	"clock": 5.0, "records": 8.0, "algorithm": 9.0, "sale": 0.0, "contract": 9.0}
+## How expensive each trap looks through a doorway, and what one more of them really costs him, in coins (tests: 36 half-built
+## floors, four rooms each). Where the two are far apart is where the fun is. Nobody notices a Subscription, nobody sees a Speed
+## Camera till it flashes, and everybody's afraid of a stamp. So put the quiet ones behind one door and something loud behind the other.
+const LOOKS := {"subscription": 4.0, "bill": 14.0, "collector": 11.0, "paperwork": 5.0, "loan": 5.0, "camera": 3.0, "tax": 10.0, "revolve": 5.0, "late": 5.0,
+	"clock": 5.0, "records": 10.0, "algorithm": 9.0, "sale": 0.0, "contract": 9.0}
+const COSTS := {"subscription": 15.0, "bill": 15.0, "collector": 18.0, "paperwork": 4.0, "loan": 7.0, "camera": 18.0, "tax": 26.0, "revolve": 5.0, "late": 13.0,
+	"clock": 3.0, "records": 9.0, "algorithm": 11.0, "sale": 14.0, "contract": 13.0}
 
 var exits: Array = []        # room -> rooms next to it on the way to the gate
 var slots: Array[int] = []   # room -> how many tools fit
@@ -18,6 +22,7 @@ var locked: Array[Vector2i] = []      # doors shut for good, as (from, to)
 var blind := false                    # he can't see ahead, so every fork is a coin toss
 var gifts: Array = []                 # rooms with a free gift in them
 var boxes: Array = []                 # and rooms with a parcel in them
+var glasses := false                  # he's got his glasses on, so he goes by what they cost
 var shun := ""                        # the kind of trap Bea's told him to keep away from
 
 func _init(shut: Array = [], rule := "") -> void:
@@ -45,10 +50,10 @@ func next_to(a: int, b: int) -> bool:
 func can_lock(door: Vector2i) -> bool:
 	return exits[door.x].has(door.y) and ways(door.x).size() > 1 and not locked.has(door)
 
-static func looks(layout: Array, cell: int) -> float:
+static func looks(layout: Array, cell: int, by := LOOKS) -> float:
 	var sum := 0.0
 	for t in layout:
-		if t.room == cell and t.get("off", 0.0) <= 0.0: sum += LOOKS[t.kind] * (1.0 + 0.5 * t.get("grade", 0))
+		if t.room == cell and t.get("off", 0.0) <= 0.0: sum += by[t.kind] * (1.0 + 0.5 * t.get("grade", 0))
 	return sum
 
 ## Whether there's something in there he'll go out of his way for: a free gift, a parcel, or a Flash Sale.
@@ -65,8 +70,8 @@ func exit_odds(layout: Array, cell: int, sense := SENSE) -> Array:
 	if blind: return [0.5, 0.5]
 	if tempts(layout, out[0]) != tempts(layout, out[1]):
 		return [Defs.GIFT_PULL, 1.0 - Defs.GIFT_PULL] if tempts(layout, out[0]) else [1.0 - Defs.GIFT_PULL, Defs.GIFT_PULL]
-	var a := looks(layout, out[0])
-	var b := looks(layout, out[1])
+	var a := looks(layout, out[0], COSTS if glasses else LOOKS)
+	var b := looks(layout, out[1], COSTS if glasses else LOOKS)
 	if is_equal_approx(a, b): return [0.5, 0.5]
 	return [sense, 1.0 - sense] if a < b else [1.0 - sense, sense]
 

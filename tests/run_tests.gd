@@ -391,7 +391,7 @@ func power_ups() -> void:
 	var cases := {
 		"sticky": ["earned", [], 1], "parking": ["earned", [], 1], "wet_floor": ["t", [], 1], "cover": ["earned", mix, 1], "loyalty": ["earned", sub, 1], "survey": ["t", [], 1], "compound": ["earned", debt, 1], "bundle": ["earned", mix, 1], "renew": ["earned", sub, 1],
 		"cross_sell": ["earned", mix, 1], "double_bill": ["earned", bill, 1], "everything": ["earned", paper, 1], "queue": ["t", [], 1], "red_tape": ["t", paper, 1], "franchise": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "consolidation": ["earned", [at("loan", 0, 0), at("bill", 1, 0), at("bill", 3, 0), at("bill", 4, 0)], 1], "time": ["earned", [], 1],
-		"shoes": ["t", [], -1], "master_key": ["t", [], -1], "credit": ["earned", sub, -1],
+		"master_key": ["t", [], -1], "credit": ["earned", sub, -1],
 		"branch": ["earned", [at("subscription", 3, 0), at("bill", 5, 0)], 1], "global": ["earned", [at("subscription", 6, 0), at("collector", 2, 0)], 1],
 		"reflexes": ["dodged", bills, 1], "limit": ["earned", sub, -1], "cash_back": ["found", sub, 1],
 		"insurance": ["earned", bill, -1], "hustle": ["hustled", debt, 1], "strike": ["earned", sub, -1], "walkout": ["earned", mix, -1, {"strike": 1}],
@@ -432,6 +432,16 @@ func power_ups() -> void:
 	warned.buy("tax", Vector2i(1, 0)); warned.buy("paperwork", Vector2i(3, 0))
 	warned.sore = "tax"; warned.take("bea")
 	check(warned.plan.exit_odds(warned.layout, 0) == [0.0, 1.0] and warned.ghosts().run.practice(1).plan.exit_odds(warned.layout, 0) == [0.0, 1.0] and Story.bea(warned).contains("with Income Tax"), "the marks on the doors know it, and so do the practice men, and you're told")
+	warned = RunState.new(4)
+	warned.money = 900
+	warned.buy("camera", Vector2i(1, 0)); warned.buy("subscription", Vector2i(1, 1)); warned.buy("bill", Vector2i(3, 0))
+	check(warned.plan.exit_odds(warned.layout, 0)[0] > 0.5, "a Speed Camera and a Subscription look cheaper than one Surprise Bill")
+	warned.take("glasses")
+	check(warned.plan.exit_odds(warned.layout, 0)[0] < 0.5 and warned.ghosts().run.practice(1).plan.glasses, "until he's got his glasses on")
+	warned = RunState.new(4)
+	warned.money = 900
+	warned.buy("tax", Vector2i(1, 0)); warned.buy("paperwork", Vector2i(3, 0))
+	warned.sore = "tax"; warned.take("bea")
 	warned.sell(0)
 	check(warned.plan.exit_odds(warned.layout, 0) != [0.0, 1.0], "sell it and he's got nothing to go round")
 	# The ones that are about the clock. It runs for as long as he's here, and anything that slows him down gives it longer.
@@ -457,7 +467,7 @@ func power_ups() -> void:
 		check(card.carded and (card.found > 0) == (card.paid > 0 or card.earned() > 8), "a Book of Scratch Cards always has one left")
 		lucky += int(card.found > 0)
 	check(absf(lucky / 60.0 - Defs.CARD_WIN) < 0.18, "about one in three wins (%d of 60)" % lucky)
-	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "deferred", "important", "shrinkflation", "discount", "terms", "loophole", "smarts", "bea", "toll", "service", "lock", "raise",
+	var covered := ["rounding", "goodwill", "postage", "sunk", "rock_bottom", "fund", "cards", "deferred", "important", "shrinkflation", "discount", "terms", "loophole", "smarts", "bea", "glasses", "toll", "service", "lock", "raise",
 		"rent_rise", "doomscroll", "inflation", "wage_freeze", "inheritance", "burnout"]      # these are in on_him()
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys(): check(cases.has(id) or covered.has(id), "%s has a check" % id)
 	for id in PowerUps.YOURS.keys() + PowerUps.THEIRS.keys():
@@ -692,7 +702,7 @@ func attempts() -> void:
 
 	# Why he takes what he takes, in the order he decides it.
 	var bills := [at("bill", 0, 0), at("bill", 1, 0)]
-	check(PowerUps.why(["raise", "strike", "shoes"], "strike", bills) == "It's the rarest of the three." and PowerUps.why(["raise", "reflexes", "shoes"], "reflexes", bills) == "He can dodge more of your Surprise Bills." and PowerUps.why(["raise", "insurance", "strike"], "insurance", bills) == "It pays for your Surprise Bills." and PowerUps.why(["raise", "reflexes", "shoes"], "raise", []) == "He liked the look of it.", "he can say why he took it")
+	check(PowerUps.why(["raise", "strike", "glasses"], "strike", bills) == "It's the rarest of the three." and PowerUps.why(["raise", "reflexes", "glasses"], "reflexes", bills) == "He can dodge more of your Surprise Bills." and PowerUps.why(["raise", "insurance", "strike"], "insurance", bills) == "It pays for your Surprise Bills." and PowerUps.why(["raise", "reflexes", "glasses"], "raise", []) == "He liked the look of it.", "he can say why he took it")
 
 	# Staff Discount, and never the same note twice running.
 	run = RunState.new(4); run.money = 5000
@@ -1211,22 +1221,22 @@ func new_traps() -> void:
 	for grade in 4:
 		var n: int = Defs.CONTRACT_AMOUNT * [1, 2, 3, 3][grade]
 		check(through.call(room_of.call("contract", grade))[0] == n and said.call("contract", grade, "%d" % n), "signing it costs him %d" % n)
-		var gifts := {"shoes": 4, "insurance": 1, "strike": 1, "hustle": 1, "limit": 2, "cash_back": 2, "master_key": 1, "smarts": 1, "loophole": 1, "fund": 1}
+		var gifts := {"reflexes": 1, "insurance": 1, "strike": 1, "hustle": 1, "limit": 2, "cash_back": 2, "master_key": 1, "smarts": 1, "loophole": 1, "fund": 1}
 		var sim: FloorSim = room_of.call("contract", grade, 1000, 1.0, [], {}, gifts)
 		check(sim.muted and gifts.keys().all(func(id): return sim.has(id) == 0) and not sim.can("strike") and not sim.can("hustle") and not sim.can("insurance") and sim.can("dash") and sim.doors[2] == 0.0 and sim.sense() == FloorPlan.SENSE, "nothing he's been given works in the room")
 		through.call(sim)
-		check(sim.muted == (grade == 3) and sim.has("shoes") == (0 if grade == 3 else 4) and (sim.doors[3] == 0.0) == (grade == 3), "and it all works again in the next one, unless it's Golden Handcuffs")
+		check(sim.muted == (grade == 3) and sim.has("reflexes") == (0 if grade == 3 else 1) and (sim.doors[3] == 0.0) == (grade == 3), "and it all works again in the next one, unless it's Golden Handcuffs")
 		sim.run_to_end()
 	var skint := play([at("contract", 4, 0), at("bill", 4, 1), at("bill", 4, 2), at("bill", 1, 0), at("bill", 1, 1)], 40, 5, {}, {"fund": 1}, FORCED)
 	check(skint.over, "and he can go broke in there")
 	# From the room next door they work at the strength the card says.
-	var near := play([at("revolve", 3, 0), at("clock", 5, 0), at("contract", 3, 1), at("tax", 5, 1)], 1000, 3, {"global": 1}, {"shoes": 1}, FORCED)
+	var near := play([at("revolve", 3, 0), at("clock", 5, 0), at("contract", 3, 1), at("tax", 5, 1)], 1000, 3, {"global": 1}, {"reflexes": 1}, FORCED)
 	check(near.over and near.tools[3].taken > 0 and not near.muted, "they all reach the whole building with Going Global")
 	var half := FloorSim.new(); half.moments = false
 	half.setup([at("clock", 3, 0)], 400, 3, FloorPlan.new(FORCED), {"branch": 1})
 	check(absf(half.shift() - Defs.SHIFT * 0.2) < 0.001, "a fifth of a shift from a fifth of its strength")
 	# Asked halfway through what happens next, the twins agree.
-	var sim2: FloorSim = room_of.call("contract", 3, 300, 1.0, [at("revolve", 4, 1), at("clock", 7, 0), at("sale", 7, 1)], {}, {"shoes": 2})
+	var sim2: FloorSim = room_of.call("contract", 3, 300, 1.0, [at("revolve", 4, 1), at("clock", 7, 0), at("sale", 7, 1)], {}, {"glasses": 2})
 	for i in 260: sim2.step()
 	var a := sim2.fork(3); var b := sim2.fork(3)
 	a.run_to_end(); b.run_to_end()
