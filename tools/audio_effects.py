@@ -200,12 +200,12 @@ def chat(i):
         at += d
     lay(x, at + .12, lips([(.02, .14, 82, .7), (.17, .34, 77, .8)], .7, .15, 92), .8)
     return room(x, .4, .3)
-@sound("sofa", 1, .5)
+@sound("sofa", 1, .36)
 def sofa(i):
-    """A hand down the back of a chair."""
+    """A hand down the back of a chair, and something in there. The rest of them ring one by one as he counts: that's sound.earned()."""
     x = buf(1.7)
     lay(x, 0, thud(110, 70, .2, .05), .5); lay(x, .1, scrape(.3, 500, 22), .25); lay(x, .45, scrape(.25, 600, 26), .25)
-    for k, at in enumerate((.62, .80, 1.02, 1.1)): lay(x, at, coin_ring(3492 * (1, 1.12, 1.26, 1.5)[k], .3, .8), .5)
+    lay(x, .60, coin_ring(3492, .3, .8), .30)
     return room(x, .3, .25)
 @sound("snack", 1, .45)
 def snack(i):

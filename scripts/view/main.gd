@@ -639,7 +639,7 @@ func _on_event(e: Dictionary) -> void:
 			view.say("Side Hustle", Look.INK, 22)
 		"earn":
 			view.earn()
-			sound.play("tick", -8.0, 1.5)
+			sound.earned()
 		"hustle_stopped":
 			sound.play("strike_broken", -6.0)
 			view.say("Wages taken", Look.INK, 24)
@@ -681,12 +681,12 @@ func _on_event(e: Dictionary) -> void:
 		"want": sound.play("mark", -8.0)
 		"look":
 			if e.options.size() > 1:
-				sound.play("look")
+				sound.play("look", -5.0)
 				sound.ahead(e.options.map(view.thing))
 		"choose":
 			view.chose(e)
 			sound.play("click", -2.0)
-			if e.want >= 0: sound.play("mark_yes" if e.got else "mark_no", -6.0)
+			if e.want >= 0: sound.play("mark_yes" if e.got else "mark_no", -3.0)
 		"door": sound.play("door", -5.0)
 		"badge":
 			sound.play("badge", -4.0)

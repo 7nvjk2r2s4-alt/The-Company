@@ -8,7 +8,7 @@ extends Node
 ##
 ## The view sets `whistle` (0 to 1), `band` (0 to 3), `age`, `tension` (0 to 1), `floor_no`, `dept` and `scene()`,
 ## `lean` (0 to 1: how close the first of the ten little men is to the line you don't want crossed) and `scratching`, and calls play(), coin(),
-## step(), tock(), year(), man(), scratch(), thing(), ahead(), deciding() and hush().
+## earned(), step(), tock(), year(), man(), scratch(), thing(), ahead(), deciding() and hush().
 
 const MUSIC := "res://audio/music/"
 const SILENT := -60.0
@@ -38,11 +38,11 @@ const TAKES := {"coin": 6, "step": 6, "pay": 4, "ghost": 4, "tick": 3, "pen": 4,
 	"tube": 4, "ticket": 3, "channel": 3, "nag": 4, "box_wrap": 5, "box_cutout": 3, "box_knit": 3, "box_invoice": 3, "vault": 5, "pencil": 4, "pencil_tick": 3, "mark": 2}
 ## Some things can happen many times a second. They're only heard this often.
 const GAP := {"chair": 0.22, "ladder": 0.9, "reels": 1.2, "reels_stop": 0.3, "spring_box": 0.4, "heads": 0.7, "tongs": 0.12, "nag": 0.7, "channel": 0.25, "phone": 0.8,
-	"vault": 0.05, "parcel_works": 0.8, "box_wrap": 0.06, "box_cutout": 0.35, "box_knit": 0.6, "box_invoice": 0.14}
+	"vault": 0.05, "parcel_works": 0.8, "sofa": 1.0, "box_wrap": 0.06, "box_cutout": 0.35, "box_knit": 0.6, "box_invoice": 0.14}
 ## Sounds with a chord of their own. The band stops for them, or the two would fight.
 const STOPS := {"legendary": 9.0, "his_best": 4.4, "held": 2.4, "epic": 2.4, "scratch_card": 0.8, "scratch_match": 2.5, "final_slam": 1.3, "merger": 3.2, "box_heater": 2.2}
 ## And things worth hearing over it: the band drops back while they happen. Mostly him.
-const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 0.7, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
+const OVER := {"slam": 0.9, "final_windup": 0.9, "look": 1.1, "mark": 0.5, "chat": 3.4, "sofa": 1.5, "snack": 1.8, "pocket": 1.2, "nap": 3.3, "knack": 0.6,
 	"gift": 1.1, "year": 0.6, "shatter": 0.5, "closing_soon": 1.6, "cooling": 1.0,
 	"parcel_open": 1.0, "parcel_short": 1.0, "box_hat": 1.2, "box_cream": 2.0, "box_phones": 2.6, "box_pig_smash": 0.9}
 ## Two things sound different on one floor: nobody talks in the Reading Room, and the Help Desk is shut.
@@ -100,6 +100,7 @@ var _scene := "title"
 var _hush := 0.0
 var _breath := 0.0
 var _feet: Array[Dictionary] = []
+var _found: Array[Dictionary] = []               # coins on their way to his stack
 var _doors: Array[Dictionary] = []               # what he can hear through them, and when
 var _turn := -1
 var _settle := 0.0
@@ -163,9 +164,11 @@ func _process(delta: float) -> void:
 	for f in _feet: f.t -= delta
 	while _feet.size() > 0 and _feet[0].t <= 0.0:
 		_put("nearer" if _feet.pop_front().up else "further", -5.0 + randf_range(-2.0, 0.5), randf_range(0.94, 1.06))
+	for f in _found: f.t -= delta * maxf(1.0, rush * 0.5)
+	while _found.size() > 0 and _found[0].t <= 0.0: _put("tick", -10.0, 1.3 + 0.07 * _found.pop_front().n)
 	for d in _doors:
 		d.t -= delta
-		if d.t <= 0.0 and _scene == "watch" and not _still(): _put(d.name, -15.0, 0.94)
+		if d.t <= 0.0 and _scene == "watch" and not _still(): _put(d.name, -9.0, 0.94)
 	_doors = _doors.filter(func(d): return d.t > 0.0)
 	if _solo.playing and not _scene in ["letter", "end"]:          # whoever was playing takes their hands off slowly
 		_solo.volume_db -= 32.0 * delta
@@ -330,6 +333,11 @@ func pay(n: int) -> void:
 	if beat == 99: _put("tick", -12.0, 0.8)
 	else: _put("pay", (-16.0 if held else -7.0) + randf_range(-1.0, 0.5), _pace() * pow(2.0, (beat - 100 if held else beat) / 12.0))
 
+## A coin he's come by. They turn up ten at a time, and land on his stack one after another, each a little higher.
+func earned() -> void:
+	var first := 0.62 if Time.get_ticks_msec() / 1000.0 - float(_heard.get("sofa", -9.0)) < 0.3 else 0.0      # his hand's still down the back of the chair
+	if _found.size() < 12: _found.append({"t": first + 0.05 * _found.size(), "n": _found.size()})
+
 ## A step, and what he's carrying shifts with it: you can hear how much he has left.
 func step(coins := 0) -> void:
 	play("step", -17.0 + randf_range(-2.0, 1.0), randf_range(0.95, 1.05) * (1.0 - 0.0022 * (age - 22)))
@@ -341,13 +349,13 @@ func man(up: bool, _standing := 0) -> void:
 
 ## The room he's walked into, by the big thing in it. Every one of them is the noise of somebody using it.
 func thing(what: String) -> void:
-	if what != "": play(_noise(what), -7.0, randf_range(0.97, 1.03))
+	if what != "": play(_noise(what), -3.0, randf_range(0.97, 1.03))
 
 ## The rooms he could go into next, one after the other, through the door. He stands there and listens, and so do you.
 func ahead(things: Array) -> void:
 	if rush > 2.0: return
 	for i in things.size():
-		if things[i] != "": _doors.append({"t": 0.15 + 0.75 * i, "name": _noise(things[i])})
+		if things[i] != "": _doors.append({"t": 0.28 + 0.36 * i, "name": _noise(things[i])})
 
 func _noise(what: String) -> String: return "thing_" + HERE.get(what, {}).get(_here(), what)
 
