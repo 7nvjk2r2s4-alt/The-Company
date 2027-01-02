@@ -448,7 +448,8 @@ func _draw_keys() -> void:
 		Look.text(self, Look.hand, Vector2(x + w + 8, 685), k[1], 18, Look.INK)
 		x += w + Look.wide(Look.hand, k[1], 18) + 34.0
 
-## Once ever for each thing: a sentence on a slip at the top, while it's happening.
+## Once ever for each thing: a sentence on a slip at the bottom, while it's happening. He's never down there, and nor are
+## his money, his traps or anything he says.
 func _draw_news() -> void:
 	var words := Story.watch_news(game.run, game.sim)
 	if words != "": _news = words
@@ -457,11 +458,11 @@ func _draw_news() -> void:
 	var lines := Look.lines(Look.hand, _news, 20, 440.0)
 	var w := 40.0
 	for line in lines: w = maxf(w, Look.wide(Look.hand, line, 20) + 40.0)
-	var y := -240.0 * pow(1.0 - _news_in, 2.0)
-	var mid := Clock.AT.x
-	y += Clock.AT.y + Clock.R + 28.0          # clear of his clock
-	Look.slip(self, Rect2(mid - w * 0.5, y + 12, w, 16 + 26 * lines.size()), Look.INK, Look.PAPER_LIGHT, 4.0)
-	for i in lines.size(): Look.text(self, Look.hand, Vector2(mid, y + 40 + i * 26), lines[i], 20, Look.INK, 1)
+	var mid := 560.0                          # between the receipt and the speed
+	var high := 16.0 + 26.0 * lines.size()
+	var y := 702.0 - high + (high + 40.0) * pow(1.0 - _news_in, 2.0)
+	Look.slip(self, Rect2(mid - w * 0.5, y, w, high), Look.INK, Look.PAPER_LIGHT, 4.0)
+	for i in lines.size(): Look.text(self, Look.hand, Vector2(mid, y + 28 + i * 26), lines[i], 20, Look.INK, 1)
 
 # --- What each side has --------------------------------------------------------
 
@@ -548,21 +549,22 @@ func _rows() -> Array:
 		var n := roundi(sum[kind] + over)
 		over += sum[kind] - n
 		if n > 0: out.append([kind, Defs.TOOLS[kind].name, n])
-	if game.sim.fee_taken > 0: out.append(["", Story.UI.fees, game.sim.fee_taken])
-	if game.sim.postage > 0: out.append(["", Story.UI.postage, game.sim.postage])
+	for fee in game.run._fees(game.sim): if fee[1] != 0: out.append([fee[0], Story.fee_name(fee[0]), fee[1]])
+	if game.sim.postage > 0: out.append(["postage", Story.fee_name("postage"), game.sim.postage])
 	return out
 
 ## A till roll that grows out of the bottom of the screen while you watch.
 func _draw_receipt() -> void:
 	var rows := _rows()
 	if rows.is_empty(): return
-	var h := rows.size() * 27.0 + 56.0
+	var step := minf(27.0, 216.0 / rows.size())          # it stops short of his name
+	var h := rows.size() * step + 56.0
 	var r := Rect2(20, 713.0 - h, 246, h + 10)
 	_till_roll(r)
 	var y := r.position.y + 34.0
 	for row in rows:
 		_receipt_line(row, r.position.x + 14, r.end.x - 14, y)
-		y += 27.0
+		y += step
 	draw_rect(Rect2(r.position.x + 14, y - 17, r.size.x - 28, 1.5), Look.INK)
 
 func _till_roll(r: Rect2) -> void:
@@ -574,7 +576,11 @@ func _till_roll(r: Rect2) -> void:
 	Look.outline(self, edge, Look.INK, 1.5)
 
 func _receipt_line(row: Array, x0: float, x1: float, y: float) -> void:
-	if row[0] != "": Look.tool_icon(self, row[0], Vector2(x0 + 9, y - 6), 18, Look.INK)
+	if Defs.TOOLS.has(row[0]): Look.tool_icon(self, row[0], Vector2(x0 + 9, y - 6), 18, Look.INK)
+	elif PowerUps.YOURS.has(row[0]): Vignettes.small(self, row[0], Vector2(x0 + 9, y - 6), 20.0)
+	elif row[0] == "parcels":                # one of theirs, frown and all
+		draw_rect(Rect2(x0 + 1, y - 13, 17, 13), Look.INK, false, 1.6)
+		draw_arc(Vector2(x0 + 9.5, y - 1.5), 4.6, PI * 1.18, PI * 1.82, 8, Look.INK, 1.6, true)
 	var size := 16
 	while Look.wide(Look.body, row[1], size) > x1 - x0 - 34.0 - Look.wide(Look.number, str(row[2]), 17) and size > 11: size -= 1
 	Look.text(self, Look.body, Vector2(x0 + 26, y), row[1], size, Look.INK)
@@ -586,6 +592,7 @@ func _draw_where_it_went(out: Dictionary, x: float, right: float, y: float) -> f
 	Look.text(self, Look.head, Vector2(x, y), ui.went % out.paid, 17, Look.INK)
 	var more: int = out.took + out.put_in + out.left - out.paid
 	if more != 0: Look.text(self, Look.hand, Vector2(x + Look.wide(Look.head, ui.went % out.paid, 17) + 7.0, y), (ui.went_more if more > 0 else ui.went_less) % absi(more), 16, Look.INK)
+	if out.put_in <= 0 and out.left <= 0: return y - 2.0          # you've had it all, and the receipt says how
 	var parts := [[ui.went_it if game.run.staged else ui.went_you, out.took, Look.INK], [ui.went_gate, out.put_in, Look.GOLD], [ui.went_left, out.left, Look.COURIER]].filter(func(p): return p[1] > 0)
 	var all := maxf(1.0, parts.reduce(func(sum, p): return sum + p[1], 0))
 	var bar := Rect2(x, y + 9.0, (right - x) * clampf((_roll - 0.3) * 1.8, 0.0, 1.0), 16.0)

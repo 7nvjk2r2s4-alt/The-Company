@@ -104,6 +104,12 @@ func pad_move(way: Vector2, at: Vector2) -> bool:
 		if d is Dial and way.x != 0.0 and Pad.place(d).has_point(at):
 			d.turn_to(d.value + way.x * 0.1)
 			return true
+	# Settings and Quit are side by side under the rest, and down from the last long line is Settings.
+	if _mode == "title" and way.y > 0.0:
+		var small := 1 if OS.has_feature("web") else 2
+		if _items.size() > small and Pad.place(_items[-small - 1]).has_point(at):
+			game.pad.go_to(Pad.place(_items[-small]).get_center())
+			return true
 	return false
 func pad_button(b: int) -> bool:
 	if _mode != "book" or not b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]: return false
