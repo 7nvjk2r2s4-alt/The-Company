@@ -497,6 +497,12 @@ func wants() -> void:
 	check(not s.go(10) and s.go(1000000), "a scout can be sent a bit at a time")
 	var first: Dictionary = s.forks()[0]
 	check(first.from == 0 and first.doors == [1, 3] and first.likes == 1, "he goes for the door that looks cheaper")
+	Records.clear()
+	var told := RunState.new(8)
+	told.attempt = 2
+	told.money = 500
+	told.buy("bill", Vector2i(1, 0))
+	check(Story.hint(told).begins_with("The feet are"), "with a trap down, you're told what the marks on the doors are")
 	check(s.forks().all(func(f): return f.want == -1 or f.want in f.doors) and s.forks().size() == 4, "one answer for every fork he could come to")
 	var marked := 0
 	for i in 60:
@@ -641,7 +647,7 @@ func attempts() -> void:
 			else: sim.coins = 3; sim.run_to_end()
 			run.finish_attempt(sim); run.in_gate = mini(run.in_gate, 20)
 			said.append(Story.hint(run))
-		check(said[0].contains("15 seconds") and said[2].begins_with("He usually takes the door") and said[3].begins_with("Every attempt you get four") and said[4].begins_with("The clock only runs") and said.filter(func(x): return x != "").all(func(x): return said.count(x) == 1), "one new thing at a time, and nothing twice (%s)" % [said])
+		check(said[0].contains("15 seconds") and said[2].begins_with("He goes for the door") and said[3].begins_with("Every attempt you get four") and said[4].begins_with("The clock only runs") and said.filter(func(x): return x != "").all(func(x): return said.count(x) == 1), "one new thing at a time, and nothing twice (%s)" % [said])
 	Records.clear()
 	for i in 60:
 		run = RunState.new(i); run.attempt = 2
@@ -1216,7 +1222,7 @@ func on_him() -> void:
 	run.take("inflation")
 	check(run.coins() == was - roundi(was * 0.3) and PowerUps.words("inflation", 0).contains("30%"), "Inflation takes 30% of his income")
 	run.raises = 7
-	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.2), "every try")
+	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.3), "every try")
 	run.take("inflation")
 	check(run.coins() == Defs.wage(7) * 2 - roundi(Defs.wage(7) * 2 * 0.5) and PowerUps.words("inflation", 1).contains("half"), "and a second one makes it half")
 	run = RunState.new(1); run.raises = 4; was = run.coins()

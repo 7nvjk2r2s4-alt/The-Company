@@ -43,7 +43,7 @@ func _init() -> void:
 	boss.saw = saw
 	var good := [0, 0, 0, 0]      # the traps it was offered, by rarity
 	var runs_with_best := 0
-	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "legendary": 0, "sure": 0, "odds": 0.0, "taken": 0, "had": 0, "secs": 0.0, "cards": 0, "wins": 0, "letters": 0, "watched": 0, "moved": 0, "years": 0, "stress": 0, "boxes": 0, "met": 0, "bought": 0, "short": 0, "spent": 0, "invoiced": 0, "minutes": {"held": 0.0, "out": 0.0}}
+	var tally := {"held": 0, "outs": [], "long": 0, "out": 0, "attempts": 0, "floors": 0, "legendary": 0, "sure": 0, "odds": 0.0, "taken": 0, "had": 0, "secs": 0.0, "cards": 0, "wins": 0, "letters": 0, "watched": 0, "moved": 0, "years": 0, "stress": 0, "boxes": 0, "met": 0, "bought": 0, "short": 0, "spent": 0, "invoiced": 0, "minutes": {"held": 0.0, "out": 0.0}, "tries": {"held": 0, "out": 0}, "broke_at": []}
 	var ends := {"broke": 0, "short": 0, "old": 0, "through": 0}
 	var by := {}                 # floor -> [attempts, seconds, seconds at the gate, longest, over in his first two rooms, settled]
 	var minutes := []
@@ -104,6 +104,7 @@ func _init() -> void:
 			var r := run.result
 			line += " %d%s(%d/%d)%s" % [r.years, "b" if sim.end == "broke" else "", r.gate_now, sim.toll, "|" if sim.escaped else ""]
 			ends[sim.end] += 1
+			if sim.end == "broke" and not sim.closed: tally.broke_at.append(sim.t)
 			tally.taken += sim.earned(); tally.had += sim.start_coins
 			tally.years += r.years; tally.stress += sim.extra.get("stress", 0)
 			tally.secs += sim.t
@@ -128,11 +129,14 @@ func _init() -> void:
 		tally.legendary += int(best_seen >= PowerUps.LEGENDARY)
 		minutes.append(spent / 60.0)
 		tally.minutes["out" if run.lost() else "held"] += spent / 60.0
+		tally.tries["out" if run.lost() else "held"] += run.attempt - 1
 		print("RUN %s floor %d, age %d, %d attempts, money %d, pressed %d:%s" % ["held" if not run.lost() else "OUT ", mini(run.floor_no + 1, 5), run.age(), run.attempt - 1, run.money, run.presses, line])
 	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %.0f%% of his coins taken | broke %d%% short %d%% old %d%% through %d%% | %d runs saw a legendary | %d%% foregone, ghosts said %d%% | %d%% over 75 s | out at %s" % [
 		tally.held, tally.out, tally.attempts / float(runs), tally.secs / tally.attempts, tally.floors / float(runs), 100.0 * tally.taken / tally.had,
 		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.old / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])
-	print("STRESS %.0f%% of his years | %.1f minutes when he's kept down, %.1f when he gets out" % [100.0 * tally.stress / maxi(1, tally.years), tally.minutes.held / maxi(1, tally.held), tally.minutes.out / maxi(1, tally.out)])
+	tally.broke_at.sort()
+	var at_q := func(f: float) -> float: return tally.broke_at[int((tally.broke_at.size() - 1) * f)] if not tally.broke_at.is_empty() else 0.0
+	print("STRESS %.0f%% of his years | %.1f minutes and %.1f tries when he's kept down, %.1f and %.1f when he gets out | broke %d times, after %.0f, %.0f, %.0f s" % [100.0 * tally.stress / maxi(1, tally.years), tally.minutes.held / maxi(1, tally.held), tally.tries.held / maxf(1, tally.held), tally.minutes.out / maxi(1, tally.out), tally.tries.out / maxf(1, tally.out), tally.broke_at.size(), at_q.call(0.25), at_q.call(0.5), at_q.call(0.75)])
 	print("ODDS %.1f cards a run, %d won | %.1f letters a run" % [tally.cards / float(runs), tally.wins, tally.letters / float(runs)])
 	print("PARCELS %.1f a try, he reaches %.1f a run, buys %.1f, can't afford %.1f | %.0f%% of what you earned came from them, less %.0f%% for invoices" % [tally.boxes / float(tally.attempts), tally.met / float(runs), tally.bought / float(runs), tally.short / float(runs), 100.0 * tally.spent / tally.taken, 100.0 * tally.invoiced / tally.taken])
 	print("SHOWN a run: %s" % ", ".join(range(5).map(func(r): return "%.2f %s" % [shown[r] / float(runs), PowerUps.RARITY[r].name])))

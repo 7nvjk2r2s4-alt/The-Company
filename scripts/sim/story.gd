@@ -344,7 +344,7 @@ static func to_go(left: int, last: int) -> String: return "%s to go" % years(lef
 const SHORT := [
 	["He turned his pockets out twice.", "He looked under the mat.", "He checked the coin return."],
 	["He asked if they'd do it for a bit less.", "He counted it again, out loud.", "He tried a button."],
-	["He put in everything he had.", "He thought it was cheaper than that.", "He'd brought the right money for last time."],
+	["He put in everything he had.", "He'd brought the right money for last time.", "He thought it was cheaper than that."],
 	["He was never going to manage it, but he queued.", "He read the price and paid what he could.", "He put in what he had and said it was a start."],
 ]
 
@@ -363,15 +363,15 @@ static func report(run: RunState, sim: FloorSim) -> Dictionary:
 	match sim.end:
 		"broke":
 			head = "He's broke"
-			line = "His money ran out in room %d of %d, after %d seconds." % [sim.room + 1, Defs.ROOMS, r.seconds]
-			if sim.closed: line = "They closed with him still in room %d." % (sim.room + 1)
+			line = "His money ran out in %s, after %d seconds." % [in_room(sim.dept, sim.cell), r.seconds]
+			if sim.closed: line = "They closed with him still in %s." % in_room(sim.dept, sim.cell)
 		"short":
 			head = "%d short" % r.short_by
 			line = SHORT[0 if r.short_by <= 5 else (1 if r.short_by * 10 <= sim.toll else (2 if r.short_by * 2 <= sim.toll else 3))][run.attempt % 3]
 			if sim.asked_again and sim.paid_before > sim.paid: line = "The paywall emptied and asked for it all again. " + line
 		"old":
 			head = "He's %d" % run.age()
-			line = "He'd got as far as %s." % ("the paywall" if sim.at_gate() else "room %d of %d" % [sim.room + 1, Defs.ROOMS])
+			line = "He'd got as far as %s." % ("the paywall" if sim.at_gate() else in_room(sim.dept, sim.cell))
 		"through":
 			head = "He moved up"
 			line = "He paid the paywall, so now he's %s." % Defs.STAKES[mini(run.floor_no + 1, Defs.STAKES.size() - 1)].rung.to_lower()
@@ -397,7 +397,8 @@ static func advice(sim: FloorSim) -> String:
 	var fooled := sim.tools.filter(func(q): return q.room == sim.decoy).size()
 	if fooled > 0: leaks["%s went for the Cut-Out. Moving them out of there is free." % ("%d of your traps" % fooled if fooled > 1 else "One of your traps")] = fooled * 9
 	var skipped := sim.tools.filter(func(q): return not sim.path.has(q.room)).size()
-	if skipped > 0: leaks["He never went near %d of your %d traps." % [skipped, sim.tools.size()]] = skipped * 4
+	if skipped > 0: leaks["He never went near your trap." if sim.tools.size() == 1 else ("He never went near any of your %d traps." % skipped if skipped == sim.tools.size() else "He never went near %d of your %d traps." % [skipped, sim.tools.size()])] = skipped * 4
+	for turn in sim.turns: if not turn.got or sim.cost.get(turn.cell, 0) >= 8: leaks[at_the_fork(sim, turn)] = turn.stakes
 	var best := ""
 	var worst := 5
 	for text in leaks:
@@ -405,6 +406,33 @@ static func advice(sim: FloorSim) -> String:
 			worst = leaks[text]
 			best = text
 	return best
+
+## A fork that mattered, and what took him that way.
+static func at_the_fork(sim: FloorSim, turn: Dictionary) -> String:
+	var here := in_room(sim.dept, turn.cell)
+	var there := in_room(sim.dept, turn.not)
+	if turn.got:
+		var so := " It cost him %s." % coins(sim.cost.get(turn.cell, 0))
+		match turn.why:
+			"cheap": return "%s looked cheap, so he went in.%s" % [here[0].to_upper() + here.substr(1), so]
+			"box": return "He went to %s for the parcel.%s" % [here, so]
+			"gift": return "He went to %s for the free gift.%s" % [here, so]
+			"sale": return "He went to %s for the sale.%s" % [here, so]
+		return "He could have had %s, and he took %s.%s" % [there, here, so]
+	match turn.why:
+		"box": return "He missed %s, because there was a parcel in %s." % [there, here]
+		"gift": return "He missed %s, because there was a free gift in %s." % [there, here]
+		"sale": return "He missed %s, because there was a sale on in %s." % [there, here]
+		"cheap":
+			var dear := ""      # what put him off: the one that looks worst from the door
+			var looks := 7.9
+			for tool in sim.tools:
+				if tool.room == turn.not and FloorPlan.LOOKS[tool.kind] * (1.0 + 0.5 * tool.grade) > looks:
+					looks = FloorPlan.LOOKS[tool.kind] * (1.0 + 0.5 * tool.grade)
+					dear = Defs.tool_name(tool.kind, tool.grade)
+			if dear != "": return "He went round your %s. It looks dear from the door." % dear
+			return "He missed %s, because %s looked cheaper." % [there, here]
+	return "You wanted him in %s. He just fancied %s." % [there, here]
 
 # --- The endings ------------------------------------------------------------
 ## Held down to 70: he puts the parcel down. Past the last paywall: the model was wrong, and somebody signs it off anyway.
@@ -450,7 +478,7 @@ const UI := {
 	"board_paid": "First pay", "board_walks": "Walks", "board_normal": "normally", "board_faster": "%d%% faster", "board_doors": "Easy door", "board_door_how": ["9 in 10", "3 in 4", "1 in 2"], "board_yours": "You start with", "board_its": "It starts with", "board_stamp": "RETIRED",
 	"board_next": "Retire the Dreamer with the Trust Fund to unlock the next profession.", "board_done": "You've unlocked the next profession. It's coming in a later version.",
 	"board_play": "The richer he is, the more the Company gets to spend on him.", "board_mark": "Mark him off", "oppressed": "Oppressed", "retired": "Retired",
-	"gen_button": ["New", "numbers"], "gen_first": "Your traps come from these numbers. Press the button.", "gen_space": "Press it, or press Space.", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
+	"gen_button": ["New", "numbers"], "men": "Ten practice runs. This is where they ended up.", "gen_first": "Keep him down here till he's 70. Press for today's traps.", "gen_space": "Press it, or press Space.", "sell_here": "Drop it here to sell", "placed": "In the building", "carrying": "In your hand",
 	"as_him": "Play as him", "go_in": "Go in", "walk_it": "Walk it yourself", "walk_it_more": "It doesn't count", "key_back": "hold back", "key_door": "pick a door",
 	"stopped": "Time has stopped", "stopped_keys": "Which door? Press up or down, or click one.", "stopped_pad": "Which door? Up or down.",
 	"its_money": "The Company's money", "its_total": "The Company's", "your_cards": "What you've got", "next_gift": "See what you've been given",
@@ -486,8 +514,9 @@ static func merge_line(run: RunState, id: String) -> String:
 ## Each is a plain sentence about the one thing that has changed since the last attempt.
 static func _news(run: RunState) -> Array:
 	if run.attempt == 1: return []
+	if not Records.told.has("marks") and not run.layout.is_empty(): return ["marks", "The feet are at the door he'd pick. The hand's on the one you'd like. Get them to the same door and you've got him."]
 	if not Records.told.has("parcels") and not run.parcels.is_empty(): return ["parcels", "There's a parcel in the building, and he'll go out of his way for it. It would do him good, but what he pays for it is yours."]
-	if not Records.told.has("doors") and run.ambition_now() < 2: return ["doors", "He usually takes the door that looks cheaper, and Paperwork looks cheap."]
+	if not Records.told.has("doors") and run.ambition_now() < 2: return ["doors", "He goes for the door that looks cheaper, usually. Paperwork looks cheap, and a Surprise Bill doesn't."]
 	if not Records.told.has("numbers"): return ["numbers", "Every attempt you get four new random numbers. The higher the number, the rarer the trap."]
 	if not Records.told.has("clock"): return ["clock", "The clock only runs while he's in here. Once you've had all his coins he goes home, and it stops."]
 	if run.floor_attempts == 0: return []      # a new floor has its own rule to read
@@ -540,16 +569,17 @@ const COOLING := "The first two rooms can't take more than half of what he's got
 
 ## The one sentence while he walks, or "". The first time any of these happens, and never again.
 static func watch_news(run: RunState, sim: FloorSim) -> String:
-	if run.attempt == 1 and Records.runs == 0 and sim.t > 1.5 and sim.t < 9.0: return "When he's out of coins he goes home, and the clock stops."
-	var from := 9.5 if run.attempt == 1 and Records.runs == 0 else 1.5
-	if not Records.told.has("stress") and sim.t > from and sim.t < from + 8.0 and sim.stress() > 0 and not sim.over: return "If he goes broke early on, he loses years to financial stress as well."
+	if not Records.told.has("hand") and sim.want >= 0 and sim.doors_met - int(sim.next_cell >= 0) == 0: return "That hand's yours. It's pointing at the door that costs him more."
+	if run.attempt == 1 and Records.runs == 0 and sim.t > 1.5 and sim.t < 12.0: return "When he's out of coins he goes home, and the clock stops."
+	var from := 12.5 if run.attempt == 1 and Records.runs == 0 else 1.5
+	if not Records.told.has("stress") and (Records.told.has("hand") or run.attempt > 2) and sim.t > from and sim.t < from + 8.0 and sim.stress() > 0 and not sim.over: return "If he goes broke early on, he loses years to financial stress as well."
 	if sim.scratching() and not Records.told.has("card"): return "Three the same and he carries on."
 	if sim.bell and not sim.at_gate() and not sim.over and not Records.told.has("bell"): return "They're locking up. If he isn't at the paywall in ten seconds, he goes home."
 	return ""
 
 ## After an attempt: what you've now seen, so it needn't be said again.
 static func seen(run: RunState, sim: FloorSim) -> void:
-	for thing in [["stress", sim.t > 12.0], ["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
+	for thing in [["hand", sim.doors_met > 0], ["stress", sim.t > 12.0 and (Records.told.has("hand") or run.attempt > 3)], ["card", sim.carded], ["bell", sim.bell], ["cooling", sim.cooled]]:
 		if thing[1] and not Records.told.has(thing[0]): Records.told.append(thing[0])
 	for p in sim.parcels: if p.state != "waiting" and not Records.told.has("box_" + p.id): Records.told.append("box_" + p.id)
 

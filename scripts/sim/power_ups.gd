@@ -32,7 +32,7 @@ const YOURS := {
 	"bundle": {"rarity": RARE, "max": 3, "name": "Bundle Deal", "text": "A trap hits %s harder for every other trap that can reach him.", "n": ["a fifth", "two fifths", "three fifths"]},
 	"renew": {"rarity": RARE, "needs_trap": "subscription", "max": 2, "name": "Auto-Renew", "text": "Subscriptions keep draining him for %d seconds after he leaves.", "n": [6, 12]},
 	"cross_sell": {"rarity": RARE, "needs_trap": "bill", "max": 2, "name": "Cross-Sell", "text": "When a Surprise Bill lands, every other trap in the room takes %d coins too.", "n": [3, 6]},
-	"branch": {"rarity": RARE, "max": 3, "name": "Branch Offices", "text": "Your traps also reach the rooms next door, at %s of their strength. Rent is %d coins a trap, every attempt.", "n": [["a tenth", 2], ["a fifth", 4], ["three tenths", 6]]},
+	"branch": {"rarity": RARE, "max": 3, "name": "Branch Offices", "text": "Your traps also reach the rooms next door, at %s of their strength. Rent is %d coins a trap, every attempt.", "n": [["a fifth", 4], ["two fifths", 8], ["three fifths", 12]]},
 	"sunk": {"rarity": RARE, "max": 3, "name": "Sunk Cost", "text": "If he pays the paywall and still doesn't get through, it costs him %s.", "n": ["another year", "another 2 years", "another 3 years"]},
 	"red_tape": {"rarity": RARE, "max": 3, "name": "Red Tape", "text": "Anything that slows him down slows him down %s as much. Paperwork takes %s as long.", "n": [["twice", "twice"], ["four times", "four times"], ["eight times", "eight times"]]},
 	"goodwill": {"rarity": RARE, "max": 2, "name": "Goodwill Gesture", "text": "Your traps leave him his last %d coins, so he walks all the way to the paywall.", "n": [8, 16]},

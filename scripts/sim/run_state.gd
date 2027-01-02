@@ -88,7 +88,7 @@ func payslip() -> Array:
 
 func coins() -> int: return payslip().reduce(func(so_far, line): return so_far + line.n, 0)
 
-func rent() -> int: return mini(money, Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0))
+func rent() -> int: return Defs.BRANCH_RENT * layout.size() * yours.get("branch", 0)
 func won() -> bool: return age() >= end_age and not lost()
 func lost() -> bool: return floor_no >= Defs.STAKES.size()
 func here() -> Dictionary: return Defs.STAKES[mini(floor_no, Defs.STAKES.size() - 1)].merged(Defs.DEPTS[dept])
@@ -206,13 +206,16 @@ func ghosts_from(sim: FloorSim) -> Ghosts:
 	return g
 
 var _dice := randi()
+var _rent_due := 0              # what you couldn't pay when he set off. It comes out of what you take
 
 ## Starts the attempt for real.
 func start_attempt(rng_seed: int) -> FloorSim:
 	walking = {"seed": rng_seed}
 	save()
 	if not staged: Story.heard(self)
-	money -= rent()
+	var now := mini(money, rent())
+	money -= now
+	_rent_due = rent() - now
 	var sim := practice(rng_seed)
 	if not staged: sim.start_scouting()      # if you're him, nobody tells you
 	return sim
@@ -251,7 +254,8 @@ func finish_attempt(sim: FloorSim) -> void:
 	reruns = 0
 	last_parcels = parcels.map(func(p): return p.id)
 	parcels = []
-	money = maxi(0, money + sim.earned())      # an Invoice Book can't take more than you've got
+	money = maxi(0, money + sim.earned() - _rent_due)      # an Invoice Book can't take more than you've got
+	_rent_due = 0
 	years += result.years
 	part = sim.clock - result.years
 	asked_again = sim.asked_again

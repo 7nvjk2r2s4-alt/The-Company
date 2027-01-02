@@ -51,6 +51,9 @@ var want := -1                   # the room you're hoping he'll go to, from just
 var likes := -1                  # and the one he'd go for himself, by the look of it
 var doors_met := 0               # forks this time that made any odds to you...
 var doors_won := 0               # ...and how many of them went your way
+var turns: Array = []            # what happened at each of those: {cell, not, got, why, stakes}. Story.advice() tells you about the one that mattered
+var stakes := 0.0                # how many coins apart the two doors ahead are, more or less. Never printed
+var cost := {}                   # room -> what he's lost in it
 var average := false             # no good days and no bad ones, for a Scout
 var moments := true              # tests turn these off
 var moment := ""                 # the last small thing that happened to him (see Defs.MOMENTS)
@@ -539,7 +542,16 @@ func _has_chosen() -> void:
 	if want >= 0:
 		doors_met += 1
 		doors_won += int(next_cell == want)
+		var ways := plan.ways(cell)
+		var other: int = ways[int(ways[0] == next_cell)]
+		turns.append({"cell": next_cell, "not": other, "got": next_cell == want, "why": _why(next_cell, other), "stakes": stakes})
 	_emit("choose", {"cell": next_cell, "want": want, "got": next_cell == want, "fooled": next_cell == want and next_cell == likes})
+
+## What took him that way: a box, a gift, a sale, the look of it, or nothing much.
+func _why(to: int, other: int) -> String:
+	if plan.blind or next_cell != likes: return ""
+	if plan.tempts(tools, to) == plan.tempts(tools, other): return "cheap"
+	return "box" if plan.boxes.has(to) else ("gift" if plan.gifts.has(to) else "sale")
 
 ## He's called over to the desk, and that's where he stays until it's signed. True while he's there.
 func _sit_down() -> bool:
@@ -682,6 +694,7 @@ func _look_ahead() -> void:
 		if f.from != cell: continue
 		want = f.want
 		likes = f.likes
+		stakes = absf(f.left[0] - f.left[1])
 		if want >= 0: _emit("want", {"cell": want, "likes": likes})
 	_scout = null
 
@@ -867,6 +880,7 @@ func _lose(tool: Dictionary, amount: int, lent := 0.0) -> void:
 	biggest = maxi(biggest, n)
 	lost_here += n
 	lost_all += n
+	cost[cell] = cost.get(cell, 0) + n
 	tool.taken += n
 	tool.lent += n * lent
 	_emit("take", {"tool": tool.id, "kind": tool.kind, "n": n, "from_room": tool.room, "far": tool.room != cell and not tool.following})
@@ -894,6 +908,7 @@ func _fee(amount: int, id := "") -> void:
 	biggest = maxi(biggest, n)
 	lost_here += n
 	lost_all += n
+	cost[cell] = cost.get(cell, 0) + n
 	fee_taken += n
 	if id != "": fees[id] = fees.get(id, 0) + n
 	_emit("take", {"tool": -1, "kind": "fee", "n": n})
