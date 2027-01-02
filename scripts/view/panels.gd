@@ -370,7 +370,7 @@ func _say_on_the_floor(words: String) -> void:
 ## In the space between the floor's name and your money, on two lines if it needs them.
 func _say_at_top(words: String, small := "") -> void:
 	if words == "": return
-	var left := 270.0 + Look.wide(Look.title, Look.NOTES[game.view.floor_no].worth, _worth_size()) + Look.wide(Look.number, Defs.DEPTS[game.view.dept].name, 24)
+	var left := 278.0 + Look.wide(Look.title, Look.NOTES[game.view.floor_no].worth, _worth_size()) + Look.wide(Look.sign, Defs.DEPTS[game.view.dept].name, 28)
 	var right: float = game.view.vault_at.x - 44.0
 	var size := 20 if Look.wide(Look.hand, words, 20) < 2.0 * (right - left) else 18
 	var lines := Look.lines(Look.hand, words, size, right - left)

@@ -56,6 +56,8 @@ He walks on by himself. At a fork everything stops until you've picked a door, a
 | Key | Controller | What it does |
 | --- | --- | --- |
 | Up or down arrow, W or S, or click a door | Stick or cross, up or down | Pick a door |
+| Up, or click | A | Buy the parcel he's looking at |
+| Down, or click | B | Leave it |
 | Left arrow or A, held | Stick or cross, left, held | Hold him back |
 | Space or Shift | A or B | Dash |
 | Q, E | X, Y | Side Hustle, Strike, once he's got them |

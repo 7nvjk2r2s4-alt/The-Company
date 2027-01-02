@@ -55,7 +55,7 @@ func _plot(at: Vector3, seed_of: float, tall: float) -> void:
 	var far := (at.x - at.z) * 0.7071
 	var top := minf(street + 3.0 + tall * 9.0 + clampf(far - 16.0, 0.0, 20.0) * 0.16, _most(at))
 	if top < street + 1.4: top = street + 1.0 + tall * 0.6
-	if at == SIGN: top = maxf(street + 2.6, -1.5)
+	if at == SIGN: top = _sign_roof()
 	var high := top - street
 	if seed_of < 0.34 or high < 3.3:            # somebody else's floor
 		_block(at, WIDE, street, top, seed_of, "floor")
@@ -105,9 +105,12 @@ func _searchlight(i: int) -> void:
 	Pace.haze(n)
 	n.custom_aabb = AABB(Vector3(-80, -40, -80), Vector3(160, 80, 160))
 
+## Low enough to clear the notes you've taken, which pile up in front of it.
+func _sign_roof() -> float: return maxf(street + 1.2, -3.1)
+
 ## What the whole town can read from its bed.
 func _billboard() -> void:
-	var at := SIGN + Vector3(0.9, maxf(street + 2.6, -1.5), 2.9)
+	var at := SIGN + Vector3(0.9, _sign_roof(), 2.9)
 	var n := billboard
 	n.position = at
 	n.rotation.y = -PI / 4
