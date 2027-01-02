@@ -515,6 +515,9 @@ static func heard(run: RunState) -> void:
 	var news := _news(run)
 	if not news.is_empty(): Records.told.append(news[0])
 
+## Where you were, on the page you get when you stop.
+static func paused(run: RunState) -> String: return "Floor %d. %s %d." % [run.floor_no + 1, "You're" if run.staged else "He's", run.age()]
+
 ## What you're told between attempts when you're him. `took` is what the Company has just printed itself.
 static func as_him(run: RunState, took: String) -> String:
 	if took != "": return "The Company printed itself %s. %s" % [PowerUps.YOURS[took].name, PowerUps.words(took, run.yours[took] - 1)]

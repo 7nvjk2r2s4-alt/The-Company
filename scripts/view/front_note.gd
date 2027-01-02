@@ -105,8 +105,8 @@ func pad_move(way: Vector2, at: Vector2) -> bool:
 			d.turn_to(d.value + way.x * 0.1)
 			return true
 	# Settings and Quit are side by side under the rest, and down from the last long line is Settings.
-	if _mode == "title" and way.y > 0.0:
-		var small := 1 if OS.has_feature("web") else 2
+	if _mode in ["title", "pause"] and way.y > 0.0:
+		var small := 1 if _mode == "title" and OS.has_feature("web") else 2
 		if _items.size() > small and Pad.place(_items[-small - 1]).has_point(at):
 			game.pad.go_to(Pad.place(_items[-small]).get_center())
 			return true
@@ -154,22 +154,26 @@ func _go(mode: String) -> void:
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
 			if not OS.has_feature("web"): _line(ui.quit, func(): get_tree().quit())      # a web page is closed by closing it
-			_set_menu()
+			_set_menu(1 if OS.has_feature("web") else 2)
 		"pause":
 			_line(ui.resume, close)
 			_line(ui.book, func(): _go("book")).note = "%d of %d" % [Records.printed.size(), PowerUps.YOURS.size()]
 			_line(ui.settings, func(): _go("settings"))
 			_line(ui.to_title, func(): game.to_title())
+			_set_menu(2)
 		"settings":
 			_dial(ui.music, game.sound.volume_music, func(v): game.sound.volume_music = v; _save_settings())
 			_dial(ui.effects, game.sound.volume_effects, func(v): game.sound.volume_effects = v; _save_settings())
 			var full := _line(ui.fullscreen, _toggle_full)
-			full.on = _is_full()
+			full.pressed.connect(func(): full.note = ui.yes if _is_full() else ui.no)
+			full.note = ui.yes if _is_full() else ui.no
 			var leave := _line(ui.pause_away, func(): pause_away = not pause_away; _save_settings())
 			leave.pressed.connect(func(): leave.note = ui.yes if pause_away else ui.no)
 			leave.note = ui.yes if pause_away else ui.no
-			leave.size_big = 25
 			_line(ui.back, func(): _go(_back))
+			for b: Ticket in _items.slice(2): b.size_big = 23
+			_items[-1].size_big = 20
+			_items[-1].position.y += 14.0
 		"post":
 			_lay_out_post()
 			_finish_post()
@@ -183,12 +187,12 @@ func _go(mode: String) -> void:
 			_items.append(done)
 		"ending": pass
 
-## The thing you came for is a slip you press. The rest gets smaller the less often you need it.
-func _set_menu() -> void:
+## The thing you came for is a slip you press. The rest gets smaller the less often you need it, and the last
+## `small` of them stand side by side at the bottom.
+func _set_menu(small: int) -> void:
 	var first: Ticket = _items[0]
 	first.flat_style = false; first.pale = false; first.middle = true
 	first.position = Vector2(664, 318); first.size = Vector2(440, 62)
-	var small := 1 if OS.has_feature("web") else 2                 # settings, and quit, side by side at the bottom
 	var rest := _items.slice(1, _items.size() - small)
 	var y := 396.0
 	for i in rest.size():
@@ -323,7 +327,7 @@ func _process(delta: float) -> void:
 				var b := Ticket.new([Story.UI.board_mark if first else Story.UI.new_run, Story.UI.title_page][i], Rect2(430 + i * 220, 638, 200, 44))
 				b.flat_style = true
 				b.pale = not _free
-				b.size_big = 26
+				b.size_big = 23
 				b.pressed.connect([again, game.to_title][i])
 				add_child(b)
 				_items.append(b)
@@ -399,6 +403,8 @@ func _draw_title(ink: Color) -> void:
 		Look.text(self, Look.hand, Vector2(664, 296), proof, 20, Look.PAPER_LIGHT)
 		Look.text(self, Look.body, Vector2(1104, _foot), Defs.VERSION, 17, Look.PAPER_DARK, 2)
 		if Records.best_short > 0: Look.text(self, Look.hand, Vector2(1104, 296), Story.UI.best_short % Records.best_short, 20, Look.PAPER_LIGHT, 2)
+
+	elif _mode == "pause": Look.text(self, Look.hand, Vector2(664, 296), Story.paused(game.run), 20, Look.PAPER_LIGHT)
 
 ## He made it, so nothing here is money: no frame, no pattern, no price in the corners. It's the result slip, and
 ## somebody up there has signed it off.

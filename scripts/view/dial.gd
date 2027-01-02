@@ -24,7 +24,7 @@ func turn_to(v: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	Look.text(self, Look.head, Vector2(0, size.y * 0.5 + 10), word, 30, Look.PAPER_LIGHT)
+	Look.text(self, Look.head, Vector2(0, size.y * 0.5 + 10), word, 23, Look.PAPER_LIGHT)
 	for i in 10:
 		var r := Rect2(size.x - 210 + i * 21, size.y * 0.5 - 12, 14, 24)
 		if i < roundi(value * 10): draw_rect(r, Look.PAPER_LIGHT)
