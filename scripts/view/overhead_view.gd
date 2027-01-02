@@ -1058,6 +1058,7 @@ func _draw_over() -> void:
 	if _shot in [Shot.TITLE, Shot.LETTER, Shot.LANDING]: return
 	if sim == null:
 		if building_it:
+			_draw_room_lit()
 			_draw_forks()
 			_draw_names()
 		_draw_reach()
@@ -1134,6 +1135,14 @@ func _draw_ways_out() -> void:
 		var n := int(from.distance_to(to) / 0.45)
 		for i in range(2, n, 2): _over.draw_line(on_screen(from.lerp(to, float(i) / n)), on_screen(from.lerp(to, (i + 1.0) / n)), Look.INK, 3.0, true)
 		Look.disc(_over, on_screen(to), 5.0, Look.INK)
+
+## The floor of the room you're pointing into, so a trap in a back corner is plainly in this one and not next door's.
+func _draw_room_lit() -> void:
+	if hover.x < 0 or ghost == "" and not layout.any(func(q): return q.room == hover.x and q.slot == hover.y): return
+	var edge := PackedVector2Array()
+	for k in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]: edge.append(on_screen(center(hover.x) + k * (SIZE * 0.5 - 0.3) + Vector3(0, 0.02, 0)))
+	Look.fill(_over, edge, Color(Look.PAPER_LIGHT, 0.20))
+	Look.outline(_over, edge, Look.PAPER_LIGHT, 2.5)
 
 ## Where a trap can stand. Only printed while you are carrying one, or over the trap you are about to lift.
 func _draw_slots() -> void:
