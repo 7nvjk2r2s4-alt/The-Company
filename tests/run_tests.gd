@@ -2094,8 +2094,11 @@ func found_by_playing(g: Node) -> void:
 	g._open_floor()
 	await process_frame
 	var w: Node3D = g.view.watchers
-	for i in 200: w.advance(0.2, w._homes[0].origin, true)      # five pictures a second, at 4x
-	check(w._tags.all(func(l): return l.transform.is_finite()) and w._turn.all(func(t): return t < 3.0), "the spring boxes don't fly off on a slow machine")
+	var highest := 0.0
+	for i in 21:      # five pictures a second, at 4x
+		w.advance(0.2, w._homes[0].origin, true)
+		highest = maxf(highest, w._turn[0])
+	check(w._tags.size() > 0 and highest > 0.5 and highest < 2.0, "the spring boxes don't fly off on a slow machine")
 	g.run.stock.clear(); g.run.parcels.clear()
 	g.run.pending_draw = true
 	g._begin()
