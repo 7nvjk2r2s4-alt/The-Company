@@ -14,9 +14,8 @@ const FLIES := 0.62
 
 var id := ""
 var _flaps: Array[Node3D] = []
-var _tape: Node3D
+var _lid: Node3D
 var _prize: Node3D                # on its way to him
-var _from := Vector3.ZERO
 var _open := -1.0                 # seconds since he bought it, or -1
 
 ## The mark, `w` across: a mouth turned down, with a crease at each corner of it. Two or three shapes to fill in.
@@ -62,32 +61,35 @@ func _init(what: String) -> void:
 	var card := Kit.paint(CARD)
 	Kit.box(self, Vector3(SIDE, HIGH, SIDE), Vector3(0, HIGH * 0.5, 0), card)
 	Kit.join(self, 1.5)
-	Kit.box(self, Vector3(SIDE - 0.05, 0.01, SIDE - 0.05), Vector3(0, HIGH + 0.003, 0), Kit.flat(Color("3b2a1c")))      # the dark inside, once it's open
 	for face in [[Vector3(0, 0, SIDE * 0.5 + 0.004), 0.0], [Vector3(-SIDE * 0.5 - 0.004, 0, 0), -PI / 2]]:
 		var side := Node3D.new()
 		side.position = face[0]
 		side.rotation.y = face[1]
 		add_child(side)
 		Kit.words(side, Parcels.SHOP.to_upper(), 0.175, Vector3(0, HIGH * 0.70, 0), Look.INK, Look.sign).double_sided = true
-		var mark := Kit.add(side, _mark_mesh(), Vector3(0, HIGH * 0.47, 0), Kit.flat(Look.INK))
-		mark.scale = Vector3.ONE * 0.44
-	for i in 4:      # two short flaps, and the two long ones that meet over them
+		Kit.add(side, _mark_mesh(), Vector3(0, HIGH * 0.47, 0), Kit.flat(Look.INK)).scale = Vector3.ONE * 0.44
+	_lid = Node3D.new()
+	_lid.position.y = HIGH
+	add_child(_lid)
+	for z in [-1.0, 1.0]: Kit.box(_lid, Vector3(SIDE - 0.01, 0.034, SIDE * 0.5 - 0.004), Vector3(0, 0.017, z * SIDE * 0.25), card)
+	Kit.box(_lid, Vector3(SIDE + 0.012, 0.012, 0.11), Vector3(0, 0.038, 0), Kit.paint(TAPE))
+	for x in [-1.0, 1.0]: Kit.box(_lid, Vector3(0.008, 0.14, 0.11), Vector3(x * (SIDE * 0.5 + 0.006), -0.030, 0), Kit.paint(TAPE)).material_overlay = null
+	Kit.join(_lid, 1.5)
+
+## Two short flaps, and the two long ones that meet over them. Nobody sees there are four until it's opened.
+func open() -> void:
+	_open = 0.0
+	_lid.visible = false
+	Kit.box(self, Vector3(SIDE - 0.05, 0.01, SIDE - 0.05), Vector3(0, HIGH + 0.003, 0), Kit.flat(Color("3b2a1c")))      # the dark inside
+	for i in 4:
 		var hinge := Node3D.new()
-		var way := Vector3.BACK.rotated(Vector3.UP, i * PI / 2.0)
-		hinge.position = way * SIDE * 0.5 + Vector3(0, HIGH, 0)
+		hinge.position = Vector3.BACK.rotated(Vector3.UP, i * PI / 2.0) * SIDE * 0.5 + Vector3(0, HIGH, 0)
 		hinge.rotation.y = i * PI / 2.0
 		add_child(hinge)
 		var flap := Node3D.new()
 		hinge.add_child(flap)
-		Kit.box(flap, Vector3(SIDE - 0.01, 0.022, SIDE * 0.5 - 0.004), Vector3(0, 0.012 + 0.012 * (i % 2), -SIDE * 0.25), card)
+		Kit.box(flap, Vector3(SIDE - 0.01, 0.022, SIDE * 0.5 - 0.004), Vector3(0, 0.012 + 0.012 * (i % 2), -SIDE * 0.25), Kit.paint(CARD))
 		_flaps.append(flap)
-	_tape = Kit.box(self, Vector3(0.11, 0.012, SIDE + 0.012), Vector3(0, HIGH + 0.050, 0), Kit.paint(TAPE))
-	_tape.rotation.y = PI / 2.0
-	for z in [-1.0, 1.0]: Kit.box(_tape, Vector3(0.11, 0.14, 0.008), Vector3(0, -0.065, z * (SIDE * 0.5 + 0.006)), Kit.paint(TAPE)).material_overlay = null
-
-func open() -> void:
-	_open = 0.0
-	_tape.visible = false
 	_prize = thing(id)
 	add_child(_prize)
 	_prize.scale = Vector3.ONE * 0.01

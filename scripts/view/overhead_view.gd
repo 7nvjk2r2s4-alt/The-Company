@@ -585,7 +585,7 @@ func advance(dt: float, sim_dt: float) -> void:
 	time += dt
 	_chain_t -= sim_dt
 	if _chain_t <= 0.0: chain = 0
-	_hurt = maxf(0.0, _hurt - dt * 2.2)
+	_hurt = maxf(0.0, _hurt - him * 2.2)
 	if _pick: _pick.t += him
 	_sync_props()
 	_advance_courier(him, he)
@@ -598,11 +598,11 @@ func advance(dt: float, sim_dt: float) -> void:
 	_clear_the_step()
 	watchers.advance(sim_dt if sim else dt, _courier.position, sim != null and not sim.over)
 	_advance_rooms(him)
-	_advance_coins(maxf(sim_dt, dt * 0.35), dt)
+	_advance_coins(maxf(sim_dt, him * (1.0 if sim and sim.deciding() else 0.35)), him)      # what's in the air comes down, even when time has stopped
 	for i in range(_pops.size() - 1, -1, -1):
-		_pops[i].t += dt
+		_pops[i].t += him
 		if _pops[i].t > 1.1: _pops.remove_at(i)
-	_tally_t += dt
+	_tally_t += him
 	building.dance(dt)
 	if reach == "global" and sim and not _showed_off and sim.x > Defs.START_X:
 		_showed_off = true
@@ -613,7 +613,7 @@ func advance(dt: float, sim_dt: float) -> void:
 	_tongs.advance(sim_dt, _courier.top(), _toward_cam, clampf(_dist / 19.0, 1.0, 2.0))
 	_day = move_toward(_day, 0.3 if closing else lerpf(0.22, 0.66 if dusk else 1.0, _power()), dt * (12.0 if _dead() or _back_t < 1.5 else 0.5 if closing else 0.05))
 	RenderingServer.global_shader_parameter_set("daylight", _day)
-	_speech_t += dt
+	_speech_t += him
 	_letter.visible = pinned and _letter_t < 0.5
 	if pinned and _letter_t < 0.0: _letter.rotation.z = 0.06 + sin(time * 2.2) * 0.03
 	if _letter_t >= 0.0:
