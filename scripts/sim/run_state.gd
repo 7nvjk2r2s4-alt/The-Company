@@ -81,7 +81,7 @@ func payslip() -> Array:
 	elif w.start > 1: out.append({"id": "wealth", "text": "From his parents", "n": Defs.WAGE * (w.start - 1)})
 	if theirs.has("raise"): out.append({"id": "raise", "text": PowerUps.THEIRS.raise.name, "n": 10 * theirs.raise})
 	var sum: int = out.reduce(func(so_far, line): return so_far + line.n, 0)
-	if yours.has("inflation"): out.append({"id": "inflation", "text": "Inflation", "n": -roundi(sum * [0.2, 0.35][yours.inflation - 1])})
+	if yours.has("inflation"): out.append({"id": "inflation", "text": "Inflation", "n": -roundi(sum * [0.3, 0.5][yours.inflation - 1])})
 	if yours.has("rent_rise"): out.append({"id": "rent_rise", "text": "His rent going up", "n": -8 * yours.rent_rise})
 	if floor_attempts == 0 and kept > 0: out.append({"id": "kept", "text": "Left over from downstairs", "n": kept})
 	return out

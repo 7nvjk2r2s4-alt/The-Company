@@ -36,7 +36,7 @@ const YOURS := {
 	"sunk": {"rarity": RARE, "max": 3, "name": "Sunk Cost", "text": "If he pays the paywall and still doesn't get through, it costs him %s.", "n": ["another year", "another 2 years", "another 3 years"]},
 	"red_tape": {"rarity": RARE, "max": 3, "name": "Red Tape", "text": "Anything that slows him down slows him down %s as much. Paperwork takes %s as long.", "n": [["twice", "twice"], ["four times", "four times"], ["eight times", "eight times"]]},
 	"goodwill": {"rarity": RARE, "max": 2, "name": "Goodwill Gesture", "text": "Your traps leave him his last %d coins, so he walks all the way to the paywall.", "n": [8, 16]},
-	"inflation": {"rarity": RARE, "max": 2, "on_him": true, "name": "Inflation", "text": "It takes %s of his income, every try.", "n": ["20%", "35%"]},
+	"inflation": {"rarity": RARE, "max": 2, "on_him": true, "name": "Inflation", "text": "It takes %s of his income, every try.", "n": ["30%", "half"]},
 	"wage_freeze": {"rarity": RARE, "max": 3, "on_him": true, "name": "Wage Freeze", "text": "He misses his next 3 raises."},
 
 	"lock": {"rarity": EPIC, "max": 3, "name": "Out of Order", "text": "Pick %s on every floor, and lock it for good.", "n": ["a door", "another door", "one more door"]},
