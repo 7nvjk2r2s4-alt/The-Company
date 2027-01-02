@@ -514,7 +514,7 @@ static func merge_line(run: RunState, id: String) -> String:
 ## Each is a plain sentence about the one thing that has changed since the last attempt.
 static func _news(run: RunState) -> Array:
 	if run.attempt == 1: return []
-	if not Records.told.has("marks") and not run.layout.is_empty(): return ["marks", "The feet are at the door he'd pick. The hand's on the one you'd like. Get them to the same door and you've got him."]
+	if not Records.told.has("marks") and not run.layout.is_empty(): return ["marks", "His feet are at the door he'd pick. Your hand's on the one you'd like. Get them to the same door."]
 	if not Records.told.has("parcels") and not run.parcels.is_empty(): return ["parcels", "There's a parcel in the building, and he'll go out of his way for it. It would do him good, but what he pays for it is yours."]
 	if not Records.told.has("doors") and run.ambition_now() < 2: return ["doors", "He goes for the door that looks cheaper, usually. Paperwork looks cheap, and a Surprise Bill doesn't."]
 	if not Records.told.has("numbers"): return ["numbers", "Every attempt you get four new random numbers. The higher the number, the rarer the trap."]

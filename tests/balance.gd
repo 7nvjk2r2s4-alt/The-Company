@@ -53,6 +53,7 @@ func _init() -> void:
 		Records.runs = n
 		best_seen = 0
 		var spent := 0.0
+		var had := [tally.taken, tally.had]
 		var run := RunState.new(rng.randi(), wealth, ambition)
 		var had_best := false
 		if n > 0:
@@ -130,7 +131,7 @@ func _init() -> void:
 		minutes.append(spent / 60.0)
 		tally.minutes["out" if run.lost() else "held"] += spent / 60.0
 		tally.tries["out" if run.lost() else "held"] += run.attempt - 1
-		print("RUN %s floor %d, age %d, %d attempts, money %d, pressed %d:%s" % ["held" if not run.lost() else "OUT ", mini(run.floor_no + 1, 5), run.age(), run.attempt - 1, run.money, run.presses, line])
+		print("RUN %s floor %d, age %d, %d attempts, %.1f minutes, %d%% taken, money %d, pressed %d:%s" % ["held" if not run.lost() else "OUT ", mini(run.floor_no + 1, 5), run.age(), run.attempt - 1, spent / 60.0, 100 * (tally.taken - had[0]) / (tally.had - had[1]), run.money, run.presses, line])
 	print("RUNS %d held, %d out | %.1f attempts of %.0f s | %.1f floors | %.0f%% of his coins taken | broke %d%% short %d%% old %d%% through %d%% | %d runs saw a legendary | %d%% foregone, ghosts said %d%% | %d%% over 75 s | out at %s" % [
 		tally.held, tally.out, tally.attempts / float(runs), tally.secs / tally.attempts, tally.floors / float(runs), 100.0 * tally.taken / tally.had,
 		100 * ends.broke / tally.attempts, 100 * ends.short / tally.attempts, 100 * ends.old / tally.attempts, 100 * ends.through / tally.attempts, tally.legendary, 100 * tally.sure / tally.attempts, 100 * tally.odds / tally.attempts, 100 * tally.long / tally.attempts, tally.outs])

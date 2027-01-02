@@ -37,8 +37,9 @@ const BUDGET := [[230, 230, 230], [355, 355, 355], [395, 395, 395]]
 
 # --- Financial stress ------------------------------------------------------
 ## Taking everything he has takes years off him as well, and the quicker you do it the more it takes: [seconds since he came in, years].
-## It makes up for most of the years you missed, so a quick one is fine and a slow one is better.
-const STRESS := [[30.0, 3], [45.0, 2], [60.0, 1]]
+## It's what makes doing well quicker: of the runs you win, the third where you took most off him take 28% less watching than
+## the third where you took least. At 3, 2 and 1 it was 8%.
+const STRESS := [[30.0, 5], [45.0, 3], [60.0, 1]]
 
 ## The floors, from the bottom up. `toll` is what its paywall costs (the code calls it the gate). `note` is the
 ## banknote the floor is printed on, and `rung` is how well off you are if that's the floor you live on.
@@ -173,7 +174,7 @@ const WET_TIME := 4.0            # Wet Floor: seconds of watching his step...
 const WET_SLOW := 0.6            # ...at this speed
 const STAMPS := 10               # Loyalty Card: every charge that fills one takes double
 const SURVEY := 6.0              # Exit Survey: seconds
-const BRANCH_RENT := 4           # what each trap costs you every attempt once you have Branch Offices
+const BRANCH_RENT := 6           # what each trap costs you every attempt once you have Branch Offices
 const BRANCH_GRIP := 0.2         # how strong a trap is in the room next door, for each Branch Offices
 const WAITING := 30.0            # Your Call Is Important: seconds in the building before it starts
 const FASTER := 2.0              # and how much faster the clock runs then. Sleepless Nights runs it this fast too

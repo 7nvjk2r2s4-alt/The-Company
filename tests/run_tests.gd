@@ -502,7 +502,7 @@ func wants() -> void:
 	told.attempt = 2
 	told.money = 500
 	told.buy("bill", Vector2i(1, 0))
-	check(Story.hint(told).begins_with("The feet are"), "with a trap down, you're told what the marks on the doors are")
+	check(Story.hint(told).begins_with("His feet are"), "with a trap down, you're told what the marks on the doors are")
 	check(s.forks().all(func(f): return f.want == -1 or f.want in f.doors) and s.forks().size() == 4, "one answer for every fork he could come to")
 	var marked := 0
 	for i in 60:
