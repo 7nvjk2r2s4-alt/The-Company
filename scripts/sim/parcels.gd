@@ -19,7 +19,7 @@ const KNOWS := 2.0               # what a trap costs him in the end, next to wha
 const ALL := {
 	"wrap": {"name": "Bubble Wrap", "price": 14, "text": "It takes the next %d coins for him."},
 	"hat": {"name": "Bowler Hat", "price": 15, "text": "They take him for management. Every charge is half."},
-	"heater": {"name": "Space Heater", "price": 21, "n": 20, "text": "It blows the fuse. Every trap is dead for %d seconds."},
+	"heater": {"name": "Space Heater", "price": 21, "n": 15, "text": "It blows the fuse. Every trap is dead for %d seconds."},
 	"cutout": {"name": "Cardboard Cut-Out", "price": 8, "text": "It's of him. Every trap in this room goes for it instead."},
 	"pig": {"name": "Piggy Bank", "price": 6, "text": "Half his coins go in. Nothing can touch them till the paywall."},
 	"knit": {"name": "Knitting Kit", "price": 8, "n": 2, "text": "He knits while he's kept waiting, and makes %d coins a second."},

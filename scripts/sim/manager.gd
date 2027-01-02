@@ -34,7 +34,7 @@ func _arrange(run: RunState) -> void:
 		_put_back(run, was)
 		if i > 0 or run.floor_attempts == 0: _shuffle(run)
 		_spend(run)
-		var v := looks_like(run)
+		var v := looks_like(run) if care > 1 else 0.0      # nothing to compare it with
 		if v > top:
 			top = v
 			best = _note(run)
